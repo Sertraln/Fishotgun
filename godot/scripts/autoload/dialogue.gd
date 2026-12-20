@@ -5,6 +5,7 @@ extends CanvasLayer
 ## Utilisation : await Dialogue.say("Le marchand", ["Bonjour !", "Reviens avec des poissons."])
 
 signal finished
+signal chosen(index: int)
 
 const CHARS_PER_SECOND := 38.0
 const BUBBLE_COL := Color(1.0, 0.97, 0.86)
@@ -23,6 +24,9 @@ var _line := 0
 var _shown := 0.0
 var _last_count := 0
 var _base_pitch := 1.0
+var _choices: VBoxContainer
+var _choice_buttons: Array[Button] = []
+var _choosing := false
 
 
 func _ready() -> void:
@@ -76,6 +80,21 @@ func _build() -> void:
 	_arrow.add_theme_color_override("font_color", NAME_COL)
 	v.add_child(_arrow)
 
+	# Liste de choix, en bulle à droite (comme les réponses d'Animal Crossing).
+	_choices = VBoxContainer.new()
+	_choices.anchor_left = 1.0
+	_choices.anchor_right = 1.0
+	_choices.anchor_top = 1.0
+	_choices.anchor_bottom = 1.0
+	_choices.offset_left = -360
+	_choices.offset_right = -40
+	_choices.offset_bottom = -215
+	_choices.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_choices.alignment = BoxContainer.ALIGNMENT_END
+	_choices.add_theme_constant_override("separation", 6)
+	_choices.visible = false
+	add_child(_choices)
+
 
 ## Affiche les répliques une par une ; E, Espace ou clic pour avancer.
 func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
@@ -92,6 +111,56 @@ func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
 	_panel.pivot_offset = _panel.size / 2.0
 	create_tween().tween_property(_panel, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK)
 	await finished
+
+
+## Pose une question avec plusieurs réponses ; renvoie l'index choisi (-1 si Échap).
+func ask(speaker: String, question: String, options: PackedStringArray, pitch := 1.0) -> int:
+	if active:
+		return -1
+	say(speaker, PackedStringArray([question]), pitch)
+	# On attend que la question soit entièrement écrite.
+	while _text.visible_characters < _text.text.length():
+		await get_tree().process_frame
+	_choosing = true
+	for b in _choice_buttons:
+		b.queue_free()
+	_choice_buttons.clear()
+	for i in options.size():
+		var b := Button.new()
+		b.text = options[i]
+		b.add_theme_font_size_override("font_size", 22)
+		var st := StyleBoxFlat.new()
+		st.bg_color = BUBBLE_COL
+		st.set_corner_radius_all(18)
+		st.set_content_margin_all(10)
+		var hover := st.duplicate() as StyleBoxFlat
+		hover.bg_color = NAME_COL.lightened(0.4)
+		b.add_theme_stylebox_override("normal", st)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("focus", hover)
+		b.add_theme_stylebox_override("pressed", hover)
+		b.add_theme_color_override("font_color", TEXT_COL)
+		b.add_theme_color_override("font_hover_color", TEXT_COL)
+		b.add_theme_color_override("font_focus_color", TEXT_COL)
+		b.pressed.connect(func(): _choose(i))
+		_choices.add_child(b)
+		_choice_buttons.append(b)
+	_choices.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_choice_buttons[0].grab_focus()
+	var idx: int = await chosen
+	return idx
+
+
+func _choose(i: int) -> void:
+	if not _choosing:
+		return
+	_choosing = false
+	_choices.visible = false
+	_panel.visible = false
+	active = false
+	finished.emit()
+	chosen.emit(i)
 
 
 func _show_line() -> void:
@@ -125,6 +194,11 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not active:
+		return
+	if _choosing:
+		if event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			_choose(-1)
 		return
 	var advance: bool = event.is_action_pressed("interact") or event.is_action_pressed("jump") \
 		or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)

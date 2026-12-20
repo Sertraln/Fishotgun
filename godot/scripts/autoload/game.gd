@@ -99,7 +99,8 @@ signal fish_caught(index: int)
 ## Niveau du fusil (1 à 10) : 5 dégâts par niveau.
 var gun_level := 1
 ## Écailles (la monnaie du jeu).
-var scales := 0
+## On commence avec 100 écailles pour pouvoir essayer le casino.
+var scales := 100
 ## Coquillages ramassés sur la plage (à vendre à la boutique, étape 3).
 var shells := 0
 ## Nombre de poissons de chaque espèce dans l'inventaire (index = position dans FishDB.FISH).

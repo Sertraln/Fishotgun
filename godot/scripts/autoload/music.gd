@@ -39,7 +39,7 @@ const FADE_TIME := 1.5
 const MUSIC_DB := -8.0
 const AMBIENCE_DB := -16.0
 
-enum Mode { NONE, MENU, GAME }
+enum Mode { NONE, MENU, GAME, CASINO }
 
 var mode: Mode = Mode.NONE
 var _music: AudioStreamPlayer
@@ -99,6 +99,21 @@ func play_game() -> void:
 			_ambience.play())
 
 
+## Au casino : le morceau jazz "Casino Magouilles" en boucle, sans les oiseaux.
+func play_casino() -> void:
+	if mode == Mode.CASINO:
+		return
+	mode = Mode.CASINO
+	_ambience.stop()
+	_switch_to(CASINO_TRACK, true)
+
+
+## Retour dehors après le casino : reprend la musique de l'heure.
+func resume_game() -> void:
+	mode = Mode.NONE
+	play_game()
+
+
 ## Tire le prochain morceau : tous les morceaux passent avant qu'un revienne,
 ## et jamais deux fois le même d'affilée.
 func next_track() -> String:
@@ -147,7 +162,7 @@ func _process(_delta: float) -> void:
 func _on_track_finished() -> void:
 	if mode == Mode.GAME:
 		_switch_to(next_track(), false)
-	elif mode == Mode.MENU:
+	elif mode == Mode.MENU or mode == Mode.CASINO:
 		_music.play()
 
 
