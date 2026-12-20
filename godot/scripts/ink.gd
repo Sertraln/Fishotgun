@@ -1,23 +1,25 @@
 class_name Ink
 extends RefCounted
 
-const NAVY := Color("08263b")
-const DARK := Color("041b2e")
-const BLUE := Color("123e52")
-const PAPER := Color("ffedbc")
-const GOLD := Color("ffbd17")
-const RED := Color("ff6941")
-const MINT := Color("63e3cc")
+const NAVY := Color("24544f")
+const DARK := Color("423332")
+const BLUE := Color("3e7167")
+const PAPER := Color("fff4d8")
+const GOLD := Color("ffc66a")
+const RED := Color("fb8864")
+const MINT := Color("a4e5be")
 const MUTED := Color("a4c6ca")
 
 static func box(color: Color, edge := DARK, width := 3, relief := 4) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
 	s.border_color = edge
-	s.set_border_width_all(width)
-	s.set_corner_radius_all(5)
-	s.shadow_color = DARK
-	s.shadow_size = 1 if relief > 0 else 0
+	s.set_border_width_all(mini(width,2))
+	s.set_corner_radius_all(15)
+	s.corner_radius_bottom_right = 20
+	s.border_blend = true
+	s.shadow_color = Color("38253173")
+	s.shadow_size = 3 if relief > 0 else 0
 	s.shadow_offset = Vector2(1, relief)
 	return s
 

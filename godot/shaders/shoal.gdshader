@@ -1,7 +1,12 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://shaders/curve.gdshaderinc"
+global uniform vec4 day_tint;
 uniform sampler2D shape : filter_linear_mipmap,repeat_disable;
 uniform float phase = 0.0;
+void vertex() {
+	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+}
 void fragment() {
 	vec2 uv = UV;
 	float t = TIME + phase;
@@ -20,6 +25,6 @@ void fragment() {
 		float edge=abs(length(trail)-.013-age*.021);
 		foam=max(foam,(1.-smoothstep(.002,.009,edge))*(1.-age));
 	}
-	ALBEDO=mix(ink,vec3(.74,1.,.91),foam);
+	ALBEDO=mix(ink,vec3(.74,1.,.91),foam)*day_tint.rgb;
 	ALPHA=max(a*(.77+.11*sin(t*1.8)),foam);
 }

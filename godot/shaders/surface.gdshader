@@ -10,7 +10,7 @@ vec2 hash2(vec2 p) {
 }
 void fragment() {
 	float t = TIME * 0.56;
-	vec2 uv = floor(UV * aspect * 300.) / 300.;
+	vec2 uv = UV * aspect;
 	vec2 p = (uv+drift)*vec2(6.5,10.5);
 	p += 0.21*vec2(sin(p.y*1.6+t),sin(p.x*1.73-t));
 	float near1 = 9.;
@@ -31,7 +31,7 @@ void fragment() {
 	float pattern = web * (0.03 + 0.10*sun) + 0.05*sun*sun;
 	float ripple = sin(uv.y * 155.0 + sin(uv.x*33.+t)*0.84 + t*3.);
 	float wave = sin(uv.x * 31. + t*2.7 + sin(uv.y*46.));
-	float glints = step(1.945,ripple+wave) * step(0.59,sun);
+	float glints = smoothstep(1.88,1.98,ripple+wave) * smoothstep(.48,.75,sun);
 	float dist = length((uv-impact*aspect)*vec2(1.,1.35));
 	float ring = abs(dist - age * 0.31);
 	float wake = (1.-smoothstep(.001,.006,ring)) * max(0.,1.-age*1.45);

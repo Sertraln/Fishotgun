@@ -1,0 +1,119 @@
+extends Node3D
+## Salle visitable, avec une seule interface de jeu partagée par les bornes.
+var world: Node3D
+var hint: Label
+var seats: Array[Vector3] = []
+var near := -1
+var glow: Array[MeshInstance3D] = []
+var age := 0.0
+var light_step := -1
+var interact_key := ""
+
+func open(w: Node3D) -> void:
+	world = w
+	interact_key = Game.key_name("interact")
+	position = Vector3(0,145,0)
+	var wine := Color("742747")
+	var gold := Color("ffbe5e")
+	var dark := Color("392238")
+	Props.part(self,"box",Vector3(0,-.17,0),Vector3(17,.34,13),wine)
+	Props.solid(self,Vector3(0,-.25,0),Vector3(17,.5,13))
+	for s in [-1,1]:
+		Props.solid(self,Vector3(8.1*s,3,0),Vector3(.6,6,14))
+		Props.solid(self,Vector3(0,3,6.25*s),Vector3(17,6,.45))
+		Props.part(self,"box",Vector3(8.12*s,2.4,0),Vector3(.5,4.8,13),dark)
+		Props.part(self,"box",Vector3(8*s,3.7,0),Vector3(.42,.12,13),gold,true)
+	Props.part(self,"box",Vector3(0,3,-6),Vector3(17,6,.4),dark)
+	for x in 27:
+		Props.part(self,"box",Vector3(-7.8+x*.6,2.9,-5.7),Vector3(.12,5.8,.075),wine)
+	Props.label(self,"Casino Magouilles", Vector3(0,4.83,-5.32),.72,gold)
+	# Guirlandes, chemin de velours et appliques en losange.
+	for i in 45:
+		var t := float(i)/44.
+		var y := 5.85-.37*absf(sin(t*PI*3.))
+		glow.append(Props.part(self,"ball",Vector3(15.7*(t-.5),y,-5.27),Vector3.ONE*.15,gold,true))
+	for side in [-1,1]:
+		for i in 4:
+			var z := -4.+i*2.52
+			Props.part(self,"box",Vector3(side*7.79,2.4,z),Vector3(.12,.95,.95),gold,true).rotation.x = PI/4
+			Props.part(self,"box",Vector3(side*7.7,2.4,z),Vector3(.12,.69,.69),wine).rotation.x = PI/4
+			glow.append(Props.part(self,"ball",Vector3(side*7.6,2.4,z),Vector3.ONE*.32,gold,true))
+		Props.part(self,"box",Vector3(side*1.73,.038,1.55),Vector3(.09,.025,5.1),gold,true)
+	Props.part(self,"box",Vector3(0,.028,1.55),Vector3(3.43,.028,5.1),Color("ad3558"))
+	for j in 3:
+		_machine(Vector3(-4.75+4.75*j,0,-3.6),[Color("ed6165"),Color("29b4a0"),Color("8e64bb")][j])
+	for j in 11:
+		for i in 6:
+			Props.part(self,"box",Vector3((j-5)*1.48,.014,5.-i*1.45),Vector3(.28,.02,.28),Color("bb5b57")).rotation.y=PI/4
+	Props.part(self,"box",Vector3(0,.04,5.),Vector3(4.,.05,1.8),gold)
+	Props.label(self,"SORTIE",Vector3(0,.1,5),.40,Color.WHITE).rotation.x = -PI/2
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hint = Ink.label(layer,"",22,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
+	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.offset_left = -500
+	hint.offset_right = 500
+	hint.offset_top = -76
+	hint.offset_bottom = -18
+	Ink.stroke(hint,8)
+	world.player.arrive(global_position+Vector3(0,.35,2.7),global_position+Vector3.FORWARD)
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(0,9.3,13.3)
+	cam.look_at(global_position+Vector3(0,1.2,-.25))
+	cam.fov = 49
+	cam.make_current()
+	world.player.pivot.rotation = Vector3(-.6,0,0)
+	world.player.set_process_unhandled_input(false)
+	Props.lamp(self,Vector3(0,5,1),Color("ffe3bc"),15,1.5)
+
+func _machine(p: Vector3, color: Color) -> void:
+	seats.append(p+Vector3(0,0,1.95))
+	Props.solid(self,p+Vector3.UP*2.,Vector3(3.25,4,1.92))
+	var gold := Color("ffbd48")
+	Props.part(self,"box",p+Vector3(0,1.75,0),Vector3(3.3,3.5,1.45),color)
+	Props.part(self,"box",p+Vector3(0,2.30,.72),Vector3(3.12,1.31,.2),gold,true)
+	Props.part(self,"box",p+Vector3(0,1.28,.97),Vector3(3.28,.35,.73),Color("482739"))
+	Props.part(self,"drum",p+Vector3(0,1.52,1.1),Vector3(.68,.18,.52),Color("ff4e50"),true)
+	Props.label(self,"7 7 7",p+Vector3(0,3.41,.84),.55,gold)
+	for i in 3:
+		var at := p+Vector3(.97*(i-1),2.3,.87)
+		Props.part(self,"box",at,Vector3(.9,1.1,.12),Color("fff4d6"),true)
+		var symbol := Sprite3D.new()
+		symbol.texture = load(FishDB.image_path([0,8,4][i]))
+		symbol.pixel_size = .85/symbol.texture.get_width()
+		symbol.position = at+Vector3.BACK*.08
+		add_child(symbol)
+	for j in 10:
+		glow.append(Props.part(self,"ball",p+Vector3(-1.43+j*.315,3.82,.81),Vector3.ONE*.17,gold,true))
+	Props.lamp(self,p+Vector3(0,2,2.),color,5.,1.9)
+
+func _process(delta: float) -> void:
+	if not world:
+		return
+	age += delta
+	hint.visible = not world.fishing
+	var step := int(age*4) if Game.motion else 0
+	if step != light_step:
+		light_step = step
+		for i in glow.size():
+			glow[i].material_override = Props.material(Color("fff7c0") if (i+step)%3 else Color("ffaa5f"),true)
+	near = -1
+	var here := to_local(world.player.global_position)
+	for i in seats.size():
+		if here.distance_to(seats[i]) < 2.26:
+			near = i
+	if here.z > 4:
+		near = -2
+	hint.text = "[%s]   Jouer à la machine" % interact_key if near>=0 else "[%s]   Sortir" % interact_key if near == -2 else "Approche-toi d’une machine    •    Échap pour sortir"
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not world or world.fishing or Transition.busy:
+		return
+	if event.is_action_pressed("pause") or (event.is_action_pressed("interact") and near==-2):
+		get_viewport().set_input_as_handled()
+		world.player.set_process_unhandled_input(true)
+		world._leave_casino()
+	elif event.is_action_pressed("interact") and near>=0:
+		get_viewport().set_input_as_handled()
+		world._play_slots()

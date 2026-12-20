@@ -1,3 +1,4 @@
+global uniform vec4 day_tint;
 // Sérigraphie à trois encres pour l'eau du monde.
 uniform vec3 water_col : source_color = vec3(0.026, 0.42, 0.53);
 uniform vec3 water2_col : source_color = vec3(0.032, 0.60, 0.64);
@@ -14,4 +15,3 @@ vec3 water(vec2 p, float t) {
 	col = mix(col, foam_col, smoothstep(1.83,1.88,glint));
 	return col;
 }
-

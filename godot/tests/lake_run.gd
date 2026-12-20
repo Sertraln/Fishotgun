@@ -14,6 +14,7 @@ func key(action: String) -> void:
 
 func run() -> void:
 	var game = root.get_node("Game")
+	await process_frame
 	game.profile = "user://test_lake_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
 	change_scene_to_file("res://scenes/main_menu.tscn")
@@ -37,11 +38,13 @@ func run() -> void:
 	assert(w.spots.size() == 20)
 	for spot in w.spots:
 		assert(spot.swimmers.size() == 3)
-		assert(spot.signpost.global_position.distance_to(spot.bank) > 1.8)
+		var waterbed = w.ground_height(spot.global_position.x,spot.global_position.z)
+		assert(waterbed == null or waterbed < w.WATER_LEVEL)
+		assert(spot.signpost.global_position.distance_to(spot.bank) > 1.8, str(spot.bank))
 		w.player.arrive(spot.bank,spot.global_position)
 		for frame in 15:
 			await physics_frame
-		assert(spot.player_inside() and w.player.is_on_floor())
+		assert(spot.player_inside() and w.player.is_on_floor(), str(spot.bank))
 	print("20 berges accessibles")
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 1.5
@@ -63,9 +66,9 @@ func run() -> void:
 	await process_frame
 	assert(not paused)
 	game.records = {"4":3}
-	game.shells = 2
+	game.specials = 2
 	game.gun_level = 3
-	game.scales = 150
+	game.scales = 3500
 	game.save()
 	await w.start_fishing(w.spots[10])
 	var fish = w._fishing_screen
@@ -74,21 +77,22 @@ func run() -> void:
 	key("special")
 	assert(fish._special)
 	fish._shoot(boss.position)
-	assert(game.shells == 1 and fish.target == boss)
+	assert(game.specials == 1 and fish.target == boss)
 	for i in 160:
 		if fish.caught_index >= 0:
 			break
+		fish.pressure = 1.0
 		fish._cooldown = 0.0
 		fish._shoot(boss.position)
-		await process_frame
+	assert(game.ammo < 30)
 	assert(not game.pending.is_empty() and game.catches == 0)
 	game.load_profile()
-	assert(game.pending_index() >= 0 and game.scales == 150)
+	assert(game.pending_index() >= 0 and game.scales == 3500)
 	await create_timer(2.2).timeout
 	assert(not w.fishing and paused and w.hud.book.collect.visible)
 	await w.hud.book._take()
 	await process_frame
-	assert(not paused and game.trophies.has("4") and game.scales == 650)
+	assert(not paused and game.trophies.has("4") and game.scales == 4000)
 	game.collect()
 	assert(game.catches == 1)
 	game.claim()
@@ -106,9 +110,89 @@ func run() -> void:
 		assert(w.hud.book.collect.visible)
 		await w.hud.book._take()
 		await process_frame
-	w.hud.route(7,true)
-	await create_timer(1.0).timeout
-	assert(w._current_interactable().lake == 7)
+	var here: Vector3 = w.player.global_position
+	w.hud.route(7)
+	await process_frame
+	assert(w.hud.pin.lake == 7 and here.distance_to(w.player.global_position) < .3)
+	w.player.arrive(w.casino.global_position+Vector3.BACK*2.7+Vector3.UP*.38,w.casino.global_position)
+	for i in 18:
+		await physics_frame
+	here = w.player.global_position
+	assert(w._current_interactable()==w.casino)
+	await w._enter_casino()
+	assert(w.interior and not w.hud.visible)
+	w.player.arrive(w.interior.to_global(w.interior.seats[1]),w.interior.global_position+Vector3.FORWARD*5.)
+	for i in 12:
+		await physics_frame
+	key("interact")
+	await process_frame
+	var machine = w._casino_screen
+	assert(machine)
+	seed(12345)
+	var wins := 0
+	var triples := 0
+	var gross := 0
+	for i in 100000:
+		machine._result = machine.draw_result()
+		var payout: int = machine._payout()
+		assert(payout in [0,15,40])
+		wins += int(payout > 10)
+		triples += int(payout == 40)
+		gross += payout
+	print("Casino sur 100 000 tours : ", wins," gains, dont ",triples," trios. Retour ",gross/10000.,"%")
+	assert(absi(wins-50000)<700 and absi(triples-10000)<500)
+	balance = game.scales
+	await machine.spin()
+	assert(game.scales == balance-10+machine._payout())
+	machine._close()
+	await process_frame
+	await w._leave_casino()
+	assert(not w.interior and here.distance_to(w.player.global_position)<.45)
+	w.player.arrive(w.bus_stops[0].arrival_point(), w.bus_stops[0].global_position)
+	for i in 18:
+		await physics_frame
+	assert(w._current_interactable()==w.bus_stops[0])
+	key("interact")
+	await create_timer(2.8).timeout
+	var dialog = root.get_node("Dialogue")
+	assert(dialog.active)
+	dialog._choose(0)
+	await create_timer(4.5).timeout
+	assert(not w.travelling and w.player.global_position.distance_to(w.bus_stops[1].arrival_point())<1.)
+	print("Trajet FishoBus OK")
+	var orchard = load("res://scripts/orchard.gd").new()
+	w.add_child(orchard)
+	balance = game.scales
+	orchard.scatter(w,w.player.spawn_point)
+	await create_timer(.76).timeout
+	assert(game.scales == balance)
+	w.player.arrive(orchard.drops[0].global_position,w.SHOP_POS)
+	await create_timer(.3).timeout
+	assert(game.scales > balance)
+	w.swarm = load("res://scripts/orchard.gd").new()
+	w.add_child(w.swarm)
+	w.swarm.chase(w,w.player.global_position)
+	await create_timer(3.9).timeout
+	assert(not w.swarm and w.player.global_position.distance_to(w.player.spawn_point)<1.)
+	print("Ramassage et K.-O. OK")
+	game.shaken_today["test"] = true
+	game.picked_today["test"] = true
+	var day: int = game.day
+	game.time_of_day = 23.99999
+	await process_frame
+	await process_frame
+	assert(game.day == day+1 and game.shaken_today.is_empty() and game.picked_today.is_empty())
+	game.scales = 1000
+	game.ammo = 0
+	game.specials = 0
+	await w.start_fishing(w.spots[0])
+	assert(not w.fishing)
+	game.buy("ammo")
+	game.buy("special")
+	game.buy("luck")
+	game.load_profile()
+	assert(game.ammo==20 and game.specials==5 and game.scales==300 and game.luck==1)
+	print("Minuit, achats et sauvegarde OK")
 	var db = root.get_node("FishDB")
 	for area in 4:
 		for i in 100:

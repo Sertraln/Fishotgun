@@ -77,12 +77,19 @@ func _sign(world: Node3D) -> void:
 	add_child(signpost)
 	# Préférer un côté sec, avec assez de recul pour lire la pancarte.
 	var anchor := bank - Vector3.UP*0.35
-	for offset in [2.4,-2.4,1.9,-1.9]:
-		var test: Vector3 = bank + _tangent * offset
+	for offset in [2.4,-2.4,1.95,-1.95,1.6,-1.6,1.3,-1.3]:
+		var test: Vector3 = bank + _tangent * offset + _normal * (1.55 if absf(offset) < 1.9 else 0.)
 		var h: Variant = world.ground_height(test.x,test.z)
 		if h != null and h > world.WATER_LEVEL + 0.17 and absf(h-anchor.y)<0.45:
 			anchor = Vector3(test.x,h,test.z)
 			break
+	if anchor.distance_to(bank)<1.8:
+		for i in 16:
+			var point := bank+Vector3.RIGHT.rotated(Vector3.UP,TAU*i/16.)*2.15
+			var height: Variant = world.ground_height(point.x,point.z)
+			if height != null and height > world.WATER_LEVEL+.12 and absf(height-anchor.y)<.8:
+				anchor = Vector3(point.x,height,point.z)
+				break
 	signpost.global_position = anchor
 	signpost.rotation.y = atan2(_normal.x, _normal.z)
 	signpost.rotation.z = sin(clock)*0.043

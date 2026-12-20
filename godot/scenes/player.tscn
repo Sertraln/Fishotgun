@@ -5,7 +5,7 @@
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
-height = 1.0
+height = 1.55
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 floor_max_angle = 0.8
@@ -13,7 +13,7 @@ floor_snap_length = 0.5
 script = ExtResource("1_player")
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.775, 0)
 shape = SubResource("CapsuleShape3D_body")
 
 [node name="Model" type="Node3D" parent="."]
@@ -24,10 +24,10 @@ shape = SubResource("CapsuleShape3D_body")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 
 [node name="SpringArm" type="SpringArm3D" parent="CameraPivot"]
-spring_length = 5.0
+spring_length = 11.7
 margin = 0.2
 
 [node name="Camera" type="Camera3D" parent="CameraPivot/SpringArm"]
-keep_aspect = 0
-fov = 77.0
+keep_aspect = 1
+fov = 48.0
 current = true

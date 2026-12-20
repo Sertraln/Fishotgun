@@ -1,6 +1,8 @@
 extends CharacterBody3D
 ## Le lapin pêcheur : déplacement en 3e personne avec une vraie physique
-## (gravité, saut, pentes, collisions), caméra orbitale et animations.
+## (gravité, saut, pentes, collisions), caméra et animations.
+## Caméra façon Animal Crossing par défaut : orientation fixe, elle suit le lapin sans tourner.
+## Game.free_camera = true redonne la caméra libre à la souris.
 
 @export var walk_speed := 6.0
 @export var sprint_multiplier := 1.6
@@ -9,9 +11,18 @@ extends CharacterBody3D
 @export var jump_velocity := 7.5
 @export var gravity := 20.0
 @export var turn_speed := 10.0       ## vitesse de rotation du modèle vers la direction de marche
-@export var camera_distance := 7.3
+@export var camera_distance := 11.7
+@export var min_zoom := 7.0
+@export var max_zoom := 16.0
 ## Hauteur du point visé par la caméra, en proportion de la taille du lapin.
-@export var camera_height := 0.9
+@export var camera_height := 0.68
+## Inclinaison de la caméra fixe (degrés, négatif = vers le bas).
+## on voit le lapin en entier et le monde en rouleau devant lui.
+@export var fixed_pitch := -35.0
+## Orientation de la caméra fixe (degrés), réglée par le monde au départ.
+var camera_yaw := 0.0
+## Vitesse à laquelle la caméra rattrape le lapin.
+@export var camera_follow := 8.0
 @export var min_pitch := -75.0
 @export var max_pitch := 50.0
 ## Rotation à appliquer au modèle pour qu'il regarde vers l'avant (+Z local du modèle importé).
@@ -39,15 +50,29 @@ var _safe_positions: Array[Vector3] = []
 var _safe_timer := 0.0
 var _in_water := false
 var _current_anim := ""
+var _pivot_offset := Vector3.ZERO
+var _shadow: MeshInstance3D
+var _model_base_y := 0.0
+var _bounce_t := 0.0
 var _landing := 0.0
 var _airborne := false
 var _stride := 0.0
+var _step := 0.0
+var _chain := 0
+var _last_ground := 0.0
 
 
 func _ready() -> void:
 	arm.spring_length = camera_distance
 	arm.add_excluded_object(get_rid())
 	_fit_model_on_feet()
+	_pivot_offset = pivot.position
+	pivot.top_level = true
+	pivot.global_position = global_position + _pivot_offset
+	Toon.apply(model)
+	_shadow = Toon.blob_shadow(0.9)
+	_shadow.top_level = true
+	add_child(_shadow)
 	_anim = _find_anim_player(model)
 	if _anim:
 		for a in ["reste", "walk"]:
@@ -63,6 +88,7 @@ func _fit_model_on_feet() -> void:
 	var box := _merged_aabb(model, model.global_transform.affine_inverse())
 	if box.size != Vector3.ZERO:
 		model.position.y -= box.position.y
+		_model_base_y = model.position.y
 		pivot.position.y = box.size.y * camera_height
 
 
@@ -88,7 +114,12 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 func _unhandled_input(event: InputEvent) -> void:
 	if not controls_enabled:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			arm.spring_length = maxf(min_zoom, arm.spring_length - 0.5)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			arm.spring_length = minf(max_zoom, arm.spring_length + 0.5)
+	if Game.free_camera and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		pivot.rotation_degrees.y -= event.relative.x * Game.mouse_sensitivity
 		var pitch: float = pivot.rotation_degrees.x - event.relative.y * Game.mouse_sensitivity
 		pivot.rotation_degrees.x = clampf(pitch, min_pitch, max_pitch)
@@ -103,7 +134,9 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		# Maintenir Espace enchaîne les sauts automatiquement.
 		if Input.is_action_pressed("jump") and is_on_floor():
-			velocity.y = jump_velocity
+			_chain = mini(4,_chain+1) if _last_ground < 0.12 and input.length() > 0.7 else 0
+			velocity.y = jump_velocity + _chain*0.22
+			Music.sfx("jump")
 
 	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
 	var yaw := pivot.global_basis.get_euler().y
@@ -111,11 +144,25 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var speed := walk_speed * (sprint_multiplier if controls_enabled and Input.is_action_pressed("sprint") else 1.0)
-	var target := dir * speed
-	var accel := acceleration * (1.0 if is_on_floor() else air_control)
-	velocity.x = lerpf(velocity.x, target.x, clampf(accel * delta, 0.0, 1.0))
-	velocity.z = lerpf(velocity.z, target.z, clampf(accel * delta, 0.0, 1.0))
-
+	var planar := Vector2(velocity.x,velocity.z)
+	var wish := Vector2(dir.x,dir.z)
+	if is_on_floor() and velocity.y <= 0.0:
+		_last_ground += delta
+		planar = planar.lerp(wish*speed, minf(acceleration*delta,1.0))
+		if _last_ground > 0.14:
+			_chain = 0
+		if planar.length() > 1.4:
+			_step -= delta*planar.length()
+			if _step <= 0:
+				Music.sfx("step")
+				_step = 2.45
+	else:
+		_last_ground = 0.0
+		var limit := speed + 0.95*_chain
+		var gain := minf(26.0*delta,maxf(0.0,limit-planar.dot(wish)))
+		planar = (planar + wish*gain).limit_length(13.5)
+	velocity.x = planar.x
+	velocity.z = planar.y
 	move_and_slide()
 
 	# Filet de sécurité : si on tombe sous la carte, retour au point de départ.
@@ -129,6 +176,35 @@ func _physics_process(delta: float) -> void:
 		fell_in_water.emit()
 
 	_update_model(dir, delta)
+	_update_camera(delta)
+	_update_shadow()
+
+
+func _update_camera(delta: float) -> void:
+	var target := global_position + _pivot_offset
+	pivot.global_position = pivot.global_position.lerp(target, clampf(camera_follow * delta, 0.0, 1.0))
+	if not Game.free_camera:
+		pivot.rotation_degrees = Vector3(fixed_pitch, camera_yaw, 0.0)
+
+
+## Place la caméra derrière le lapin d'un coup (après un retour sur la terre ferme, par exemple).
+func snap_camera() -> void:
+	pivot.global_position = global_position + _pivot_offset
+
+
+## L'ombre ronde reste collée au sol sous le lapin, même pendant un saut.
+func _update_shadow() -> void:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 20.0)
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit:
+		_shadow.visible = true
+		_shadow.global_position = hit.position + Vector3.UP * 0.03
+		var h: float = global_position.y - hit.position.y
+		_shadow.scale = Vector3.ONE * clampf(1.0 - h * 0.15, 0.5, 1.0)
+	else:
+		_shadow.visible = false
 
 
 func _track_safe_position(delta: float) -> void:
@@ -151,6 +227,7 @@ func return_to_safe_ground() -> void:
 	velocity = Vector3.ZERO
 	_safe_positions.clear()
 	_in_water = false
+	snap_camera()
 
 
 func _update_model(dir: Vector3, delta: float) -> void:
@@ -172,7 +249,7 @@ func _update_model(dir: Vector3, delta: float) -> void:
 	var lean := -0.21 if running else -0.055 if moving else 0.0
 	model.rotation.x = lerpf(model.rotation.x, lean + (velocity.y * 0.035 if air else 0.0), minf(delta * 12.0, 1.0))
 	model.rotation.z = sin(_stride) * 0.045 if moving and not air else 0.0
-	camera.fov = lerpf(camera.fov, 82.0 if running and Game.motion else 77.0, minf(delta * 6.0, 1.0))
+	camera.fov = lerpf(camera.fov, 53.0 if running and Game.motion else 48.0, minf(delta * 6.0, 1.0))
 	if _anim:
 		_play("walk" if moving or air else "reste")
 		_anim.speed_scale = 0.25 if air else clampf(speed * 0.24, 0.65, 2.2) if moving else 1.0
@@ -197,8 +274,10 @@ func arrive(bank: Vector3, destination: Vector3) -> void:
 	_safe_positions.append(bank)
 	global_position = bank
 	velocity = Vector3.ZERO
-	pivot.look_at(destination, Vector3.UP)
-	pivot.rotation.x = deg_to_rad(-26.0 if bank.distance_to(spawn_point)>1.0 else -12.0)
+	snap_camera()
+	if Game.free_camera:
+		pivot.look_at(destination, Vector3.UP)
+		pivot.rotation.x = deg_to_rad(-28)
+	else:
+		pivot.rotation_degrees = Vector3(fixed_pitch,0,0)
 	model.rotation.y = pivot.rotation.y
-	# Ignore le déplacement artificiel lors de la recapture de la souris.
-	Input.flush_buffered_events()

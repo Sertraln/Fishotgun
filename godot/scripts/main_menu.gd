@@ -21,6 +21,7 @@ func _ready() -> void:
 	_build_front()
 	await world.built
 	world.player.set_physics_process(false)
+	world.player._shadow.hide()
 	world.player.global_position = Vector3(-9, 0.01, 4)
 	_pose()
 	shot = Camera3D.new()
@@ -186,6 +187,7 @@ func _on_play_pressed() -> void:
 		world.player._anim.play()
 		world.player.camera.make_current()
 		world.player.set_physics_process(true)
+		world.player._shadow.show()
 		world.player.arrive(world.player.spawn_point, world.SHOP_POS)
 		world.enter_game())
 

@@ -37,7 +37,8 @@ var _special := false
 var _recoil := 0.0
 var _cooldown := 0.0
 var _shot_player: AudioStreamPlayer
-var _splash_frames: SpriteFrames
+var _bed: ShaderMaterial
+var _sight: ShaderMaterial
 var _title: Label
 var _hint: Label
 var _hp_bar: ProgressBar
@@ -52,6 +53,7 @@ var _done := false
 
 func _ready() -> void:
 	layer = 50
+	_special = Game.ammo == 0 and Game.specials > 0
 	_build_water()
 	_fish_layer = Node2D.new()
 	add_child(_fish_layer)
@@ -85,12 +87,15 @@ func _build_water() -> void:
 	water.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water_canvas.gdshader")
-	mat.set_shader_parameter("bed", preload("res://assets/ui/shallows.png"))
+	_bed = mat
 	mat.set_shader_parameter("zone", zone)
 	mat.set_shader_parameter("seed", float(lake))
 	water.material = mat
 	water.z_index = -5
 	add_child(water)
+	var pads := preload("res://scripts/fishing/lilies.gd").new()
+	pads.z_index = -3
+	add_child(pads)
 
 
 func _build_surface() -> void:
@@ -107,6 +112,7 @@ func _build_surface() -> void:
 
 func _resize() -> void:
 	var size := get_viewport().get_visible_rect().size
+	_bed.set_shader_parameter("aspect", Vector2(size.x/size.y, 1))
 	_surface.set_shader_parameter("aspect", Vector2(size.x/size.y, 1))
 	for fish: FishingFish in _fish_layer.get_children():
 		fish.arena = _arena()
@@ -148,26 +154,19 @@ func _build_hud() -> void:
 	_pressure_bar = _make_bar(_pressure_fill)
 	_fight_box.add_child(_pressure_bar)
 
-	_crosshair = Node2D.new()
-	_crosshair.draw.connect(_reticle)
-	add_child(_crosshair)
+	var sight := Sprite2D.new()
+	sight.texture = preload("res://assets/textures/crosshair.png")
+	_sight = ShaderMaterial.new()
+	_sight.shader = preload("res://shaders/reticle.gdshader")
+	sight.material = _sight
+	_crosshair = sight
+	add_child(sight)
 
 
 func _update_hint() -> void:
 	var tip := "Clic   Tirer" if state == State.CHOOSING else "Garde la cible en joue"
-	var ammo := "Chargé !" if _special else "Spécial x%d" % Game.shells
-	_hint.text = "%s    /    R   %s    /    Échap   Abandonner" % [tip, ammo]
-
-
-func _reticle() -> void:
-	var c := Ink.GOLD if _special or pressure >= PRESSURE_CRIT else Ink.PAPER
-	_crosshair.draw_arc(Vector2.ZERO, 19, 0, TAU, 48, Ink.DARK, 6, true)
-	_crosshair.draw_arc(Vector2.ZERO, 19, -PI/2, TAU*(1.0-_cooldown/FIRE_COOLDOWN)-PI/2, 48, c, 2.5, true)
-	for i in 4:
-		var ray := Vector2.from_angle(PI*0.5*i)
-		_crosshair.draw_line(ray*10,ray*29, Ink.DARK, 6, true)
-		_crosshair.draw_line(ray*11,ray*28, c, 2.5, true)
-	_crosshair.draw_circle(Vector2.ZERO, 3.0, Ink.RED)
+	var ammo := "Spécial chargé" if _special else "Spécial"
+	_hint.text = "%s   •   %d tirs   •   %s   %s ×%d   •   Échap   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials]
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -207,16 +206,6 @@ func _build_fx() -> void:
 	_shot_player.bus = "Effects"
 	_shot_player.max_polyphony = 4
 	add_child(_shot_player)
-	# Éclaboussure : planche de 4 x 2 images de 32 px.
-	var sheet: Texture2D = load("res://assets/textures/water_splash.png")
-	_splash_frames = SpriteFrames.new()
-	_splash_frames.set_animation_loop("default", false)
-	_splash_frames.set_animation_speed("default", 20.0)
-	for i in 8:
-		var at := AtlasTexture.new()
-		at.atlas = sheet
-		at.region = Rect2((i % 4) * 32, (i / 4) * 32, 32, 32)
-		_splash_frames.add_frame("default", at)
 
 
 # --- Boucle de jeu -----------------------------------------------------------
@@ -224,8 +213,9 @@ func _build_fx() -> void:
 func _process(delta: float) -> void:
 	var mouse := get_viewport().get_mouse_position()
 	_crosshair.position = mouse
-	_crosshair.queue_redraw()
+	_sight.set_shader_parameter("shot", smoothstep(.02,.19,_cooldown))
 	_age += delta
+	_bed.set_shader_parameter("age", _age)
 	_surface.set_shader_parameter("age", _age)
 	_recoil = move_toward(_recoil, 0.0, delta * 55)
 	if Game.motion:
@@ -258,8 +248,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Transition.busy or _done:
 		return
 	if event.is_action_pressed("special") and state != State.RESULT:
-		if Game.shells > 0:
-			_special = not _special
+		if Game.specials > 0:
+			_special = not _special or Game.ammo == 0
 			Music.cue(320, 2.1)
 			_update_hint()
 		else:
@@ -282,21 +272,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _shoot(at: Vector2) -> void:
-	if _cooldown > 0.0:
+	if _cooldown > 0.0 or state == State.RESULT or Game.ammo + Game.specials <= 0:
 		return
 	_cooldown = FIRE_COOLDOWN
 	_age = 0.0
-	_surface.set_shader_parameter("impact", at / get_viewport().get_visible_rect().size)
-	var charged := _special
+	for mat in [_surface,_bed]:
+		mat.set_shader_parameter("impact",at/get_viewport().get_visible_rect().size)
+	_sight.set_shader_parameter("shot",1.)
+	var charged := (_special and Game.specials > 0) or Game.ammo == 0
 	if charged:
-		Game.shells -= 1
-		Game.save()
-		_special = false
-		_update_hint()
+		Game.specials -= 1
+	else:
+		Game.ammo -= 1
+	_special = Game.ammo == 0 and Game.specials > 0
+	_update_hint()
+	Game.changed.emit()
 	_recoil = 13.0 if charged else 7.0
 	_shot_player.pitch_scale = 0.77 if charged else randf_range(0.94,1.05)
 	_shot_player.play()
-	_splash(at)
+	_splash(at,charged)
 	var tw := create_tween()
 	tw.tween_property(_crosshair, "scale", Vector2(1.3, 1.3), 0.05)
 	tw.tween_property(_crosshair, "scale", Vector2(0.9, 0.9), 0.15)
@@ -313,6 +307,7 @@ func _shoot(at: Vector2) -> void:
 	elif state == State.FIGHTING and (target.hit_test(at) or (charged and target.distance_to_body(at) <= 55)):
 		hit = target
 	if hit == null:
+		_check_ammo()
 		return
 
 	var crit := pressure >= PRESSURE_CRIT
@@ -322,10 +317,19 @@ func _shoot(at: Vector2) -> void:
 		pressure = 1.0
 	Music.cue(890 if crit else 470, 0.6)
 	hit.take_damage(dmg)
-	_damage_text(at, dmg, crit)
+	_damage_text(at, dmg, crit or charged)
+	if crit or charged:
+		Music.sfx("crit")
 	_update_bars()
 	if hit.hp <= 0.0:
 		_end_fight(true)
+	else:
+		_check_ammo()
+
+
+func _check_ammo() -> void:
+	if Game.ammo + Game.specials == 0:
+		_end_fight(false)
 
 
 func _start_fight(fish: FishingFish) -> void:
@@ -368,6 +372,7 @@ func _end_fight(caught: bool, abandoned := false) -> void:
 		Game.reserve(caught_index, lake, target.boss)
 		_finish()
 		return
+	Game.save()
 	if abandoned:
 		_finish()
 		return
@@ -385,8 +390,8 @@ func _show_escape() -> void:
 	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
-	_banner.add_child(_make_label(40, "Le poisson a filé !"))
-	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la pression."))
+	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "À court de cartouches !"))
+	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la pression." if Game.ammo + Game.specials else "Le marchand vend des recharges de 20 tirs."))
 	_banner.scale = Vector2(0.6, 0.6)
 	_banner.pivot_offset = _banner.size / 2.0
 	var tw := create_tween()
@@ -404,37 +409,27 @@ func _finish() -> void:
 
 # --- Effets ------------------------------------------------------------------
 
-func _splash(at: Vector2) -> void:
-	if Game.motion:
-		for i in 9:
-			var drop := Polygon2D.new()
-			drop.color = Ink.PAPER if i%2 == 0 else Ink.MINT
-			drop.polygon = PackedVector2Array([Vector2(-2,0),Vector2(0,-12),Vector2(3,0),Vector2(0,4)])
-			drop.position = at
-			drop.rotation = TAU * i / 9.0
-			_fx_layer.add_child(drop)
-			var tw := drop.create_tween().set_parallel()
-			var end := at + Vector2.UP.rotated(drop.rotation)*randf_range(36,78)
-			tw.tween_property(drop,"position",end,0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.tween_property(drop,"scale",Vector2.ZERO,0.18).set_delay(0.09)
-			tw.chain().tween_callback(drop.queue_free)
-	var s := AnimatedSprite2D.new()
-	s.sprite_frames = _splash_frames
-	s.position = at
-	s.scale = Vector2(2.5, 2.5)
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_fx_layer.add_child(s)
-	s.animation_finished.connect(s.queue_free)
-	s.play("default")
+func _splash(at: Vector2, charged: bool) -> void:
+	Music.sfx("water")
+	var spray := preload("res://scripts/fishing/spray.gd").new()
+	spray.position = at
+	spray.scale = Vector2.ONE*(1.38 if charged else 1.)
+	_fx_layer.add_child(spray)
 
 
 func _damage_text(at: Vector2, dmg: float, crit: bool) -> void:
-	var l := _make_label(30 if crit else 22, ("-%d !" if crit else "-%d") % int(dmg))
-	l.add_theme_color_override("font_color", Color(1, 0.85, 0.2) if crit else Color.WHITE)
-	l.position = at + Vector2(-30, -50)
-	l.size = Vector2(60, 30)
+	var l := _make_label(38 if crit else 29, ("−%d !" if crit else "−%d") % int(dmg))
+	l.add_theme_color_override("font_color",Ink.GOLD if crit else Ink.PAPER)
+	l.add_theme_color_override("font_outline_color",Color("92304a") if crit else Ink.DARK)
+	l.add_theme_constant_override("outline_size",12 if crit else 8)
+	l.position = at + Vector2(-74,-78)
+	l.size = Vector2(148,52)
+	l.pivot_offset = l.size * .5
+	l.rotation = -.15 if crit else .08
 	add_child(l)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(l, "position:y", l.position.y - 50, 0.7)
-	tw.tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.2)
+	var tw := l.create_tween().set_parallel()
+	if Game.motion:
+		tw.tween_property(l,"scale",Vector2.ONE,.33).from(Vector2.ONE*1.82).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(l,"position",l.position+Vector2(randf_range(-45.,45.),-89.),.57).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l,"modulate:a",0.,.26).set_delay(.43)
 	tw.chain().tween_callback(l.queue_free)

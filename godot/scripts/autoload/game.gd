@@ -6,6 +6,7 @@ const WORLD_SCALE := 3.0
 
 ## Sensibilité de la souris, en degrés par pixel.
 var mouse_sensitivity := 0.15
+var free_camera := false
 
 
 func _ready() -> void:
@@ -26,6 +27,7 @@ func _setup_input_map() -> void:
 	_add_keys("interact", [KEY_E])
 	_add_keys("fishodex", [KEY_F])
 	_add_keys("map", [KEY_M])
+	_add_keys("skip_hour", [KEY_N])
 	_add_keys("special", [KEY_R])
 	_add_keys("pause", [KEY_ESCAPE])
 
@@ -64,6 +66,32 @@ static func read_csv(path: String) -> Array[Dictionary]:
 	return rows
 
 
+var time_of_day := 9.0
+## Durée d'une journée complète en secondes réelles (24 min : 1 min = 1 h de jeu).
+var day_length_seconds := 1440.0
+## true : l'heure du jeu suit l'horloge de l'ordinateur, comme dans Animal Crossing.
+var use_real_clock := false
+## Jour en cours (augmente à minuit) et météo du jour : "beau" ou "pluie".
+var day := 1
+var weather := "beau"
+## Chance qu'il pleuve un jour donné.
+const RAIN_CHANCE := 0.25
+## Arbres déjà secoués aujourd'hui (on ne trouve qu'une fois par jour).
+var shaken_today: Dictionary = {}
+
+signal new_day_started
+
+
+## Appelé à minuit par le cycle jour/nuit.
+func start_new_day() -> void:
+	day += 1
+	weather = "pluie" if randf() < RAIN_CHANCE else "beau"
+	shaken_today.clear()
+	picked_today.clear()
+	new_day_started.emit()
+	save()
+
+
 # --- Progression -----------------------------------------------------------
 
 signal fish_caught(index: int)
@@ -74,7 +102,7 @@ var profile := "user://lake.cfg"
 const GOALS := [1, 4, 8, 12, 18, 24]
 const PRIZES := [100, 250, 450, 700, 1200, 2500]
 var claimed := 0
-var shells := 0
+var specials := 0
 var catches := 0
 var records := {}
 var trophies := {}
@@ -83,11 +111,35 @@ var music := 75
 var effects := 85
 var motion := true
 var loaded := false
+var ammo := 30
+var shells := 0
+var luck := 0
+var sizes := {}
+var best := {}
+var totals := {}
+var picked_today := {}
+var ambience := 70
+var tutorial_done := false
+var fullscreen := false
+var bindings := {}
+var _elapsed := 0.0
 
-## Le fusil inflige 5 dégâts au niveau 1, puis 2 de plus par niveau.
+func _process(delta: float) -> void:
+	if not loaded or Music.mode == Music.Mode.MENU:
+		return
+	_elapsed += delta
+	if _elapsed > 45.0:
+		save()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and loaded:
+		save()
+
+
+## Le fusil inflige 5 dégâts au niveau 1, puis 5 de plus par niveau.
 var gun_level := 1
 ## Écailles (la monnaie du jeu).
-var scales := 0
+var scales := 100
 ## Nombre de poissons de chaque espèce dans l'inventaire (index = position dans FishDB.FISH).
 var inventory: Array[int] = []
 ## Espèces déjà attrapées au moins une fois (pour le Fishodex).
@@ -95,13 +147,13 @@ var unlocked: Array[bool] = []
 
 
 func damage_per_shot() -> int:
-	return 5 + 2 * (gun_level - 1)
+	return 5 * gun_level
 
 
 func reserve(index: int, lake: int, trophy: bool) -> void:
 	if not pending.is_empty():
 		return
-	pending = {"id": FishDB.get_fish(index).id, "lake": lake, "trophy": trophy}
+	pending = {"id": FishDB.get_fish(index).id, "lake": lake, "trophy": trophy, "length": randi_range(65,145)}
 	save()
 
 
@@ -118,12 +170,19 @@ func collect() -> void:
 		return
 	var lake := int(pending.lake)
 	var trophy: bool = pending.trophy and has_boss(lake)
+	var length := int(pending.get("length",100))
 	pending.clear()
-	add_fish(index, lake, trophy)
+	add_fish(index, lake, trophy, length)
 
 
-func add_fish(index: int, lake := -1, trophy := false) -> void:
+func add_fish(index: int, lake := -1, trophy := false, length := 100) -> void:
 	_ensure_inventory()
+	var id_fish: String = FishDB.get_fish(index).id
+	if not sizes.has(id_fish):
+		sizes[id_fish] = []
+	sizes[id_fish].append(length)
+	best[id_fish] = maxi(int(best.get(id_fish,0)), length)
+	totals[id_fish] = int(totals.get(id_fish,0))+1
 	inventory[index] += 1
 	unlocked[index] = true
 	catches += 1
@@ -134,7 +193,7 @@ func add_fish(index: int, lake := -1, trophy := false) -> void:
 			trophies[id] = true
 			scales += 500
 	if catches % 3 == 0:
-		shells += 1
+		specials += 1
 	save()
 	fish_caught.emit(index)
 
@@ -155,27 +214,49 @@ func _ensure_inventory() -> void:
 		unlocked.fill(false)
 
 
-func total_value() -> int:
-	var total := 0
-	for i in inventory.size():
-		total += inventory[i] * int(FishDB.stats(i).price)
-	return total
+func price(index: int, length: int) -> int:
+	return roundi(float(FishDB.stats(index).price) * length / 100.0)
 
+func next_price(index: int) -> int:
+	var lengths: Array = sizes.get(FishDB.get_fish(index).id,[])
+	return price(index, lengths.back() if lengths else 100)
+
+func total_value() -> int:
+	var total := 25 * shells
+	for i in inventory.size():
+		for length in sizes.get(FishDB.get_fish(i).id,[]):
+			total += price(i,length)
+	return total
 
 func sell(index := -1) -> void:
 	if index == -1:
 		scales += total_value()
+		shells = 0
 		inventory.fill(0)
+		sizes.clear()
 	elif index >= 0 and index < inventory.size() and inventory[index] > 0:
-		scales += int(FishDB.stats(index).price)
+		scales += next_price(index)
+		sizes[FishDB.get_fish(index).id].pop_back()
 		inventory[index] -= 1
 	else:
 		return
+	Music.sfx("coins")
 	save()
 
+func buy(what: String) -> void:
+	var cost: int = {"ammo":50,"special":150,"luck":(luck+1)*500}.get(what,-1)
+	if cost < 0 or scales < cost or (what == "luck" and luck >= 5):
+		return
+	scales -= cost
+	match what:
+		"ammo": ammo += 20
+		"special": specials += 5
+		"luck": luck += 1
+	Music.sfx("coins")
+	save()
 
 func upgrade_cost() -> int:
-	return 100 + 100 * gun_level + 20 * (gun_level - 1) ** 2
+	return gun_level * 1000
 
 
 func upgrade() -> void:
@@ -188,7 +269,7 @@ func upgrade() -> void:
 func claim() -> void:
 	if claimed < GOALS.size() and unlocked.count(true) >= GOALS[claimed]:
 		scales += PRIZES[claimed]
-		shells += 2
+		specials += 2
 		claimed += 1
 		save()
 
@@ -204,9 +285,9 @@ func load_profile() -> void:
 		inventory[i] = clampi(int(cfg.get_value("bag", id, 0)), 0, 999999)
 		unlocked[i] = inventory[i] > 0 or cfg.get_value("dex", id, false) == true
 	gun_level = clampi(int(cfg.get_value("game", "level", 1)), 1, 10)
-	scales = maxi(0, int(cfg.get_value("game", "scales", 0)))
+	scales = maxi(0, int(cfg.get_value("game", "scales", 100)))
 	claimed = clampi(int(cfg.get_value("game", "claimed", 0)), 0, GOALS.size())
-	shells = maxi(0, int(cfg.get_value("game", "shells", 0)))
+	specials = maxi(0, int(cfg.get_value("game", "specials", cfg.get_value("game","shells",0))))
 	catches = maxi(0, int(cfg.get_value("game", "catches", 0)))
 	records = cfg.get_value("game", "lakes", {})
 	trophies = cfg.get_value("game", "trophies", {})
@@ -217,6 +298,31 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
+	for key in ["sizes","best","totals","picked_today","shaken_today","bindings"]:
+		var value: Variant = cfg.get_value("village",key,{})
+		set(key,value if value is Dictionary else {})
+	for i in FishDB.count():
+		var id: String = FishDB.get_fish(i).id
+		if not sizes.get(id,[]) is Array or sizes.get(id,[]).size() != inventory[i]:
+			sizes[id] = []
+			sizes[id].resize(inventory[i])
+			sizes[id].fill(100)
+		if unlocked[i] and not totals.has(id):
+			totals[id] = maxi(1,inventory[i])
+			best[id] = 100
+	ammo = maxi(0,int(cfg.get_value("village","ammo",30)))
+	shells = maxi(0,int(cfg.get_value("village","shells",0)))
+	luck = clampi(int(cfg.get_value("village","luck",0)),0,5)
+	ambience = clampi(int(cfg.get_value("village","ambience",70)),0,100)
+	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
+	day = maxi(1,int(cfg.get_value("village","day",1)))
+	weather = cfg.get_value("village","weather","beau")
+	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen"]:
+		set(key,cfg.get_value("village",key,false) == true)
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	for action in bindings:
+		rebind(action,bindings[action])
 	loaded = true
 	Music.apply_volume()
 	changed.emit()
@@ -230,10 +336,13 @@ func save() -> void:
 		var id: String = FishDB.get_fish(i).id
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
+	_elapsed = 0
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings"]:
+		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "claimed", claimed)
-	cfg.set_value("game", "shells", shells)
+	cfg.set_value("game", "specials", specials)
 	cfg.set_value("game", "catches", catches)
 	cfg.set_value("game", "lakes", records)
 	cfg.set_value("game", "trophies", trophies)
@@ -254,3 +363,17 @@ func save() -> void:
 	if err != OK:
 		push_error("Sauvegarde impossible : " + error_string(err))
 		save_failed.emit()
+
+func rebind(action: String, key: int) -> void:
+	if not InputMap.has_action(action) or key == KEY_ESCAPE:
+		return
+	InputMap.action_erase_events(action)
+	_add_keys(action,[key])
+	bindings[action] = key
+
+func key_name(action: String) -> String:
+	var events := InputMap.action_get_events(action)
+	if events.is_empty():
+		return ""
+	var key: Key = events[0].physical_keycode
+	return OS.get_keycode_string(key if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_keycode_from_physical(key))

@@ -13,6 +13,7 @@ var bubble: Panel
 var voice: AudioStreamPlayer
 var talk_cam: Camera3D
 var normal_cam: Camera3D
+var rabbit: CharacterBody3D
 var clock := 0.0
 var gesture := 1.0
 var cadence := 0.0
@@ -28,8 +29,10 @@ func open(world: Node3D) -> void:
 	talk_cam = Camera3D.new()
 	world.add_child(talk_cam)
 	var point := npc.global_position + Vector3.UP*1.14
-	talk_cam.global_position = point + Vector3(3.95,0.38,0.80)
-	talk_cam.look_at(point - Vector3.UP*0.18)
+	talk_cam.global_position = point + Vector3(0.18,0.38,3.98)
+	talk_cam.look_at(point - Vector3.UP*0.10)
+	rabbit = world.player
+	rabbit.hide()
 	talk_cam.fov = 52.0
 	talk_cam.make_current()
 	if sounds.is_empty():
@@ -40,25 +43,33 @@ func open(world: Node3D) -> void:
 	voice.volume_db = -6
 	add_child(voice)
 	line = "Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"
-	if Game.total_value() > 0:
+	if not Game.tutorial_done:
+		line = "Vise les ombres et tire au clic ! Je rachète tes prises et je vends des cartouches. Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact")
+		Game.tutorial_done = true
+		Game.save()
+	elif Game.total_value() > 0:
 		line = "Ça sent la marée ! Ton panier vaut %d écailles. On fait affaire ?" % Game.total_value()
 	elif Game.scales >= Game.upgrade_cost() and Game.gun_level < 10:
 		line = "Hé, l'oreillard ! Tu as de quoi améliorer ton fusil. Je sors mes outils ?"
 	elif Game.catches > 0:
 		line = ["Trois prises au même lac et son roi sort de sa cachette. Vise la couronne !", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
-	bubble = Ink.panel(self,0,0,830,186,Ink.PAPER)
+	bubble = Ink.panel(self,0,0,830,201,Ink.PAPER)
+	var paper := Ink.box(Ink.PAPER,Color("d9a969"),2,5)
+	paper.set_corner_radius_all(51)
+	paper.corner_radius_top_left = 25
+	bubble.add_theme_stylebox_override("panel",paper)
 	bubble.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM,PRESET_MODE_KEEP_SIZE)
 	bubble.position.y -= 38
 	var tag := Ink.panel(bubble,31,-25,192,47,Ink.GOLD)
 	tag.rotation_degrees = -4
 	Ink.label(tag,"Le marchand",21,Ink.NAVY).position = Vector2(17,9)
-	speech = Ink.label(bubble,"",23,Ink.NAVY)
+	speech = Ink.label(bubble,"",21,Ink.NAVY)
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Ink.place(speech,34,32,767,89)
 	speech.text = line
 	speech.visible_characters = 0
-	Ink.place(Ink.button(bubble, "Au revoir", _end.bind(false),Ink.MUTED,18), 334,119,164,48)
-	Ink.place(Ink.button(bubble, "Boutique   [E]", _end.bind(true), Ink.GOLD,19),515,119,286,48)
+	Ink.place(Ink.button(bubble, "Au revoir", _end.bind(false),Ink.MUTED,18), 334,134,164,48)
+	Ink.place(Ink.button(bubble, "Boutique   [%s]" % Game.key_name("interact"), _end.bind(true), Ink.GOLD,19),515,134,286,48)
 	Ink.pop(bubble)
 
 func _input(event: InputEvent) -> void:
@@ -100,6 +111,7 @@ func _end(trade: bool) -> void:
 	voice.stop()
 	npc.transform = rest
 	normal_cam.make_current()
+	rabbit.show()
 	talk_cam.queue_free()
 	closed.emit(trade)
 	queue_free()

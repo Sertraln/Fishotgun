@@ -22,6 +22,7 @@ Game="*res://scripts/autoload/game.gd"
 FishDB="*res://scripts/autoload/fish_db.gd"
 Music="*res://scripts/autoload/music.gd"
 Transition="*res://scripts/autoload/transition.gd"
+Dialogue="*res://scripts/autoload/dialogue.gd"
 
 [display]
 
@@ -36,6 +37,21 @@ theme/custom_font="res://assets/font/FishoFont.ttf"
 
 [rendering]
 
-textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+
+[shader_globals]
+
+day_tint={
+"type": "color",
+"value": Color(1, 1, 1, 1)
+}
+world_curve={
+"type": "float",
+"value": 0.0012
+}
+night_amount={
+"type": "float",
+"value": 0.0
+}

@@ -2,23 +2,35 @@ extends Node
 ## Gestion de la musique et de l'ambiance (chargé automatiquement sous le nom "Music").
 ##
 ## - Au menu : le thème principal en boucle.
-## - En jeu : une playlist aléatoire, sans répéter le même morceau deux fois de suite,
-##   qui commence toujours par "Life is awesome", avec un fondu entre les morceaux.
+## - En jeu : la musique dépend de l'heure, comme dans Animal Crossing. Chaque tranche horaire
+##   a sa petite playlist (tirage sans répéter le même morceau deux fois de suite), avec un fondu
+##   entre les morceaux et au changement de tranche. Le matin commence par "Life is awesome".
 ## - Les chants d'oiseaux sont une ambiance séparée, jamais dans la playlist.
 
 const MAIN_THEME := "res://assets/music/main_theme.mp3"
 const FIRST_TRACK := "res://assets/music/life_is_awesome.mp3"
-const PLAYLIST := [
-	"res://assets/music/life_is_awesome.mp3",
-	"res://assets/music/life_is_awesome_v2.mp3",
-	"res://assets/music/flying_away.mp3",
-	"res://assets/music/flying_away_bossa.mp3",
-	"res://assets/music/kalimba.mp3",
-	"res://assets/music/pouette_pouette.mp3",
-	"res://assets/music/road_story.mp3",
-	"res://assets/music/take_a_nap.mp3",
-	"res://assets/music/the_bus_crashed.mp3",
+## Morceaux par tranche horaire [heure de début, heure de fin, morceaux].
+## Répartition proposée d'après les titres : à ajuster par l'équipe.
+const TIME_SLOTS := [
+	{"name": "matin", "from": 5.0, "to": 11.0, "tracks": [
+		"res://assets/music/life_is_awesome.mp3",
+		"res://assets/music/life_is_awesome_v2.mp3",
+		"res://assets/music/kalimba.mp3"]},
+	{"name": "après-midi", "from": 11.0, "to": 17.0, "tracks": [
+		"res://assets/music/flying_away.mp3",
+		"res://assets/music/pouette_pouette.mp3",
+		"res://assets/music/road_story.mp3"]},
+	{"name": "soir", "from": 17.0, "to": 21.0, "tracks": [
+		"res://assets/music/flying_away_bossa.mp3",
+		"res://assets/music/the_bus_crashed.mp3"]},
+	{"name": "nuit", "from": 21.0, "to": 29.0, "tracks": [
+		"res://assets/music/take_a_nap.mp3",
+		"res://assets/music/flying_away_bossa.mp3"]},
 ]
+## Heures où l'on entend les oiseaux.
+const BIRDS_FROM := 5.5
+const BIRDS_TO := 20.5
+
 ## Réservée au futur casino : volontairement hors playlist.
 const CASINO_TRACK := "res://assets/music/casino_magouilles.mp3"
 const BIRDS := "res://assets/sfx/birds.ogg"
@@ -27,7 +39,7 @@ const FADE_TIME := 1.5
 const MUSIC_DB := -8.0
 const AMBIENCE_DB := -16.0
 
-enum Mode { NONE, MENU, GAME }
+enum Mode { NONE, MENU, GAME, CASINO }
 
 var mode: Mode = Mode.NONE
 var _music: AudioStreamPlayer
@@ -35,6 +47,7 @@ var _ambience: AudioStreamPlayer
 var _remaining: Array = []
 var _current := ""
 var _fade: Tween
+var _slot := ""
 
 
 func _ready() -> void:
@@ -55,7 +68,7 @@ func _ready() -> void:
 
 func apply_volume() -> void:
 	for bus in ["Music", "Ambience", "Effects"]:
-		var gain := Game.music if bus == "Music" else Game.effects
+		var gain := Game.music if bus == "Music" else Game.ambience if bus == "Ambience" else Game.effects
 		var idx := AudioServer.get_bus_index(bus)
 		AudioServer.set_bus_mute(idx, gain == 0)
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxi(1, gain) / 100.0))
@@ -108,7 +121,9 @@ func play_game() -> void:
 		return
 	mode = Mode.GAME
 	_remaining.clear()
-	_switch_to(FIRST_TRACK, false)
+	_slot = current_slot().name
+	var first: String = FIRST_TRACK if FIRST_TRACK in current_slot().tracks else next_track()
+	_switch_to(first, false)
 	# Les oiseaux arrivent après quelques secondes, comme dans la version d'origine.
 	get_tree().create_timer(3.0).timeout.connect(func():
 		if mode == Mode.GAME and not _ambience.playing:
@@ -116,14 +131,30 @@ func play_game() -> void:
 			if s is AudioStreamOggVorbis:
 				s.loop = true
 			_ambience.stream = s
-			_ambience.play())
+			if birds_time():
+				_ambience.play())
+
+
+## Au casino : le morceau jazz "Casino Magouilles" en boucle, sans les oiseaux.
+func play_casino() -> void:
+	if mode == Mode.CASINO:
+		return
+	mode = Mode.CASINO
+	_ambience.stop()
+	_switch_to(CASINO_TRACK, true)
+
+
+## Retour dehors après le casino : reprend la musique de l'heure.
+func resume_game() -> void:
+	mode = Mode.NONE
+	play_game()
 
 
 ## Tire le prochain morceau : tous les morceaux passent avant qu'un revienne,
 ## et jamais deux fois le même d'affilée.
 func next_track() -> String:
 	if _remaining.is_empty():
-		_remaining = PLAYLIST.duplicate()
+		_remaining = current_slot().tracks.duplicate()
 	var choices := _remaining.filter(func(t): return t != _current)
 	if choices.is_empty():
 		choices = _remaining
@@ -132,10 +163,42 @@ func next_track() -> String:
 	return pick
 
 
+## Tranche horaire de l'heure du jeu.
+func current_slot() -> Dictionary:
+	var h := Game.time_of_day
+	if h < 5.0:
+		h += 24.0
+	for slot in TIME_SLOTS:
+		if h >= slot.from and h < slot.to:
+			return slot
+	return TIME_SLOTS[0]
+
+
+func birds_time() -> bool:
+	return Game.time_of_day >= BIRDS_FROM and Game.time_of_day < BIRDS_TO
+
+
+func _process(_delta: float) -> void:
+	if mode != Mode.GAME:
+		return
+	# Changement de tranche horaire : on passe à la musique de la nouvelle tranche.
+	var slot := current_slot()
+	if slot.name != _slot:
+		_slot = slot.name
+		_remaining.clear()
+		_switch_to(next_track(), false)
+	# Les oiseaux se taisent la nuit.
+	if _ambience.stream:
+		if birds_time() and not _ambience.playing:
+			_ambience.play()
+		elif not birds_time() and _ambience.playing:
+			_ambience.stop()
+
+
 func _on_track_finished() -> void:
 	if mode == Mode.GAME:
 		_switch_to(next_track(), false)
-	elif mode == Mode.MENU:
+	elif mode == Mode.MENU or mode == Mode.CASINO:
 		_music.play()
 
 
@@ -179,3 +242,48 @@ func quit_game() -> void:
 	# Laisse le mixeur libérer les flux avant la destruction des bus.
 	await get_tree().create_timer(0.24, true).timeout
 	get_tree().quit()
+
+# Synthèse à enveloppe courte. Les échantillons sont réutilisés à chaque lecture.
+const SOUNDS := {
+	"step":[146,70,.105,.62,.20], "jump":[290,815,.22,.02,.28],
+	"splash":[340,95,.48,.84,.59], "coins":[948,1750,.24,.02,.29],
+	"bus":[256,493,.55,.04,.48], "buzz":[181,202,.26,.04,.2],
+	"ko":[383,86,.52,.06,.36], "lever":[455,93,.22,.48,.33],
+	"leaves":[470,170,.36,.91,.26], "catch":[610,1280,.43,.01,.37],
+	"water":[830,220,.25,.78,.32], "crit":[1020,350,.16,.22,.38]
+}
+
+func sfx(id: String) -> void:
+	if not tones.has(id):
+		var preset: Array = SOUNDS[id]
+		var clip := AudioStreamWAV.new()
+		clip.mix_rate = 22050
+		clip.format = AudioStreamWAV.FORMAT_16_BITS
+		var length := int(clip.mix_rate * preset[2])
+		var bytes := PackedByteArray()
+		bytes.resize(length*2)
+		var phase := 0.
+		var noise := 0.
+		var rng := RandomNumberGenerator.new()
+		for i in length:
+			var t := float(i)/length
+			var freq := lerpf(preset[0],preset[1],t)
+			if id in ["bus","coins","catch"]:
+				freq = preset[0]*[1.,1.25,1.5,2.][mini(3,int(t*4))]
+			phase += TAU*freq/clip.mix_rate
+			noise = lerpf(noise,rng.randf_range(-1,1),.26)
+			var note := sin(phase)+sin(phase*2.)*.23
+			if id=="buzz":
+				note=sin(phase+2.*sin(phase*3.))*sin(t*16.)
+			var envelope := minf(1.,t*32.)*pow(1.-t,1.6)
+			var sample: float = lerpf(note,noise*2.,preset[3])*preset[4]*envelope
+			bytes.encode_s16(i*2,int(26000*clampf(sample,-1,1)))
+		clip.data = bytes
+		tones[id] = clip
+	var voice := AudioStreamPlayer.new()
+	voice.stream = tones[id]
+	voice.bus = "Effects"
+	voice.pitch_scale = randf_range(.96,1.04)
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()

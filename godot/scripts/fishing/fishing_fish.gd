@@ -45,6 +45,7 @@ func setup(fish_index: int, area: Rect2) -> void:
 	_sprite = Sprite2D.new()
 	var tex: Texture2D = load(FishDB.shadow_path(index))
 	_sprite.texture = tex
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var s: float = BASE_WIDTH * stats.size * (1.15 if boss else 1.0) / tex.get_width()
 	_sprite.scale = Vector2(s, s)
 	# Les calmars "magiques" ont la tête à gauche dans l'image : on les retourne.
@@ -112,7 +113,13 @@ func _process(delta: float) -> void:
 	_shadow.rotation = _sprite.rotation
 	_shadow.scale = _sprite.scale * (0.87 + depth * 0.07)
 	_paint.set_shader_parameter("flash", _flash)
+	var visibility := 1.
+	if family == FishDB.Category.MAGIQUE:
+		visibility -= .72*smoothstep(.72,1.,sin(beat*2.35))
+	elif family == FishDB.Category.CRUSTACE:
+		visibility -= .42*smoothstep(.6,1.,-sin(beat*3.2))
 	for mat: ShaderMaterial in [_paint, _shadow.material]:
+		mat.set_shader_parameter("visibility",visibility)
 		mat.set_shader_parameter("phase", beat * 9.0)
 	queue_redraw()
 	if fleeing and not arena.grow(400).has_point(position):

@@ -15,7 +15,7 @@ sky_material = SubResource("ShaderMaterial_sky")
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
 sky = SubResource("Sky_main")
-ambient_light_source = 3
+ambient_light_source = 2
 ambient_light_color = Color(0.8, 0.78, 0.75, 1)
 ambient_light_energy = 0.25
 tonemap_mode = 0
@@ -71,57 +71,3 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
 autowrap_mode = 3
-
-[node name="Pause" type="Control" parent="HUD"]
-visible = false
-process_mode = 3
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="Dim" type="ColorRect" parent="HUD/Pause"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0.015, 0.08, 0.13, 0.76)
-
-[node name="Box" type="VBoxContainer" parent="HUD/Pause"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -150.0
-offset_top = -155.0
-offset_right = 150.0
-offset_bottom = 110.0
-theme_override_constants/separation = 14
-
-[node name="Title" type="Label" parent="HUD/Pause/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 40
-text = "PAUSE"
-theme_override_colors/font_color = Color(1, 0.74, 0.08, 1)
-horizontal_alignment = 1
-
-[node name="Resume" type="Button" parent="HUD/Pause/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 26
-text = "Continuer"
-
-[node name="Menu" type="Button" parent="HUD/Pause/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 26
-text = "Menu principal"
-
-[node name="Quit" type="Button" parent="HUD/Pause/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 26
-text = "Quitter le jeu"
-
-[connection signal="pressed" from="HUD/Pause/Box/Resume" to="." method="_on_resume_pressed"]
-[connection signal="pressed" from="HUD/Pause/Box/Menu" to="." method="_on_menu_pressed"]
-[connection signal="pressed" from="HUD/Pause/Box/Quit" to="." method="_on_quit_pressed"]

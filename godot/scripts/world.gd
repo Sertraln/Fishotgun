@@ -4,7 +4,6 @@ extends Node3D
 ## précalculés en coordonnées monde dans pdpeche.csv.
 
 const TERRAIN_MESH := "res://assets/models/terrain.obj"
-const TREE_SCENE := "res://assets/models/Tree.glb"
 const SHOP_SCENE := "res://assets/models/Shop.glb"
 const SHOPKEEPER_SCENE := "res://assets/models/Shopkeeper_rounded.glb"
 const PLAYER_SCENE := "res://scenes/player.tscn"
@@ -17,11 +16,34 @@ const HEIGHT_SQUASH := 1.0 / 1.5
 ## Niveau de l'eau (dessus du cube d'eau de la version Ursina, écrasé comme le reste).
 const WATER_LEVEL := -0.5 * HEIGHT_SQUASH
 ## Positions reprises de la version Ursina (déjà converties dans le repère Godot).
-const SPAWN_POS := Vector3(-20, 0, -6)
+const SPAWN_POS := Vector3(-28, 0, -2)
+const SHOP_SCALE := 0.94
 const SHOP_POS := Vector3(-28, 0, -10)
-const SHOPKEEPER_POS := Vector3(-27, 0, -10)
+const SHOPKEEPER_POS := Vector3(-28, 0, -9)
 
-var paint := preload("res://scripts/print_materials.gd").new()
+var day_night: DayNight
+var rain: CPUParticles3D
+var travelling := false
+var swarm: Node3D
+var interior: Node3D
+var _outside := Vector3.ZERO
+var _casino_screen: Node
+var village_pause: PauseMenu
+const SHELL_COUNT := 25
+## Arrêts du Fishobus : positions de la branche "bus" de la version Ursina (x inversé),
+## plus un arrêt devant la boutique. Chaque arrêt est recalé sur la terre ferme la plus proche.
+const BUS_STOPS := [
+	{"name": "Boutique", "pos": Vector3(-20, 0, -6)},
+	{"name": "Lac du sud", "pos": Vector3(20, 0, 100)},
+	{"name": "Grand lac", "pos": Vector3(67, 0, 0)},
+	{"name": "Forêt de l'ouest", "pos": Vector3(-120, 0, -25)},
+	{"name": "Prairie du sud-ouest", "pos": Vector3(-100, 0, 50)},
+]
+var bus_stops: Array[BusStop] = []
+const CASINO_POS := Vector3(-12, 0, -23)
+const CASINO_SCENE := "res://scenes/casino.tscn"
+var casino: CasinoBuilding
+
 var spots: Array[FishingSpot] = []
 var player: CharacterBody3D
 var _terrain_body: StaticBody3D
@@ -33,8 +55,6 @@ var _fishing_screen: Node = null
 @onready var hud: CanvasLayer = $HUD
 @onready var prompt_label: Label = $HUD/Prompt
 
-@onready var pause_menu: Control = $HUD/Pause
-
 
 func _ready() -> void:
 	_build_terrain()
@@ -45,14 +65,18 @@ func _ready() -> void:
 	_spawn_trees()
 	await _spawn_shop()
 	_spawn_fishing_spots()
+	_spawn_bus_stops()
+	_spawn_casino()
 	preload("res://scripts/undergrowth.gd").new().plant(self)
+	_setup_day_night()
 	_spawn_player()
-	paint.dress(player)
-	paint.dress($Shop)
-	paint.dress($Shopkeeper)
-	pause_menu.hide()
+	Toon.apply($Shop)
+	Toon.apply($Shopkeeper)
+	day_night.set_process(not preview)
 	if preview:
 		hud.hide()
+		$BusStops.hide()
+		$FishingSpots.hide()
 		player.set_controls_enabled(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		built.emit()
@@ -62,8 +86,19 @@ func _ready() -> void:
 
 func enter_game() -> void:
 	preview = false
-	for spot in spots:
-		spot.signpost.show()
+	$BusStops.show()
+	$FishingSpots.show()
+	day_night.set_process(true)
+	_spawn_tree_interactions()
+	_spawn_shells()
+	Game.new_day_started.connect(_respawn_shells)
+	_spawn_rain()
+	village_pause = PauseMenu.new(self)
+	hud.add_child(village_pause)
+	village_pause.hide()
+	village_pause.resume_pressed.connect(_on_resume_pressed)
+	village_pause.menu_pressed.connect(_on_menu_pressed)
+	village_pause.quit_pressed.connect(_on_quit_pressed)
 	player.set_controls_enabled(true)
 	hud.show()
 	hud.setup()
@@ -82,23 +117,38 @@ func _build_terrain() -> void:
 	mi.scale = Vector3(Game.WORLD_SCALE, Game.WORLD_SCALE * HEIGHT_SQUASH, Game.WORLD_SCALE)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
-	mat.set_shader_parameter("grass_tex", load("res://assets/textures/terrain/grass.png"))
 	mat.set_shader_parameter("rock_tex", load("res://assets/textures/terrain/rock.png"))
 	mat.set_shader_parameter("sand_tex", load("res://assets/textures/terrain/sand.png"))
 	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.30)
 	mi.material_override = mat
 	add_child(mi)
 	# Collision exacte sur le maillage du terrain (ce qui manquait à la version Ursina).
-	mi.create_trimesh_collision()
-	_terrain_body = mi.get_child(0) as StaticBody3D
+	# Appliquer l'échelle aux sommets, pour garder un corps physique sans déformation.
+	_terrain_body = StaticBody3D.new()
+	add_child(_terrain_body)
+	var faces := mesh.get_faces()
+	for i in faces.size():
+		faces[i] *= mi.scale
+	var collider := ConcavePolygonShape3D.new()
+	collider.backface_collision = true
+	collider.set_faces(faces)
+	var shape := CollisionShape3D.new()
+	shape.shape = collider
+	_terrain_body.add_child(shape)
+	mi.extra_cull_margin = 60.0
+	_terrain_body.set_collision_layer_value(8,true)
 
 
 func _build_water() -> void:
 	var water := MeshInstance3D.new()
 	water.name = "Water"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(1600, 1600)
+	# Assez de sommets pour que l'eau suive la courbure du monde en rouleau.
+	plane.size = Vector2(700, 700)
+	plane.subdivide_width = 140
+	plane.subdivide_depth = 140
 	water.mesh = plane
+	water.extra_cull_margin = 50.0
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water.gdshader")
 	water.material_override = mat
@@ -107,10 +157,10 @@ func _build_water() -> void:
 
 
 ## Hauteur du sol sous (x, z), ou null si rien n'est touché.
-func ground_height(x: float, z: float, from_y := 400.0) -> Variant:
+func ground_height(x: float, z: float, from_y := 400.0, include_props := false) -> Variant:
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from_y, z), Vector3(x, -100, z))
-	q.collision_mask = 1
+	q.collision_mask = 1 if include_props else 128
 	var hit := space.intersect_ray(q)
 	return hit.position.y if hit else null
 
@@ -131,19 +181,22 @@ func _bottom_offset(node: Node3D) -> float:
 
 
 func _spawn_trees() -> void:
-	var scene: PackedScene = load(TREE_SCENE)
 	var parent := Node3D.new()
 	parent.name = "Trees"
 	add_child(parent)
 	for row in Game.read_csv(TREES_CSV):
-		var t: Node3D = scene.instantiate()
-		parent.add_child(t)
-		t.scale = Vector3.ONE * Game.WORLD_SCALE
-		t.rotation_degrees.y = -float(row["rotation_z_deg"])
 		var p := _csv_to_world(row)
-		_place_on_ground(t, p.x, p.z, _bottom_offset(t) - 0.2)
+		var h: Variant = ground_height(p.x,p.z)
+		if h == null or h < WATER_LEVEL or p.distance_to(SHOP_POS) < 6.0 or p.distance_to(CASINO_POS) < 8.0:
+			continue
+		if absf(p.x-CASINO_POS.x)<4. and p.z>CASINO_POS.z and p.z<CASINO_POS.z+12.:
+			continue
+		var t := RoundTree.new()
+		t.position = Vector3(p.x,h-0.06,p.z)
+		parent.add_child(t)
+		t.add_to_group("shakable_tree")
 		_add_trunk_collision(t)
-		paint.dress(t, true)
+		t.add_child(Toon.blob_shadow(2.9))
 
 
 func _add_trunk_collision(tree: Node3D) -> void:
@@ -170,7 +223,8 @@ func _spawn_shop() -> void:
 	var shop: Node3D = (load(SHOP_SCENE) as PackedScene).instantiate()
 	shop.name = "Shop"
 	add_child(shop)
-	shop.rotation_degrees.y = -90
+	shop.rotation_degrees.y = 180
+	shop.scale = Vector3.ONE*SHOP_SCALE
 	_place_on_ground(shop, SHOP_POS.x, SHOP_POS.z, _bottom_offset(shop))
 	for child in shop.find_children("*", "MeshInstance3D", true, false):
 		(child as MeshInstance3D).create_trimesh_collision()
@@ -181,8 +235,8 @@ func _spawn_shop() -> void:
 	keeper.name = "Shopkeeper"
 	add_child(keeper)
 	keeper.scale = Vector3.ONE * 0.96
-	keeper.rotation_degrees.y = -90
-	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0)
+	keeper.rotation_degrees.y = 180
+	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0), SHOPKEEPER_POS.z)
 	var anims := keeper.find_children("*", "AnimationPlayer", true, false)
 	if anims.size() > 0:
@@ -194,7 +248,7 @@ func _spawn_shop() -> void:
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
 	talk.prompt = "[E]   Vendre et améliorer le fusil"
-	talk.radius = 4.0
+	talk.radius = 4.5
 	add_child(talk)
 	talk.global_position = keeper.global_position + Vector3(0, 1, 0)
 	talk.interacted.connect(func(_by): hud.talk())
@@ -215,19 +269,8 @@ func _spawn_fishing_spots() -> void:
 		parent.add_child(spot)
 		spot.global_position = Vector3(float(row.x), WATER_LEVEL + 0.013, float(row.z))
 		spot.populate(self)
-		spot.signpost.visible = not preview or spot.bank.distance_to(Vector3(-9,0,4)) > 6.0
 		spot.interacted.connect(func(_by): start_fishing(spot))
 		spots.append(spot)
-
-
-func travel(bank: Vector3, destination: Vector3, title: String) -> void:
-	if fishing or Transition.busy:
-		return
-	player.set_controls_enabled(false)
-	await Transition.play(func():
-		player.arrive(bank, destination))
-	player.set_controls_enabled(true)
-	hud.toast("Arrêt   /   " + title)
 
 
 func _spawn_player() -> void:
@@ -239,19 +282,19 @@ func _spawn_player() -> void:
 	player.spawn_point = spawn
 	player.water_level = WATER_LEVEL
 	player.fell_in_water.connect(_on_player_fell_in_water)
-	# La caméra regarde vers la boutique au départ.
-	player.get_node("CameraPivot").look_at(Vector3(SHOP_POS.x, spawn.y + 1.6, SHOP_POS.z) , Vector3.UP)
-	player.get_node("CameraPivot").rotation.x = deg_to_rad(-13)
+	player.snap_camera()
+	player.pivot.rotation_degrees = Vector3(player.fixed_pitch,0,0)
 
 
 # --- Interactions, HUD et pause ---------------------------------------------
 
 func _process(_delta: float) -> void:
-	if preview:
+	if preview or travelling or interior:
 		return
+	_update_weather()
 	var target := _current_interactable()
 	if target and not get_tree().paused and not fishing:
-		prompt_label.text = target.prompt
+		prompt_label.text = target.prompt.replace("[E]","[%s]" % Game.key_name("interact"))
 		prompt_label.show()
 	else:
 		prompt_label.hide()
@@ -273,7 +316,20 @@ func _current_interactable() -> Interactable:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if preview or fishing or Transition.busy or not player:
+	if preview or fishing or travelling or Transition.busy or not player or Dialogue.active or interior:
+		return
+	if event.is_action_pressed("skip_hour"):
+		if Game.use_real_clock:
+			hud.toast("L’heure suit celle de ton ordinateur.")
+			return
+		Game.time_of_day = fmod(Game.time_of_day+1.0,24.0)
+		if Game.time_of_day < 1:
+			Game.start_new_day()
+		day_night.apply(Game.time_of_day)
+		Game.save()
+		return
+	if swarm and event.is_action_pressed("interact"):
+		hud.toast("Sème d’abord les abeilles !")
 		return
 	if event.is_action_pressed("interact") and not get_tree().paused:
 		var target := _current_interactable()
@@ -283,11 +339,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _set_paused(on: bool) -> void:
 	get_tree().paused = on
-	pause_menu.visible = on
+	hud.set_overlay_visible(not on)
+	village_pause.visible = on
+	if on:
+		village_pause.open()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 
 func _on_player_fell_in_water() -> void:
+	Music.sfx("splash")
 	player.set_controls_enabled(false)
 	await Transition.play(func(): player.return_to_safe_ground())
 	player.set_controls_enabled(true)
@@ -297,6 +357,9 @@ func _on_player_fell_in_water() -> void:
 
 func start_fishing(spot: FishingSpot) -> void:
 	if fishing or Transition.busy:
+		return
+	if Game.ammo + Game.specials == 0:
+		hud.toast("Plus de cartouches ! Passe au comptoir.")
 		return
 	fishing = true
 	player.set_controls_enabled(false)
@@ -326,10 +389,246 @@ func _on_resume_pressed() -> void:
 
 
 func _on_menu_pressed() -> void:
+	Game.save()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _on_quit_pressed() -> void:
+	Game.save()
 	Music.quit_game()
+
+
+func _setup_day_night() -> void:
+	var clock := Label.new()
+	clock.name = "Clock"
+	clock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	clock.offset_left = 28
+	clock.offset_right = 320
+	clock.offset_top = -62
+	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	clock.add_theme_font_size_override("font_size", 21)
+	clock.add_theme_color_override("font_outline_color", Color.BLACK)
+	clock.add_theme_constant_override("outline_size", 8)
+	hud.add_child(clock)
+	day_night = DayNight.new()
+	day_night.name = "DayNight"
+	day_night.sun = $Sun
+	day_night.environment = $WorldEnvironment.environment
+	day_night.clock_label = clock
+	add_child(day_night)
+	day_night.apply(Game.time_of_day)
+
+
+# --- Construction du monde --------------------------------------------------
+
+
+func _shake_tree(tree: RoundTree) -> void:
+	tree.shake()
+	Music.sfx("leaves")
+	var key := str(tree.global_position.snapped(Vector3.ONE*0.1))
+	if Game.shaken_today.has(key):
+		hud.toast("Cet arbre a déjà donné aujourd’hui.")
+		return
+	Game.shaken_today[key] = true
+	Game.save()
+	if randf() < 0.18:
+		swarm = preload("res://scripts/orchard.gd").new()
+		add_child(swarm)
+		swarm.chase(self,tree.global_position)
+	else:
+		var drops := preload("res://scripts/orchard.gd").new()
+		add_child(drops)
+		drops.scatter(self,tree.global_position)
+
+
+func _respawn_shells() -> void:
+	var old := get_node_or_null("Shells")
+	if old:
+		remove_child(old)
+		old.queue_free()
+	_spawn_shells()
+
+
+func _spawn_tree_interactions() -> void:
+	for tree in $Trees.get_children():
+		var it := Interactable.new()
+		it.prompt = "[E]   Secouer le pommier"
+		it.radius = 2.6
+		add_child(it)
+		it.global_position = (tree as Node3D).global_position + Vector3.UP
+		it.interacted.connect(func(_by): _shake_tree(tree))
+
+
+## Coquillages et étoiles de mer posés sur le sable, au bord de l'eau.
+func _spawn_shells() -> void:
+	var parent := Node3D.new()
+	parent.name = "Shells"
+	add_child(parent)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42 + Game.day
+	var placed := 0
+	var tries := 0
+	while placed < SHELL_COUNT and tries < 4000:
+		tries += 1
+		var x := rng.randf_range(-150.0, 150.0)
+		var z := rng.randf_range(-150.0, 150.0)
+		var h: Variant = ground_height(x, z, 60.0)
+		if h == null or h < WATER_LEVEL + 0.02 or h > WATER_LEVEL + 0.38:
+			continue
+		var wet := false
+		for dir in [Vector2(3,0),Vector2(-3,0),Vector2(0,3),Vector2(0,-3)]:
+			var bank_h: Variant = ground_height(x+dir.x,z+dir.y)
+			if bank_h == null or bank_h < WATER_LEVEL:
+				wet = true
+				break
+		if not wet:
+			continue
+		var key := str(placed)
+		placed += 1
+		if Game.picked_today.has(key):
+			continue
+		var shell := Shell.new()
+		parent.add_child(shell)
+		shell.global_position = Vector3(x, h + 0.05, z)
+		shell.picked.connect(_on_shell_picked.bind(key))
+
+
+func _on_shell_picked(kind: String, key: String) -> void:
+	Game.shells += 1
+	Game.picked_today[key] = true
+	Game.save()
+	Music.sfx("coins")
+	hud.toast("Tu ramasses %s ! (%d en tout)" % [kind, Game.shells])
+
+
+func _spawn_rain() -> void:
+	rain = CPUParticles3D.new()
+	rain.name = "Rain"
+	rain.amount = 900
+	rain.lifetime = 1.2
+	rain.preprocess = 1.2
+	rain.local_coords = false
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(18, 0.5, 18)
+	rain.direction = Vector3(0.1, -1, 0)
+	rain.spread = 2.0
+	rain.initial_velocity_min = 16.0
+	rain.initial_velocity_max = 20.0
+	rain.gravity = Vector3(0, -10, 0)
+	var drop := QuadMesh.new()
+	drop.size = Vector2(0.03, 0.6)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.75, 0.85, 1.0, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	drop.material = mat
+	rain.mesh = drop
+	add_child(rain)
+
+
+func _update_weather() -> void:
+	if rain == null or player == null:
+		return
+	rain.emitting = Game.weather == "pluie"
+	rain.global_position = player.global_position + Vector3(0, 12, 0)
+
+
+# --- Fishobus ----------------------------------------------------------------
+
+func _spawn_bus_stops() -> void:
+	var parent := Node3D.new()
+	parent.name = "BusStops"
+	add_child(parent)
+	for info in BUS_STOPS:
+		var p: Vector3 = _nearest_land(info.pos)
+		var stop := BusStop.new()
+		stop.stop_name = info.name
+		parent.add_child(stop)
+		stop.global_position = p
+		stop.interacted.connect(func(_by): _take_bus(stop))
+		bus_stops.append(stop)
+
+
+## Point de terre ferme le plus proche (cherche en cercles de plus en plus grands).
+func _nearest_land(p: Vector3) -> Vector3:
+	for r in [0.0, 3.0, 6.0, 10.0, 15.0, 20.0, 30.0, 40.0]:
+		var steps: int = 1 if r == 0.0 else 24
+		for i in steps:
+			var a := TAU * i / steps
+			var q: Vector3 = p + Vector3(cos(a), 0, sin(a)) * r
+			var h: Variant = ground_height(q.x, q.z, 60.0)
+			var arrival: Variant = ground_height(q.x,q.z+2.0,60.0)
+			if h != null and h > WATER_LEVEL + 0.3 and arrival != null and arrival > WATER_LEVEL + 0.3 and absf(h-arrival) < 0.35:
+				return Vector3(q.x, h, q.z)
+	return p
+
+
+func _take_bus(stop: BusStop) -> void:
+	if travelling or Transition.busy:
+		return
+	travelling = true
+	player.set_controls_enabled(false)
+	player.velocity = Vector3.ZERO
+	hud.hide()
+	var bus := preload("res://scripts/fishobus.gd").new()
+	add_child(bus)
+	await bus.trip(self,stop)
+	bus.queue_free()
+	hud.show()
+	player.set_controls_enabled(true)
+	travelling = false
+
+
+func _spawn_casino() -> void:
+	casino = CasinoBuilding.new()
+	casino.name = "Casino"
+	add_child(casino)
+	casino.global_position = _nearest_land(CASINO_POS)
+	$Terrain.material_override.set_shader_parameter("marquee",Vector2(casino.position.x,casino.position.z))
+	casino.interacted.connect(func(_by): _enter_casino())
+
+
+func _enter_casino() -> void:
+	if fishing or Transition.busy or interior:
+		return
+	_outside = player.global_position
+	player.set_controls_enabled(false)
+	hud.hide()
+	await Transition.play(func():
+		interior = preload("res://scripts/casino/lounge.gd").new()
+		add_child(interior)
+		interior.open(self)
+		Music.play_casino())
+	player.set_controls_enabled(true)
+
+
+func _play_slots() -> void:
+	if _casino_screen or Transition.busy:
+		return
+	fishing = true
+	player.set_controls_enabled(false)
+	_casino_screen = (load(CASINO_SCENE) as PackedScene).instantiate()
+	add_child(_casino_screen)
+	_casino_screen.closed.connect(func():
+		_casino_screen.queue_free()
+		_casino_screen = null
+		fishing = false
+		player.set_controls_enabled(true))
+
+
+func _leave_casino() -> void:
+	if not interior or fishing or Transition.busy:
+		return
+	player.set_controls_enabled(false)
+	await Transition.play(func():
+		player.camera.make_current()
+		player.set_process_unhandled_input(true)
+		player.arrive(_outside,CASINO_POS)
+		interior.queue_free()
+		interior = null
+		hud.show()
+		Music.resume_game())
+	player.set_controls_enabled(true)

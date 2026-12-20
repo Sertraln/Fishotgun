@@ -44,7 +44,8 @@ func open() -> void:
 	var nameplate := Ink.label(stage, info.name,44,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(nameplate,0,363,820,62)
 	Ink.stroke(nameplate,10)
-	var where := "%s    •    %d écailles" % [FishDB.LAKES[lake][0], FishDB.stats(index).price]
+	var length := int(Game.pending.get("length",100))
+	var where := "%s   •   %d cm   •   %d écailles" % [FishDB.LAKES[lake][0],length,Game.price(index,length)]
 	var sub := Ink.label(stage,where,22,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(sub,0,433,820,40)
 	Ink.stroke(sub)
@@ -54,7 +55,7 @@ func open() -> void:
 	if not Game.unlocked[index]:
 		extra.append("Nouvelle espèce")
 	if Game.lake_count(lake) == 0:
-		extra.append("Arrêt de bus débloqué")
+		extra.append("Première prise du lac")
 	elif Game.lake_count(lake) == 2:
 		extra.append("Le roi arrive !")
 	if (Game.catches + 1) % 3 == 0:
@@ -68,6 +69,7 @@ func open() -> void:
 	for l in [nameplate,sub,unlock]:
 		l.modulate.a = 0.0
 		l.create_tween().tween_property(l,"modulate:a",1.0,0.16).set_delay(reveal*0.68)
+	Music.sfx("catch")
 	Music.cue([425,525,650][rarity],1.7)
 	var tw := create_tween()
 	tw.tween_interval(reveal)
@@ -124,16 +126,29 @@ func _stars() -> void:
 	var center := Vector2(410,211)
 	var t := minf(1.0,elapsed/reveal)
 	var cycle := elapsed if Game.motion else 0.0
+	var card := PackedVector2Array([Vector2(95,99),Vector2(287,86),Vector2(304,90),Vector2(710,78),Vector2(720,184),Vector2(715,204),Vector2(728,326),Vector2(589,337),Vector2(303,330),Vector2(102,343)])
+	decor.draw_set_transform(Vector2(4,9))
+	decor.draw_colored_polygon(card,Color("946141"))
+	decor.draw_set_transform(Vector2.ZERO)
+	decor.draw_colored_polygon(card,Color("fff1cb"))
+	decor.draw_dashed_line(Vector2(121,118),Vector2(688,95),Color("c69d6e"),2,9)
+	decor.draw_dashed_line(Vector2(121,323),Vector2(703,311),Color("c69d6e"),2,9)
+	for side in [-1,1]:
+		decor.draw_set_transform(Vector2(410+side*287,103),side*.46)
+		decor.draw_rect(Rect2(-62,-17,124,34),Color("e1b06dc8"))
+		for j in 6:
+			decor.draw_line(Vector2(-46+j*17,-17),Vector2(-58+j*17,17),Color("ffffff56"),5)
+	decor.draw_set_transform(Vector2.ZERO)
 	var rays: int = [12,20,30][rarity]
 	for i in rays:
 		var ray := Vector2.from_angle(TAU*i/rays+cycle*0.09)
 		var side := ray.orthogonal()
 		var reach := (191.0+25.0*sin(i*8.4+cycle*2.0))*t
 		var point := center + ray*reach*Vector2(1.45,0.67)
-		decor.draw_colored_polygon(PackedVector2Array([center, point+side*7,point+ray*31,point-side*7]),Color(accent,0.23))
+		decor.draw_colored_polygon(PackedVector2Array([center, point+side*7,point+ray*31,point-side*7]),Color(accent,0.18))
 		if rarity > 0 and i%2 == 0:
 			var r := 4.0+5.0*absf(sin(cycle*3.+i))
-			decor.draw_line(point-Vector2.UP*r,point+Vector2.UP*r,accent,3)
+			decor.draw_line(point-Vector2.UP*r,point+Vector2.UP*r,Ink.RED,3)
 			decor.draw_line(point-Vector2.LEFT*r,point+Vector2.LEFT*r,accent,3)
 	if rarity == 2:
 		for i in 2:

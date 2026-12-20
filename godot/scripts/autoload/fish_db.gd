@@ -98,8 +98,9 @@ func generate_pool(size := 4, zone := 0) -> Array[int]:
 		var roll := randf()
 		var rare_chance: float = 0.18 if zone == Category.MAGIQUE else RARITY_WEIGHTS[Rarity.INSAISISSABLES]
 		var rarity := Rarity.INSAISISSABLES
+		rare_chance += 0.015*Game.luck
 		if roll >= rare_chance:
-			rarity = Rarity.DISCRETS if roll < rare_chance + RARITY_WEIGHTS[Rarity.DISCRETS] else Rarity.ABONDANTS
+			rarity = Rarity.DISCRETS if roll < rare_chance + RARITY_WEIGHTS[Rarity.DISCRETS] + 0.025*Game.luck else Rarity.ABONDANTS
 		var local: Array[int] = []
 		var all: Array[int] = []
 		for i in FISH.size():

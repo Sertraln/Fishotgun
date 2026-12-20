@@ -19,9 +19,10 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Sauter (maintenir pour enchaîner) | Espace |
 | Interagir | E |
 | Fishodex, inventaire et primes | F |
-| Carte, guidage et bus | M |
+| Carte et guidage à pied | M |
 | Pause et réglages | Échap |
-| Caméra | Souris |
+| Caméra fixe ou libre | Échap pour choisir, souris en mode libre, molette pour zoomer |
+| Avancer d’une heure en temps de jeu | N |
 | Pêche : tirer | Clic gauche |
 | Charger ou retirer une cartouche spéciale | R |
 | Abandonner la pêche | Échap |
@@ -36,13 +37,27 @@ Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans
 - Repère les bancs de poissons et les panneaux en bois sur les berges. Sur la minicarte, la tête de lapin indique ta position et la flèche jaune suit la caméra. Sur la carte, choisis un lac pour le rejoindre à pied.
 - Vise une des quatre ombres et tire. Suis ta cible pour maintenir la pression. À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
 - Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
-- Le premier poisson d'un lac débloque le bus. Après trois prises dans ce lac, cherche la couronne. Chaque roi rapporte une fois 500 écailles.
+- Après trois prises dans ce lac, cherche la couronne. Chaque roi rapporte une fois 500 écailles.
 - Consulte les fiches des 24 espèces et récupère les primes de collection avec F. Le marchand rachète les prises et améliore le fusil jusqu'au niveau 10. Les fiches restent débloquées après la vente.
-- Les tirs ordinaires sont illimités. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la pression en cas de touche.
+- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la pression en cas de touche.
+- Rejoins un des cinq arrêts signalés par un B et appelle le FishoBus avec E. Choisis une destination dans sa bulle. Le trajet est gratuit.
+- Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton inventaire.
+- Une journée dure 24 minutes. La pause permet de suivre l’heure de l’ordinateur. La météo, les coquillages et les arbres se renouvellent à minuit.
+- Au Casino Magouilles, entre avec E puis approche-toi d’une des trois machines. Espace lance un tour. Échap ramène dans la salle puis au village.
+
+## Chances au casino
+
+Chaque tour a une chance sur deux de rapporter un bénéfice, quelle que soit la mise. Les montants versés incluent la mise.
+
+| Combinaison | Probabilité | Versement pour une mise de 10 | Bilan net |
+| --- | ---: | ---: | ---: |
+| Trois symboles différents | 50 % | 0 | −10 |
+| Paire | 40 % | 15 | +5 |
+| Trio | 10 % | 40 | +30 |
 
 ## Projet Godot
 
-Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les positions des 20 bancs de poissons et des arrêts sur la rive sont en coordonnées monde dans `assets/data/pdpeche.csv`. Le relief de la carte est précalculé dans `assets/ui/atlas.png`.
+Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les positions des 20 bancs de poissons et des arrêts sur la rive sont en coordonnées monde dans `assets/data/pdpeche.csv`. Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png`.
 
 La progression et les réglages sont enregistrés dans `user://lake.cfg`, avec une copie de secours `lake.cfg.bak`. Les espèces sont enregistrées par identifiant.
 
@@ -50,4 +65,4 @@ Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et text
 
 ## Vérification
 
-Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des berges, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce et du bus.
+Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des berges, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.

@@ -1,7 +1,7 @@
 extends Control
 ## Carte orientée au nord. L'atlas couvre 341 m, centrés sur l'origine du monde.
 const ATLAS := preload("res://assets/ui/atlas.png")
-const SHOP := Vector2(-27, -10)
+const SHOP := Vector2(-28, -10)
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
 var points: Array = []
@@ -51,6 +51,15 @@ func _draw() -> void:
 		if mini and (at.distance_to(size/2) < 33 or not Rect2(Vector2.ZERO,size).grow(-12).has_point(at)):
 			continue
 		caption(lake[0], at, 13 if mini else 14, Ink.GOLD if Game.trophies.has(str(i)) else Ink.PAPER)
+	for site in get_tree().get_nodes_in_group("interactable"):
+		if site is BusStop or site is CasinoBuilding:
+			var loc := plot(flat(site.global_position))
+			if not Rect2(Vector2.ZERO,size).has_point(loc):
+				continue
+			var is_bus := site is BusStop
+			draw_circle(loc,9,Ink.DARK)
+			draw_circle(loc,7,Ink.MINT if is_bus else Ink.RED)
+			caption("B" if is_bus else "C",loc,12,Ink.PAPER)
 	var shop := plot(SHOP)
 	draw_rect(Rect2(shop-Vector2(7,6), Vector2(14,13)), Ink.DARK)
 	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)
