@@ -20,5 +20,5 @@ void fragment() {
 	// Coordonnées monde : le motif ne dépend pas de la taille du plan d'eau.
 	vec2 p = world_pos.xz / tile_size;
 	p = floor(p * pixels_per_tile + 0.5) / pixels_per_tile;
-	ALBEDO = water(p * 4.0, TIME * speed);
+	ALBEDO = water(p * 4.0, TIME * speed) * day_tint.rgb;
 }

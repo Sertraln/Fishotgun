@@ -20,6 +20,7 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Interagir | E |
 | Pause | Échap |
 | Caméra | Souris |
+| Avancer l'heure d'1 h (test) | N |
 | Pêche : tirer | Clic gauche |
 | Pêche : abandonner | Échap |
 
@@ -38,5 +39,6 @@ Le projet Godot est dans le dossier `godot/`.
 
 - [x] Étape 1 : monde, terrain avec collisions, arbres, boutique, marchand, points de pêche visibles, lapin avec gravité, saut, pentes et collisions, caméra qui évite le décor, animations avec fondu, musique (playlist aléatoire) et chants d'oiseaux, menu principal et pause.
 - [x] Étape 2 : combat de pêche. Au point de pêche, E ouvre l'écran de pêche (transition en iris). Quatre ombres de poissons nagent (75 % abondants, 20 % discrets, 5 % insaisissables) ; le premier tir réussi choisit le poisson, les autres s'enfuient. Garder le viseur près du poisson fait monter la pression (dégâts doublés à partir de 80 %), sinon elle baisse et le poisson s'échappe à 0. Un poisson blessé nage plus vite. Le poisson attrapé est ajouté à l'inventaire (Fishodex à l'étape 3).
+- [x] Cycle jour/nuit : une journée dure 24 minutes (1 minute = 1 heure), horloge en haut à droite. Le soleil traverse le ciel, aube et crépuscule orangés, nuit bleutée avec étoiles et lune ; l'eau (monde et pêche) suit la lumière. Réglage dans `Game.day_length_seconds`.
 - [ ] Étape 3 : Fishodex, inventaire, boutique, améliorations, sauvegarde.
 - [ ] Étape 4 et suivantes : munitions, casino, arrêts de bus, shaders, menus en carnet, paramètres.

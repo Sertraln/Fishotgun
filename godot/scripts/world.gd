@@ -25,6 +25,7 @@ const SHOPKEEPER_POS := Vector3(-27, 0, -10)
 var player: CharacterBody3D
 var _terrain_body: StaticBody3D
 var fishing := false
+var day_night: DayNight
 var _fishing_screen: Node = null
 
 @onready var hud: CanvasLayer = $HUD
@@ -43,8 +44,30 @@ func _ready() -> void:
 	await _spawn_shop()
 	_spawn_fishing_spots()
 	_spawn_player()
+	_setup_day_night()
 	pause_menu.hide()
 	Music.play_game()
+
+
+func _setup_day_night() -> void:
+	var clock := Label.new()
+	clock.name = "Clock"
+	clock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	clock.offset_left = -140
+	clock.offset_right = -20
+	clock.offset_top = 16
+	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock.add_theme_font_size_override("font_size", 30)
+	clock.add_theme_color_override("font_outline_color", Color.BLACK)
+	clock.add_theme_constant_override("outline_size", 8)
+	hud.add_child(clock)
+	day_night = DayNight.new()
+	day_night.name = "DayNight"
+	day_night.sun = $Sun
+	day_night.environment = $WorldEnvironment.environment
+	day_night.clock_label = clock
+	add_child(day_night)
+	day_night.apply(Game.time_of_day)
 
 
 # --- Construction du monde --------------------------------------------------
@@ -254,6 +277,9 @@ func _current_interactable() -> Interactable:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if fishing:
+		return
+	if event.is_action_pressed("skip_hour"):
+		Game.time_of_day = fmod(Game.time_of_day + 1.0, 24.0)
 		return
 	if event.is_action_pressed("pause"):
 		_set_paused(not get_tree().paused)

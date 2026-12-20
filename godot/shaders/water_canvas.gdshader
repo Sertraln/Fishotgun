@@ -10,5 +10,5 @@ uniform float pixels_per_tile = 160.0;
 void fragment() {
 	vec2 p = FRAGCOORD.xy / tile_px;
 	p = floor(p * pixels_per_tile + 0.5) / pixels_per_tile;
-	COLOR = vec4(water(p * 4.0, TIME * speed), 1.0);
+	COLOR = vec4(water(p * 4.0, TIME * speed) * day_tint.rgb, 1.0);
 }
