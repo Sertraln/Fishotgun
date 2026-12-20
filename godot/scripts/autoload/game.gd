@@ -59,3 +59,36 @@ static func read_csv(path: String) -> Array[Dictionary]:
 			row[header[i].strip_edges()] = line[i].strip_edges()
 		rows.append(row)
 	return rows
+
+
+# --- Progression du joueur (sera sauvegardée à l'étape 3) -------------------
+
+signal fish_caught(index: int)
+
+## Niveau du fusil (1 à 10) : 5 dégâts par niveau.
+var gun_level := 1
+## Écailles (la monnaie du jeu).
+var scales := 0
+## Nombre de poissons de chaque espèce dans l'inventaire (index = position dans FishDB.FISH).
+var inventory: Array[int] = []
+## Espèces déjà attrapées au moins une fois (pour le Fishodex).
+var unlocked: Array[bool] = []
+
+
+func damage_per_shot() -> int:
+	return 5 * gun_level
+
+
+func add_fish(index: int) -> void:
+	_ensure_inventory()
+	inventory[index] += 1
+	unlocked[index] = true
+	fish_caught.emit(index)
+
+
+func _ensure_inventory() -> void:
+	if inventory.size() != FishDB.count():
+		inventory.resize(FishDB.count())
+		inventory.fill(0)
+		unlocked.resize(FishDB.count())
+		unlocked.fill(false)

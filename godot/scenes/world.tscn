@@ -1,24 +1,27 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="Texture2D" path="res://assets/textures/skybox.png" id="2_sky"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="3_skyshader"]
 
-[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_sky"]
-panorama = ExtResource("2_sky")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("3_skyshader")
+shader_parameter/sky_tex = ExtResource("2_sky")
 
 [sub_resource type="Sky" id="Sky_main"]
-sky_material = SubResource("PanoramaSkyMaterial_sky")
+sky_material = SubResource("ShaderMaterial_sky")
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
 sky = SubResource("Sky_main")
 ambient_light_source = 3
 ambient_light_color = Color(0.8, 0.78, 0.75, 1)
-ambient_light_energy = 0.45
+ambient_light_energy = 0.25
 tonemap_mode = 2
 fog_enabled = true
 fog_light_color = Color(0.72, 0.84, 0.95, 1)
-fog_density = 0.002
+fog_density = 0.0006
+fog_sky_affect = 0.0
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
@@ -29,7 +32,7 @@ environment = SubResource("Environment_main")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 50, 0)
 light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 0.8
+light_energy = 0.45
 shadow_enabled = true
 directional_shadow_max_distance = 80.0
 

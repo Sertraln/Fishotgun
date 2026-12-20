@@ -44,6 +44,6 @@ void fragment() {
 	vec3 col = grass;
 	col = mix(col, sand, 1.0 - step(sand_height, world_pos.y));
 	col = mix(col, rock, step(rock_slope, slope));
-	ALBEDO = col * 0.8;
+	ALBEDO = col * 0.6;
 	ROUGHNESS = 1.0;
 }
