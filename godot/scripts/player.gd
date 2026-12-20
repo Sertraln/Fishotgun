@@ -1,0 +1,134 @@
+extends CharacterBody3D
+## Le lapin pêcheur : déplacement en 3e personne avec une vraie physique
+## (gravité, saut, pentes, collisions), caméra orbitale et animations.
+
+@export var walk_speed := 6.0
+@export var sprint_multiplier := 1.6
+@export var acceleration := 12.0     ## vitesse à laquelle on atteint la vitesse voulue (au sol)
+@export var air_control := 0.35      ## part du contrôle gardée en l'air
+@export var jump_velocity := 7.5
+@export var gravity := 20.0
+@export var turn_speed := 10.0       ## vitesse de rotation du modèle vers la direction de marche
+@export var camera_distance := 5.0
+@export var min_pitch := -75.0
+@export var max_pitch := 50.0
+## Rotation à appliquer au modèle pour qu'il regarde vers l'avant (+Z local du modèle importé).
+@export var model_yaw_offset := 180.0
+
+## Désactivé pendant une scène (pêche, menu) : le lapin ne bouge plus.
+var controls_enabled := true
+var spawn_point := Vector3.ZERO
+
+@onready var model: Node3D = $Model
+@onready var pivot: Node3D = $CameraPivot
+@onready var arm: SpringArm3D = $CameraPivot/SpringArm
+@onready var camera: Camera3D = $CameraPivot/SpringArm/Camera
+
+var _anim: AnimationPlayer
+var _current_anim := ""
+
+
+func _ready() -> void:
+	arm.spring_length = camera_distance
+	arm.add_excluded_object(get_rid())
+	_fit_model_on_feet()
+	_anim = _find_anim_player(model)
+	if _anim:
+		for a in ["reste", "walk"]:
+			if _anim.has_animation(a):
+				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+		_play("reste")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Place les pieds du modèle sur l'origine du corps physique, quelle que soit
+## l'origine choisie dans Blender.
+func _fit_model_on_feet() -> void:
+	var box := _merged_aabb(model, model.global_transform.affine_inverse())
+	if box.size != Vector3.ZERO:
+		model.position.y -= box.position.y
+		pivot.position.y = box.size.y * 0.85
+
+
+func _merged_aabb(node: Node, to_local: Transform3D) -> AABB:
+	var result := AABB()
+	var first := true
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := child as MeshInstance3D
+		var box: AABB = (to_local * mi.global_transform) * mi.get_aabb()
+		if first:
+			result = box
+			first = false
+		else:
+			result = result.merge(box)
+	return result
+
+
+func _find_anim_player(node: Node) -> AnimationPlayer:
+	var found := node.find_children("*", "AnimationPlayer", true, false)
+	return found[0] if found.size() > 0 else null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		pivot.rotation_degrees.y -= event.relative.x * Game.mouse_sensitivity
+		var pitch: float = pivot.rotation_degrees.x - event.relative.y * Game.mouse_sensitivity
+		pivot.rotation_degrees.x = clampf(pitch, min_pitch, max_pitch)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+
+	var input := Vector2.ZERO
+	if controls_enabled:
+		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if Input.is_action_just_pressed("jump") and is_on_floor():
+			velocity.y = jump_velocity
+
+	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
+	var yaw := pivot.global_basis.get_euler().y
+	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, yaw)
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	var speed := walk_speed * (sprint_multiplier if controls_enabled and Input.is_action_pressed("sprint") else 1.0)
+	var target := dir * speed
+	var accel := acceleration * (1.0 if is_on_floor() else air_control)
+	velocity.x = lerpf(velocity.x, target.x, clampf(accel * delta, 0.0, 1.0))
+	velocity.z = lerpf(velocity.z, target.z, clampf(accel * delta, 0.0, 1.0))
+
+	move_and_slide()
+
+	# Filet de sécurité : si on tombe sous la carte, retour au point de départ.
+	if global_position.y < -40.0:
+		global_position = spawn_point
+		velocity = Vector3.ZERO
+
+	_update_model(dir, delta)
+
+
+func _update_model(dir: Vector3, delta: float) -> void:
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.4
+	if dir.length() > 0.1:
+		var target_yaw := atan2(dir.x, dir.z) + deg_to_rad(model_yaw_offset)
+		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
+	if moving:
+		_play("walk", 1.5)
+	else:
+		_play("reste")
+
+
+func _play(anim_name: String, speed := 1.0) -> void:
+	if _anim == null or _current_anim == anim_name or not _anim.has_animation(anim_name):
+		return
+	_current_anim = anim_name
+	# Fondu de 0,2 s : remplace les animations de transition dont Ursina avait besoin.
+	_anim.play(anim_name, 0.2, speed)
+
+
+func set_controls_enabled(on: bool) -> void:
+	controls_enabled = on
+	if on:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

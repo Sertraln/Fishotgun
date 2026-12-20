@@ -1,0 +1,6 @@
+# Fichiers générés par Godot
+.godot/
+*.translation
+export_presets.cfg
+/android/
+_dev/
