@@ -6,6 +6,8 @@ const WORLD_SCALE := 3.0
 
 ## Sensibilité de la souris, en degrés par pixel.
 var mouse_sensitivity := 0.15
+## false : caméra fixe façon Animal Crossing ; true : caméra libre à la souris.
+var free_camera := false
 
 
 func _ready() -> void:
@@ -69,6 +71,25 @@ static func read_csv(path: String) -> Array[Dictionary]:
 var time_of_day := 9.0
 ## Durée d'une journée complète en secondes réelles (24 min : 1 min = 1 h de jeu).
 var day_length_seconds := 1440.0
+## true : l'heure du jeu suit l'horloge de l'ordinateur, comme dans Animal Crossing.
+var use_real_clock := false
+## Jour en cours (augmente à minuit) et météo du jour : "beau" ou "pluie".
+var day := 1
+var weather := "beau"
+## Chance qu'il pleuve un jour donné.
+const RAIN_CHANCE := 0.25
+## Arbres déjà secoués aujourd'hui (on ne trouve qu'une fois par jour).
+var shaken_today: Dictionary = {}
+
+signal new_day_started
+
+
+## Appelé à minuit par le cycle jour/nuit.
+func start_new_day() -> void:
+	day += 1
+	weather = "pluie" if randf() < RAIN_CHANCE else "beau"
+	shaken_today.clear()
+	new_day_started.emit()
 
 
 # --- Progression du joueur (sera sauvegardée à l'étape 3) -------------------
@@ -79,6 +100,8 @@ signal fish_caught(index: int)
 var gun_level := 1
 ## Écailles (la monnaie du jeu).
 var scales := 0
+## Coquillages ramassés sur la plage (à vendre à la boutique, étape 3).
+var shells := 0
 ## Nombre de poissons de chaque espèce dans l'inventaire (index = position dans FishDB.FISH).
 var inventory: Array[int] = []
 ## Espèces déjà attrapées au moins une fois (pour le Fishodex).

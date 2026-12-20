@@ -1,0 +1,164 @@
+extends CanvasLayer
+## Bulles de dialogue façon Animal Crossing (chargé sous le nom "Dialogue").
+## Le texte s'affiche lettre par lettre avec une petite voix "charabia".
+## La voix est synthétisée en attendant des enregistrements de l'équipe.
+## Utilisation : await Dialogue.say("Le marchand", ["Bonjour !", "Reviens avec des poissons."])
+
+signal finished
+
+const CHARS_PER_SECOND := 38.0
+const BUBBLE_COL := Color(1.0, 0.97, 0.86)
+const TEXT_COL := Color(0.32, 0.24, 0.16)
+const NAME_COL := Color(0.98, 0.62, 0.3)
+
+var active := false
+
+var _panel: PanelContainer
+var _name: Label
+var _text: Label
+var _arrow: Label
+var _voice: AudioStreamPlayer
+var _lines: PackedStringArray
+var _line := 0
+var _shown := 0.0
+var _last_count := 0
+var _base_pitch := 1.0
+
+
+func _ready() -> void:
+	layer = 60
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build()
+	_voice = AudioStreamPlayer.new()
+	_voice.stream = _make_blip()
+	_voice.volume_db = -10.0
+	_voice.max_polyphony = 3
+	add_child(_voice)
+	_panel.visible = false
+
+
+func _build() -> void:
+	_panel = PanelContainer.new()
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.anchor_top = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = -380
+	_panel.offset_right = 380
+	_panel.offset_top = -200
+	_panel.offset_bottom = -30
+	var box := StyleBoxFlat.new()
+	box.bg_color = BUBBLE_COL
+	box.set_corner_radius_all(40)
+	box.set_content_margin_all(26)
+	box.content_margin_left = 44
+	box.content_margin_right = 44
+	box.shadow_color = Color(0, 0, 0, 0.25)
+	box.shadow_size = 6
+	_panel.add_theme_stylebox_override("panel", box)
+	add_child(_panel)
+
+	var v := VBoxContainer.new()
+	_panel.add_child(v)
+	_name = Label.new()
+	_name.add_theme_font_size_override("font_size", 24)
+	_name.add_theme_color_override("font_color", NAME_COL)
+	v.add_child(_name)
+	_text = Label.new()
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.custom_minimum_size = Vector2(670, 70)
+	_text.add_theme_font_size_override("font_size", 26)
+	_text.add_theme_color_override("font_color", TEXT_COL)
+	v.add_child(_text)
+	_arrow = Label.new()
+	_arrow.text = "▼"
+	_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_arrow.add_theme_color_override("font_color", NAME_COL)
+	v.add_child(_arrow)
+
+
+## Affiche les répliques une par une ; E, Espace ou clic pour avancer.
+func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
+	if active:
+		return
+	active = true
+	_base_pitch = pitch
+	_lines = lines
+	_line = 0
+	_name.text = speaker
+	_show_line()
+	_panel.visible = true
+	_panel.scale = Vector2(0.9, 0.9)
+	_panel.pivot_offset = _panel.size / 2.0
+	create_tween().tween_property(_panel, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK)
+	await finished
+
+
+func _show_line() -> void:
+	_text.text = _lines[_line]
+	_text.visible_characters = 0
+	_shown = 0.0
+	_last_count = 0
+	_arrow.visible = false
+
+
+func _process(delta: float) -> void:
+	if not active:
+		return
+	var total := _text.text.length()
+	if _text.visible_characters < total:
+		_shown += delta * CHARS_PER_SECOND
+		var n := mini(int(_shown), total)
+		if n != _last_count:
+			# Une syllabe toutes les deux lettres, hauteur selon la lettre.
+			for i in range(_last_count, n):
+				var ch := _text.text.unicode_at(i)
+				if i % 2 == 0 and String.chr(ch).strip_edges() != "" and ch > 64:
+					_voice.pitch_scale = _base_pitch * (0.85 + float(ch % 7) * 0.07)
+					_voice.play()
+			_last_count = n
+		_text.visible_characters = n
+	else:
+		_arrow.visible = true
+		_arrow.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+
+
+func _input(event: InputEvent) -> void:
+	if not active:
+		return
+	var advance: bool = event.is_action_pressed("interact") or event.is_action_pressed("jump") \
+		or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+	if not advance:
+		return
+	get_viewport().set_input_as_handled()
+	if _text.visible_characters < _text.text.length():
+		_text.visible_characters = _text.text.length()
+		_shown = _text.text.length()
+		_last_count = int(_shown)
+		return
+	_line += 1
+	if _line >= _lines.size():
+		_panel.visible = false
+		active = false
+		finished.emit()
+	else:
+		_show_line()
+
+
+## Petit son court (60 ms) façon voix d'animal, synthétisé une fois au lancement.
+func _make_blip() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.06)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var env := sin(PI * float(i) / n)
+		# Mélange d'une note et d'une harmonique : timbre de "voix" aiguë.
+		var s := (sin(TAU * 420.0 * t) * 0.6 + sin(TAU * 840.0 * t + 0.5) * 0.25 + signf(sin(TAU * 210.0 * t)) * 0.15) * env
+		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 12000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w

@@ -6,11 +6,13 @@ shader_type spatial;
 // on recalcule une normale par facette, toujours orientée vers le ciel. Bonus : rendu "low poly".
 render_mode cull_disabled;
 
+#include "res://shaders/curve.gdshaderinc"
+
 uniform sampler2D grass_tex : source_color, filter_nearest, repeat_enable;
 uniform sampler2D rock_tex : source_color, filter_nearest, repeat_enable;
 uniform sampler2D sand_tex : source_color, filter_nearest, repeat_enable;
 // Mètres couverts par une répétition de texture.
-uniform float tex_size = 6.0;
+uniform float tex_size = 5.0;
 // Pente (0 = plat, 1 = vertical) à partir de laquelle la roche apparaît.
 uniform float rock_slope = 0.45;
 // Hauteur (en mètres) sous laquelle on met du sable.
@@ -20,6 +22,7 @@ varying vec3 world_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 vec3 triplanar(sampler2D tex, vec3 p, vec3 n) {
@@ -44,6 +47,6 @@ void fragment() {
 	vec3 col = grass;
 	col = mix(col, sand, 1.0 - step(sand_height, world_pos.y));
 	col = mix(col, rock, step(rock_slope, slope));
-	ALBEDO = col * 0.6;
+	ALBEDO = col;
 	ROUGHNESS = 1.0;
 }
