@@ -16,10 +16,12 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | --- | --- |
 | Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) |
 | Courir | Maj |
-| Sauter | Espace |
+| Sauter (maintenir pour enchaîner) | Espace |
 | Interagir | E |
 | Pause | Échap |
 | Caméra | Souris |
+| Pêche : tirer | Clic gauche |
+| Pêche : abandonner | Échap |
 
 Les touches sont déclarées par position physique : sur un clavier QWERTY, ce sont W, S, A, D.
 
@@ -28,13 +30,13 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 Le projet Godot est dans le dossier `godot/`.
 
 - `assets/` : modèles, textures, musiques, sons, police et données (CSV) repris du projet d'origine.
-- `scenes/` : `main_menu.tscn`, `world.tscn`, `player.tscn`.
-- `scripts/` : logique du jeu ; `scripts/autoload/` contient `Game` (réglages, touches) et `Music` (musique et ambiance).
-- `shaders/` : eau (portée du shader Ursina) et terrain (herbe, roche, sable).
+- `scenes/` : `main_menu.tscn`, `world.tscn`, `player.tscn`, `fishing.tscn` (combat de pêche).
+- `scripts/` : logique du jeu ; `scripts/autoload/` contient `Game` (réglages, touches, progression), `FishDB` (les 24 poissons et leurs raretés), `Music` (musique et ambiance) et `Transition` (fondu en iris).
+- `shaders/` : eau (portée du shader Ursina, partagée entre le monde et l'écran de pêche), terrain (herbe, roche, sable), ciel (skybox d'origine) et iris.
 
 ## Avancement
 
 - [x] Étape 1 : monde, terrain avec collisions, arbres, boutique, marchand, points de pêche visibles, lapin avec gravité, saut, pentes et collisions, caméra qui évite le décor, animations avec fondu, musique (playlist aléatoire) et chants d'oiseaux, menu principal et pause.
-- [ ] Étape 2 : combat de pêche.
+- [x] Étape 2 : combat de pêche. Au point de pêche, E ouvre l'écran de pêche (transition en iris). Quatre ombres de poissons nagent (75 % abondants, 20 % discrets, 5 % insaisissables) ; le premier tir réussi choisit le poisson, les autres s'enfuient. Garder le viseur près du poisson fait monter la pression (dégâts doublés à partir de 80 %), sinon elle baisse et le poisson s'échappe à 0. Un poisson blessé nage plus vite. Le poisson attrapé est ajouté à l'inventaire (Fishodex à l'étape 3).
 - [ ] Étape 3 : Fishodex, inventaire, boutique, améliorations, sauvegarde.
 - [ ] Étape 4 et suivantes : munitions, casino, arrêts de bus, shaders, menus en carnet, paramètres.

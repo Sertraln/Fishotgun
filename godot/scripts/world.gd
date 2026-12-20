@@ -10,9 +10,13 @@ const SHOPKEEPER_SCENE := "res://assets/models/Shopkeeper.glb"
 const PLAYER_SCENE := "res://scenes/player.tscn"
 const TREES_CSV := "res://assets/data/trees.csv"
 const SPOTS_CSV := "res://assets/data/pdpeche.csv"
+const FISHING_SCENE := "res://scenes/fishing.tscn"
 
-## Niveau de l'eau (dessus du cube d'eau de la version Ursina).
-const WATER_LEVEL := -0.5
+## Dans Ursina, la caméra héritait de l'étirement vertical x1,5 du joueur : tout le monde
+## apparaissait écrasé d'un tiers en hauteur. On reproduit ce rendu en écrasant les hauteurs.
+const HEIGHT_SQUASH := 1.0 / 1.5
+## Niveau de l'eau (dessus du cube d'eau de la version Ursina, écrasé comme le reste).
+const WATER_LEVEL := -0.5 * HEIGHT_SQUASH
 ## Positions reprises de la version Ursina (déjà converties dans le repère Godot).
 const SPAWN_POS := Vector3(-20, 0, -6)
 const SHOP_POS := Vector3(-28, 0, -10)
@@ -20,6 +24,8 @@ const SHOPKEEPER_POS := Vector3(-27, 0, -10)
 
 var player: CharacterBody3D
 var _terrain_body: StaticBody3D
+var fishing := false
+var _fishing_screen: Node = null
 
 @onready var hud: CanvasLayer = $HUD
 @onready var prompt_label: Label = $HUD/Prompt
@@ -48,13 +54,13 @@ func _build_terrain() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = mesh
-	mi.scale = Vector3.ONE * Game.WORLD_SCALE
+	mi.scale = Vector3(Game.WORLD_SCALE, Game.WORLD_SCALE * HEIGHT_SQUASH, Game.WORLD_SCALE)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("grass_tex", load("res://assets/textures/terrain/grass.png"))
 	mat.set_shader_parameter("rock_tex", load("res://assets/textures/terrain/rock.png"))
 	mat.set_shader_parameter("sand_tex", load("res://assets/textures/terrain/sand.png"))
-	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.2)
+	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.15)
 	mi.material_override = mat
 	add_child(mi)
 	# Collision exacte sur le maillage du terrain (ce qui manquait à la version Ursina).
@@ -107,7 +113,7 @@ func _spawn_trees() -> void:
 	for row in Game.read_csv(TREES_CSV):
 		var t: Node3D = scene.instantiate()
 		parent.add_child(t)
-		t.scale = Vector3(Game.WORLD_SCALE, Game.WORLD_SCALE * 1.5, Game.WORLD_SCALE)
+		t.scale = Vector3.ONE * Game.WORLD_SCALE
 		t.rotation_degrees.y = -float(row["rotation_z_deg"])
 		var p := _csv_to_world(row)
 		_place_on_ground(t, p.x, p.z, _bottom_offset(t) - 0.2)
@@ -138,7 +144,6 @@ func _spawn_shop() -> void:
 	var shop: Node3D = (load(SHOP_SCENE) as PackedScene).instantiate()
 	shop.name = "Shop"
 	add_child(shop)
-	shop.scale = Vector3(1, 1.5, 1)
 	shop.rotation_degrees.y = -90
 	_place_on_ground(shop, SHOP_POS.x, SHOP_POS.z, _bottom_offset(shop))
 	for child in shop.find_children("*", "MeshInstance3D", true, false):
@@ -149,7 +154,7 @@ func _spawn_shop() -> void:
 	var keeper: Node3D = (load(SHOPKEEPER_SCENE) as PackedScene).instantiate()
 	keeper.name = "Shopkeeper"
 	add_child(keeper)
-	keeper.scale = Vector3.ONE * 1.2
+	keeper.scale = Vector3(1.2, 1.2 * HEIGHT_SQUASH, 1.2)
 	keeper.rotation_degrees.y = -90
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0), SHOPKEEPER_POS.z)
@@ -185,7 +190,7 @@ func _spawn_fishing_spots() -> void:
 			to_water.y = 0.0
 			p = shore + to_water.normalized() * minf(3.0, to_water.length())
 		spot.global_position = Vector3(p.x, WATER_LEVEL + 0.05, p.z)
-		spot.interacted.connect(func(_by): show_message("La pêche arrive à l'étape 2 du portage."))
+		spot.interacted.connect(func(_by): start_fishing())
 
 
 ## Point de terre ferme le plus proche (balayage en étoile), ou null.
@@ -214,16 +219,18 @@ func _spawn_player() -> void:
 	var spawn := Vector3(SPAWN_POS.x, (h if h != null else 0.0) + 0.5, SPAWN_POS.z)
 	player.global_position = spawn
 	player.spawn_point = spawn
+	player.water_level = WATER_LEVEL
+	player.fell_in_water.connect(_on_player_fell_in_water)
 	# La caméra regarde vers la boutique au départ.
 	player.get_node("CameraPivot").look_at(Vector3(SHOP_POS.x, spawn.y + 1.6, SHOP_POS.z) , Vector3.UP)
-	player.get_node("CameraPivot").rotation.x = deg_to_rad(-12)
+	player.get_node("CameraPivot").rotation.x = deg_to_rad(-8)
 
 
 # --- Interactions, HUD et pause ---------------------------------------------
 
 func _process(_delta: float) -> void:
 	var target := _current_interactable()
-	if target and not get_tree().paused:
+	if target and not get_tree().paused and not fishing:
 		prompt_label.text = target.prompt
 		prompt_label.show()
 	else:
@@ -246,6 +253,8 @@ func _current_interactable() -> Interactable:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if fishing:
+		return
 	if event.is_action_pressed("pause"):
 		_set_paused(not get_tree().paused)
 	elif event.is_action_pressed("interact") and not get_tree().paused:
@@ -267,6 +276,38 @@ func show_message(text: String) -> void:
 	var tw := create_tween()
 	tw.tween_interval(2.5)
 	tw.tween_property(message_label, "modulate:a", 0.0, 0.5)
+
+
+func _on_player_fell_in_water() -> void:
+	player.set_controls_enabled(false)
+	await Transition.play(func(): player.return_to_safe_ground())
+	player.set_controls_enabled(true)
+
+
+# --- Pêche -------------------------------------------------------------------
+
+func start_fishing() -> void:
+	if fishing or Transition.busy:
+		return
+	fishing = true
+	player.set_controls_enabled(false)
+	await Transition.play(func():
+		_fishing_screen = (load(FISHING_SCENE) as PackedScene).instantiate()
+		_fishing_screen.finished.connect(_on_fishing_finished)
+		add_child(_fishing_screen)
+		hud.visible = false)
+
+
+func _on_fishing_finished(caught_index: int) -> void:
+	await Transition.play(func():
+		_fishing_screen.queue_free()
+		_fishing_screen = null
+		hud.visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	fishing = false
+	player.set_controls_enabled(true)
+	if caught_index >= 0:
+		show_message("%s ajouté à ton Fishodex !" % FishDB.get_fish(caught_index).name)
 
 
 func _on_resume_pressed() -> void:
