@@ -10,10 +10,19 @@ extends CharacterBody3D
 @export var gravity := 20.0
 @export var turn_speed := 10.0       ## vitesse de rotation du modèle vers la direction de marche
 @export var camera_distance := 5.0
+## Hauteur du point visé par la caméra, en proportion de la taille du lapin.
+@export var camera_height := 0.9
 @export var min_pitch := -75.0
 @export var max_pitch := 50.0
 ## Rotation à appliquer au modèle pour qu'il regarde vers l'avant (+Z local du modèle importé).
 @export var model_yaw_offset := 180.0
+
+signal fell_in_water
+
+## Hauteur de l'eau (réglée par le monde). Le lapin "tombe à l'eau" quand ses pieds
+## passent sous ce niveau moins water_depth_limit.
+var water_level := -INF
+@export var water_depth_limit := 0.35
 
 ## Désactivé pendant une scène (pêche, menu) : le lapin ne bouge plus.
 var controls_enabled := true
@@ -25,6 +34,10 @@ var spawn_point := Vector3.ZERO
 @onready var camera: Camera3D = $CameraPivot/SpringArm/Camera
 
 var _anim: AnimationPlayer
+## Dernières positions sûres (sur la terre ferme), pour ramener le lapin après une chute dans l'eau.
+var _safe_positions: Array[Vector3] = []
+var _safe_timer := 0.0
+var _in_water := false
 var _current_anim := ""
 
 
@@ -47,7 +60,7 @@ func _fit_model_on_feet() -> void:
 	var box := _merged_aabb(model, model.global_transform.affine_inverse())
 	if box.size != Vector3.ZERO:
 		model.position.y -= box.position.y
-		pivot.position.y = box.size.y * 0.85
+		pivot.position.y = box.size.y * camera_height
 
 
 func _merged_aabb(node: Node, to_local: Transform3D) -> AABB:
@@ -85,7 +98,8 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if controls_enabled:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		if Input.is_action_just_pressed("jump") and is_on_floor():
+		# Maintenir Espace enchaîne les sauts automatiquement.
+		if Input.is_action_pressed("jump") and is_on_floor():
 			velocity.y = jump_velocity
 
 	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
@@ -106,7 +120,34 @@ func _physics_process(delta: float) -> void:
 		global_position = spawn_point
 		velocity = Vector3.ZERO
 
+	_track_safe_position(delta)
+	if not _in_water and global_position.y < water_level - water_depth_limit:
+		_in_water = true
+		fell_in_water.emit()
+
 	_update_model(dir, delta)
+
+
+func _track_safe_position(delta: float) -> void:
+	_safe_timer += delta
+	if _safe_timer < 0.25:
+		return
+	_safe_timer = 0.0
+	if is_on_floor() and global_position.y > water_level + 0.15:
+		_safe_positions.append(global_position)
+		if _safe_positions.size() > 8:
+			_safe_positions.pop_front()
+
+
+## Ramène le lapin sur la terre ferme, environ une seconde avant sa chute.
+func return_to_safe_ground() -> void:
+	var target := spawn_point
+	if _safe_positions.size() > 0:
+		target = _safe_positions[maxi(0, _safe_positions.size() - 4)]
+	global_position = target + Vector3.UP * 0.3
+	velocity = Vector3.ZERO
+	_safe_positions.clear()
+	_in_water = false
 
 
 func _update_model(dir: Vector3, delta: float) -> void:

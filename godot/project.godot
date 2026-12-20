@@ -14,7 +14,9 @@ config/icon="res://assets/textures/fish_scale.png"
 [autoload]
 
 Game="*res://scripts/autoload/game.gd"
+FishDB="*res://scripts/autoload/fish_db.gd"
 Music="*res://scripts/autoload/music.gd"
+Transition="*res://scripts/autoload/transition.gd"
 
 [display]
 
