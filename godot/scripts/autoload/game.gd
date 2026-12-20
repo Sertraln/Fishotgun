@@ -25,6 +25,8 @@ func _setup_input_map() -> void:
 	_add_keys("fishodex", [KEY_F])
 	_add_keys("chat", [KEY_T])
 	_add_keys("pause", [KEY_ESCAPE])
+	# Touche de test : avance l'heure d'une heure (touche N sur AZERTY comme sur QWERTY).
+	_add_keys("skip_hour", [KEY_N])
 
 
 func _add_keys(action: StringName, keys: Array) -> void:
@@ -59,6 +61,14 @@ static func read_csv(path: String) -> Array[Dictionary]:
 			row[header[i].strip_edges()] = line[i].strip_edges()
 		rows.append(row)
 	return rows
+
+
+# --- Temps ------------------------------------------------------------------
+
+## Heure du jeu (0 à 24). La partie commence le matin.
+var time_of_day := 9.0
+## Durée d'une journée complète en secondes réelles (24 min : 1 min = 1 h de jeu).
+var day_length_seconds := 1440.0
 
 
 # --- Progression du joueur (sera sauvegardée à l'étape 3) -------------------

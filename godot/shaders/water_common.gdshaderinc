@@ -5,6 +5,8 @@ uniform vec3 water_col : source_color = vec3(0.0, 0.4471, 0.7294);
 uniform vec3 water2_col : source_color = vec3(0.0, 0.4000, 0.6745);
 uniform vec3 foam_col : source_color = vec3(0.4314, 0.6627, 0.8863);
 uniform float speed = 1.0;
+// Teinte de la lumière du moment (cycle jour/nuit, réglée par scripts/day_night.gd).
+global uniform vec4 day_tint;
 
 const float M_2PI = 6.283185307;
 const float M_6PI = 18.84955592;
