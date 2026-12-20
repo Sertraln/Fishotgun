@@ -25,7 +25,14 @@ const SUNSET := 20.0
 
 
 func _process(delta: float) -> void:
-	Game.time_of_day = fmod(Game.time_of_day + delta * 24.0 / Game.day_length_seconds, 24.0)
+	var before := Game.time_of_day
+	if Game.use_real_clock:
+		var t := Time.get_time_dict_from_system()
+		Game.time_of_day = t.hour + t.minute / 60.0 + t.second / 3600.0
+	else:
+		Game.time_of_day = fmod(Game.time_of_day + delta * 24.0 / Game.day_length_seconds, 24.0)
+	if Game.time_of_day < before - 12.0:
+		Game.start_new_day()
 	apply(Game.time_of_day)
 
 
@@ -41,18 +48,25 @@ func apply(hour: float) -> void:
 	t = smoothstep(0.0, 1.0, t)
 	var tint: Color = a.tint.lerp(b.tint, t)
 	var night: float = lerp(a.night, b.night, t)
+	var sun_energy: float = lerp(a.sun_e, b.sun_e, t)
+	# Jour de pluie : lumière plus grise et plus faible.
+	if Game.weather == "pluie":
+		tint *= Color(0.72, 0.75, 0.82)
+		sun_energy *= 0.5
 	RenderingServer.global_shader_parameter_set("day_tint", tint)
 	RenderingServer.global_shader_parameter_set("night_amount", night)
 	if sun:
 		sun.light_color = a.sun.lerp(b.sun, t)
-		sun.light_energy = lerp(a.sun_e, b.sun_e, t)
+		sun.light_energy = sun_energy
 		sun.basis = _light_basis(hour)
 	if environment:
 		environment.ambient_light_color = a.amb.lerp(b.amb, t)
 		environment.ambient_light_energy = lerp(a.amb_e, b.amb_e, t)
-		environment.fog_light_color = Color(0.72, 0.84, 0.95) * tint
+		environment.fog_light_color = Color(0.62, 0.84, 1.0) * tint
 	if clock_label:
 		clock_label.text = "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)]
+		if Game.weather == "pluie":
+			clock_label.text += "  pluie"
 
 
 ## Le soleil se lève à l'est (+x), passe au sud et se couche à l'ouest ; la nuit, la lune fait le même trajet.

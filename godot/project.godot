@@ -22,6 +22,7 @@ Game="*res://scripts/autoload/game.gd"
 FishDB="*res://scripts/autoload/fish_db.gd"
 Music="*res://scripts/autoload/music.gd"
 Transition="*res://scripts/autoload/transition.gd"
+Dialogue="*res://scripts/autoload/dialogue.gd"
 
 [display]
 
@@ -46,6 +47,10 @@ textures/canvas_textures/default_texture_filter=0
 day_tint={
 "type": "color",
 "value": Color(1, 1, 1, 1)
+}
+world_curve={
+"type": "float",
+"value": 0.0015
 }
 night_amount={
 "type": "float",

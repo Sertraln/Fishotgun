@@ -2,23 +2,35 @@ extends Node
 ## Gestion de la musique et de l'ambiance (chargé automatiquement sous le nom "Music").
 ##
 ## - Au menu : le thème principal en boucle.
-## - En jeu : une playlist aléatoire, sans répéter le même morceau deux fois de suite,
-##   qui commence toujours par "Life is awesome", avec un fondu entre les morceaux.
+## - En jeu : la musique dépend de l'heure, comme dans Animal Crossing. Chaque tranche horaire
+##   a sa petite playlist (tirage sans répéter le même morceau deux fois de suite), avec un fondu
+##   entre les morceaux et au changement de tranche. Le matin commence par "Life is awesome".
 ## - Les chants d'oiseaux sont une ambiance séparée, jamais dans la playlist.
 
 const MAIN_THEME := "res://assets/music/main_theme.mp3"
 const FIRST_TRACK := "res://assets/music/life_is_awesome.mp3"
-const PLAYLIST := [
-	"res://assets/music/life_is_awesome.mp3",
-	"res://assets/music/life_is_awesome_v2.mp3",
-	"res://assets/music/flying_away.mp3",
-	"res://assets/music/flying_away_bossa.mp3",
-	"res://assets/music/kalimba.mp3",
-	"res://assets/music/pouette_pouette.mp3",
-	"res://assets/music/road_story.mp3",
-	"res://assets/music/take_a_nap.mp3",
-	"res://assets/music/the_bus_crashed.mp3",
+## Morceaux par tranche horaire [heure de début, heure de fin, morceaux].
+## Répartition proposée d'après les titres : à ajuster par l'équipe.
+const TIME_SLOTS := [
+	{"name": "matin", "from": 5.0, "to": 11.0, "tracks": [
+		"res://assets/music/life_is_awesome.mp3",
+		"res://assets/music/life_is_awesome_v2.mp3",
+		"res://assets/music/kalimba.mp3"]},
+	{"name": "après-midi", "from": 11.0, "to": 17.0, "tracks": [
+		"res://assets/music/flying_away.mp3",
+		"res://assets/music/pouette_pouette.mp3",
+		"res://assets/music/road_story.mp3"]},
+	{"name": "soir", "from": 17.0, "to": 21.0, "tracks": [
+		"res://assets/music/flying_away_bossa.mp3",
+		"res://assets/music/the_bus_crashed.mp3"]},
+	{"name": "nuit", "from": 21.0, "to": 29.0, "tracks": [
+		"res://assets/music/take_a_nap.mp3",
+		"res://assets/music/flying_away_bossa.mp3"]},
 ]
+## Heures où l'on entend les oiseaux.
+const BIRDS_FROM := 5.5
+const BIRDS_TO := 20.5
+
 ## Réservée au futur casino : volontairement hors playlist.
 const CASINO_TRACK := "res://assets/music/casino_magouilles.mp3"
 const BIRDS := "res://assets/sfx/birds.ogg"
@@ -35,6 +47,7 @@ var _ambience: AudioStreamPlayer
 var _remaining: Array = []
 var _current := ""
 var _fade: Tween
+var _slot := ""
 
 
 func _ready() -> void:
@@ -73,10 +86,12 @@ func play_game() -> void:
 		return
 	mode = Mode.GAME
 	_remaining.clear()
-	_switch_to(FIRST_TRACK, false)
+	_slot = current_slot().name
+	var first: String = FIRST_TRACK if FIRST_TRACK in current_slot().tracks else next_track()
+	_switch_to(first, false)
 	# Les oiseaux arrivent après quelques secondes, comme dans la version d'origine.
 	get_tree().create_timer(3.0).timeout.connect(func():
-		if mode == Mode.GAME and not _ambience.playing:
+		if mode == Mode.GAME and not _ambience.playing and birds_time():
 			var s: AudioStream = load(BIRDS)
 			if s is AudioStreamOggVorbis:
 				s.loop = true
@@ -88,13 +103,45 @@ func play_game() -> void:
 ## et jamais deux fois le même d'affilée.
 func next_track() -> String:
 	if _remaining.is_empty():
-		_remaining = PLAYLIST.duplicate()
+		_remaining = current_slot().tracks.duplicate()
 	var choices := _remaining.filter(func(t): return t != _current)
 	if choices.is_empty():
 		choices = _remaining
 	var pick: String = choices.pick_random()
 	_remaining.erase(pick)
 	return pick
+
+
+## Tranche horaire de l'heure du jeu.
+func current_slot() -> Dictionary:
+	var h := Game.time_of_day
+	if h < 5.0:
+		h += 24.0
+	for slot in TIME_SLOTS:
+		if h >= slot.from and h < slot.to:
+			return slot
+	return TIME_SLOTS[0]
+
+
+func birds_time() -> bool:
+	return Game.time_of_day >= BIRDS_FROM and Game.time_of_day < BIRDS_TO
+
+
+func _process(_delta: float) -> void:
+	if mode != Mode.GAME:
+		return
+	# Changement de tranche horaire : on passe à la musique de la nouvelle tranche.
+	var slot := current_slot()
+	if slot.name != _slot:
+		_slot = slot.name
+		_remaining.clear()
+		_switch_to(next_track(), false)
+	# Les oiseaux se taisent la nuit.
+	if _ambience.stream:
+		if birds_time() and not _ambience.playing:
+			_ambience.play()
+		elif not birds_time() and _ambience.playing:
+			_ambience.stop()
 
 
 func _on_track_finished() -> void:

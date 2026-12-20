@@ -17,9 +17,9 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) |
 | Courir | Maj |
 | Sauter (maintenir pour enchaîner) | Espace |
-| Interagir | E |
+| Interagir (pêcher, parler, secouer un arbre, ramasser) | E |
 | Pause | Échap |
-| Caméra | Souris |
+| Zoom de la caméra | Molette |
 | Avancer l'heure d'1 h (test) | N |
 | Pêche : tirer | Clic gauche |
 | Pêche : abandonner | Échap |
@@ -40,5 +40,16 @@ Le projet Godot est dans le dossier `godot/`.
 - [x] Étape 1 : monde, terrain avec collisions, arbres, boutique, marchand, points de pêche visibles, lapin avec gravité, saut, pentes et collisions, caméra qui évite le décor, animations avec fondu, musique (playlist aléatoire) et chants d'oiseaux, menu principal et pause.
 - [x] Étape 2 : combat de pêche. Au point de pêche, E ouvre l'écran de pêche (transition en iris). Quatre ombres de poissons nagent (75 % abondants, 20 % discrets, 5 % insaisissables) ; le premier tir réussi choisit le poisson, les autres s'enfuient. Garder le viseur près du poisson fait monter la pression (dégâts doublés à partir de 80 %), sinon elle baisse et le poisson s'échappe à 0. Un poisson blessé nage plus vite. Le poisson attrapé est ajouté à l'inventaire (Fishodex à l'étape 3).
 - [x] Cycle jour/nuit : une journée dure 24 minutes (1 minute = 1 heure), horloge en haut à droite. Le soleil traverse le ciel, aube et crépuscule orangés, nuit bleutée avec étoiles et lune ; l'eau (monde et pêche) suit la lumière. Réglage dans `Game.day_length_seconds`.
+- [x] Style Animal Crossing (voir le plan dans le projet), sauf la carte qui reste la même :
+    - caméra fixe et basse qui suit le lapin (caméra libre possible avec `Game.free_camera = true`) ;
+    - monde en rouleau (courbure réglable dans Projet > Paramètres > Shader Globals, `world_curve`) ;
+    - ciel bleu à nuages ronds (la skybox peinte reste disponible : `use_painted` dans le matériau du ciel) ;
+    - ombrage doux à deux tons, ombres rondes sous le lapin et les arbres, herbe en pavés losanges, falaises à rayures ;
+    - arbres ronds provisoires (2 sur 3), à remplacer par un modèle Blender ;
+    - ombres de poissons qui nagent aux points de pêche ;
+    - lapin qui rebondit en marchant ;
+    - bulles de dialogue lettre par lettre avec une voix synthétisée provisoire (le marchand parle) ;
+    - heure réelle en option (menu pause), musique selon l'heure (matin, après-midi, soir, nuit), oiseaux le jour seulement ;
+    - pluie certains jours, arbres à secouer (écailles), coquillages et étoiles de mer à ramasser sur la plage.
 - [ ] Étape 3 : Fishodex, inventaire, boutique, améliorations, sauvegarde.
 - [ ] Étape 4 et suivantes : munitions, casino, arrêts de bus, shaders, menus en carnet, paramètres.

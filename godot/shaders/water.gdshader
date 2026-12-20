@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+#include "res://shaders/curve.gdshaderinc"
+
 // Taille d'une tuile du motif, en mètres du monde.
 uniform float tile_size = 16.0;
 // Nombre de "pixels" par tuile (effet pixel art).
@@ -14,6 +16,7 @@ varying vec3 world_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
 void fragment() {
