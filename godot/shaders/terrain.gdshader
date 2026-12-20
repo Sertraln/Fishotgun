@@ -4,7 +4,7 @@
 shader_type spatial;
 // Le maillage d'origine a des normales incohérentes (environ un quart pointent vers le bas) :
 // on recalcule une normale par facette, toujours orientée vers le ciel. Bonus : rendu "low poly".
-render_mode cull_disabled;
+render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 
 uniform sampler2D grass_tex : source_color, filter_nearest, repeat_enable;
 uniform sampler2D rock_tex : source_color, filter_nearest, repeat_enable;
@@ -38,12 +38,16 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float slope = 1.0 - clamp(n.y, 0.0, 1.0);
-	vec3 grass = triplanar(grass_tex, world_pos, n);
-	vec3 rock = triplanar(rock_tex, world_pos, n);
-	vec3 sand = triplanar(sand_tex, world_pos, n);
+	float tuft = texture(grass_tex, world_pos.xz / 4.0).g;
+	float shade = sin(world_pos.x * 0.39) + cos(world_pos.z * 0.41 + sin(world_pos.x * 0.7));
+	vec3 grass = mix(vec3(0.39,0.58,0.42), vec3(0.73,0.76,0.39), 0.4 + 0.32 * step(0.0, shade) + 0.22 * tuft);
+	grass *= 0.89 + tuft * 0.17;
+	vec3 rock = mix(vec3(0.21,0.32,0.45), vec3(0.61,0.73,0.72), triplanar(rock_tex, world_pos, n).r);
+	vec3 sand = mix(vec3(0.84,0.55,0.28), vec3(1.0,0.92,0.68), texture(sand_tex, world_pos.xz / tex_size).r);
 	vec3 col = grass;
 	col = mix(col, sand, 1.0 - step(sand_height, world_pos.y));
 	col = mix(col, rock, step(rock_slope, slope));
-	ALBEDO = col * 0.6;
+	ALBEDO = col;
 	ROUGHNESS = 1.0;
 }
+#include "res://shaders/print.gdshaderinc"

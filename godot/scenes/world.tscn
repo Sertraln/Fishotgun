@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
 [ext_resource type="Texture2D" path="res://assets/textures/skybox.png" id="2_sky"]
 [ext_resource type="Shader" path="res://shaders/sky.gdshader" id="3_skyshader"]
 
@@ -17,10 +18,10 @@ sky = SubResource("Sky_main")
 ambient_light_source = 3
 ambient_light_color = Color(0.8, 0.78, 0.75, 1)
 ambient_light_energy = 0.25
-tonemap_mode = 2
+tonemap_mode = 0
 fog_enabled = true
-fog_light_color = Color(0.72, 0.84, 0.95, 1)
-fog_density = 0.0006
+fog_light_color = Color(0.42, 0.74, 0.76, 1)
+fog_density = 0.0028
 fog_sky_affect = 0.0
 
 [node name="World" type="Node3D"]
@@ -31,12 +32,13 @@ environment = SubResource("Environment_main")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 50, 0)
-light_color = Color(1, 0.96, 0.88, 1)
-light_energy = 0.45
+light_color = Color(1, 1, 1, 1)
+light_energy = 1.0
 shadow_enabled = true
 directional_shadow_max_distance = 80.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
 
 [node name="Prompt" type="Label" parent="HUD"]
 anchors_preset = 7
@@ -45,9 +47,9 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -300.0
-offset_top = -90.0
+offset_top = -65.0
 offset_right = 300.0
-offset_bottom = -50.0
+offset_bottom = -25.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
@@ -71,6 +73,7 @@ horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="Pause" type="Control" parent="HUD"]
+visible = false
 process_mode = 3
 layout_mode = 3
 anchors_preset = 15
@@ -82,7 +85,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0, 0, 0, 0.45)
+color = Color(0.015, 0.08, 0.13, 0.76)
 
 [node name="Box" type="VBoxContainer" parent="HUD/Pause"]
 layout_mode = 1
@@ -92,7 +95,7 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -150.0
-offset_top = -110.0
+offset_top = -155.0
 offset_right = 150.0
 offset_bottom = 110.0
 theme_override_constants/separation = 14
@@ -100,7 +103,8 @@ theme_override_constants/separation = 14
 [node name="Title" type="Label" parent="HUD/Pause/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 40
-text = "Pause"
+text = "PAUSE"
+theme_override_colors/font_color = Color(1, 0.74, 0.08, 1)
 horizontal_alignment = 1
 
 [node name="Resume" type="Button" parent="HUD/Pause/Box"]

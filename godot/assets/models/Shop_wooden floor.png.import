@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c26l2apetox1g"
-path="res://.godot/imported/Shop_wooden floor.png-f7e2d91bea7ab624c3f2d3c729a3142d.ctex"
+path.s3tc="res://.godot/imported/Shop_wooden floor.png-f7e2d91bea7ab624c3f2d3c729a3142d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "418ad359a899e4a53a6a2a2295a3b99f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/Shop_wooden floor.png"
-dest_files=["res://.godot/imported/Shop_wooden floor.png-f7e2d91bea7ab624c3f2d3c729a3142d.ctex"]
+dest_files=["res://.godot/imported/Shop_wooden floor.png-f7e2d91bea7ab624c3f2d3c729a3142d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

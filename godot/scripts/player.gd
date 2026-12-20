@@ -9,7 +9,7 @@ extends CharacterBody3D
 @export var jump_velocity := 7.5
 @export var gravity := 20.0
 @export var turn_speed := 10.0       ## vitesse de rotation du modèle vers la direction de marche
-@export var camera_distance := 5.0
+@export var camera_distance := 7.3
 ## Hauteur du point visé par la caméra, en proportion de la taille du lapin.
 @export var camera_height := 0.9
 @export var min_pitch := -75.0
@@ -39,6 +39,9 @@ var _safe_positions: Array[Vector3] = []
 var _safe_timer := 0.0
 var _in_water := false
 var _current_anim := ""
+var _landing := 0.0
+var _airborne := false
+var _stride := 0.0
 
 
 func _ready() -> void:
@@ -155,10 +158,24 @@ func _update_model(dir: Vector3, delta: float) -> void:
 	if dir.length() > 0.1:
 		var target_yaw := atan2(dir.x, dir.z) + deg_to_rad(model_yaw_offset)
 		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
-	if moving:
-		_play("walk", 1.5)
-	else:
-		_play("reste")
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var running := speed > walk_speed + 0.25
+	var air := not is_on_floor()
+	if _airborne and not air:
+		_landing = 1.0
+	_airborne = air
+	_landing = move_toward(_landing, 0.0, delta * 4.3)
+	_stride += delta * speed * 2.3
+	var squash := sin(PI * _landing) * 0.09
+	var stretch := clampf(velocity.y / jump_velocity, -1.0, 1.0) * 0.05 if air else -squash
+	model.scale = Vector3(1.0 - stretch * 0.5, 1.0 + stretch, 1.0 - stretch * 0.5)
+	var lean := -0.21 if running else -0.055 if moving else 0.0
+	model.rotation.x = lerpf(model.rotation.x, lean + (velocity.y * 0.035 if air else 0.0), minf(delta * 12.0, 1.0))
+	model.rotation.z = sin(_stride) * 0.045 if moving and not air else 0.0
+	camera.fov = lerpf(camera.fov, 82.0 if running and Game.motion else 77.0, minf(delta * 6.0, 1.0))
+	if _anim:
+		_play("walk" if moving or air else "reste")
+		_anim.speed_scale = 0.25 if air else clampf(speed * 0.24, 0.65, 2.2) if moving else 1.0
 
 
 func _play(anim_name: String, speed := 1.0) -> void:
@@ -173,3 +190,15 @@ func set_controls_enabled(on: bool) -> void:
 	controls_enabled = on
 	if on:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func arrive(bank: Vector3, destination: Vector3) -> void:
+	_safe_positions.clear()
+	_safe_positions.append(bank)
+	global_position = bank
+	velocity = Vector3.ZERO
+	pivot.look_at(destination, Vector3.UP)
+	pivot.rotation.x = deg_to_rad(-26.0 if bank.distance_to(spawn_point)>1.0 else -12.0)
+	model.rotation.y = pivot.rotation.y
+	# Ignore le déplacement artificiel lors de la recapture de la souris.
+	Input.flush_buffered_events()

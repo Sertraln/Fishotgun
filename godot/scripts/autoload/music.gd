@@ -41,6 +41,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # la musique continue en pause
 	_ensure_bus("Music")
 	_ensure_bus("Ambience")
+	_ensure_bus("Effects")
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	_music.volume_db = MUSIC_DB
@@ -50,6 +51,40 @@ func _ready() -> void:
 	_ambience.bus = "Ambience"
 	_ambience.volume_db = AMBIENCE_DB
 	add_child(_ambience)
+
+
+func apply_volume() -> void:
+	for bus in ["Music", "Ambience", "Effects"]:
+		var gain := Game.music if bus == "Music" else Game.effects
+		var idx := AudioServer.get_bus_index(bus)
+		AudioServer.set_bus_mute(idx, gain == 0)
+		AudioServer.set_bus_volume_db(idx, linear_to_db(maxi(1, gain) / 100.0))
+
+
+## Petits sons de confirmation synthétisés, sans fichiers externes.
+var tones := {}
+
+func cue(note := 660, rise := 1.4) -> void:
+	var key := Vector2(note, rise)
+	if not tones.has(key):
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = 22050
+		var samples := PackedByteArray()
+		samples.resize(6616)
+		var phase := 0.0
+		for i in 3308:
+			var t := i / 3308.0
+			phase += TAU * note * lerpf(1.0, rise, t) / wav.mix_rate
+			samples.encode_s16(i * 2, int(5200 * sin(phase) * minf(t * 40, 1) * (1 - t) ** 2))
+		wav.data = samples
+		tones[key] = wav
+	var voice := AudioStreamPlayer.new()
+	voice.bus = "Effects"
+	voice.stream = tones[key]
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
 
 
 func _ensure_bus(bus_name: String) -> void:
@@ -131,3 +166,16 @@ func _start(stream: AudioStream) -> void:
 
 func current_track() -> String:
 	return _current
+
+
+func quit_game() -> void:
+	mode = Mode.NONE
+	if _fade:
+		_fade.kill()
+	_music.stop()
+	_ambience.stop()
+	_music.stream = null
+	_ambience.stream = null
+	# Laisse le mixeur libérer les flux avant la destruction des bus.
+	await get_tree().create_timer(0.24, true).timeout
+	get_tree().quit()

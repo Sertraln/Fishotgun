@@ -19,5 +19,9 @@ void sky() {
 	} else {
 		v = mix(horizon_v, 0.99, -el);
 	}
-	COLOR = texture(sky_tex, vec2(u, v)).rgb * brightness;
+	vec3 sky_color = texture(sky_tex, vec2(u, v)).rgb;
+	float cloud = smoothstep(0.60, 0.62, sky_color.r);
+	vec3 gradient = mix(vec3(1.0, 0.79, 0.46), vec3(0.09, 0.64, 0.74), smoothstep(-0.2, 0.21, el));
+	gradient = mix(gradient, vec3(0.035,0.27,0.49), smoothstep(0.16,0.78,el));
+	COLOR = mix(gradient, mix(vec3(1.0,0.69,0.46),vec3(1.0,0.94,0.76),step(0.80,sky_color.r)),cloud) * brightness;
 }

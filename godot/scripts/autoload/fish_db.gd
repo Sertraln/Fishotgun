@@ -28,7 +28,7 @@ const CATEGORY_SHADOWS := {
 
 const FISH := [
 	{"id": "bar_commun", "name": "Bar Commun", "rarity": Rarity.ABONDANTS, "category": Category.COMMUN, "description": "Un prédateur discret aux reflets d’argent, c'est aussi le préféré des alcoolos."},
-	{"id": "sardine", "name": "Sardine", "rarity": Rarity.ABONDANTS, "category": Category.COMMUN, "description": "Petite mais insaisissable, pour ne pas finir sérrée."},
+	{"id": "sardine", "name": "Sardine", "rarity": Rarity.ABONDANTS, "category": Category.COMMUN, "description": "Petite mais insaisissable, pour ne pas finir serrée."},
 	{"id": "barracuda", "name": "Barracuda", "rarity": Rarity.ABONDANTS, "category": Category.COMMUN, "description": "Une torpille vivante aux dents acérées et au regard glacé."},
 	{"id": "piranha", "name": "Piranha", "rarity": Rarity.DISCRETS, "category": Category.COMMUN, "description": "Minuscule monstre des rivières, capable de transformer la panique en carnage."},
 	{"id": "poisson_clown", "name": "Poisson Clown", "rarity": Rarity.DISCRETS, "category": Category.COMMUN, "description": "Le roi comme le bouffon des récifs colorés."},
@@ -48,7 +48,7 @@ const FISH := [
 	{"id": "poisson_arc_en_ciel", "name": "Poisson Arc-en-ciel", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Un poisson légendaire capable de nager à travers les arcs-en-ciel, autrefois connu par tous."},
 	{"id": "fishobus", "name": "Fishobus", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Un poisson magique en forme de bus, transportant les voyageurs à travers les océans vers des destinations mystérieuses."},
 	{"id": "poisson_joel", "name": "Poisson Joel", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Un poisson marginal, très réaliste, et surtout ressemblant étrangement au porte-clés de Joël..."},
-	{"id": "raie_ectoplasme", "name": "Raie Éctoplasme", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Une raie fantomatique, glissant silencieusement à travers les eaux sombres, laissant derrière elle une traînée d’éctoplasme luminescent."},
+	{"id": "raie_ectoplasme", "name": "Raie Ectoplasme", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Une raie fantomatique qui glisse dans les eaux sombres en laissant une traînée d’ectoplasme luminescent."},
 	{"id": "poisson_radioactif", "name": "Poisson Radioactif", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Un poisson irradié, émettant une lueur étrange, capable de survivre dans les environnements les plus hostiles."},
 	{"id": "magiquarpe", "name": "Magiquarpe", "rarity": Rarity.INSAISISSABLES, "category": Category.MAGIQUE, "description": "Décevant comme prise... Mais ce poisson cache bien des secrets."},]
 
@@ -73,20 +73,41 @@ func shadow_path(index: int) -> String:
 	return CATEGORY_SHADOWS[FISH[index]["category"]]
 
 
-## Tire les poissons d'une session de pêche (indices dans FISH).
-func generate_pool(size := 4) -> Array[int]:
-	var by_rarity := {}
-	for r in Rarity.values():
-		by_rarity[r] = []
-	for i in FISH.size():
-		by_rarity[FISH[i]["rarity"]].append(i)
+const ZONES := ["Bois des pins", "Côte des pinces", "Fosses du sud", "Eaux mystiques"]
+const FAMILIES := ["Poissons", "Crustacés", "Requins", "Créatures magiques"]
+const TINTS := [Color("65e2ce"), Color("ff9960"), Color("83caff"), Color("de9aff")]
+
+
+const LAKES := [
+	["Lac Carotte", 1, Vector2(17, 18)],
+	["Grande Mâchoire", 2, Vector2(98, 84)],
+	["Les Cisailles", 1, Vector2(101, -40)],
+	["Dent de lait", 2, Vector2(-14, 111)],
+	["Lac des Pins", 0, Vector2(-48, 57)],
+	["Petit Museau", 0, Vector2(-58, 2)],
+	["La Virgule", 0, Vector2(-69, -40)],
+	["Lac Miroir", 3, Vector2(-1, -70)],
+	["Lune Crochue", 3, Vector2(-56, -122)],
+]
+
+
+## Une place locale garantie. Au lac miroir, la magie reste une rencontre rare.
+func generate_pool(size := 4, zone := 0) -> Array[int]:
 	var pool: Array[int] = []
-	for _i in size:
+	for slot in size:
 		var roll := randf()
-		var rarity := Rarity.ABONDANTS
-		if roll >= RARITY_WEIGHTS[Rarity.ABONDANTS] + RARITY_WEIGHTS[Rarity.DISCRETS]:
-			rarity = Rarity.INSAISISSABLES
-		elif roll >= RARITY_WEIGHTS[Rarity.ABONDANTS]:
-			rarity = Rarity.DISCRETS
-		pool.append(by_rarity[rarity].pick_random())
+		var rare_chance: float = 0.18 if zone == Category.MAGIQUE else RARITY_WEIGHTS[Rarity.INSAISISSABLES]
+		var rarity := Rarity.INSAISISSABLES
+		if roll >= rare_chance:
+			rarity = Rarity.DISCRETS if roll < rare_chance + RARITY_WEIGHTS[Rarity.DISCRETS] else Rarity.ABONDANTS
+		var local: Array[int] = []
+		var all: Array[int] = []
+		for i in FISH.size():
+			if FISH[i].rarity == rarity:
+				all.append(i)
+				if FISH[i].category == zone:
+					local.append(i)
+		var choices := local if not local.is_empty() and (slot == 0 or randf() < 0.66) else all
+		var fresh := choices.filter(func(i): return i not in pool)
+		pool.append(choices.pick_random() if fresh.is_empty() else fresh.pick_random())
 	return pool

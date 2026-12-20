@@ -1,0 +1,104 @@
+extends RefCounted
+## Petits massifs du lac. Les variantes partagent trois lots d'instances.
+var rng := RandomNumberGenerator.new()
+var builder: SurfaceTool
+var batches := [[], [], []]
+
+func plant(world: Node3D) -> void:
+	rng.seed = 1523
+	for i in 1450:
+		var x := rng.randf_range(-158,158)
+		var z := rng.randf_range(-161,161)
+		_scatter(world, x,z, rng.randi_range(0,2))
+	for point in world.spots:
+		for i in 12:
+			var dir := Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(3.2,12.0)
+			_scatter(world,point.bank.x+dir.x,point.bank.z+dir.y, i%3)
+	for i in 38:
+		_scatter(world,rng.randf_range(-36,-6),rng.randf_range(-20,11),i%3)
+	for kind in 3:
+		var mesh := _cluster(kind)
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = mesh
+		batch.instance_count = batches[kind].size()
+		for i in batch.instance_count:
+			batch.set_instance_transform(i, batches[kind][i])
+		var patch := MultiMeshInstance3D.new()
+		patch.name = ["Buissons","Galets","Prairie"][kind]
+		patch.multimesh = batch
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		world.add_child(patch)
+
+func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
+	if absf(x + 27) < 4.2 and absf(z + 10) < 3.8:
+		return
+	if Vector2(x+20,z+6).length() < 2.4:
+		return
+	var h: Variant = world.ground_height(x,z)
+	if h == null or h < -0.16 or h > 5.0:
+		return
+	if kind != 2:
+		for spot in world.spots:
+			if Vector2(x-spot.bank.x,z-spot.bank.z).length_squared() < 5.0:
+				return
+	var scale := rng.randf_range(0.52,1.13)
+	var pose := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3(scale,scale*rng.randf_range(0.76,1.11),scale))
+	batches[kind].append(Transform3D(pose,Vector3(x,h-0.045,z)))
+
+func _cluster(kind: int) -> ArrayMesh:
+	builder = SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match kind:
+		0:
+			for i in 6:
+				var p := Vector3(cos(i*1.25),0,sin(i*1.25))*0.54 if i > 0 else Vector3(0,0.22,0)
+				var tint := [Color("287758"),Color("409052"),Color("6aa449")][i%3] as Color
+				_lump(p, Vector3(0.66,0.80 if i == 0 else 0.63,0.64), tint)
+			for i in 22:
+				var leaf := Vector3(cos(i*1.72),0,sin(i*1.72))
+				var start := leaf*rng.randf_range(0.35,0.91) + Vector3.UP*rng.randf_range(0.25,0.64)
+				_blade(start,leaf,0.36,Color("abbf3f") if i%3 else Color("4a933e"))
+		1:
+			_lump(Vector3.ZERO,Vector3(0.82,0.68,0.79),Color("748092"))
+			_lump(Vector3(0.46,0.0,0.44),Vector3(0.49,0.28,0.42),Color("949594"))
+			_lump(Vector3(-0.74,0,0.21),Vector3(0.28,0.23,0.32),Color("56697d"))
+		2:
+			for i in 32:
+				var radial := Vector3(cos(i*0.75),0,sin(i*0.75))
+				var p := radial*rng.randf_range(0.0,1.56)
+				_blade(p, radial, rng.randf_range(0.18,0.51),Color("468348") if i%2 else Color("92ac37"))
+				if i%10 == 0:
+					_lump(p+Vector3.UP*0.28, Vector3(0.094,0.08,0.094),Color("ffb634") if i%20 else Color("fff2cc"))
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	builder.set_material(paint)
+	return builder.commit()
+
+func _blade(p: Vector3, dir: Vector3, h: float, tint: Color) -> void:
+	var side := dir.cross(Vector3.UP)*h*0.29
+	var tip := p+dir*h*0.7+Vector3.UP*h
+	_tri(p-side,p,tip,tint.darkened(0.25))
+	_tri(p,p+side,tip,tint)
+
+func _tri(a: Vector3,b: Vector3,c: Vector3,tint: Color) -> void:
+	builder.set_color(tint)
+	builder.add_vertex(a)
+	builder.add_vertex(b)
+	builder.add_vertex(c)
+
+func _lump(p: Vector3, s: Vector3, tint: Color) -> void:
+	var rings := [[],[]]
+	for i in 7:
+		var a := i*TAU/7
+		var v := Vector3(cos(a),0,sin(a))
+		rings[0].append(p+(v*rng.randf_range(0.85,1.1)-Vector3.UP*0.22)*s)
+		rings[1].append(p+(v*rng.randf_range(0.45,0.84)+Vector3.UP*rng.randf_range(0.55,0.88))*s)
+	for i in 7:
+		var j := (i+1)%7
+		var face := tint.darkened(0.14 if i%3 else 0.32)
+		_tri(rings[0][i],rings[0][j],rings[1][i],face)
+		_tri(rings[1][i],rings[0][j],rings[1][j],tint)
+		_tri(rings[1][i],rings[1][j],p+Vector3.UP*s.y,tint.lightened(0.12+0.07*(i%3)))

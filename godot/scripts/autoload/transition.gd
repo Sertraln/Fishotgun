@@ -2,9 +2,9 @@ extends CanvasLayer
 ## Transition en iris (chargée sous le nom "Transition").
 ## Utilisation : await Transition.play(func(): ...)  (la fonction est appelée quand l'écran est noir)
 
-const CLOSE_TIME := 0.6
-const BLACK_TIME := 0.35
-const OPEN_TIME := 0.6
+const CLOSE_TIME := 0.26
+const BLACK_TIME := 0.08
+const OPEN_TIME := 0.31
 
 var busy := false
 var _rect: ColorRect
