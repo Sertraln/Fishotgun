@@ -21,28 +21,29 @@ func _ready() -> void:
 	_make_materials()
 	var trunk := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.28
-	cyl.bottom_radius = 0.42
-	cyl.height = 2.4
+	cyl.top_radius = 0.26
+	cyl.bottom_radius = 0.38
+	cyl.height = 1.5
 	cyl.radial_segments = 8
 	cyl.rings = 1
 	trunk.mesh = cyl
-	trunk.position.y = 1.2
+	trunk.position.y = 0.75
 	trunk.material_override = _trunk_mat
 	add_child(trunk)
 	# Feuillage : une grosse boule et quelques plus petites autour.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(global_position) if is_inside_tree() else randi()
-	var blobs := [Vector3(0, 3.3, 0)]
+	# Proportions Animal Crossing : tronc court, feuillage large et rond (environ 2,5 fois le lapin).
+	var blobs := [Vector3(0, 2.45, 0)]
 	for i in 4:
 		var a := TAU * i / 4.0 + rng.randf() * 0.6
-		blobs.append(Vector3(cos(a) * 0.95, 2.8 + rng.randf() * 0.6, sin(a) * 0.95))
+		blobs.append(Vector3(cos(a) * 0.75, 2.05 + rng.randf() * 0.4, sin(a) * 0.75))
 	for i in blobs.size():
 		var mi := MeshInstance3D.new()
 		var sph := SphereMesh.new()
-		var r := 1.5 if i == 0 else rng.randf_range(0.9, 1.15)
+		var r := 1.15 if i == 0 else rng.randf_range(0.7, 0.9)
 		sph.radius = r
-		sph.height = r * 1.8
+		sph.height = r * 1.9
 		sph.radial_segments = 10
 		sph.rings = 6
 		mi.mesh = sph

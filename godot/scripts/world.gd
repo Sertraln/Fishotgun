@@ -18,23 +18,45 @@ const HEIGHT_SQUASH := 1.0 / 1.5
 ## Niveau de l'eau (dessus du cube d'eau de la version Ursina, écrasé comme le reste).
 const WATER_LEVEL := -0.5 * HEIGHT_SQUASH
 ## Positions reprises de la version Ursina (déjà converties dans le repère Godot).
-const SPAWN_POS := Vector3(-20, 0, -6)
+const SPAWN_POS := Vector3(-28, 0, -1)
 const SHOP_POS := Vector3(-28, 0, -10)
-const SHOPKEEPER_POS := Vector3(-27, 0, -10)
+## Taille de la boutique : un peu plus petite qu'à l'origine, plus proche d'une maison d'Animal Crossing.
+const SHOP_SCALE := 0.85
+## Taille des sapins d'origine (x3 avant) : plus trapus, à l'échelle du lapin.
+const PINE_SCALE := Vector3(1.9, 1.6, 1.9)
+const SHOPKEEPER_POS := Vector3(-28, 0, -9)
 
 var player: CharacterBody3D
 var _terrain_body: StaticBody3D
 var fishing := false
 var day_night: DayNight
 var rain: CPUParticles3D
-var _clock_button: Button
 const SHELL_COUNT := 25
+## Arrêts du Fishobus : positions de la branche "bus" de la version Ursina (x inversé),
+## plus un arrêt devant la boutique. Chaque arrêt est recalé sur la terre ferme la plus proche.
+const BUS_STOPS := [
+	{"name": "Boutique", "pos": Vector3(-20, 0, -6)},
+	{"name": "Lac du sud", "pos": Vector3(20, 0, 100)},
+	{"name": "Grand lac", "pos": Vector3(67, 0, 0)},
+	{"name": "Forêt de l'ouest", "pos": Vector3(-120, 0, -25)},
+	{"name": "Prairie du sud-ouest", "pos": Vector3(-100, 0, 50)},
+]
+var bus_stops: Array[BusStop] = []
+const CASINO_POS := Vector3(-8, 0, -20)
+const CASINO_SCENE := "res://scenes/casino.tscn"
+var casino: CasinoBuilding
+var _casino_screen: Node = null
 var _fishing_screen: Node = null
 
 @onready var hud: CanvasLayer = $HUD
 @onready var prompt_label: Label = $HUD/Prompt
 @onready var message_label: Label = $HUD/Message
-@onready var pause_menu: Control = $HUD/Pause
+var pause_menu: PauseMenu
+## true : le monde sert de fond à l'écran d'accueil (pas de lapin, caméra qui tourne doucement).
+var title_mode := false
+var _title_camera: Camera3D
+var _title_angle := 0.6
+signal ready_done
 
 
 func _ready() -> void:
@@ -46,14 +68,34 @@ func _ready() -> void:
 	_spawn_trees()
 	await _spawn_shop()
 	_spawn_fishing_spots()
+	if title_mode:
+		# Écran d'accueil : le village sert de décor, sans lapin ni interface.
+		_spawn_bus_stops()
+		_spawn_casino()
+		_setup_day_night()
+		hud.visible = false
+		_title_camera = Camera3D.new()
+		_title_camera.fov = 60
+		add_child(_title_camera)
+		_title_camera.current = true
+		ready_done.emit()
+		return
 	_spawn_player()
 	_spawn_tree_interactions()
+	_spawn_bus_stops()
+	_spawn_casino()
 	_spawn_shells()
 	_spawn_rain()
 	_setup_day_night()
-	_add_clock_toggle()
+	pause_menu = PauseMenu.new(self)
+	pause_menu.name = "Pause"
+	hud.add_child(pause_menu)
+	pause_menu.resume_pressed.connect(_on_resume_pressed)
+	pause_menu.menu_pressed.connect(_on_menu_pressed)
+	pause_menu.quit_pressed.connect(_on_quit_pressed)
 	pause_menu.hide()
 	Music.play_game()
+	ready_done.emit()
 
 
 func _setup_day_night() -> void:
@@ -161,13 +203,13 @@ func _spawn_trees() -> void:
 		else:
 			t = scene.instantiate()
 			parent.add_child(t)
-			t.scale = Vector3.ONE * Game.WORLD_SCALE
+			t.scale = PINE_SCALE
 			t.rotation_degrees.y = -float(row["rotation_z_deg"])
 			_place_on_ground(t, p.x, p.z, _bottom_offset(t) - 0.2)
 			Toon.apply(t)
 		i += 1
 		_add_trunk_collision(t)
-		var blob := Toon.blob_shadow(3.6)
+		var blob := Toon.blob_shadow(3.0)
 		blob.top_level = true
 		t.add_child(blob)
 		var h: Variant = ground_height(p.x, p.z)
@@ -178,7 +220,7 @@ func _add_trunk_collision(tree: Node3D) -> void:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
-	cyl.radius = 0.6
+	cyl.radius = 0.45
 	cyl.height = 6.0
 	shape.shape = cyl
 	shape.position.y = 3.0
@@ -198,7 +240,9 @@ func _spawn_shop() -> void:
 	var shop: Node3D = (load(SHOP_SCENE) as PackedScene).instantiate()
 	shop.name = "Shop"
 	add_child(shop)
-	shop.rotation_degrees.y = -90
+	# Façade tournée vers le sud (+Z), face à la caméra fixe qui regarde vers le nord.
+	shop.rotation_degrees.y = 180
+	shop.scale = Vector3.ONE * SHOP_SCALE
 	_place_on_ground(shop, SHOP_POS.x, SHOP_POS.z, _bottom_offset(shop))
 	for child in shop.find_children("*", "MeshInstance3D", true, false):
 		(child as MeshInstance3D).create_trimesh_collision()
@@ -209,8 +253,8 @@ func _spawn_shop() -> void:
 	var keeper: Node3D = (load(SHOPKEEPER_SCENE) as PackedScene).instantiate()
 	keeper.name = "Shopkeeper"
 	add_child(keeper)
-	keeper.scale = Vector3(1.2, 1.2 * HEIGHT_SQUASH, 1.2)
-	keeper.rotation_degrees.y = -90
+	keeper.scale = Vector3(1.0, 1.0 * HEIGHT_SQUASH, 1.0)
+	keeper.rotation_degrees.y = 180
 	Toon.apply(keeper)
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0), SHOPKEEPER_POS.z)
@@ -278,14 +322,22 @@ func _spawn_player() -> void:
 	player.water_level = WATER_LEVEL
 	player.fell_in_water.connect(_on_player_fell_in_water)
 	# La caméra regarde vers la boutique au départ.
-	var to_shop := Vector3(SHOP_POS.x, 0, SHOP_POS.z) - Vector3(spawn.x, 0, spawn.z)
-	player.camera_yaw = rad_to_deg(atan2(-to_shop.x, -to_shop.z))
+	# Caméra tournée vers le nord, comme dans Animal Crossing : le haut de l'écran = le haut de la carte.
+	player.camera_yaw = 0.0
 	player.get_node("CameraPivot").rotation_degrees = Vector3(player.fixed_pitch, player.camera_yaw, 0)
 
 
 # --- Interactions, HUD et pause ---------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if title_mode:
+		if _title_camera:
+			# Lent travelling autour de la boutique, comme l'écran titre d'Animal Crossing.
+			_title_angle += delta * 0.04
+			var center := Vector3(SHOP_POS.x + 6, 0, SHOP_POS.z + 4)
+			_title_camera.global_position = center + Vector3(sin(_title_angle) * 24.0, 7.0, cos(_title_angle) * 24.0)
+			_title_camera.look_at(center + Vector3(0, 2.5, 0), Vector3.UP)
+		return
 	_update_weather()
 	var target := _current_interactable()
 	if target and not get_tree().paused and not fishing and not Dialogue.active:
@@ -311,6 +363,8 @@ func _current_interactable() -> Interactable:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if title_mode or player == null or pause_menu == null:
+		return
 	if fishing or Dialogue.active:
 		return
 	if event.is_action_pressed("skip_hour"):
@@ -327,6 +381,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _set_paused(on: bool) -> void:
 	get_tree().paused = on
 	pause_menu.visible = on
+	if on:
+		pause_menu.open()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 
@@ -452,6 +508,91 @@ func _update_weather() -> void:
 	rain.global_position = player.global_position + Vector3(0, 12, 0)
 
 
+# --- Fishobus ----------------------------------------------------------------
+
+func _spawn_bus_stops() -> void:
+	var parent := Node3D.new()
+	parent.name = "BusStops"
+	add_child(parent)
+	for info in BUS_STOPS:
+		var p: Vector3 = _nearest_land(info.pos)
+		var stop := BusStop.new()
+		stop.stop_name = info.name
+		parent.add_child(stop)
+		stop.global_position = p
+		stop.interacted.connect(func(_by): _take_bus(stop))
+		bus_stops.append(stop)
+
+
+## Point de terre ferme le plus proche (cherche en cercles de plus en plus grands).
+func _nearest_land(p: Vector3) -> Vector3:
+	for r in [0.0, 3.0, 6.0, 10.0, 15.0, 20.0, 30.0, 40.0]:
+		var steps: int = 1 if r == 0.0 else 24
+		for i in steps:
+			var a := TAU * i / steps
+			var q: Vector3 = p + Vector3(cos(a), 0, sin(a)) * r
+			var h: Variant = ground_height(q.x, q.z, 60.0)
+			if h != null and h > WATER_LEVEL + 0.3:
+				return Vector3(q.x, h, q.z)
+	return p
+
+
+func _take_bus(from: BusStop) -> void:
+	var others: Array[BusStop] = []
+	var names := PackedStringArray()
+	for s in bus_stops:
+		if s != from:
+			others.append(s)
+			names.append(s.stop_name)
+	names.append("Rester ici")
+	player.set_controls_enabled(false)
+	var pick := await Dialogue.ask("Fishobus", "Tchou tchou ! Où veux-tu aller ?", names, 1.25)
+	if pick < 0 or pick >= others.size():
+		player.set_controls_enabled(true)
+		return
+	var dest := others[pick]
+	await Transition.play(func():
+		player.global_position = dest.arrival_point()
+		player.velocity = Vector3.ZERO
+		player.snap_camera())
+	player.set_controls_enabled(true)
+	show_message("Arrivée : %s" % dest.stop_name)
+
+
+# --- Casino ------------------------------------------------------------------
+
+func _spawn_casino() -> void:
+	casino = CasinoBuilding.new()
+	casino.name = "Casino"
+	add_child(casino)
+	casino.global_position = _nearest_land(CASINO_POS)
+	casino.interacted.connect(func(_by): _enter_casino())
+
+
+func _enter_casino() -> void:
+	if fishing or Transition.busy:
+		return
+	fishing = true  # même blocage des contrôles que pendant la pêche
+	player.set_controls_enabled(false)
+	await Transition.play(func():
+		_casino_screen = (load(CASINO_SCENE) as PackedScene).instantiate()
+		_casino_screen.closed.connect(_leave_casino)
+		add_child(_casino_screen)
+		hud.visible = false
+		Music.play_casino())
+
+
+func _leave_casino() -> void:
+	await Transition.play(func():
+		_casino_screen.queue_free()
+		_casino_screen = null
+		hud.visible = true
+		Music.resume_game()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	fishing = false
+	player.set_controls_enabled(true)
+
+
 # --- Pêche -------------------------------------------------------------------
 
 func start_fishing() -> void:
@@ -476,28 +617,6 @@ func _on_fishing_finished(caught_index: int) -> void:
 	player.set_controls_enabled(true)
 	if caught_index >= 0:
 		show_message("%s ajouté à ton Fishodex !" % FishDB.get_fish(caught_index).name)
-
-
-## Bouton du menu pause : heure du jeu (24 min par jour) ou heure réelle de l'ordinateur.
-func _add_clock_toggle() -> void:
-	_clock_button = Button.new()
-	_clock_button.name = "Clock"
-	_clock_button.custom_minimum_size = Vector2(0, 33)
-	var box := $HUD/Pause/Box
-	box.add_child(_clock_button)
-	box.move_child(_clock_button, 2)
-	var resume := $HUD/Pause/Box/Resume as Button
-	for prop in ["theme_override_font_sizes/font_size"]:
-		if resume.get(prop) != null:
-			_clock_button.set(prop, resume.get(prop))
-	_clock_button.pressed.connect(func():
-		Game.use_real_clock = not Game.use_real_clock
-		_refresh_clock_button())
-	_refresh_clock_button()
-
-
-func _refresh_clock_button() -> void:
-	_clock_button.text = "Heure : réelle" if Game.use_real_clock else "Heure : du jeu (24 min)"
 
 
 func _on_resume_pressed() -> void:

@@ -17,8 +17,8 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) |
 | Courir | Maj |
 | Sauter (maintenir pour enchaîner) | Espace |
-| Interagir (pêcher, parler, secouer un arbre, ramasser) | E |
-| Pause | Échap |
+| Interagir (pêcher, parler, secouer un arbre, ramasser, prendre le bus, entrer au casino) | E |
+| Pause (carte du village) | Échap |
 | Zoom de la caméra | Molette |
 | Avancer l'heure d'1 h (test) | N |
 | Pêche : tirer | Clic gauche |
@@ -31,7 +31,7 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 Le projet Godot est dans le dossier `godot/`.
 
 - `assets/` : modèles, textures, musiques, sons, police et données (CSV) repris du projet d'origine.
-- `scenes/` : `main_menu.tscn`, `world.tscn`, `player.tscn`, `fishing.tscn` (combat de pêche).
+- `scenes/` : `main_menu.tscn` (écran d'accueil sur le village), `world.tscn`, `player.tscn`, `fishing.tscn` (combat de pêche), `casino.tscn` (machine à poissons).
 - `scripts/` : logique du jeu ; `scripts/autoload/` contient `Game` (réglages, touches, progression), `FishDB` (les 24 poissons et leurs raretés), `Music` (musique et ambiance) et `Transition` (fondu en iris).
 - `shaders/` : eau (portée du shader Ursina, partagée entre le monde et l'écran de pêche), terrain (herbe, roche, sable), ciel (skybox d'origine) et iris.
 
@@ -51,5 +51,9 @@ Le projet Godot est dans le dossier `godot/`.
     - bulles de dialogue lettre par lettre avec une voix synthétisée provisoire (le marchand parle) ;
     - heure réelle en option (menu pause), musique selon l'heure (matin, après-midi, soir, nuit), oiseaux le jour seulement ;
     - pluie certains jours, arbres à secouer (écailles), coquillages et étoiles de mer à ramasser sur la plage.
+- [x] Proportions revues (arbres ronds plus trapus, sapins plus petits, boutique et marchand réduits), caméra tournée vers le nord (le haut de l'écran = le haut de la carte).
+- [x] Arrêts du Fishobus : 5 arrêts (les 4 positions de la branche « bus » d'Ursina + un devant la boutique), on choisit sa destination dans une bulle de dialogue.
+- [x] Casino : petit bâtiment provisoire, machine à poissons à trois rouleaux (mises de 10, 50 ou 100 écailles, environ 87 % des mises rendues en moyenne), musique « Casino Magouilles ». On commence avec 100 écailles.
+- [x] Écran d'accueil : le logo seul sur le village, caméra qui tourne doucement. Menu pause : carte du village (lapin, boutique, casino, arrêts, points de pêche), infos du jour et boutons (heure réelle, caméra fixe ou libre, écran d'accueil, quitter).
 - [ ] Étape 3 : Fishodex, inventaire, boutique, améliorations, sauvegarde.
 - [ ] Étape 4 et suivantes : munitions, casino, arrêts de bus, shaders, menus en carnet, paramètres.
