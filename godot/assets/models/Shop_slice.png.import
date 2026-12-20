@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddfym7i5csb30"
-path="res://.godot/imported/Shop_slice.png-85a27884ad8c34a6680c80b1e893de49.ctex"
+path.s3tc="res://.godot/imported/Shop_slice.png-85a27884ad8c34a6680c80b1e893de49.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dbb94a432c9fbadacbab94d7d9bac630"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/Shop_slice.png"
-dest_files=["res://.godot/imported/Shop_slice.png-85a27884ad8c34a6680c80b1e893de49.ctex"]
+dest_files=["res://.godot/imported/Shop_slice.png-85a27884ad8c34a6680c80b1e893de49.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
