@@ -31,7 +31,7 @@ const TIME_SLOTS := [
 const BIRDS_FROM := 5.5
 const BIRDS_TO := 20.5
 
-## Réservée au futur casino : volontairement hors playlist.
+## Le morceau du casino reste hors de la playlist du village.
 const CASINO_TRACK := "res://assets/music/casino_magouilles.mp3"
 const BIRDS := "res://assets/sfx/birds.ogg"
 
@@ -48,6 +48,7 @@ var _remaining: Array = []
 var _current := ""
 var _fade: Tween
 var _slot := ""
+var _closing := false
 
 
 func _ready() -> void:
@@ -78,6 +79,8 @@ func apply_volume() -> void:
 var tones := {}
 
 func cue(note := 660, rise := 1.4) -> void:
+	if _closing:
+		return
 	var key := Vector2(note, rise)
 	if not tones.has(key):
 		var wav := AudioStreamWAV.new()
@@ -232,13 +235,17 @@ func current_track() -> String:
 
 
 func quit_game() -> void:
+	if _closing:
+		return
+	_closing = true
 	mode = Mode.NONE
 	if _fade:
 		_fade.kill()
-	_music.stop()
-	_ambience.stop()
-	_music.stream = null
-	_ambience.stream = null
+	# Une fermeture pendant un achat peut laisser plusieurs effets en cours.
+	for player: AudioStreamPlayer in get_tree().root.find_children("*","AudioStreamPlayer",true,false):
+		player.stop()
+		player.stream = null
+	tones.clear()
 	# Laisse le mixeur libérer les flux avant la destruction des bus.
 	await get_tree().create_timer(0.24, true).timeout
 	get_tree().quit()
@@ -254,6 +261,8 @@ const SOUNDS := {
 }
 
 func sfx(id: String) -> void:
+	if _closing:
+		return
 	if not tones.has(id):
 		var preset: Array = SOUNDS[id]
 		var clip := AudioStreamWAV.new()
