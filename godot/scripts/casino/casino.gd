@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Casino : la machine à poissons (machine à sous à trois rouleaux).
 ## 50 % sans gain, 40 % de paires, 10 % de trios. Les gains incluent la mise.
 signal closed
+signal broke
 
 ## Symboles : image, poids (chance d'apparaître) visuel uniquement.
 const SYMBOLS := [
@@ -243,6 +244,11 @@ func spin() -> void:
 		_info.text = "Trois différents…  −%d écailles" % bet
 	spinning = false
 	_refresh()
+	if Game.scales <= 0:
+		_info.text = "Plus une écaille..."
+		set_process_unhandled_input(false)
+		await get_tree().create_timer(1.4).timeout
+		broke.emit()
 
 
 func _payout() -> int:

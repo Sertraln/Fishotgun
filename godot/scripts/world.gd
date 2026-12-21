@@ -636,18 +636,104 @@ func _enter_casino() -> void:
 	player.set_controls_enabled(true)
 
 
-func _play_slots() -> void:
+const CASINO_GAMES := ["res://scenes/casino.tscn", "res://scripts/casino/roulette.gd", "res://scripts/casino/race.gd"]
+
+func _play_slots(kind := 0) -> void:
 	if _casino_screen or Transition.busy:
 		return
 	fishing = true
 	player.set_controls_enabled(false)
-	_casino_screen = (load(CASINO_SCENE) as PackedScene).instantiate()
+	var path: String = CASINO_GAMES[clampi(kind, 0, CASINO_GAMES.size() - 1)]
+	_casino_screen = (load(path) as PackedScene).instantiate() if path.ends_with(".tscn") else (load(path) as GDScript).new()
 	add_child(_casino_screen)
 	_casino_screen.closed.connect(func():
 		_casino_screen.queue_free()
 		_casino_screen = null
 		fishing = false
 		player.set_controls_enabled(true))
+	_casino_screen.broke.connect(_thrown_out)
+
+
+var _throw: Array = []
+
+func _throw_step(t: float) -> void:
+	var ground_path: Vector3 = (_throw[0] as Vector3).lerp(_throw[1], t)
+	player.global_position = ground_path + Vector3.UP * (sin(t * PI) * 2.6)
+	player.model.rotation.x = -t * TAU * 1.25
+	# La caméra suit au sol, sans l'arc du vol.
+	player.pivot.global_position = ground_path + player._pivot_offset
+
+
+## Plus une écaille : le videur jette le lapin hors du casino. Il vole, roule
+## dans l'herbe et se relève péniblement.
+func _thrown_out() -> void:
+	if not interior or Transition.busy:
+		return
+	var door := casino.global_position + casino.global_basis * Vector3(0, 0, 1.2)
+	var out := casino.global_basis * Vector3(0, 0, 1)
+	out.y = 0
+	out = out.normalized()
+	var landing: Vector3 = door + out * 7.0
+	var h: Variant = ground_height(landing.x, landing.z)
+	landing.y = float(h) if h != null else door.y
+	var bouncer := Node3D.new()
+	await Transition.play(func():
+		if _casino_screen:
+			_casino_screen.queue_free()
+			_casino_screen = null
+		fishing = false
+		player.camera.make_current()
+		player.set_process_unhandled_input(true)
+		player.arrive(door + Vector3.UP * 0.4, door + out)
+		player.model.rotation.y = atan2(out.x, out.z) + PI
+		interior.queue_free()
+		interior = null
+		hud.show()
+		Music.resume_game()
+		# Le videur : une silhouette en costume et lunettes noires dans l'embrasure.
+		add_child(bouncer)
+		bouncer.global_position = door - out * 0.6
+		bouncer.rotation.y = atan2(out.x, out.z)
+		Props.part(bouncer, "ball", Vector3(0, 1.3, 0), Vector3(1.5, 2.1, 1.1), Color("1d1b26"))
+		Props.part(bouncer, "ball", Vector3(0, 2.6, 0), Vector3(.9, .85, .85), Color("e8c9a4"))
+		Props.part(bouncer, "box", Vector3(0, 2.68, .4), Vector3(.75, .16, .1), Color("0c0c10"))
+		Props.part(bouncer, "box", Vector3(0, 1.9, .5), Vector3(.12, .5, .06), Color("c8343f"))
+		Props.part(bouncer, "ball", Vector3(.55, 1.6, .55), Vector3(.45, .45, .9), Color("1d1b26")))
+	player.set_controls_enabled(false)
+	player.set_physics_process(false)
+	var body: Node3D = player.model
+	var start: Vector3 = player.global_position
+	Music.sfx("ko")
+	# Vol plané en tournoyant.
+	_throw = [start, landing + Vector3.UP * 0.25]
+	var fly := create_tween()
+	fly.tween_method(_throw_step, 0.0, 1.0, 0.75)
+	await fly.finished
+	Music.sfx("splash")
+	player.global_position = landing + Vector3.UP * 0.05
+	body.rotation.x = -PI / 2.0
+	body.scale = Vector3(1.15, 0.8, 1.15)
+	await create_tween().tween_property(body, "scale", Vector3.ONE, 0.2).finished
+	var slide := create_tween()
+	slide.tween_property(player, "global_position", landing + out * 1.2 + Vector3.UP * 0.05, 0.35).set_ease(Tween.EASE_OUT)
+	slide.parallel().tween_property(player.pivot, "global_position", landing + out * 1.2 + player._pivot_offset, 0.35).set_ease(Tween.EASE_OUT)
+	await slide.finished
+	bouncer.queue_free()
+	hud.toast("Le videur : « Et ne reviens pas sans écailles ! »")
+	await get_tree().create_timer(0.7).timeout
+	# Il se relève péniblement : deux tentatives, puis debout.
+	var rise := create_tween()
+	rise.tween_property(body, "rotation:x", -PI / 4.0, 0.35).set_trans(Tween.TRANS_SINE)
+	rise.tween_property(body, "rotation:x", -PI / 2.6, 0.25)
+	rise.tween_property(body, "rotation:x", 0.15, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	rise.tween_property(body, "rotation:z", 0.12, 0.15)
+	rise.tween_property(body, "rotation:z", -0.1, 0.15)
+	rise.tween_property(body, "rotation:z", 0.0, 0.15)
+	rise.parallel().tween_property(body, "rotation:x", 0.0, 0.15)
+	await rise.finished
+	player.set_physics_process(true)
+	player.set_controls_enabled(true)
+	hud.toast("Tu n'as plus une écaille. Va pêcher !")
 
 
 func _leave_casino() -> void:
