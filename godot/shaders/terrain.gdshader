@@ -93,13 +93,17 @@ vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
 	float luck = fract(pick * 11.7) - 0.5;
 
 	// Retrait du bord du polygone, en pixels.
-	float path_wear = heart.r > 0.01 ? heart.r + luck * 0.62 * smoothstep(0.02, 0.25, heart.r) : 0.0;
-	float path_gap = 7.0 * smoothstep(0.14, 0.86, path_wear);
+	float path_wear = heart.r > 0.01 ? heart.r + luck * 0.50 * smoothstep(0.02, 0.25, heart.r) : 0.0;
+	// Sur le chemin même, plus d'un éclat d'herbe sur deux disparaît tout à fait.
+	if (heart.r > 0.40 && fract(pick * 23.3) < 0.58) {
+		path_wear = 1.0;
+	}
+	float path_gap = 8.0 * smoothstep(0.14, 0.76, path_wear);
 	float beach = 1.0 - clamp((heart.g * 8.0 + luck * 0.8 - 0.5) / 1.9, 0.0, 1.0);
 	float gap = 0.05 + max(path_gap, 6.5 * beach) + 5.0 * smoothstep(0.12, 0.32, slope);
 
 	float show = 1.0 - 0.7 * smoothstep(26.0, 64.0, dist);
-	vec3 joint = tint * mix(vec3(1.0), vec3(0.97, 0.985, 0.98), show);
+	vec3 joint = tint * mix(vec3(1.0), vec3(0.93, 0.965, 0.95), show);
 	// Sous l'herbe usée : la terre, ou le sable près de l'eau.
 	vec3 under = joint;
 	if (here.r + luck * 0.16 > 0.16) {
@@ -109,7 +113,7 @@ vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
 	}
 	if (edge <= gap) {
 		// Ombre portée juste autour des polygones détachés.
-		bool shade = path_gap > 1.0 && path_gap > 6.5 * beach && edge > 0.0 && edge > gap - 1.2 && gap < 6.0;
+		bool shade = path_gap > 1.0 && path_gap > 6.5 * beach && path_wear < 0.99 && edge > 0.0 && edge > gap - 1.2 && gap < 6.0;
 		return shade ? under * vec3(0.74, 0.76, 0.80) : under;
 	}
 	vec3 paint = pick < 0.40 ? vec3(1.085, 1.06, 1.00) : pick < 0.68 ? vec3(1.045, 1.065, 1.03) : pick < 0.88 ? vec3(1.13, 1.085, 1.00) : vec3(1.19, 1.12, 0.99);
@@ -126,8 +130,11 @@ void fragment() {
 	// Rendu DS : les motifs procéduraux de l'herbe suivent la même grille de gros texels.
 	vec2 p = ds_snap(world_pos.xz / tex_size) * tex_size;
 	float meadow = sin(p.x*.43) + cos(p.y*.54+sin(p.x*.58)) + sin(p.y*.92+p.x*.78)*.42;
-	vec3 grass = mix(vec3(.33,.66,.42),vec3(.69,.82,.39),.52+.10*meadow);
+	vec3 grass = mix(vec3(.27,.61,.37),vec3(.65,.79,.34),.52+.10*meadow);
 	grass = ground_mosaic(world_pos.xz, grass, slope, length(VERTEX));
+	// Terre et herbe : couleurs plus franches, ombres un peu plus profondes.
+	grass = mix(vec3(dot(grass, vec3(0.299, 0.587, 0.114))), grass, 1.05);
+	grass = clamp((grass - 0.5) * 1.12 + 0.485, 0.0, 1.0);
 	vec3 rock = mix(vec3(.38,.39,.45), vec3(.73,.67,.59), triplanar(rock_tex,world_pos,n).r);
 	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),ds_texture(sand_tex,p/tex_size).r);
 	float shore = 1.-smoothstep(sand_height-.13,sand_height+.008,world_pos.y);
