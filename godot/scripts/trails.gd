@@ -1,23 +1,31 @@
 class_name Trails
 extends RefCounted
-## Chemins du village : lecture de l'usure de l'herbe calculée par tools/bake_paths.gd.
-## Même image que celle utilisée par le shader du terrain.
+## Chemins du village, posés en tuiles : même plan que celui lu par le shader du terrain
+## (calculé par tools/bake_paths.gd, qui décrit les couleurs de l'image).
 
-const MASK := preload("res://assets/textures/terrain/paths.png")
-const DIRT := preload("res://assets/textures/terrain/path_dirt.png")
-## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
-const SPAN := 341.0
+const PLAN := preload("res://assets/textures/terrain/paths.png")
+const TILES := preload("res://assets/textures/terrain/path_tiles.png")
+## Côté d'une tuile en mètres, et nombre de tuiles sur un côté du plan (centré sur l'origine).
+const TILE := 2.5
+const CELLS := 140
 
 static var _pixels: Image
 
 
-## Usure du sol en (x, z) : 0 = herbe intacte, 1 = terre nue.
+static func _corner(i: int, j: int) -> float:
+	if i < 0 or j < 0 or i >= CELLS or j >= CELLS:
+		return 0.0
+	return _pixels.get_pixel(i, j).g
+
+
+## Usure du sol en (x, z) : 0 = herbe intacte, plus de 0,6 = terre.
 static func worn(x: float, z: float) -> float:
 	if _pixels == null:
-		_pixels = MASK.get_image()
-	var size := _pixels.get_width()
-	var px := int((x / SPAN + 0.5) * size)
-	var pz := int((z / SPAN + 0.5) * size)
-	if px < 0 or pz < 0 or px >= size or pz >= size:
-		return 0.0
-	return _pixels.get_pixel(px, pz).r
+		_pixels = PLAN.get_image()
+	var gx := x / TILE + CELLS / 2.0
+	var gz := z / TILE + CELLS / 2.0
+	var i := floori(gx)
+	var j := floori(gz)
+	var top := lerpf(_corner(i, j), _corner(i + 1, j), gx - i)
+	var bottom := lerpf(_corner(i, j + 1), _corner(i + 1, j + 1), gx - i)
+	return lerpf(top, bottom, gz - j)
