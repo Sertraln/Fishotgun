@@ -176,8 +176,8 @@ func _ride() -> void:
 	if gun:
 		gun.hide()
 	Toon.apply(rabbit)
-	# Assis face à la caméra, le corps tourné de trois quarts vers la vitre.
-	rabbit.rotation.y = 0.29
+	# Tourné vers la vitre, comme s'il regardait le paysage défiler.
+	rabbit.rotation.y = 2.0
 	var anims := rabbit.find_children("*", "AnimationPlayer", true, false)
 	if anims.size() > 0:
 		var ap := anims[0] as AnimationPlayer
@@ -208,12 +208,12 @@ func _blackout() -> void:
 	if is_instance_valid(_motor):
 		_motor.stop()
 		_motor.queue_free()
-	await get_tree().create_timer(0.5).timeout
-	# Le vrai bruitage (dérapage puis choc à 0,9 s), doublé d'une version grave
-	# et d'un coup sourd de synthèse au moment du choc pour le rendre plus violent.
-	Music.play_file(CRASH, 4.0)
-	Music.play_file(CRASH, -2.0, 0.72)
-	await get_tree().create_timer(0.88).timeout
+	# Le vrai bruitage (dérapage puis choc à 0,9 s du début du fichier), lancé dès
+	# le noir en sautant son silence initial, doublé d'une version grave et d'un
+	# coup sourd de synthèse au moment du choc pour le rendre plus violent.
+	Music.play_file(CRASH, 4.0, 1.0, false, 0.32)
+	Music.play_file(CRASH, -2.0, 0.72, false, 0.32)
+	await get_tree().create_timer(0.56).timeout
 	Music.sfx("crash")
 	# Un éclair blanc d'une image, puis le noir.
 	black.color = Color(1, 0.95, 0.9)

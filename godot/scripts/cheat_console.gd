@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Console de triche cachée. S'ouvre avec le code ↑ ↑ ↓ ↓ ← → ← → B A
-## (ou Ctrl + Maj + C). « aide » liste les commandes.
+## (ou Ctrl + Maj + K). « aide » liste les commandes.
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 const SKINS := {
@@ -18,6 +18,7 @@ const HELP := """Commandes :
   heure <h>           règle l'heure (0 à 24)
   modele <nom>        lapin, ancien, marchand, marchand_ancien
   trouvailles         débloque toutes les trouvailles
+  vitesse             enlève ou remet la limite de vitesse du bhop
   fin                 lance la scène de fin
   fusil <n>           niveau du fusil (1 à 10)
   aide                cette liste      •      Échap pour fermer"""
@@ -26,6 +27,8 @@ var world: Node3D
 var panel: PanelContainer
 var log_label: Label
 var field: LineEdit
+var hint: Label
+const COMMANDS := ["aide", "fishodex", "ecailles", "tirs", "speciales", "jour", "nuit", "heure", "modele", "trouvailles", "fusil", "vitesse", "fin"]
 var _typed: Array[int] = []
 var _was_paused := false
 
@@ -60,7 +63,13 @@ func _ready() -> void:
 	field.placeholder_text = "> commande (aide pour la liste)"
 	field.add_theme_font_size_override("font_size", 18)
 	field.text_submitted.connect(_run)
+	field.text_changed.connect(_suggest)
+	field.gui_input.connect(_on_field_key)
 	col.add_child(field)
+	hint = Label.new()
+	hint.add_theme_color_override("font_color", Color("7fb8a8"))
+	hint.add_theme_font_size_override("font_size", 14)
+	col.add_child(hint)
 	panel.hide()
 	_print("Console de triche. Tape « aide ».")
 
@@ -74,7 +83,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_toggle(false)
 		return
-	if key == KEY_C and event.ctrl_pressed and event.shift_pressed:
+	if key == KEY_K and event.ctrl_pressed and event.shift_pressed:
 		get_viewport().set_input_as_handled()
 		_toggle(true)
 		return
@@ -103,6 +112,39 @@ func _toggle(on: bool) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Commandes qui commencent par ce qui est tapé (ou qui le contiennent).
+func _matches(text: String) -> Array:
+	var words := text.strip_edges().to_lower().split(" ", false)
+	if words.is_empty():
+		return []
+	var start := words[0]
+	if words.size() > 1 or text.ends_with(" "):
+		if start == "modele":
+			var rest := words[1] if words.size() > 1 else ""
+			return SKINS.keys().filter(func(k: String): return k.begins_with(rest)).map(func(k): return "modele " + k)
+		return []
+	var found := COMMANDS.filter(func(c: String): return c.begins_with(start))
+	if found.is_empty():
+		found = COMMANDS.filter(func(c: String): return start in c)
+	return found
+
+
+func _suggest(text: String) -> void:
+	var found := _matches(text)
+	hint.text = ("Tab : " + "   ".join(found)) if not found.is_empty() else ""
+
+
+## Tab complète avec la première suggestion au lieu de changer de champ.
+func _on_field_key(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
+		field.accept_event()
+		var found := _matches(field.text)
+		if not found.is_empty():
+			field.text = found[0] + ("" if found[0].begins_with("modele ") else " ")
+			field.caret_column = field.text.length()
+			_suggest(field.text)
+
+
 func _print(line: String) -> void:
 	var lines := (log_label.text + "\n" + line).split("\n")
 	log_label.text = "\n".join(lines.slice(maxi(0, lines.size() - 14)))
@@ -110,6 +152,10 @@ func _print(line: String) -> void:
 
 func _run(text: String) -> void:
 	field.clear()
+	hint.text = ""
+	# Le curseur reste dans le champ pour enchaîner les commandes.
+	field.call_deferred("grab_focus")
+	field.call_deferred("edit")
 	var words := text.strip_edges().to_lower().split(" ", false)
 	if words.is_empty():
 		return
@@ -165,6 +211,9 @@ func _run(text: String) -> void:
 			Game.gun_level = clampi(int(arg) if arg.is_valid_int() else 10, 1, 10)
 			Game.save()
 			_print("Fusil niveau %d." % Game.gun_level)
+		"vitesse":
+			Game.speed_cap = not Game.speed_cap
+			_print("Limite de vitesse : %s." % ("remise (15,5 m/s)" if Game.speed_cap else "enlevée"))
 		"fin":
 			_toggle(false)
 			_was_paused = false

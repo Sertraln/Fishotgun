@@ -26,7 +26,7 @@ func _setup_input_map() -> void:
 	_add_keys("sprint", [KEY_SHIFT])
 	_add_keys("interact", [KEY_E])
 	_add_keys("fishodex", [KEY_F])
-	_add_keys("map", [KEY_M])
+	_add_keys("map", [KEY_C])
 	_add_keys("skip_hour", [KEY_N])
 	_add_keys("special", [KEY_R])
 	_add_keys("pause", [KEY_ESCAPE])
@@ -118,6 +118,8 @@ var sizes := {}
 var best := {}
 ## Trouvailles (easter eggs) déjà examinées, par identifiant.
 var curios := {}
+## Console de triche : enlève la limite de vitesse du bhop (non sauvegardé).
+var speed_cap := true
 var totals := {}
 var picked_today := {}
 var ambience := 70

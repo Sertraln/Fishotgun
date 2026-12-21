@@ -4,6 +4,10 @@ extends CharacterBody3D
 ## Caméra façon Animal Crossing par défaut : orientation fixe, elle suit le lapin sans tourner.
 ## Game.free_camera = true redonne la caméra libre à la souris.
 
+## Limite du bhop (la version d'origine plafonnait à 13,5 et 4 sauts enchaînés).
+## La commande « vitesse » de la console l'enlève.
+const MAX_AIR_SPEED := 15.5
+const MAX_CHAIN := 5
 @export var walk_speed := 6.0
 @export var sprint_multiplier := 1.6
 @export var acceleration := 12.0     ## vitesse à laquelle on atteint la vitesse voulue (au sol)
@@ -159,6 +163,8 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_pressed("jump") and is_on_floor():
 			# Pas de plafond : chaque saut enchaîné ajoute de la vitesse (bhop).
 			_chain = _chain+1 if _last_ground < 0.12 and input.length() > 0.7 else 0
+			if Game.speed_cap:
+				_chain = mini(_chain, MAX_CHAIN)
 			velocity.y = jump_velocity + mini(_chain,4)*0.22
 			Music.sfx("jump")
 
@@ -174,7 +180,7 @@ func _physics_process(delta: float) -> void:
 		_last_ground += delta
 		if _chain > 0 and controls_enabled and Input.is_action_pressed("jump") and planar.length() > speed:
 			# Atterrissage d'un bhop : on garde l'élan, on ne fait que l'orienter.
-			planar = planar.length() * planar.normalized().slerp(wish.normalized() if wish.length() > 0.1 else planar.normalized(), minf(acceleration*delta,1.0))
+			planar = minf(planar.length(), MAX_AIR_SPEED if Game.speed_cap else INF) * planar.normalized().slerp(wish.normalized() if wish.length() > 0.1 else planar.normalized(), minf(acceleration*delta,1.0))
 		else:
 			planar = planar.lerp(wish*speed, minf(acceleration*delta,1.0))
 		if _last_ground > 0.14:
@@ -189,6 +195,8 @@ func _physics_process(delta: float) -> void:
 		var limit := speed + 0.95*_chain
 		var gain := minf(26.0*delta,maxf(0.0,limit-planar.dot(wish)))
 		planar = planar + wish*gain
+		if Game.speed_cap:
+			planar = planar.limit_length(MAX_AIR_SPEED)
 	velocity.x = planar.x
 	velocity.z = planar.y
 	move_and_slide()

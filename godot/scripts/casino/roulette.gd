@@ -39,13 +39,13 @@ func _ready() -> void:
 	pick.alignment = BoxContainer.ALIGNMENT_CENTER
 	pick.add_theme_constant_override("separation", 8)
 	body.add_child(pick)
-	var minus := _button("◀", Ink.MINT, 50)
+	var minus := _button("<", Ink.MINT, 50)
 	minus.pressed.connect(func(): _set_number(number - 1))
 	pick.add_child(minus)
 	_number_label = _label("", 26, Color.WHITE)
 	_number_label.custom_minimum_size.x = 70
 	pick.add_child(_number_label)
-	var plus := _button("▶", Ink.MINT, 50)
+	var plus := _button(">", Ink.MINT, 50)
 	plus.pressed.connect(func(): _set_number(number + 1))
 	pick.add_child(plus)
 	var on_number := play_button("Miser sur ce numéro", 260)

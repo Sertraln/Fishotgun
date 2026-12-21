@@ -94,9 +94,8 @@ func _show(which: String) -> void:
 	_inkify(sheet)
 
 ## Couleurs du carnet de pêcheur : papier crème, couverture de cuir, encres foncées.
-const PAGE := Color("f4e6c4")
+const PAGE := Color("f1ece0")
 const LEATHER := Color("6e4a2f")
-const LINES := Color("8fb3c25c")
 const MARGIN := Color("d9645a")
 const INK_MAP := {
 	"fff4d8": Color("3b2f2a"),
@@ -123,14 +122,27 @@ func _inkify(root: Node) -> void:
 		_inkify(child)
 
 func _binding() -> void:
-	# Lignes du cahier, marge rouge, taches et spirale de reliure.
-	for i in 27:
-		var y := 92.0 + i * 19.0
-		sheet.draw_line(Vector2(26, y), Vector2(1008, y), LINES, 1.0)
-	sheet.draw_line(Vector2(26, 76), Vector2(1008, 76), Color("8fb3c2"), 1.4)
-	sheet.draw_line(Vector2(56, 10), Vector2(56, 594), MARGIN, 1.4)
-	sheet.draw_circle(Vector2(930, 560), 34, Color("b07a4518"))
-	sheet.draw_arc(Vector2(930, 560), 31, 0.3, 5.6, 40, Color("8a5a3030"), 3.0)
+	# Papier blanc cassé, sans lignes, avec de légères traces d'usure :
+	# bords un peu jaunis, taches pâles, éraflures et un coin écorné.
+	var w := sheet.size.x
+	var h := sheet.size.y
+	for i in 6:
+		var k := 6.0 + i * 5.0
+		var edge := Color(0.55, 0.42, 0.25, 0.018)
+		sheet.draw_rect(Rect2(k, k, w - 2.0 * k, h - 2.0 * k), edge, false, 10.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7741
+	for i in 9:
+		var p := Vector2(rng.randf_range(60, w - 40), rng.randf_range(90, h - 30))
+		sheet.draw_circle(p, rng.randf_range(10, 34), Color(0.6, 0.48, 0.3, rng.randf_range(0.02, 0.045)))
+	for i in 14:
+		var a := Vector2(rng.randf_range(40, w - 40), rng.randf_range(80, h - 20))
+		var b := a + Vector2(rng.randf_range(-40, 40), rng.randf_range(-6, 6))
+		sheet.draw_line(a, b, Color(0.5, 0.42, 0.33, 0.07), 1.0, true)
+	sheet.draw_circle(Vector2(930, 560), 34, Color("b07a4512"))
+	sheet.draw_arc(Vector2(930, 560), 31, 0.3, 5.6, 40, Color("8a5a3022"), 3.0)
+	sheet.draw_colored_polygon(PackedVector2Array([Vector2(w - 7, h - 46), Vector2(w - 7, h - 7), Vector2(w - 46, h - 7)]), Color("d9cdb4"))
+	sheet.draw_line(Vector2(w - 7, h - 46), Vector2(w - 46, h - 7), Color(0.45, 0.35, 0.25, 0.35), 1.5, true)
 	sheet.draw_colored_polygon(PackedVector2Array([Vector2(470, -8), Vector2(560, -14), Vector2(562, 12), Vector2(472, 18)]), Color("ffd98a9c"))
 	for i in 14:
 		var p := Vector2(14, 30 + i * 41)
@@ -142,9 +154,19 @@ func _binding() -> void:
 	sheet.draw_line(Vector2(34,70),Vector2(width,67),MARGIN,3,true)
 	sheet.draw_line(Vector2(50,74),Vector2(width-40,70),MARGIN,1,true)
 
+var settings_tab := 0
+
+func _settings_tab(i: int) -> void:
+	settings_tab = i
+	_show("settings")
+
 func _settings() -> void:
+	_tabs(["Son et jeu", "Touches"], settings_tab, _settings_tab)
+	if settings_tab == 1:
+		_keys()
+		return
 	for i in 4:
-		var y := 98 + i * 59
+		var y := 170 + i * 62
 		Ink.label(sheet, ["Musique", "Effets", "Sensibilité souris", "Ambiance"][i], 24).position = Vector2(75, y)
 		var bar := HSlider.new()
 		bar.min_value = 4 if i == 2 else 0
@@ -164,19 +186,21 @@ func _settings() -> void:
 				2: Game.mouse_sensitivity = v / 100.0
 				3: Game.ambience = int(v)
 			Music.apply_volume())
-	Ink.place(Ink.button(sheet,"Animation : oui" if Game.motion else "Animation : réduite",_toggle.bind("motion"),Ink.GOLD,19),75,342,385,49)
-	Ink.place(Ink.button(sheet,"Plein écran" if not Game.fullscreen else "Fenêtré",_toggle.bind("fullscreen"),Ink.MINT,19),485,342,425,49)
-	Ink.label(sheet,"Choisis une action, puis une touche. Échap pour annuler.",17,Ink.PAPER).position = Vector2(75,412)
+	Ink.place(Ink.button(sheet,"Animation : oui" if Game.motion else "Animation : réduite",_toggle.bind("motion"),Ink.GOLD,19),75,440,385,49)
+	Ink.place(Ink.button(sheet,"Plein écran" if not Game.fullscreen else "Fenêtré",_toggle.bind("fullscreen"),Ink.MINT,19),485,440,425,49)
+
+func _keys() -> void:
+	Ink.label(sheet,"Choisis une action, puis une touche. Échap pour annuler.",18,Ink.PAPER).position = Vector2(75,175)
 	for i in 4:
 		var action: String = ["interact","special","fishodex","map"][i]
 		var copy := "%s  [%s]" % [["Parler","Spécial","Fishodex","Carte"][i],Game.key_name(action)]
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,17)
-		Ink.place(b,75+216*i,451,202,48)
-	Ink.label(sheet,"Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter",17,Ink.MINT).position = Vector2(75,525)
+		Ink.place(b,75+216*i,230,202,48)
+	Ink.label(sheet,"Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter",17,Ink.MINT).position = Vector2(75,330)
 
 func _wait(action: String) -> void:
 	waiting_key = action
-	Ink.label(sheet,"Appuie sur une touche…",18,Ink.GOLD).position = Vector2(535,561)
+	Ink.label(sheet,"Appuie sur une touche…",18,Ink.RED).position = Vector2(75,290)
 
 func _toggle(key: String) -> void:
 	Game.set(key,not Game.get(key))
@@ -230,22 +254,86 @@ func _dex() -> void:
 
 const CURIOS := preload("res://scripts/curios.gd").LIST
 
-## Page des trouvailles : une case par clin d'œil, avec sa note une fois trouvée.
+## Page des trouvailles : six par page, avec l'icône de l'objet une fois trouvé.
+var finds_page := 0
+const FINDS_PER_PAGE := 6
+
 func _finds() -> void:
-	Ink.label(sheet, "%d / %d trouvailles dénichées dans le village" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
-	for i in CURIOS.size():
+	var pages := ceili(CURIOS.size() / float(FINDS_PER_PAGE))
+	Ink.label(sheet, "%d / %d trouvailles" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
+	for slot in FINDS_PER_PAGE:
+		var i := finds_page * FINDS_PER_PAGE + slot
+		if i >= CURIOS.size():
+			break
 		var entry: Dictionary = CURIOS[i]
 		var found: bool = Game.curios.has(entry.id)
-		var col := i % 2
-		var row := i / 2
-		var card := Ink.panel(sheet, 73 + col * 465, 120 + row * 82, 445, 76, Color("fffaf0") if found else Color("e6d7b4"))
-		var title := Ink.label(card, entry.name if found else "???", 19, Ink.DARK)
-		title.position = Vector2(14, 6)
-		var note := Ink.label(card, "", 13, Ink.BLUE if found else Color("8a7a68"))
+		var card := Ink.panel(sheet, 73 + (slot % 2) * 465, 124 + (slot / 2) * 140, 445, 128, Color("fbf8f0") if found else Color("e3dccd"))
+		if found:
+			var icon := _curio_icon(entry.id)
+			card.add_child(icon)
+			icon.position = Vector2(10, 14)
+		else:
+			Ink.place(Ink.label(card, "?", 54, Color("a89a86"), HORIZONTAL_ALIGNMENT_CENTER), 10, 24, 100, 80)
+		var title := Ink.label(card, entry.name if found else "???", 20, Ink.DARK)
+		title.position = Vector2(124, 10)
+		var note := Ink.label(card, "", 15, Ink.BLUE if found else Color("8a7a68"))
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		Ink.place(note, 14, 29, 420, 44)
+		Ink.place(note, 124, 40, 308, 84)
 		note.text = entry.note if found else "Quelque chose d'étrange se cache quelque part..."
+	if pages > 1:
+		Ink.label(sheet, "Page %d / %d" % [finds_page + 1, pages], 18, Ink.DARK).position = Vector2(468, 555)
+		var prev := Ink.button(sheet, "<", _flip.bind(-1, pages), Ink.MINT, 18)
+		Ink.place(prev, 400, 545, 56, 44)
+		var next := Ink.button(sheet, ">", _flip.bind(1, pages), Ink.MINT, 18)
+		Ink.place(next, 595, 545, 56, 44)
 	Ink.place(Ink.button(sheet, "Retour au Fishodex", _show.bind("dex"), Ink.MINT, 17), 560, 22, 220, 45)
+
+func _flip(step: int, pages: int) -> void:
+	finds_page = posmod(finds_page + step, pages)
+	_show("finds")
+
+## Petite vue 3D de la trouvaille (le même modèle que dans le village).
+func _curio_icon(id: String) -> SubViewportContainer:
+	var box := SubViewportContainer.new()
+	box.size = Vector2(100, 100)
+	box.stretch = true
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.size = Vector2i(100, 100)
+	box.add_child(view)
+	var maker: Node3D = preload("res://scripts/curios.gd").new()
+	var model := Node3D.new()
+	view.add_child(model)
+	maker.call("_build_" + id, model)
+	maker.free()
+	var bounds := AABB()
+	var first := true
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).get_transform() * (mi as MeshInstance3D).get_aabb()
+		var p: Node = mi.get_parent()
+		while p != model and p is Node3D:
+			b = (p as Node3D).transform * b
+			p = p.get_parent()
+		bounds = b if first else bounds.merge(b)
+		first = false
+	var center := bounds.get_center()
+	var radius := maxf(bounds.size.length() * 0.5, 0.3)
+	var cam := Camera3D.new()
+	view.add_child(cam)
+	cam.fov = 35
+	cam.look_at_from_position(center + Vector3(0.9, 0.6, 1.3).normalized() * radius / tan(deg_to_rad(17.0)) * 1.05, center, Vector3.UP)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 35, 0)
+	view.add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_energy = 0.7
+	view.add_child(env)
+	return box
 
 func _select(i: int) -> void:
 	selected = i
@@ -281,31 +369,45 @@ func _trade(action: String) -> void:
 	Music.cue(790, 1.8)
 	_show(page)
 
+## La boutique en trois onglets pour ne pas tout afficher d'un coup.
+var shop_tab := 0
+
+func _tabs(names: Array, current: int, pick: Callable) -> void:
+	for i in names.size():
+		var b := Ink.button(sheet, names[i], pick.bind(i), Ink.GOLD if i == current else Ink.PAPER, 19)
+		Ink.place(b, 73 + i * 200, 96, 186, 46)
+
+func _shop_tab(i: int) -> void:
+	shop_tab = i
+	_show("shop")
+
 func _shop() -> void:
-	var bag := Ink.panel(sheet, 32, 106, 461, 370, Ink.PAPER)
-	var bench := Ink.panel(sheet, 523, 106, 465, 370, Ink.PAPER)
-	Ink.label(bag, "TON PANIER", 29, Ink.NAVY).position = Vector2(26, 22)
-	Ink.label(bag, "%d écailles" % Game.total_value(), 32, Ink.NAVY).position = Vector2(26, 79)
-	Ink.label(bag, "%d coquillages à 25 écailles" % Game.shells, 18, Ink.NAVY).position = Vector2(26, 152)
-	Ink.place(Ink.button(bag, "Choisir une prise", _show.bind("dex"), Ink.MINT), 24, 215, 410, 52)
-	var sell := Ink.button(bag, "Tout vendre", _trade.bind("all"), Ink.GOLD)
-	sell.disabled = Game.total_value() == 0
-	Ink.place(sell, 24, 285, 410, 56)
-	Ink.label(bench, "FUSIL   /   NIV. %d" % Game.gun_level, 29, Ink.NAVY).position = Vector2(26, 22)
-	Ink.label(bench, "%d dégâts par tir" % Game.damage_per_shot(), 27, Ink.NAVY).position = Vector2(26, 80)
-	for i in 10:
-		Ink.panel(bench, 28 + i * 41, 154, 34, 26, Ink.RED if i < Game.gun_level else Ink.MUTED)
-	var full := Game.gun_level == 10
-	Ink.label(bench, "Canon au maximum" if full else "Prochain niveau   +5 dégâts", 21, Ink.NAVY).position = Vector2(26, 222)
-	var upgrade := Ink.button(bench, "Maximum" if full else "Améliorer   /   %d écailles" % Game.upgrade_cost(), _trade.bind("upgrade"), Ink.GOLD, 21)
-	upgrade.disabled = full or Game.scales < Game.upgrade_cost()
-	Ink.place(upgrade, 24, 285, 415, 56)
-	var prices := [50,150,(Game.luck+1)*500]
-	for i in 3:
-		var text: String = ["20 tirs • 50","5 spéciaux • 150","Chance %d/5 • %d" % [Game.luck,prices[2]]][i]
-		var b := Ink.button(sheet,text,_trade.bind(["ammo","special","luck"][i]),Ink.MINT,19)
-		Ink.place(b,33+i*323,500,304,50)
-		b.disabled = Game.scales < prices[i] or (i==2 and Game.luck>=5)
+	_tabs(["Vendre", "Fusil", "Munitions"], shop_tab, _shop_tab)
+	var card := Ink.panel(sheet, 73, 162, 880, 330, Color("fbf8f0"))
+	match shop_tab:
+		0:
+			Ink.label(card, "Ton panier vaut %d écailles" % Game.total_value(), 30, Ink.DARK).position = Vector2(36, 30)
+			Ink.label(card, "%d coquillages (25 écailles pièce)" % Game.shells, 19, Ink.BLUE).position = Vector2(36, 86)
+			Ink.place(Ink.button(card, "Choisir une prise", _show.bind("dex"), Ink.MINT), 36, 160, 380, 56)
+			var sell := Ink.button(card, "Tout vendre", _trade.bind("all"), Ink.GOLD)
+			sell.disabled = Game.total_value() == 0
+			Ink.place(sell, 450, 160, 380, 56)
+		1:
+			Ink.label(card, "Fusil niveau %d   •   %d dégâts par tir" % [Game.gun_level, Game.damage_per_shot()], 28, Ink.DARK).position = Vector2(36, 30)
+			for i in 10:
+				Ink.panel(card, 36 + i * 52, 100, 44, 28, Ink.RED if i < Game.gun_level else Ink.MUTED)
+			var full := Game.gun_level == 10
+			var upgrade := Ink.button(card, "Canon au maximum" if full else "Améliorer (+5 dégâts)   •   %d écailles" % Game.upgrade_cost(), _trade.bind("upgrade"), Ink.GOLD, 21)
+			upgrade.disabled = full or Game.scales < Game.upgrade_cost()
+			Ink.place(upgrade, 36, 170, 600, 56)
+		2:
+			Ink.label(card, "%d tirs   •   %d spéciaux   •   chance %d/5" % [Game.ammo, Game.specials, Game.luck], 26, Ink.DARK).position = Vector2(36, 30)
+			var prices := [50, 150, (Game.luck + 1) * 500]
+			for i in 3:
+				var text: String = ["20 tirs   •   50", "5 spéciaux   •   150", "Chance +1   •   %d" % prices[2]][i]
+				var b := Ink.button(card, text, _trade.bind(["ammo", "special", "luck"][i]), Ink.MINT, 20)
+				Ink.place(b, 36 + i * 275, 150, 260, 56)
+				b.disabled = Game.scales < prices[i] or (i == 2 and Game.luck >= 5)
 
 func _map() -> void:
 	var frame := Ink.panel(sheet, 28, 91, 474, 474, Ink.BLUE)
