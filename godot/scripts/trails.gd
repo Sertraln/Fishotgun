@@ -7,6 +7,10 @@ const MASK := preload("res://assets/textures/terrain/paths.png")
 ## Mosaïques de polygones de l'herbe et de la terre (plans lus par le shader, pas des couleurs).
 const GRASS_MOSAIC := preload("res://assets/textures/terrain/mosaic_grass.png")
 const DIRT_MOSAIC := preload("res://assets/textures/terrain/mosaic_dirt.png")
+const ROCK_MOSAIC := preload("res://assets/textures/terrain/mosaic_rock.png")
+const WATER_MOSAIC := preload("res://assets/textures/terrain/mosaic_water.png")
+## Distance à la rive, courant et pente du sol (tools/bake_shore.gd), même cadrage que MASK.
+const SHORE := preload("res://assets/textures/terrain/shore.png")
 ## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
 const SPAN := 341.0
 

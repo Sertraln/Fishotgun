@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 #include "res://shaders/curve.gdshaderinc"
 global uniform vec4 day_tint;
+global uniform float night_amount;
 uniform sampler2D shape : filter_linear_mipmap,repeat_disable;
 uniform float phase = 0.0;
 void vertex() {
@@ -25,6 +26,13 @@ void fragment() {
 		float edge=abs(length(trail)-.013-age*.021);
 		foam=max(foam,(1.-smoothstep(.002,.009,edge))*(1.-age));
 	}
-	ALBEDO=mix(ink,vec3(.74,1.,.91),foam)*day_tint.rgb;
-	ALPHA=max(a*(.77+.11*sin(t*1.8)),foam);
+	// Lueur autour du banc : la silhouette reste lisible sur l'eau profonde, même la nuit.
+	float halo = 0.;
+	for(int i=0; i<8; i++){
+		halo=max(halo,texture(shape,uv+.035*vec2(cos(float(i)*.785),sin(float(i)*.785))).a);
+	}
+	float body = clamp(a*(.90+.06*sin(t*1.8)),0.,1.);
+	vec3 col = mix(vec3(.26,.62,.74)*(1.+.5*night_amount),ink,body);
+	ALBEDO=mix(col,vec3(.74,1.,.91),foam)*day_tint.rgb;
+	ALPHA=max(max(body,halo*.42),foam);
 }
