@@ -139,9 +139,10 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("rock_tex", load("res://assets/textures/terrain/rock.png"))
 	mat.set_shader_parameter("sand_tex", load("res://assets/textures/terrain/sand.png"))
 	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.30)
-	mat.set_shader_parameter("path_plan", Trails.PLAN)
-	mat.set_shader_parameter("path_corners", Trails.PLAN)
-	mat.set_shader_parameter("path_tiles", Trails.TILES)
+	mat.set_shader_parameter("path_mask", Trails.MASK)
+	mat.set_shader_parameter("path_span", Trails.SPAN)
+	mat.set_shader_parameter("grass_mosaic", Trails.GRASS_MOSAIC)
+	mat.set_shader_parameter("dirt_mosaic", Trails.DIRT_MOSAIC)
 	mi.material_override = mat
 	add_child(mi)
 	# Collision exacte sur le maillage du terrain (ce qui manquait à la version Ursina).

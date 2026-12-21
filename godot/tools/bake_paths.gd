@@ -1,34 +1,25 @@
 extends SceneTree
 ## Trace les chemins du village et plante les bosquets, puis enregistre :
-## - assets/textures/terrain/paths.png : plan de pose des tuiles de chemin, un pixel par tuile de 2,5 m.
-##   Rouge = (numéro de tuile + 1) x 4 + quarts de tour, 0 sans chemin ; vert = coin de tuile en terre ;
-##   bleu = distance à la rive (8 m et plus = 255), pour que l'herbe s'efface aussi vers le sable ;
+## - assets/textures/terrain/paths.png : 2 pixels par mètre. Rouge = usure de l'herbe (0 = intacte,
+##   1 = terre nue), vert = distance à la rive (8 m et plus = 255) ;
 ## - assets/data/groves.csv : sapins ajoutés à ceux de l'équipe (trees.csv).
 ## À relancer si le terrain, les arrêts, la boutique ou les points de pêche bougent, puis réimporter :
 ## godot --headless --path godot --script res://tools/bake_paths.gd
 ##
 ## Les chemins cherchent le trajet le plus facile (plat, sec, loin des troncs) et réutilisent
-## ceux déjà tracés. Ils suivent une grille et ses diagonales, avec peu de virages : une poignée de
-## tuiles tournées (assets/textures/terrain/path_tiles.png) suffit à les dessiner. Aucun ne mène aux clins d'œil : ils restent cachés.
+## ceux déjà tracés, comme de vrais sentiers. Aucun ne mène aux clins d'œil : ils restent cachés.
 
 const HALF := 170          # la carte va de -170 à +170 m
 const SIDE := HALF * 2 + 1 # une case de recherche par mètre
-const LOW := Trails.CELLS / 2 # la case (0, 0) du monde est au milieu du plan
-const TURN := 9            # prix d'un virage d'un huitième de tour, en plus du terrain
-## Coins en terre de chaque tuile, dans le sens horaire depuis le haut gauche (voir tuiles.py).
-const SHAPES := [[1, 1, 0, 0], [1, 0, 0, 0], [1, 1, 0, 1], [1, 0, 1, 0]]
-const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
-## Variantes de chaque forme : première tuile et nombre de tuiles.
-const VARIANTS := [[0, 5], [5, 4], [9, 4], [13, 1]]
-## Tuiles pleines, les plus simples revenant plus souvent.
-const FULL := [14, 15, 16, 17, 18, 19, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+const FINE := SIDE * 2     # pixels de l'image d'usure
 const GROVES := 17
 const LONERS := 26
 
 var world: Node3D
 var heights := PackedFloat32Array()
-## Prix de passage de chaque noeud de la grille (0 = infranchissable).
-var price := PackedInt32Array()
+var wear := PackedFloat32Array()
+var shore := PackedFloat32Array()
+var grid := AStarGrid2D.new()
 var used := {}
 var rng := RandomNumberGenerator.new()
 var bends := FastNoiseLite.new()
@@ -53,6 +44,7 @@ func run() -> void:
 	for t: Node3D in world.get_node("Trees").get_children():
 		trees.append(flat(t.global_position))
 	_survey()
+	_measure_shore()
 	_trace_all()
 	_list_clearings()
 	_plant()
@@ -80,99 +72,87 @@ func _survey() -> void:
 		for x in SIDE:
 			var h: Variant = world.ground_height(x - HALF, z - HALF)
 			heights[z * SIDE + x] = -99.0 if h == null else h
-	price.resize(Trails.CELLS * Trails.CELLS)
+	grid.region = Rect2i(-HALF, -HALF, SIDE, SIDE)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
 	var low: float = world.WATER_LEVEL + 0.2
-	for j in Trails.CELLS:
-		for i in Trails.CELLS:
-			var at := spot_of(Vector2i(i, j))
-			var x := roundi(at.x)
-			var z := roundi(at.y)
-			if maxi(absi(x), absi(z)) > 162:
-				continue
-			var top := -INF
-			var bottom := INF
+	for z in range(-HALF, HALF + 1):
+		for x in range(-HALF, HALF + 1):
+			var id := Vector2i(x, z)
+			var here := height(x, z)
 			var climb := 0.0
-			for dz in range(-1, 2):
-				for dx in range(-1, 2):
-					var h := height(x + dx, z + dz)
-					top = maxf(top, h)
-					bottom = minf(bottom, h)
-					climb = maxf(climb, absf(h - height(x, z)))
-			if bottom < low or climb > 1.4:
-				continue
 			var shore := false
-			for d in STEPS:
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				climb = maxf(climb, absf(height(x + d.x, z + d.y) - here))
 				shore = shore or height(x + d.x * 3, z + d.y * 3) < low
-			var cost := 12.0 + climb * 40.0 + (14.0 if shore else 0.0)
-			# Un relief invisible dans les prix évite que tous les chemins filent droit.
-			cost += 80.0 * absf(bends.get_noise_2d(x, z))
-			price[j * Trails.CELLS + i] = int(cost)
+			if here < low or climb > 0.9 or maxi(absi(x), absi(z)) > 162:
+				grid.set_point_solid(id)
+				continue
+			var cost := 3.0 + climb * 14.0 + (6.0 if shore else 0.0)
+			# Un peu de relief invisible dans les coûts : les sentiers serpentent au lieu d'aller tout droit.
+			cost += 3.2 * absf(bends.get_noise_2d(x, z)) * 2.0
+			grid.set_point_weight_scale(id, cost)
 	for t in trees:
-		_forbid(t, 1.9)
+		_repel(t, 1.7, 3.2)
 	# Boutique et casino : on arrive par la porte, jamais à travers les murs.
-	_block(Rect2(-33.5, -15.5, 11, 10))
+	_block(Rect2(-33, -15, 10, 9))
 	var casino := flat(world.casino.global_position)
-	_block(Rect2(casino.x - 6.5, casino.y - 6.5, 13, 7))
+	_block(Rect2(casino.x - 6, casino.y - 6, 12, 6.5))
 	for spot: Node3D in world.get_node("Decor").get_children():
-		_forbid(flat(spot.global_position), 1.8)
+		_repel(flat(spot.global_position), 1.9, 3.0)
 	for spot in world.spots:
-		_forbid(flat(spot.signpost.global_position), 0.9)
+		_repel(flat(spot.signpost.global_position), 0.9, 1.6)
 
 
-## Position dans le monde d'un noeud de la grille (coin de tuile).
-static func spot_of(id: Vector2i) -> Vector2:
-	return Vector2(id - Vector2i.ONE * LOW) * Trails.TILE
-
-
-func _index(id: Vector2i) -> int:
-	return id.y * Trails.CELLS + id.x
-
-
-func _free(id: Vector2i) -> bool:
-	return id.x > 0 and id.y > 0 and id.x < Trails.CELLS - 1 and id.y < Trails.CELLS - 1 and price[_index(id)] > 0
-
-
-func _forbid(at: Vector2, radius: float) -> void:
-	for j in Trails.CELLS:
-		for i in Trails.CELLS:
-			if spot_of(Vector2i(i, j)).distance_to(at) < radius:
-				price[j * Trails.CELLS + i] = 0
+func _repel(at: Vector2, solid: float, wide: float) -> void:
+	for z in range(int(at.y - wide), int(at.y + wide) + 2):
+		for x in range(int(at.x - wide), int(at.x + wide) + 2):
+			var id := Vector2i(x, z)
+			if not grid.is_in_boundsv(id):
+				continue
+			var d := at.distance_to(Vector2(id))
+			if d < solid:
+				grid.set_point_solid(id)
+			elif d < wide:
+				grid.set_point_weight_scale(id, grid.get_point_weight_scale(id) + 7.0)
 
 
 func _block(area: Rect2) -> void:
-	for j in Trails.CELLS:
-		for i in Trails.CELLS:
-			if area.has_point(spot_of(Vector2i(i, j))):
-				price[j * Trails.CELLS + i] = 0
+	for z in range(int(area.position.y), int(area.end.y) + 1):
+		for x in range(int(area.position.x), int(area.end.x) + 1):
+			grid.set_point_solid(Vector2i(x, z))
 
 
 func _open_cell(at: Vector2) -> Vector2i:
-	var best := Vector2i.ZERO
+	var best := Vector2i(at.round())
 	var best_d := INF
-	for j in Trails.CELLS:
-		for i in Trails.CELLS:
-			var id := Vector2i(i, j)
-			if _free(id) and spot_of(id).distance_to(at) < best_d:
+	for z in range(-7, 8):
+		for x in range(-7, 8):
+			var id := Vector2i(at.round()) + Vector2i(x, z)
+			if grid.is_in_boundsv(id) and not grid.is_point_solid(id) and at.distance_to(Vector2(id)) < best_d:
 				best = id
-				best_d = spot_of(id).distance_to(at)
+				best_d = at.distance_to(Vector2(id))
 	return best
 
 
 func _trace_all() -> void:
+	wear.resize(FINE * FINE)
 	var shop := Vector2(world.SHOP_POS.x, world.SHOP_POS.z + 5.6)
 	var casino := flat(world.casino.global_position) + Vector2(0, 2.2)
 	var stops: Array[Vector2] = []
 	for stop: Node3D in world.bus_stops:
 		stops.append(flat(stop.global_position) + Vector2(0, 1.6))
-	# Grands chemins entre les lieux du village, larges de deux noeuds.
+	# Grands chemins entre les lieux du village.
 	# Celui du sud-ouest en premier : sinon il ferait le détour par les chemins déjà tracés.
-	_trace(stops[4], stops[1], 2)
-	_trace(shop, stops[0], 2)
-	_trace(shop, casino, 2)
-	_trace(stops[0], stops[2], 2)
-	_trace(stops[0], stops[1], 2)
-	_trace(shop, stops[3], 2)
-	_trace(shop, stops[4], 2)
+	_trace(stops[4], stops[1], true)
+	_trace(shop, stops[0], true)
+	_trace(shop, casino, true)
+	_trace(casino, stops[0], true)
+	_trace(stops[0], stops[2], true)
+	_trace(stops[0], stops[1], true)
+	_trace(shop, stops[3], true)
+	_trace(shop, stops[4], true)
+	_trace(stops[3], stops[4], true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
 	for spot in world.spots:
@@ -185,120 +165,106 @@ func _trace_all() -> void:
 			ends.append(flat(f.global_position))
 	ends.sort_custom(func(a, b): return a.distance_to(shop) < b.distance_to(shop))
 	for e in ends:
-		_trace(e, Vector2.INF, 1)
+		_trace(_closest_used(e), e, false)
+	# Sol piétiné devant les lieux où l'on s'arrête.
+	_stamp(shop, 3.0, 1.0)
+	_stamp(casino, 3.0, 1.0)
+	for s in stops:
+		_stamp(s, 2.6, 1.0)
+	for spot in world.spots:
+		_stamp(flat(spot.bank), 1.7, 0.85)
 
 
-## Trajet le moins cher de a vers b (ou vers le chemin le plus proche si b est infini),
-## en payant chaque virage. Files par prix entier : rapide et toujours identique.
-func _trace(a: Vector2, b: Vector2, width: int) -> void:
-	var start := _open_cell(a)
-	var goal := _open_cell(b) if b != Vector2.INF else Vector2i(-1, -1)
-	if start == goal or (b == Vector2.INF and used.has(start)):
+func _closest_used(at: Vector2) -> Vector2:
+	var best := at
+	var best_d := INF
+	for id: Vector2i in used:
+		var d := at.distance_squared_to(Vector2(id))
+		if d < best_d:
+			best = Vector2(id)
+			best_d = d
+	return best
+
+
+func _trace(a: Vector2, b: Vector2, main: bool) -> void:
+	var cells := grid.get_id_path(_open_cell(a), _open_cell(b))
+	if cells.is_empty():
+		print("Pas de passage à sec entre ", a, " et ", b)
 		return
-	var best := {}
-	var from := {}
-	var queue: Array[Array] = [[]]
-	for d in STEPS.size():
-		queue[0].append(Vector3i(start.x, start.y, d))
-		best[Vector3i(start.x, start.y, d)] = 0
-	var last := Vector3i(-1, -1, -1)
-	var cost := 0
-	while cost < queue.size() and last.x < 0:
-		for state: Vector3i in queue[cost]:
-			if best[state] != cost:
-				continue
-			var id := Vector2i(state.x, state.y)
-			if id == goal or (b == Vector2.INF and used.has(id)):
-				last = state
-				break
-			for d in STEPS.size():
-				var bend: int = absi(posmod(d - state.z + 4, 8) - 4)
-				var next := id + STEPS[d]
-				if bend > 2 or not _free(next):
-					continue
-				var slanted := d % 2 == 1
-				# En diagonale, on passe aussi par la case voisine, sinon la terre se couperait.
-				if slanted and not _free(id + Vector2i(STEPS[d].x, 0)):
-					continue
-				var step: int = 3 if used.has(next) else price[_index(next)]
-				var total: int = cost + (step * 7 / 5 if slanted else step) + bend * bend * TURN
-				var to := Vector3i(next.x, next.y, d)
-				if total < best.get(to, 1 << 30):
-					best[to] = total
-					from[to] = state
-					while queue.size() <= total:
-						queue.append([])
-					queue[total].append(to)
-		queue[cost] = []
-		cost += 1
-	if last.x < 0:
-		print("Pas de passage à sec depuis ", a)
-		return
-	var count := 1
-	var at := last
-	while true:
-		_paint(Vector2i(at.x, at.y), width)
-		if not from.has(at):
-			break
-		var before: Vector3i = from[at]
-		if at.z % 2 == 1 and width == 1:
-			_paint(Vector2i(at.x, before.y), width)
-		at = before
-		count += 1
-	print("%s de %d m" % ["Chemin" if width > 1 else "Sentier", count * Trails.TILE])
+	for id in cells:
+		if not used.has(id):
+			used[id] = true
+			grid.set_point_weight_scale(id, 1.0)
+	var line := PackedVector2Array()
+	for id in cells:
+		line.append(Vector2(id))
+	# Moyenne glissante : efface l'escalier de la grille.
+	for turn in 4:
+		var soft := line.duplicate()
+		for i in range(1, line.size() - 1):
+			soft[i] = (line[i - 1] + line[i] * 2.0 + line[i + 1]) / 4.0
+		line = soft
+	var walked := 0.0
+	for i in line.size() - 1:
+		for k in 3:
+			var p := line[i].lerp(line[i + 1], k / 3.0)
+			var wobble := bends.get_noise_2d(p.x * 5.0 + 900.0, p.y * 5.0)
+			if main:
+				_stamp(p, 3.5 + 0.7 * wobble, 0.9 + 0.35 * wobble)
+			else:
+				_stamp(p, 2.9 + 0.7 * wobble, 0.74 + 0.5 * wobble)
+		walked += line[i].distance_to(line[i + 1])
+	print("%s de %d m" % ["Chemin" if main else "Sentier", walked])
 
 
-func _paint(id: Vector2i, width: int) -> void:
-	for dz in width:
-		for dx in width:
-			var n := id + Vector2i(dx, dz)
-			if _free(n):
-				used[n] = true
+func _stamp(at: Vector2, radius: float, strength: float) -> void:
+	var c := (at + Vector2.ONE * HALF) * 2.0
+	var reach := int(radius * 2.0) + 1
+	for z in range(maxi(0, int(c.y) - reach), mini(FINE, int(c.y) + reach + 2)):
+		for x in range(maxi(0, int(c.x) - reach), mini(FINE, int(c.x) + reach + 2)):
+			# Le centre du pixel (x, z) est à x + 0,5 dans l'image, donc à (x + 0,5) / 2 - 170,5 m.
+			var d := Vector2(x - 0.5, z - 0.5).distance_to(c) / 2.0
+			var amount := strength * (1.0 - smoothstep(radius * 0.15, radius, d))
+			var i := z * FINE + x
+			wear[i] = maxf(wear[i], clampf(amount, 0.0, 1.0))
 
 
 func worn(p: Vector2, around := 0.0) -> float:
 	var most := 0.0
 	for i in (9 if around > 0.0 else 1):
 		var q := p + (Vector2.from_angle(i * TAU / 8.0) * around if i < 8 and around > 0.0 else Vector2.ZERO)
-		var g := q / Trails.TILE + Vector2.ONE * LOW
-		var c := Vector2i(g.floor())
-		var f := g - g.floor()
-		var top := lerpf(float(used.has(c)), float(used.has(c + Vector2i(1, 0))), f.x)
-		var bottom := lerpf(float(used.has(c + Vector2i(0, 1))), float(used.has(c + Vector2i.ONE)), f.x)
-		most = maxf(most, lerpf(top, bottom, f.y))
+		var x := int((q.x + HALF + 0.5) * 2.0)
+		var z := int((q.y + HALF + 0.5) * 2.0)
+		if x >= 0 and z >= 0 and x < FINE and z < FINE:
+			most = maxf(most, wear[z * FINE + x])
 	return most
 
 
-## Tuile et rotation pour la case dont id est le coin haut gauche.
-func _tile_code(id: Vector2i) -> int:
-	var corners := [int(used.has(id)), int(used.has(id + Vector2i(1, 0))), int(used.has(id + Vector2i.ONE)), int(used.has(id + Vector2i(0, 1)))]
-	var full := corners.count(1)
-	if full == 0:
-		return 0
-	# Variante tirée au sort, mais toujours la même pour une case donnée.
-	var draw := posmod(hash(id), 9973)
-	if full == 4:
-		return (FULL[draw % FULL.size()] + 1) * 4 + draw / 16 % 4
-	for shape in SHAPES.size():
-		for turn in 4:
-			var same := true
-			for c in 4:
-				same = same and SHAPES[shape][posmod(c - turn, 4)] == corners[c]
-			if same:
-				var kind: int = VARIANTS[shape][0] + draw % int(VARIANTS[shape][1])
-				return (kind + 1) * 4 + turn
-	return 0
+## Distance au sable ou à l'eau, plafonnée à 8 m.
+func _shore_distance(x: float, z: float) -> float:
+	var cx := roundi(x)
+	var cz := roundi(z)
+	if absi(cx) > HALF or absi(cz) > HALF:
+		return 8.0
+	return minf(8.0, shore[(cz + HALF) * SIDE + cx + HALF])
 
 
-func _shore_distance(at: Vector2) -> float:
-	var near := 8.0
-	for dz in range(-8, 9):
-		for dx in range(-8, 9):
-			var d := Vector2(dx, dz).length()
-			var h := height(roundi(at.x) + dx, roundi(at.y) + dz)
-			if d < near and h > -90.0 and h < world.WATER_LEVEL + 0.25:
-				near = d
-	return near
+## Propagation en deux passes sur la grille d'un mètre.
+func _measure_shore() -> void:
+	shore.resize(SIDE * SIDE)
+	for i in shore.size():
+		shore[i] = 0.0 if heights[i] < world.WATER_LEVEL + 0.25 else 99.0
+	for back in 2:
+		for n in SIDE * SIDE:
+			var i := SIDE * SIDE - 1 - n if back else n
+			var x := i % SIDE
+			var z := i / SIDE
+			var way := 1 if back else -1
+			for d: Vector2i in [Vector2i(way, 0), Vector2i(0, way), Vector2i(way, way), Vector2i(-way, way)]:
+				var a := x + d.x
+				var b := z + d.y
+				if a >= 0 and b >= 0 and a < SIDE and b < SIDE:
+					shore[i] = minf(shore[i], shore[b * SIDE + a] + (1.41 if d.x and d.y else 1.0))
 
 
 # --- Sapins ------------------------------------------------------------------
@@ -330,7 +296,7 @@ func _list_clearings() -> void:
 
 
 func _fits(p: Vector2, gap: float) -> bool:
-	if maxf(absf(p.x), absf(p.y)) > 156.0 or worn(p, 1.7) > 0.04:
+	if maxf(absf(p.x), absf(p.y)) > 156.0 or worn(p, 1.0) > 0.12:
 		return false
 	for c in keep_clear:
 		if p.distance_to(Vector2(c.x, c.y)) < c.z:
@@ -397,11 +363,11 @@ func _plant() -> void:
 
 
 func _save() -> void:
-	var img := Image.create(Trails.CELLS, Trails.CELLS, false, Image.FORMAT_RGB8)
-	for j in Trails.CELLS:
-		for i in Trails.CELLS:
-			var id := Vector2i(i, j)
-			img.set_pixel(i, j, Color8(_tile_code(id), 255 if used.has(id) else 0, int(_shore_distance(spot_of(id)) / 8.0 * 255.0)))
+	var img := Image.create(FINE, FINE, false, Image.FORMAT_RGB8)
+	for z in FINE:
+		for x in FINE:
+			var v := wear[z * FINE + x]
+			img.set_pixel(x, z, Color(v, _shore_distance((x - 0.5) / 2.0 - HALF, (z - 0.5) / 2.0 - HALF) / 8.0, 0.0))
 	img.save_png("res://assets/textures/terrain/paths.png")
 	var out := FileAccess.open("res://assets/data/groves.csv", FileAccess.WRITE)
 	out.store_line("x;z;size")

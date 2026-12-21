@@ -18,10 +18,12 @@ uniform sampler2D sand_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float tex_size = 5.0;
 // Pente (0 = plat, 1 = vertical) à partir de laquelle la roche apparaît.
 uniform float rock_slope = 0.45;
-// Plan de pose des tuiles de chemin (tools/bake_paths.gd), lu au pixel près puis lissé, et les 24 tuiles.
-uniform sampler2D path_plan : filter_nearest, repeat_disable;
-uniform sampler2D path_corners : filter_linear, repeat_disable;
-uniform sampler2D path_tiles : source_color, filter_nearest, repeat_disable;
+// Usure de l'herbe et distance à la rive (tools/bake_paths.gd), sur path_span mètres centrés sur l'origine.
+uniform sampler2D path_mask : filter_linear, repeat_disable;
+uniform float path_span = 341.0;
+// Mosaïques de polygones : distance au bord, tirage, position du centre.
+uniform sampler2D grass_mosaic : filter_nearest, repeat_enable;
+uniform sampler2D dirt_mosaic : filter_nearest, repeat_enable;
 // Hauteur (en mètres) sous laquelle on met du sable.
 uniform float sand_height = 0.4;
 
@@ -41,79 +43,68 @@ vec3 triplanar(sampler2D tex, vec3 p, vec3 n) {
 	return x * w.x + y * w.y + z * w.z;
 }
 
-const float TILE = 2.5;     // mètres
-const float TEXELS = 64.0;  // pixels par tuile
-const float CELLS = 140.0;  // tuiles sur un côté du plan
+const float MOSAIC = 5.0;    // mètres couverts par une mosaïque
+const float TEXELS = 128.0;  // pixels d'une mosaïque
 
-float grass_dice(vec2 c, float salt) {
-	// Le tirage se répète tous les 16 motifs (10 m), comme une grande tuile.
-	c = mod(c, 16.0);
-	return fract(sin(dot(c, vec2(12.71, 78.23)) + salt * 37.7) * 4375.85);
+vec2 trail_at(vec2 px) {
+	return texture(path_mask, px * MOSAIC / TEXELS / path_span + 0.5).rg;
 }
 
-// Herbe en écailles de poisson, en quinconce sur des cases de 16 pixels. Chacune a sa taille, sa teinte
-// et un léger décalage. Elles rapetissent, deviennent de petits carrés puis disparaissent vers la terre,
-// le sable et la roche, pendant que l'herbe jaunit au bord des chemins.
-vec3 grass_scales(vec2 ground, vec3 tint, float slope, float dist) {
-	vec2 px = floor(ground / TILE * TEXELS);
-	vec4 here = texture(path_corners, ((px + 0.5) / TEXELS + CELLS * 0.5 + 0.5) / CELLS);
-	// Herbe usée : trois paliers, bords mouchetés.
-	float grain = fract(sin(dot(px, vec2(41.7, 289.3))) * 7341.3);
-	float worn = floor(clamp(here.g * 4.6 - 0.5 + (grain - 0.5) * 0.8, 0.0, 2.99)) / 2.0;
-	tint = mix(tint, vec3(0.74, 0.74, 0.40), worn * 0.42);
-
-	float row = floor(px.y / 16.0);
-	float shift = mod(row, 2.0) * 8.0;
-	float column = floor((px.x + shift) / 16.0);
-	vec2 id = vec2(column, row);
-	vec2 center = vec2(column * 16.0 + 8.0 - shift, row * 16.0 + 8.0);
-	vec4 around = texture(path_corners, (center / TEXELS + CELLS * 0.5 + 0.5) / CELLS);
-	center += floor(vec2(grass_dice(id, 1.0), grass_dice(id, 2.0)) * 5.0) - 2.0;
-	float room = clamp((0.68 - around.g) / 0.62, 0.0, 1.0);
-	room = min(room, clamp((around.b - 0.08) / 0.45, 0.0, 1.0));
-	room = min(room, 1.0 - smoothstep(0.10, 0.30, slope));
-	float pick = grass_dice(id, 3.0);
-	float size = floor(room * (4.9 + 2.2 * pick) + 0.4);
-	vec2 l = px + 0.5 - center;
-	vec2 a = abs(l);
-	bool inside = max(a.x, a.y) < size && (size < 3.0 || dot(a, a) < size * size + 1.0);
-	bool belly = inside && size >= 3.0 && dot(l + vec2(0.0, 2.0), l + vec2(0.0, 2.0)) > size * size;
-	bool back = inside && size >= 4.0 && dot(l - vec2(0.0, 2.0), l - vec2(0.0, 2.0)) > size * size;
-
-	vec3 col = tint * (0.95 + 0.035 * step(0.7, grain));
-	// Quatre teintes d'écailles : vert tendre, vert frais, vert bleuté, jaune-vert.
-	float hue = grass_dice(id, 4.0);
-	vec3 paint = hue < 0.4 ? vec3(1.07, 1.05, 1.00) : hue < 0.65 ? vec3(1.00, 1.03, 0.97) : hue < 0.85 ? vec3(0.88, 0.95, 1.00) : vec3(1.20, 1.11, 0.98);
-	if (inside) {
-		col = tint * paint;
+// Terre battue : petites plaques polygonales disjointes sur un fond uni.
+vec3 dirt_color(vec2 px, float worn) {
+	vec4 m = texelFetch(dirt_mosaic, ivec2(mod(px, TEXELS)), 0);
+	float edge = m.r * 12.75;
+	float pick = m.g;
+	vec3 col = mix(vec3(0.60, 0.46, 0.30), vec3(0.72, 0.56, 0.37), smoothstep(0.35, 0.75, worn));
+	if (pick > 0.99) {
+		// Empreintes de lapin, une mosaïque sur trois seulement.
+		vec2 slab = floor(px / TEXELS);
+		return mod(slab.x + slab.y * 2.0, 3.0) < 0.5 ? col * 0.72 : col;
 	}
-	if (belly) {
-		col = tint * paint * vec3(1.12, 1.09, 1.02);
+	float gap = 1.3 + 2.2 * fract(pick * 7.3);
+	if (edge > gap) {
+		vec3 plate = pick < 0.28 ? vec3(0.88, 0.86, 0.84) : pick < 0.52 ? vec3(1.10, 1.09, 1.06) : pick < 0.70 ? vec3(1.02, 0.92, 0.82) : pick < 0.90 ? vec3(0.95, 0.96, 0.92) : vec3(1.22, 1.21, 1.20);
+		col *= plate;
 	}
-	if (back) {
-		col = tint * paint * vec3(0.90, 0.94, 0.95);
-	}
-	return mix(tint, col, 1.0 - 0.8 * smoothstep(24.0, 60.0, dist));
+	return col;
 }
 
-// Pose la tuile de chemin, tournée par quarts de tour.
-vec3 add_path(vec3 grass, vec2 ground) {
-	vec2 at = ground / TILE + CELLS * 0.5;
-	ivec2 cell = ivec2(floor(at));
-	if (cell.x < 0 || cell.y < 0 || cell.x >= int(CELLS) || cell.y >= int(CELLS)) {
-		return grass;
+// Herbe : polygones irréguliers emboîtés. En s'approchant d'un chemin ou du sable, chaque polygone
+// rétrécit d'un bloc, le sol apparaît dans les joints, puis il ne reste que des éclats isolés.
+vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
+	vec2 px = floor(ground / MOSAIC * TEXELS);
+	vec4 m = texelFetch(grass_mosaic, ivec2(mod(px, TEXELS)), 0);
+	float edge = m.r * 12.75;
+	float pick = m.g;
+	vec2 center = px + 0.5 + (m.ba * 255.0 - 128.0) / 4.0;
+	vec2 heart = trail_at(center);
+	vec2 here = trail_at(px + 0.5);
+	float luck = fract(pick * 11.7) - 0.5;
+
+	// Retrait du bord du polygone, en pixels.
+	float path_wear = heart.r > 0.01 ? heart.r + luck * 0.62 * smoothstep(0.02, 0.25, heart.r) : 0.0;
+	float path_gap = 9.0 * smoothstep(0.14, 0.86, path_wear);
+	float beach = 1.0 - clamp((heart.g * 8.0 + luck * 0.8 - 0.5) / 1.9, 0.0, 1.0);
+	float gap = 0.8 + max(path_gap, 8.0 * beach) + 5.0 * smoothstep(0.12, 0.32, slope);
+
+	float show = 1.0 - 0.7 * smoothstep(26.0, 64.0, dist);
+	vec3 joint = mix(tint, tint * vec3(0.80, 0.89, 0.90), show);
+	// Sous l'herbe usée : la terre, ou le sable près de l'eau.
+	vec3 under = joint;
+	if (here.r + luck * 0.16 > 0.16) {
+		under = dirt_color(px, here.r);
+	} else if (beach > 0.12) {
+		under = mix(joint, vec3(0.93, 0.80, 0.55), 0.85);
 	}
-	int code = int(texelFetch(path_plan, cell, 0).r * 255.0 + 0.5);
-	if (code == 0) {
-		return grass;
+	if (edge <= gap) {
+		// Ombre portée juste autour des polygones détachés.
+		bool shade = gap > 1.6 && edge > gap - 1.3 && gap < 7.5;
+		return shade ? under * vec3(0.74, 0.76, 0.80) : under;
 	}
-	vec2 uv = (floor(fract(at) * TEXELS) + 0.5) / TEXELS;
-	for (int i = 0; i < code % 4; i++) {
-		uv = vec2(uv.y, 1.0 - uv.x);
-	}
-	int tile = code / 4 - 1;
-	vec4 dirt = texelFetch(path_tiles, ivec2((vec2(float(tile % 8), float(tile / 8)) + uv) * TEXELS), 0);
-	return dirt.a > 0.5 ? dirt.rgb : grass;
+	vec3 paint = pick < 0.26 ? vec3(1.00, 1.01, 0.98) : pick < 0.48 ? vec3(0.91, 0.98, 0.98) : pick < 0.68 ? vec3(1.09, 1.06, 0.98) : pick < 0.86 ? vec3(0.97, 1.05, 0.95) : vec3(1.22, 1.12, 0.96);
+	// Coeur plus clair des grands polygones.
+	paint *= edge > gap + 2.6 ? 1.035 : 1.0;
+	return tint * mix(vec3(1.0), paint, show);
 }
 
 void fragment() {
@@ -127,8 +118,7 @@ void fragment() {
 	vec2 p = ds_snap(world_pos.xz / tex_size) * tex_size;
 	float meadow = sin(p.x*.43) + cos(p.y*.54+sin(p.x*.58)) + sin(p.y*.92+p.x*.78)*.42;
 	vec3 grass = mix(vec3(.33,.66,.42),vec3(.69,.82,.39),.52+.10*meadow);
-	grass = grass_scales(world_pos.xz, grass, slope, length(VERTEX));
-	grass = add_path(grass, world_pos.xz);
+	grass = ground_mosaic(world_pos.xz, grass, slope, length(VERTEX));
 	vec3 rock = mix(vec3(.38,.39,.45), vec3(.73,.67,.59), triplanar(rock_tex,world_pos,n).r);
 	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),ds_texture(sand_tex,p/tex_size).r);
 	float shore = 1.-smoothstep(sand_height-.13,sand_height+.008,world_pos.y);

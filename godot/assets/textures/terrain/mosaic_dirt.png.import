@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kkankuv43kuy"
-path="res://.godot/imported/path_tiles.png-4e15e31cd571cb41e8ffcb88b425014b.ctex"
+uid="uid://blefr7fh0flwf"
+path="res://.godot/imported/mosaic_dirt.png-c55e2c214f57af3218dbd4adab45e571.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/terrain/path_tiles.png"
-dest_files=["res://.godot/imported/path_tiles.png-4e15e31cd571cb41e8ffcb88b425014b.ctex"]
+source_file="res://assets/textures/terrain/mosaic_dirt.png"
+dest_files=["res://.godot/imported/mosaic_dirt.png-c55e2c214f57af3218dbd4adab45e571.ctex"]
 
 [params]
 
