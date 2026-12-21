@@ -79,7 +79,7 @@ func _show(which: String) -> void:
 	sheet.draw.connect(_binding)
 	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES", "finds":"TROUVAILLES"}[page]
 	Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
-	Ink.place(Ink.button(sheet, "Fermer   [Échap]", _close, Ink.PAPER, 18), 797, 20, 193, 49)
+	Ink.place(Ink.button(sheet, "Fermer   [%s]" % Game.key_name("back"), _close, Ink.PAPER, 18), 797, 20, 193, 49)
 	if page != "settings" and page != "finds":
 		Ink.label(sheet, "%d écailles   •   %d prises" % [Game.scales, Game.catches], 18, Ink.MINT).position = Vector2(452, 34)
 	match page:
@@ -188,6 +188,7 @@ func _settings() -> void:
 				3: Game.ambience = int(v)
 				4:
 					Game.ds_level = int(v)
+					Game.ds_chosen = true
 					DSScreen.apply()
 			Music.apply_volume())
 	Ink.place(Ink.button(sheet,"Animation : oui" if Game.motion else "Animation : réduite",_toggle.bind("motion"),Ink.GOLD,19),75,450,385,49)
@@ -206,7 +207,8 @@ func _keys() -> void:
 		var copy := "%s  [%s]" % [["Parler","Spécial","Fishodex","Carte"][i],Game.key_name(action)]
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,17)
 		Ink.place(b,75+216*i,230,202,48)
-	Ink.label(sheet,"Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter",17,Ink.MINT).position = Vector2(75,330)
+	var moves := "Stick G   Bouger   •   LB   Courir   •   A   Sauter   •   Stick D   Caméra" if Pad.connected() else "Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter"
+	Ink.label(sheet,moves,17,Ink.MINT).position = Vector2(75,330)
 
 func _wait(action: String) -> void:
 	waiting_key = action

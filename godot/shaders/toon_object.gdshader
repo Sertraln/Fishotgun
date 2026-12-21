@@ -16,6 +16,8 @@ uniform vec3 uv_scale = vec3(1.0);
 uniform vec3 uv_offset = vec3(0.0);
 // Luminosité de la face à l'ombre (0 = noir, 1 = aucune ombre).
 uniform float shade = 0.55;
+// Textures des personnages : gardées à leur taille d'origine même en rendu DS.
+uniform bool ds_keep = false;
 
 void vertex() {
 	UV = UV * uv_scale.xy + uv_offset.xy;
@@ -25,7 +27,7 @@ void vertex() {
 void fragment() {
 	vec4 c = albedo_col;
 	if (use_tex) {
-		c *= ds_texture(albedo_tex, UV);
+		c *= ds_keep ? texture(albedo_tex, UV) : ds_texture(albedo_tex, UV);
 	}
 	if (use_vertex_color) {
 		c *= COLOR;

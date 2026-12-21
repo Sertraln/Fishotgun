@@ -175,6 +175,7 @@ func _ride() -> void:
 	if gun:
 		gun.hide()
 	Toon.apply(rabbit)
+	Toon.keep_textures(rabbit)
 	# Assis face à la route, la tête un peu tournée vers la vitre.
 	rabbit.rotation.y = -PI / 2.0 + 0.35
 	SitPose.freeze(rabbit, true)
@@ -191,7 +192,7 @@ func _ride() -> void:
 	_motor = Music.play_file(MOTOR, -10.0, 0.9, true)
 	var tree_dist := start.distance_to(crash_tree.global_position) if crash_tree else 50.0
 	var ride := create_tween()
-	ride.tween_method(_drive, 0.0, tree_dist - 12.0, 10.0)
+	ride.tween_method(_drive, 0.0, tree_dist - 12.0, 7.0)
 	await ride.finished
 	_cam_base = Vector3.ZERO
 	cam.reparent(self)
@@ -205,9 +206,11 @@ func _blackout() -> void:
 	if is_instance_valid(_motor):
 		_motor.stop()
 		_motor.queue_free()
-	# Le vrai bruitage (dérapage puis choc à 0,9 s du début du fichier), lancé dès
-	# le noir en sautant son silence initial, doublé d'une version grave et d'un
-	# coup sourd de synthèse au moment du choc pour le rendre plus violent.
+	# Long crissement de pneus d'abord (synthèse), puis le vrai bruitage : son propre
+	# dérapage et le choc (0,9 s après le début du fichier), doublé d'une version grave
+	# et d'un coup sourd de synthèse au moment du choc pour le rendre plus violent.
+	Music.sfx("screech_long")
+	await get_tree().create_timer(1.6).timeout
 	Music.play_file(CRASH, 4.0, 1.0, false, 0.32)
 	Music.play_file(CRASH, -2.0, 0.72, false, 0.32)
 	await get_tree().create_timer(0.56).timeout
@@ -218,7 +221,7 @@ func _blackout() -> void:
 	black.color = Color(0.35, 0.02, 0.0)
 	await get_tree().create_timer(0.07).timeout
 	black.color = Color.BLACK
-	await get_tree().create_timer(3.4).timeout
+	await get_tree().create_timer(2.2).timeout
 
 
 func _crash() -> void:
@@ -252,8 +255,10 @@ func _crash() -> void:
 	fade.tween_property(black, "color:a", 0.0, 1.2)
 	fade.tween_callback(black.hide)
 	_focus = focus
+	# On reste quelques secondes sur l'épave avant que la caméra ne recule.
+	await get_tree().create_timer(2.5).timeout
 	var pull := create_tween()
-	pull.tween_method(_pull_back, 0.0, 1.0, 9.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pull.tween_method(_pull_back, 0.0, 1.0, 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await pull.finished
 	logo.show()
 	logo.modulate.a = 0.0

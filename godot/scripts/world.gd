@@ -74,6 +74,7 @@ func _ready() -> void:
 	_spawn_player()
 	Toon.apply($Shop)
 	Toon.apply($Shopkeeper)
+	Toon.keep_textures($Shopkeeper)
 	day_night.set_process(not preview)
 	_follow_curve(self)
 	if preview:

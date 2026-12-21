@@ -78,6 +78,7 @@ func _ready() -> void:
 	pivot.top_level = true
 	pivot.global_position = global_position + _pivot_offset
 	Toon.apply(model)
+	Toon.keep_textures(model)
 	_shadow = Toon.blob_shadow(0.9)
 	_shadow.top_level = true
 	add_child(_shadow)
@@ -104,6 +105,7 @@ func set_skin(path: String) -> void:
 	_pivot_offset = Vector3(0, pivot.position.y, 0)
 	snap_camera()
 	Toon.apply(model)
+	Toon.keep_textures(model)
 	_anim = _find_anim_player(model)
 	_current_anim = ""
 	if _anim:
