@@ -57,10 +57,10 @@ static func attach(gun: Node3D, on: bool) -> void:
 	var holder := Node3D.new()
 	holder.name = NODE
 	gun.add_child(holder)
-	# Le chat regarde le long du canon (-Y du mesh), le dos du côté -Z.
-	holder.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)), MUZZLE)
+	# Le chat regarde le long du canon (-Y du mesh), le dos du côté +Z (dessus du fusil).
+	holder.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)), MUZZLE)
 	holder.scale = Vector3.ONE * 2.6
-	build_cat(holder).position = Vector3(0, 0, -0.06)
+	build_cat(holder).position = Vector3(0, -0.05, -0.06)
 
 
 ## « Miaou » synthétique : une voyelle qui monte puis retombe, avec un léger vibrato.

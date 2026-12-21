@@ -15,6 +15,8 @@ var _wallet: Label
 var _amount: LineEdit
 var _play_buttons: Array[Button] = []
 var _tick := 0.0
+var _stake_hint: Label
+var _trigger_held := {}
 
 
 func _ready() -> void:
@@ -29,7 +31,7 @@ func _ready() -> void:
 	add_child(center)
 	body = VBoxContainer.new()
 	body.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 7)
 	center.add_child(body)
 	stake = clampi(stake, 1, maxi(1, Game.scales))
 
@@ -55,6 +57,8 @@ func bet_bar() -> void:
 	_amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_amount.add_theme_font_size_override("font_size", 22)
 	_amount.text = str(stake)
+	# Saisie au clavier seulement : à la manette, on passe par les boutons et LB / RB.
+	_amount.focus_mode = Control.FOCUS_CLICK
 	_amount.text_changed.connect(func(t: String):
 		var digits := ""
 		for ch in t:
@@ -63,21 +67,35 @@ func bet_bar() -> void:
 		stake = clampi(int(digits) if digits != "" else 0, 0, Game.scales)
 		refresh())
 	_amount.text_submitted.connect(func(_t): _amount.text = str(stake))
-	row.add_child(_amount)
-	for step in [["−10", -10], ["+10", 10], ["+100", 100], ["×2", 0], ["Tout", -1]]:
-		var b := _button(step[0], Ink.MINT, 80)
-		b.pressed.connect(func():
-			match step[1]:
-				0: stake *= 2
-				-1: stake = Game.scales
-				_: stake += step[1]
-			stake = clampi(stake, 1, maxi(1, Game.scales))
-			_amount.text = str(stake)
-			refresh())
+	# Boutons de part et d'autre du montant : on atteint n'importe quelle mise exacte.
+	var steps := [["−100", -100], ["−10", -10], ["−1", -1], null, ["+1", 1], ["+10", 10], ["+100", 100], ["×2", 0], ["Tout", -2]]
+	for step in steps:
+		if step == null:
+			row.add_child(_amount)
+			continue
+		var b := _button(step[0], Ink.MINT, 70 if step[0].length() <= 3 else 80)
+		b.pressed.connect(change_stake.bind(step[1]))
 		row.add_child(b)
+	_stake_hint = _label("", 16, Color(1, 0.9, 0.95))
+	body.add_child(_stake_hint)
+
+
+## Change la mise : un pas (±1, ±10, ±100), 0 pour doubler, -2 pour tout miser.
+func change_stake(step: int) -> void:
+	if busy:
+		return
+	match step:
+		0: stake *= 2
+		-2: stake = Game.scales
+		_: stake += step
+	stake = clampi(stake, 1, maxi(1, Game.scales))
+	_amount.text = str(stake)
+	refresh()
 
 
 func footer() -> void:
+	if not _play_buttons.is_empty():
+		_play_buttons[0].call_deferred("grab_focus")
 	var quit := _button("Retour en salle (%s)" % Game.key_name("back"), Ink.MINT, 300)
 	quit.pressed.connect(close)
 	var row := HBoxContainer.new()
@@ -94,6 +112,9 @@ func play_button(text: String, width := 150) -> Button:
 
 
 func refresh() -> void:
+	if _stake_hint:
+		_stake_hint.text = "LB / RB   Mise −10 / +10     •     LT / RT   −100 / +100" if Pad.connected() else ""
+		_stake_hint.visible = Pad.connected()
 	if _wallet:
 		_wallet.text = "Tes écailles : %d    Mise : %d" % [Game.scales, stake]
 	for b in _play_buttons:
@@ -141,6 +162,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		close()
+		return
+	# Raccourcis de mise à la manette.
+	var step := 0
+	if event is InputEventJoypadButton and event.pressed:
+		step = {JOY_BUTTON_LEFT_SHOULDER: -10, JOY_BUTTON_RIGHT_SHOULDER: 10}.get(event.button_index, 0)
+	elif event is InputEventJoypadMotion and event.axis_value > 0.6 and not _trigger_held.get(event.axis, false):
+		step = {JOY_AXIS_TRIGGER_LEFT: -100, JOY_AXIS_TRIGGER_RIGHT: 100}.get(event.axis, 0)
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		_trigger_held[event.axis] = event.axis_value > 0.6
+	if step != 0:
+		get_viewport().set_input_as_handled()
+		change_stake(step)
 
 
 func _label(text: String, size: int, col: Color) -> Label:
@@ -159,5 +192,6 @@ func _button(text: String, color: Color, width: int) -> Button:
 	b.text = text
 	Ink.style(b, color, 20)
 	b.custom_minimum_size = Vector2(width, 46)
-	b.focus_mode = Control.FOCUS_NONE
+	# Croix ou stick pour passer d'un bouton à l'autre, A pour valider.
+	b.focus_mode = Control.FOCUS_ALL
 	return b

@@ -50,7 +50,7 @@ func apply(hour: float) -> void:
 	var night: float = lerp(a.night, b.night, t)
 	var sun_energy: float = lerp(a.sun_e, b.sun_e, t)
 	# Jour de pluie : lumière plus grise et plus faible.
-	if Game.weather == "pluie":
+	if Game.is_raining():
 		tint *= Color(0.72, 0.75, 0.82)
 		sun_energy *= 0.5
 	RenderingServer.global_shader_parameter_set("day_tint", tint)
@@ -65,7 +65,7 @@ func apply(hour: float) -> void:
 		environment.fog_light_color = Color(0.62, 0.84, 1.0) * tint
 	if clock_label:
 		clock_label.text = "Jour %d   •   %02d:%02d" % [Game.day, int(hour), int(fmod(hour, 1.0) * 60.0)]
-		if Game.weather == "pluie":
+		if Game.is_raining():
 			clock_label.text += "  pluie"
 
 

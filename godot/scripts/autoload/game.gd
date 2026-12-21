@@ -118,6 +118,10 @@ var day := 1
 var weather := "beau"
 ## Chance qu'il pleuve un jour donné.
 const RAIN_CHANCE := 0.25
+## Un jour de pluie n'a qu'une averse : elle commence à rain_from (heure du jeu)
+## et dure rain_hours heures (1 h 30 à 3 h 30, soit quelques minutes réelles).
+var rain_from := 0.0
+var rain_hours := 0.0
 ## Arbres déjà secoués aujourd'hui (on ne trouve qu'une fois par jour).
 var shaken_today: Dictionary = {}
 
@@ -127,11 +131,27 @@ signal new_day_started
 ## Appelé à minuit par le cycle jour/nuit.
 func start_new_day() -> void:
 	day += 1
-	weather = "pluie" if randf() < RAIN_CHANCE else "beau"
+	weather = "beau"
+	if randf() < RAIN_CHANCE:
+		set_weather("pluie", randf_range(6.0, 20.0), randf_range(1.5, 3.5))
 	shaken_today.clear()
 	picked_today.clear()
 	new_day_started.emit()
 	save()
+
+
+## Lance une averse (ou le beau temps). Sans heure de début : tout de suite.
+func set_weather(kind: String, from := -1.0, hours := 2.5) -> void:
+	weather = kind
+	rain_from = time_of_day if from < 0.0 else from
+	rain_hours = hours if kind == "pluie" else 0.0
+
+
+## Vrai pendant l'averse du jour.
+func is_raining() -> bool:
+	if weather != "pluie" or rain_hours <= 0.0:
+		return false
+	return fposmod(time_of_day - rain_from, 24.0) < rain_hours
 
 
 # --- Progression -----------------------------------------------------------
@@ -383,6 +403,8 @@ func load_profile() -> void:
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
+	rain_from = float(cfg.get_value("village","rain_from",0.0))
+	rain_hours = clampf(float(cfg.get_value("village","rain_hours",0.0)), 0.0, 6.0)
 	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","cat_gun","shop_gift"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
@@ -403,7 +425,7 @@ func save() -> void:
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","cat_gun","shop_gift"]:
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","cat_gun","shop_gift"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)

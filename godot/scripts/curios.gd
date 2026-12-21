@@ -36,9 +36,9 @@ const LIST := [
 	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(-150, 0, -44),
 		"note": "Un squelette en costume, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
 		"hint": "À l'extrême ouest, une silhouette en costume attend son train."},
-	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-30.1, 0, -8.1), "shop": true,
+	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -11.72), "wall": true,
 		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
-		"hint": "Le marchand cache quelque chose derrière son comptoir. Ça ronronne."},
+		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
 	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(96, 0, -46),
 		"note": "Colle-la à ton oreille : « Ici l'entraîneur Oleander ! Le camp psychique attend ta recrue ! »",
 		"hint": "Au nord-est du Grand lac, posée sur une pierre."},
@@ -60,22 +60,22 @@ func plant(w: Node3D) -> void:
 			Game.curios.erase(id)
 	for entry in LIST:
 		var at: Vector3 = _summit(entry.pos) if entry.get("peak", false) else w._nearest_land(entry.pos)
-		if entry.get("shop", false):
-			# Derrière le comptoir de la boutique, sur son plancher.
-			var floor_h: Variant = w.ground_height(entry.pos.x, entry.pos.z, 1.6, true)
-			at = Vector3(entry.pos.x, float(floor_h) if floor_h != null else 0.36, entry.pos.z)
+		if entry.get("wall", false):
+			# Accroché tel quel au mur du fond de la boutique.
+			at = entry.pos
 		var spot := Interactable.new()
-		spot.radius = 3.2 if entry.get("shop", false) else 2.2
+		spot.radius = 3.0 if entry.get("wall", false) else 2.2
 		spot.prompt = "[E]   Examiner"
 		add_child(spot)
 		spot.global_position = at
 		var look := Node3D.new()
 		spot.add_child(look)
 		call("_build_" + entry.id, look)
-		if entry.get("shop", false):
-			# Fusil debout contre le comptoir, le chat dépasse par-dessus.
-			look.rotation = Vector3(PI / 2.0 - 0.18, 0.5, 0)
-			look.position.y = 0.55
+		if entry.get("wall", false):
+			# Fusil de profil sur le mur, canon vers la gauche, chat au bout.
+			look.rotation.y = PI / 2.0
+			look.position = Vector3(0.25, -0.12, 0)
+			_wall_hooks(look)
 		spot.interacted.connect(func(_by): _found(entry, look))
 
 
@@ -206,6 +206,12 @@ func _build_epee(n: Node3D) -> void:
 	Props.part(n, "box", Vector3(0, 1.68, 0), Vector3(0.5, 0.08, 0.1), Color("4a5fb0"))
 	Props.part(n, "box", Vector3(0, 1.88, 0), Vector3(0.07, 0.35, 0.07), Color("4a5fb0"))
 	Props.part(n, "ball", Vector3(0, 2.07, 0), Vector3.ONE * 0.1, Color("e4b43a"))
+
+
+## Deux crochets en bois qui tiennent le fusil au mur.
+func _wall_hooks(look: Node3D) -> void:
+	for z in [-0.35, 0.25]:
+		Props.part(look, "box", Vector3(0, 0.05, z), Vector3(0.08, 0.08, 0.06), Color("5b3a22"))
 
 
 ## Le fusil du lapin, couché dans l'herbe, avec le chat au bout du canon.

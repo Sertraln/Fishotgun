@@ -13,8 +13,25 @@ func connected() -> bool:
 	return forced or not Input.get_connected_joypads().is_empty()
 
 
+## Vrai si c'est nous qui avons caché le curseur (on le rend à la souris).
+var _hid_cursor := false
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Manette branchée ou débranchée : les textes d'aide changent de boutons.
+	Input.joy_connection_changed.connect(func(_id, _on): Game.changed.emit.call_deferred())
+
+
+## À la manette, le curseur de souris n'a rien à faire à l'écran.
+func _process(_delta: float) -> void:
+	if active and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		_hid_cursor = true
+	elif not active and _hid_cursor:
+		_hid_cursor = false
+		if Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _input(event: InputEvent) -> void:
@@ -28,7 +45,8 @@ func _input(event: InputEvent) -> void:
 				# Le premier appui sert seulement à sélectionner : il n'active pas le bouton.
 				if event is InputEventJoypadButton:
 					get_viewport().set_input_as_handled()
-	elif event is InputEventKey or event is InputEventMouseButton:
+	elif event is InputEventKey or event is InputEventMouseButton \
+			or (event is InputEventMouseMotion and event.relative.length() > 4.0 and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED):
 		active = false
 
 

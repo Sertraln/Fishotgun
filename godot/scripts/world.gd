@@ -600,7 +600,7 @@ func _spawn_rain() -> void:
 func _update_weather() -> void:
 	if rain == null or player == null:
 		return
-	rain.emitting = Game.weather == "pluie"
+	rain.emitting = Game.is_raining()
 	rain.global_position = player.global_position + Vector3(0, 12, 0)
 
 
