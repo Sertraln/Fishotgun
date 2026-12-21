@@ -23,6 +23,15 @@ const SUNSET := 20.0
 @export var environment: Environment
 @export var clock_label: Label
 
+var sky := SkyDome.new()
+
+
+func _ready() -> void:
+	sky.name = "SkyDome"
+	if environment and environment.sky:
+		sky.material = environment.sky.sky_material as ShaderMaterial
+	add_child(sky)
+
 
 func _process(delta: float) -> void:
 	var before := Game.time_of_day
@@ -49,10 +58,10 @@ func apply(hour: float) -> void:
 	var tint: Color = a.tint.lerp(b.tint, t)
 	var night: float = lerp(a.night, b.night, t)
 	var sun_energy: float = lerp(a.sun_e, b.sun_e, t)
-	# Jour de pluie : lumière plus grise et plus faible.
-	if Game.is_raining():
-		tint *= Color(0.72, 0.75, 0.82)
-		sun_energy *= 0.5
+	sky.apply(hour, Game.day)
+	# Averse : lumière plus grise et plus faible, au rythme du ciel qui se couvre.
+	tint *= Color.WHITE.lerp(Color(0.72, 0.75, 0.82), sky.wet)
+	sun_energy *= lerpf(1.0, 0.5, sky.wet)
 	RenderingServer.global_shader_parameter_set("day_tint", tint)
 	RenderingServer.global_shader_parameter_set("night_amount", night)
 	if sun:
@@ -62,7 +71,7 @@ func apply(hour: float) -> void:
 	if environment:
 		environment.ambient_light_color = a.amb.lerp(b.amb, t)
 		environment.ambient_light_energy = lerp(a.amb_e, b.amb_e, t)
-		environment.fog_light_color = Color(0.62, 0.84, 1.0) * tint
+		environment.fog_light_color = sky.horizon
 	if clock_label:
 		clock_label.text = "Jour %d   •   %02d:%02d" % [Game.day, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		if Game.is_raining():

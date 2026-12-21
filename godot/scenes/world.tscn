@@ -1,13 +1,19 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
 [ext_resource type="Texture2D" path="res://assets/textures/skybox.png" id="2_sky"]
 [ext_resource type="Shader" path="res://shaders/sky.gdshader" id="3_skyshader"]
+[ext_resource type="Texture2D" path="res://assets/textures/sky/sky_facets.png" id="5_facets"]
+[ext_resource type="Texture2D" path="res://assets/textures/sky/sky_clouds.png" id="6_clouds"]
+[ext_resource type="Texture2D" path="res://assets/textures/sky/sky_bodies.png" id="7_bodies"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("3_skyshader")
 shader_parameter/sky_tex = ExtResource("2_sky")
+shader_parameter/facet_tex = ExtResource("5_facets")
+shader_parameter/cloud_tex = ExtResource("6_clouds")
+shader_parameter/body_tex = ExtResource("7_bodies")
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ShaderMaterial_sky")
