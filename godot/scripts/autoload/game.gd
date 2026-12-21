@@ -30,6 +30,46 @@ func _setup_input_map() -> void:
 	_add_keys("skip_hour", [KEY_N])
 	_add_keys("special", [KEY_R])
 	_add_keys("pause", [KEY_ESCAPE])
+	for action in PAD:
+		_add_pad(action)
+
+
+## Manette (disposition Xbox ; A, B, X, Y = bas, droite, gauche, haut sur les autres manettes).
+## Boutons et axes (axe, sens) de chaque action. B sert aussi de retour dans les menus.
+const PAD := {
+	"move_forward": [[JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]]],
+	"move_back": [[JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]]],
+	"move_left": [[JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]]],
+	"move_right": [[JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]]],
+	"look_left": [[], [[JOY_AXIS_RIGHT_X, -1.0]]],
+	"look_right": [[], [[JOY_AXIS_RIGHT_X, 1.0]]],
+	"look_up": [[], [[JOY_AXIS_RIGHT_Y, -1.0]]],
+	"look_down": [[], [[JOY_AXIS_RIGHT_Y, 1.0]]],
+	"jump": [[JOY_BUTTON_A], []],
+	"interact": [[JOY_BUTTON_X], []],
+	"sprint": [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
+	"fishodex": [[JOY_BUTTON_Y], []],
+	"map": [[JOY_BUTTON_BACK], []],
+	"special": [[JOY_BUTTON_RIGHT_SHOULDER], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	"pause": [[JOY_BUTTON_START, JOY_BUTTON_B], []],
+}
+
+
+func _add_pad(action: StringName) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, 0.3)
+	var spec: Array = PAD[action]
+	for button in spec[0]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = button
+		ev.device = -1
+		InputMap.action_add_event(action, ev)
+	for axis in spec[1]:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = axis[0]
+		motion.axis_value = axis[1]
+		motion.device = -1
+		InputMap.action_add_event(action, motion)
 
 
 func _add_keys(action: StringName, keys: Array) -> void:
@@ -127,6 +167,8 @@ var tutorial_done := false
 ## La scène de fin se lance d'elle-même la première fois que le Fishodex est complet.
 var ending_seen := false
 var fullscreen := false
+## Rendu façon DS : 0 désactivé, 1 à 4 de plus en plus pixelisé.
+var ds_level := 2
 var bindings := {}
 var _elapsed := 0.0
 
@@ -328,6 +370,7 @@ func load_profile() -> void:
 	shells = maxi(0,int(cfg.get_value("village","shells",0)))
 	luck = clampi(int(cfg.get_value("village","luck",0)),0,5)
 	ambience = clampi(int(cfg.get_value("village","ambience",70)),0,100)
+	ds_level = clampi(int(cfg.get_value("village","ds_level",2)),0,4)
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
@@ -351,7 +394,7 @@ func save() -> void:
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios"]:
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)
@@ -383,11 +426,15 @@ func rebind(action: String, key: int) -> void:
 		return
 	InputMap.action_erase_events(action)
 	_add_keys(action,[key])
+	if PAD.has(action):
+		_add_pad(action)
 	bindings[action] = key
 
 func key_name(action: String) -> String:
 	var events := InputMap.action_get_events(action)
 	if events.is_empty():
+		return ""
+	if not events[0] is InputEventKey:
 		return ""
 	var key: Key = events[0].physical_keycode
 	return OS.get_keycode_string(key if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_keycode_from_physical(key))

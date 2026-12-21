@@ -230,6 +230,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
+	if Game.free_camera and controls_enabled:
+		# Stick droit de la manette.
+		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		if look.length() > 0.0:
+			pivot.rotation_degrees.y -= look.x * 150.0 * delta
+			pivot.rotation_degrees.x = clampf(pivot.rotation_degrees.x - look.y * 90.0 * delta, min_pitch, max_pitch)
 	var target := global_position + _pivot_offset
 	pivot.global_position = pivot.global_position.lerp(target, clampf(camera_follow * delta, 0.0, 1.0))
 	if not Game.free_camera:

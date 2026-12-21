@@ -1,0 +1,57 @@
+extends Node
+## Manette : savoir si on joue à la manette et donner le focus aux menus.
+## Dès qu'on touche la manette alors qu'un menu est ouvert sans bouton sélectionné,
+## le premier bouton du menu le plus haut reçoit le focus (croix et A pour naviguer).
+
+## Vrai si la dernière action venait de la manette.
+var active := false
+## Pour les tests automatiques : fait comme si une manette était branchée.
+var forced := false
+
+
+func connected() -> bool:
+	return forced or not Input.get_connected_joypads().is_empty()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		active = true
+		var owner := get_viewport().gui_get_focus_owner()
+		if owner == null or not owner.is_visible_in_tree() or (owner is BaseButton and owner.disabled):
+			var first := first_button()
+			if first:
+				first.grab_focus()
+				# Le premier appui sert seulement à sélectionner : il n'active pas le bouton.
+				if event is InputEventJoypadButton:
+					get_viewport().set_input_as_handled()
+	elif event is InputEventKey or event is InputEventMouseButton:
+		active = false
+
+
+## Premier bouton utilisable du calque d'interface le plus haut.
+func first_button() -> BaseButton:
+	var best: BaseButton = null
+	var best_layer := -1000000
+	for node in get_tree().root.find_children("*", "BaseButton", true, false):
+		var b := node as BaseButton
+		if not b.is_visible_in_tree() or b.disabled or b.focus_mode == Control.FOCUS_NONE:
+			continue
+		var layer := 0
+		var canvas := b.get_canvas_layer_node()
+		if canvas:
+			layer = canvas.layer
+		if layer > best_layer:
+			best = b
+			best_layer = layer
+	return best
+
+
+## Bouton de manette appuyé (A, B, X, Y) ou -1.
+static func face_button(event: InputEvent) -> int:
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]:
+		return event.button_index
+	return -1

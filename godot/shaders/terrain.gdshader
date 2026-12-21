@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode cull_disabled, unshaded;
 
 #include "res://shaders/curve.gdshaderinc"
+#include "res://shaders/ds_tex.gdshaderinc"
 
 global uniform vec4 day_tint;
 global uniform float night_amount;
@@ -30,9 +31,9 @@ void vertex() {
 vec3 triplanar(sampler2D tex, vec3 p, vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= (w.x + w.y + w.z);
-	vec3 x = texture(tex, p.zy / tex_size).rgb;
-	vec3 y = texture(tex, p.xz / tex_size).rgb;
-	vec3 z = texture(tex, p.xy / tex_size).rgb;
+	vec3 x = ds_texture(tex, p.zy / tex_size).rgb;
+	vec3 y = ds_texture(tex, p.xz / tex_size).rgb;
+	vec3 z = ds_texture(tex, p.xy / tex_size).rgb;
 	return x * w.x + y * w.y + z * w.z;
 }
 
@@ -43,7 +44,8 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float slope = 1.0 - clamp(n.y, 0.0, 1.0);
-	vec2 p = world_pos.xz;
+	// Rendu DS : les motifs procéduraux de l'herbe suivent la même grille de gros texels.
+	vec2 p = ds_snap(world_pos.xz / tex_size) * tex_size;
 	float meadow = sin(p.x*.43) + cos(p.y*.54+sin(p.x*.58)) + sin(p.y*.92+p.x*.78)*.42;
 	vec3 grass = mix(vec3(.33,.66,.42),vec3(.69,.82,.39),.52+.19*meadow);
 	// Feuilles par groupes de trois sur une maille décalée, à l'échelle du lapin.
@@ -59,7 +61,7 @@ void fragment() {
 	float mask = (1.-smoothstep(.05,.074,min(leaf,dot_leaf)))*smoothstep(.38,.43,seed);
 	grass += vec3(.092,.086,.04)*mask*(1.-smoothstep(15.,29.,length(VERTEX)));
 	vec3 rock = mix(vec3(.38,.39,.45), vec3(.73,.67,.59), triplanar(rock_tex,world_pos,n).r);
-	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),texture(sand_tex,p/tex_size).r);
+	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),ds_texture(sand_tex,p/tex_size).r);
 	float shore = 1.-smoothstep(sand_height-.13,sand_height+.008,world_pos.y);
 	vec3 col = mix(grass,sand,shore);
 	col=mix(col,rock,smoothstep(rock_slope-.18,rock_slope+.06,slope));

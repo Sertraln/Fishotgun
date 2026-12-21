@@ -165,29 +165,39 @@ func _settings() -> void:
 	if settings_tab == 1:
 		_keys()
 		return
-	for i in 4:
-		var y := 170 + i * 62
-		Ink.label(sheet, ["Musique", "Effets", "Sensibilité souris", "Ambiance"][i], 24).position = Vector2(75, y)
+	for i in 5:
+		var y := 160 + i * 54
+		Ink.label(sheet, ["Musique", "Effets", "Sensibilité souris", "Ambiance", "Rendu DS"][i], 24).position = Vector2(75, y)
 		var bar := HSlider.new()
 		bar.min_value = 4 if i == 2 else 0
-		bar.max_value = 40 if i == 2 else 100
-		bar.value = [Game.music, Game.effects, Game.mouse_sensitivity * 100, Game.ambience][i]
+		bar.max_value = 40 if i == 2 else 4 if i == 4 else 100
+		bar.step = 1
+		bar.value = [Game.music, Game.effects, Game.mouse_sensitivity * 100, Game.ambience, Game.ds_level][i]
 		sheet.add_child(bar)
 		Ink.place(bar, 380, y, 435, 34)
 		bar.add_theme_stylebox_override("slider", Ink.box(Ink.BLUE, Ink.DARK, 2, 0))
 		bar.add_theme_stylebox_override("grabber_area", Ink.box(Ink.GOLD, Ink.DARK, 2, 0))
-		var value := Ink.label(sheet, str(int(bar.value)), 24, Ink.GOLD)
-		value.position = Vector2(852, y)
+		var value := Ink.label(sheet, _setting_text(i, bar.value), 24, Ink.GOLD)
+		value.position = Vector2(840, y)
 		bar.value_changed.connect(func(v):
-			value.text = str(int(v))
+			value.text = _setting_text(i, v)
 			match i:
 				0: Game.music = int(v)
 				1: Game.effects = int(v)
 				2: Game.mouse_sensitivity = v / 100.0
 				3: Game.ambience = int(v)
+				4:
+					Game.ds_level = int(v)
+					DSScreen.apply()
 			Music.apply_volume())
-	Ink.place(Ink.button(sheet,"Animation : oui" if Game.motion else "Animation : réduite",_toggle.bind("motion"),Ink.GOLD,19),75,440,385,49)
-	Ink.place(Ink.button(sheet,"Plein écran" if not Game.fullscreen else "Fenêtré",_toggle.bind("fullscreen"),Ink.MINT,19),485,440,425,49)
+	Ink.place(Ink.button(sheet,"Animation : oui" if Game.motion else "Animation : réduite",_toggle.bind("motion"),Ink.GOLD,19),75,450,385,49)
+	Ink.place(Ink.button(sheet,"Plein écran" if not Game.fullscreen else "Fenêtré",_toggle.bind("fullscreen"),Ink.MINT,19),485,450,425,49)
+
+
+func _setting_text(i: int, v: float) -> String:
+	if i == 4:
+		return "Non" if v <= 0 else "%d/4" % int(v)
+	return str(int(v))
 
 func _keys() -> void:
 	Ink.label(sheet,"Choisis une action, puis une touche. Échap pour annuler.",18,Ink.PAPER).position = Vector2(75,175)

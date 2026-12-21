@@ -80,7 +80,8 @@ func toast(copy: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or world.interior or Dialogue.active:
 		return
-	if event.is_action_pressed("pause"):
+	# B sert de retour dans les menus, mais n'ouvre pas la pause en jeu (Start le fait).
+	if event.is_action_pressed("pause") and Pad.face_button(event) != JOY_BUTTON_B:
 		get_viewport().set_input_as_handled()
 		world._set_paused(not get_tree().paused)
 	elif not get_tree().paused and (event.is_action_pressed("fishodex") or event.is_action_pressed("map")):
