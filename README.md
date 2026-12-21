@@ -43,6 +43,7 @@ Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans
 - Rejoins un des cinq arrêts signalés par un B et appelle le FishoBus avec E. Choisis une destination dans sa bulle. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton inventaire.
 - Une journée dure 24 minutes. La pause permet de suivre l’heure de l’ordinateur. La météo, les coquillages et les arbres se renouvellent à minuit.
+- Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
 - Au Casino Magouilles, entre avec E puis approche-toi d’une des trois machines. Espace lance un tour. Échap ramène dans la salle puis au village.
 
 ## Chances au casino

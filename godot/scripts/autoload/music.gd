@@ -230,6 +230,22 @@ func _start(stream: AudioStream) -> void:
 	_fade.tween_property(_music, "volume_db", MUSIC_DB, FADE_TIME)
 
 
+## Musique de cinématique : jouée une fois, sans enchaîner sur la playlist.
+func play_cutscene(path: String) -> void:
+	mode = Mode.NONE
+	_ambience.stop()
+	_switch_to(path, false)
+
+
+## Coupe net la musique (et l'ambiance), sans fondu.
+func cut() -> void:
+	mode = Mode.NONE
+	if _fade:
+		_fade.kill()
+	_music.stop()
+	_ambience.stop()
+
+
 func current_track() -> String:
 	return _current
 
@@ -257,7 +273,8 @@ const SOUNDS := {
 	"bus":[256,493,.55,.04,.48], "buzz":[181,202,.26,.04,.2],
 	"ko":[383,86,.52,.06,.36], "lever":[455,93,.22,.48,.33],
 	"leaves":[470,170,.36,.91,.26], "catch":[610,1280,.43,.01,.37],
-	"water":[830,220,.25,.78,.32], "crit":[1020,350,.16,.22,.38]
+	"water":[830,220,.25,.78,.32], "crit":[1020,350,.16,.22,.38],
+	"screech":[2350,1750,1.25,.38,.34], "crash":[150,38,1.6,.93,.85]
 }
 
 func sfx(id: String) -> void:
@@ -282,6 +299,8 @@ func sfx(id: String) -> void:
 			phase += TAU*freq/clip.mix_rate
 			noise = lerpf(noise,rng.randf_range(-1,1),.26)
 			var note := sin(phase)+sin(phase*2.)*.23
+			if id=="screech":
+				phase += TAU*260.*sin(t*95.)/clip.mix_rate
 			if id=="buzz":
 				note=sin(phase+2.*sin(phase*3.))*sin(t*16.)
 			var envelope := minf(1.,t*32.)*pow(1.-t,1.6)

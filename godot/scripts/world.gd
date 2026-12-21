@@ -99,6 +99,7 @@ func enter_game() -> void:
 	village_pause.resume_pressed.connect(_on_resume_pressed)
 	village_pause.menu_pressed.connect(_on_menu_pressed)
 	village_pause.quit_pressed.connect(_on_quit_pressed)
+	village_pause.ending_pressed.connect(play_ending)
 	player.set_controls_enabled(true)
 	hud.show()
 	hud.setup()
@@ -393,6 +394,28 @@ func _on_menu_pressed() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+## Scène de fin avec crédits, lancée depuis le menu pause.
+func play_ending() -> void:
+	if travelling or Transition.busy:
+		return
+	Game.save()
+	travelling = true
+	get_tree().paused = false
+	village_pause.hide()
+	hud.hide()
+	player.set_controls_enabled(false)
+	player.velocity = Vector3.ZERO
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	var ending := preload("res://scripts/ending.gd").new()
+	await Transition.play(func():
+		add_child(ending)
+		ending.play(self))
+	await ending.finished
+	await Transition.play(func():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 
 
 func _on_quit_pressed() -> void:

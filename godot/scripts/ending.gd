@@ -1,0 +1,406 @@
+extends Node3D
+## Scène de fin (scénario de l'équipe) :
+## 1. le Fishobus arrive à l'arrêt de la boutique ;
+## 2. dans le bus, le lapin assis regarde le monde défiler par la vitre, sur « Road Story » ;
+## 3. écran noir, la musique se coupe, crissement de pneus puis crash ;
+## 4. plan aérien du bus encastré dans un arbre, fumée et feu ; la caméra recule
+##    et s'élève, le logo apparaît dans le ciel et les crédits défilent dessous,
+##    sur « The Bus Crashed ».
+
+signal finished
+
+const ROAD_STORY := "res://assets/music/road_story.mp3"
+const BUS_CRASHED := "res://assets/music/the_bus_crashed.mp3"
+const RABBIT := "res://assets/models/player_rounded.glb"
+## Hauteur entre le centre du bus et le bas des roues.
+const RIDE_HEIGHT := 1.18
+
+const CREDITS := [
+	["Fishotgun", ""],
+	["Un jeu de Rabbit Hole", ""],
+	["", ""],
+	["Etane BABELA", "Développeur web, Architecte des temporalités"],
+	["Adrien GAYERIE", "Coordinateur de l'équipe, Graphiste, Développeur"],
+	["Aurélien LAMARQUE", "Coordinateur Adjoint, Développeur"],
+	["Noah FAUVEL", "Développeur"],
+	["Joël LIPSKI", "Développeur"],
+	["", ""],
+	["Musiques", "Adrien GAYERIE"],
+	["", ""],
+	["Merci d'avoir joué !", ""],
+]
+
+var world: Node3D
+var bus: Node3D
+var cam: Camera3D
+var ui: CanvasLayer
+var black: ColorRect
+var logo: TextureRect
+var roll: VBoxContainer
+var start: Vector3
+var heading: Vector3
+var crash_tree: Node3D
+var _skippable := false
+var _done := false
+var _saved_hour := 0.0
+var _focus := Vector3.ZERO
+
+
+func play(w: Node3D) -> void:
+	world = w
+	_saved_hour = Game.time_of_day
+	Game.time_of_day = 17.4
+	_build_ui()
+	cam = Camera3D.new()
+	cam.fov = 55
+	add_child(cam)
+	_pick_route()
+	await _arrival()
+	await _ride()
+	await _blackout()
+	await _crash()
+	_finish()
+
+
+# --- Trajet --------------------------------------------------------------------
+
+## Le bus part de l'arrêt de la boutique et finit dans un arbre, 35 à 90 m plus loin,
+## par un trajet entièrement sur la terre ferme.
+func _pick_route() -> void:
+	start = world.bus_stops[0].global_position if world.bus_stops.size() > 0 else world.SHOP_POS
+	var best: Node3D = null
+	var best_score := INF
+	for t: Node3D in world.get_node("Trees").get_children():
+		var d := Vector2(t.global_position.x - start.x, t.global_position.z - start.z).length()
+		if d < 35.0 or d > 90.0 or not _dry_line(start, t.global_position):
+			continue
+		var score := absf(d - 55.0)
+		if score < best_score:
+			best_score = score
+			best = t
+	crash_tree = best
+	var target: Vector3 = best.global_position if best else start + Vector3(50, 0, 0)
+	heading = Vector3(target.x - start.x, 0, target.z - start.z).normalized()
+
+
+func _dry_line(a: Vector3, b: Vector3) -> bool:
+	var steps := int(a.distance_to(b) / 3.0)
+	for i in steps:
+		var p := a.lerp(b, float(i) / steps)
+		var h: Variant = world.ground_height(p.x, p.z, 80.0)
+		if h == null or h < world.WATER_LEVEL + 0.2:
+			return false
+		# Le bus ne traverse ni la boutique ni le casino.
+		if i > 2 and (p.distance_to(world.SHOP_POS) < 9.0 or p.distance_to(world.CASINO_POS) < 11.0):
+			return false
+	return true
+
+
+func _ground(p: Vector3) -> float:
+	var h: Variant = world.ground_height(p.x, p.z, 80.0)
+	return h if h != null else p.y
+
+
+## Pose le bus sur le sol à la distance s (mètres) de l'arrêt, sur la ligne de départ.
+func _place_bus(s: float) -> void:
+	var p := start + heading * s
+	p.y = _ground(p) + RIDE_HEIGHT
+	bus.global_position = p
+	bus.rotation = Vector3(0, atan2(-heading.z, heading.x), 0)
+
+
+# --- Plans ---------------------------------------------------------------------
+
+func _arrival() -> void:
+	Music.play_cutscene(ROAD_STORY)
+	bus = preload("res://scripts/fishobus.gd").new()
+	add_child(bus)
+	cam.make_current()
+	world.player.hide()
+	# Plan large de côté : le bus arrive de derrière et s'arrête devant l'arrêt.
+	for b in bus.bubbles:
+		b.hide()
+	# Côté de la route le plus dégagé (loin de la boutique et du casino).
+	var side := Vector3(heading.z, 0, -heading.x)
+	var probe := start + side * 10.0
+	if minf(probe.distance_to(world.SHOP_POS), probe.distance_to(world.CASINO_POS)) < minf((start - side * 10.0).distance_to(world.SHOP_POS), (start - side * 10.0).distance_to(world.CASINO_POS)):
+		side = -side
+	var stop := start + side * 2.2
+	cam.global_position = stop + side * 7.0 + heading * 1.5 + Vector3.UP * 1.9
+	cam.look_at(Vector3(stop.x, _ground(stop) + 1.2, stop.z), Vector3.UP)
+	var arrive := create_tween()
+	arrive.tween_method(_place_bus, -28.0, 0.0, 4.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	Music.sfx("bus")
+	await arrive.finished
+	await get_tree().create_timer(1.3).timeout
+
+
+func _ride() -> void:
+	# Intérieur : on masque la carrosserie, on ajoute un décor intérieur au bus.
+	var hull: Node3D = bus.hull
+	for c in hull.get_children():
+		if c != bus.fin:
+			c.visible = false
+	bus.fin.visible = false
+	var inside := Node3D.new()
+	hull.add_child(inside)
+	var pink := Color("f7a1ab")
+	var wall := Color("f26e7c")
+	Props.part(inside, "box", Vector3(0, -0.45, 0), Vector3(4.0, 0.1, 1.5), Color("8a5a3c"))
+	Props.part(inside, "box", Vector3(0, 1.45, 0), Vector3(4.0, 0.1, 1.5), pink)
+	Props.part(inside, "box", Vector3(0, 0.5, -0.75), Vector3(4.0, 2.0, 0.08), pink)
+	# Paroi côté vitre, percée d'une grande fenêtre.
+	Props.part(inside, "box", Vector3(0, -0.12, 0.75), Vector3(4.0, 0.62, 0.08), wall)
+	Props.part(inside, "box", Vector3(0, 1.3, 0.75), Vector3(4.0, 0.3, 0.08), wall)
+	for x in [-1.55, 1.55]:
+		Props.part(inside, "box", Vector3(x, 0.6, 0.75), Vector3(0.9, 1.2, 0.08), wall)
+	Props.part(inside, "box", Vector3(0, 0.19, 0.78), Vector3(2.2, 0.06, 0.12), Color("fff4d8"))
+	# Banquette.
+	Props.part(inside, "box", Vector3(0.55, -0.25, 0.25), Vector3(0.9, 0.16, 0.6), Color("3e7167"))
+	Props.part(inside, "box", Vector3(0.12, 0.05, 0.25), Vector3(0.14, 0.6, 0.6), Color("3e7167"))
+	var rabbit: Node3D = (load(RABBIT) as PackedScene).instantiate()
+	inside.add_child(rabbit)
+	rabbit.position = Vector3(0.55, -0.2, 0.2)
+	rabbit.scale = Vector3.ONE * 0.6
+	var gun := rabbit.find_child("Shotgun", true, false)
+	if gun:
+		gun.hide()
+	# Le lapin tourne le dos à la caméra et regarde par la vitre.
+	rabbit.rotation.y = PI
+	var anims := rabbit.find_children("*", "AnimationPlayer", true, false)
+	if anims.size() > 0:
+		var ap := anims[0] as AnimationPlayer
+		if ap.has_animation("reste"):
+			ap.get_animation("reste").loop_mode = Animation.LOOP_LINEAR
+			ap.play("reste")
+	# Caméra dans le bus, derrière le lapin, cadrée sur la fenêtre.
+	cam.reparent(inside, false)
+	cam.position = Vector3(-1.55, 0.85, -0.6)
+	cam.fov = 68
+	cam.look_at(inside.to_global(Vector3(0.1, 0.45, 0.75)), Vector3.UP)
+	var tree_dist := start.distance_to(crash_tree.global_position) if crash_tree else 50.0
+	var ride := create_tween()
+	ride.tween_method(_drive, 0.0, tree_dist - 12.0, 10.0)
+	await ride.finished
+	cam.reparent(self)
+	inside.queue_free()
+
+
+func _blackout() -> void:
+	black.color.a = 1.0
+	black.show()
+	Music.cut()
+	await get_tree().create_timer(0.6).timeout
+	Music.sfx("screech")
+	await get_tree().create_timer(1.35).timeout
+	Music.sfx("crash")
+	await get_tree().create_timer(2.2).timeout
+
+
+func _crash() -> void:
+	var hull: Node3D = bus.hull
+	for c in hull.get_children():
+		c.visible = true
+	bus.set_process(false)
+	hull.position = Vector3.ZERO
+	# Le nez du bus est encastré dans le tronc, l'arrière se soulève.
+	var tree_pos: Vector3 = crash_tree.global_position if crash_tree else start + heading * 50.0
+	var s := start.distance_to(tree_pos) - 2.75
+	_place_bus(s)
+	bus.rotate_object_local(Vector3.UP, 0.32)
+	bus.rotate_object_local(Vector3.BACK, -0.2)
+	bus.rotate_object_local(Vector3.RIGHT, 0.12)
+	bus.global_position.y += 0.35
+	if crash_tree:
+		crash_tree.rotation.z = 0.12
+	cam.fov = 55
+	var nose: Vector3 = bus.to_global(Vector3(1.6, 0.9, 0))
+	_smoke(nose)
+	_fire(nose)
+	Music.play_cutscene(BUS_CRASHED)
+	# Plan aérien serré, puis la caméra recule et s'élève.
+	var focus := bus.global_position
+	cam.global_position = focus + Vector3(3.0, 9.0, 4.0)
+	cam.look_at(focus, Vector3.UP)
+	cam.make_current()
+	_skippable = true
+	var fade := create_tween()
+	fade.tween_property(black, "color:a", 0.0, 1.2)
+	fade.tween_callback(black.hide)
+	_focus = focus
+	var pull := create_tween()
+	pull.tween_method(_pull_back, 0.0, 1.0, 9.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await pull.finished
+	logo.show()
+	logo.modulate.a = 0.0
+	create_tween().tween_property(logo, "modulate:a", 1.0, 1.5)
+	await get_tree().create_timer(1.0).timeout
+	await _roll_credits()
+
+
+func _drive(s: float) -> void:
+	_place_bus(s)
+	bus.hull.rotation.z = 0.02 * sin(s * 2.3)
+
+
+func _pull_back(t: float) -> void:
+	var up := lerpf(9.0, 26.0, t)
+	var back := lerpf(5.0, 38.0, t)
+	cam.global_position = _focus - heading * back + Vector3.UP * up
+	# En fin de mouvement, la caméra se relève pour laisser le ciel au logo.
+	cam.look_at(_focus + Vector3.UP * lerpf(0.0, 22.0, t * t), Vector3.UP)
+
+
+func _roll_credits() -> void:
+	var clip: Control = roll.get_parent()
+	clip.show()
+	await get_tree().process_frame
+	roll.position.y = clip.size.y
+	var travel := clip.size.y + roll.size.y
+	var tw := create_tween()
+	tw.tween_property(roll, "position:y", -roll.size.y, travel / 38.0)
+	await tw.finished
+	await get_tree().create_timer(1.5).timeout
+
+
+func _finish() -> void:
+	if _done:
+		return
+	_done = true
+	Game.time_of_day = _saved_hour
+	finished.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Échap passe directement à la fin, une fois le crash montré.
+	if _skippable and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_finish()
+
+
+# --- Effets ----------------------------------------------------------------------
+
+func _smoke(at: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	add_child(p)
+	p.global_position = at + Vector3.UP * 0.6
+	p.amount = 40
+	p.lifetime = 3.2
+	p.direction = Vector3.UP
+	p.spread = 18.0
+	p.initial_velocity_min = 1.2
+	p.initial_velocity_max = 2.0
+	p.gravity = Vector3(0.4, 0.5, 0)
+	p.scale_amount_min = 0.9
+	p.scale_amount_max = 1.6
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.5))
+	grow.add_point(Vector2(1, 2.4))
+	p.scale_amount_curve = grow
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.32, 0.31, 0.34, 0.75)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mesh.material = mat
+	p.mesh = mesh
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(0.4, 0.38, 0.4, 0.9), Color(0.6, 0.6, 0.62, 0.0)])
+	p.color_ramp = fade
+
+
+func _fire(at: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	add_child(p)
+	p.global_position = at
+	p.amount = 60
+	p.lifetime = 0.8
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.2
+	p.gravity = Vector3(0, 1.5, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.45
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 0.9
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mesh.material = mat
+	p.mesh = mesh
+	var flame := Gradient.new()
+	flame.colors = PackedColorArray([Color("fff27a"), Color("ff8a2a"), Color(0.9, 0.2, 0.1, 0.0)])
+	flame.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	p.color_ramp = flame
+	var light := OmniLight3D.new()
+	light.light_color = Color("ff9a3c")
+	light.light_energy = 2.0
+	light.omni_range = 6.0
+	add_child(light)
+	light.global_position = at + Vector3.UP * 0.5
+
+
+# --- Interface -------------------------------------------------------------------
+
+func _build_ui() -> void:
+	ui = CanvasLayer.new()
+	ui.layer = 20
+	add_child(ui)
+	black = ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.hide()
+	ui.add_child(black)
+	logo = TextureRect.new()
+	logo.texture = preload("res://assets/textures/logo_color.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.anchor_left = 0.5
+	logo.anchor_right = 0.5
+	logo.offset_left = -230
+	logo.offset_right = 230
+	logo.offset_top = 24
+	logo.offset_bottom = 274
+	logo.hide()
+	ui.add_child(logo)
+	# Zone des crédits sous le logo : le texte y monte et disparaît en haut de la zone.
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.anchor_left = 0.5
+	clip.anchor_right = 0.5
+	clip.anchor_bottom = 1.0
+	clip.offset_left = -360
+	clip.offset_right = 360
+	clip.offset_top = 290
+	clip.offset_bottom = -10
+	clip.hide()
+	ui.add_child(clip)
+	roll = VBoxContainer.new()
+	roll.size.x = 720
+	roll.add_theme_constant_override("separation", 6)
+	clip.add_child(roll)
+	for entry in CREDITS:
+		var big := Ink.label(roll, entry[0], 34 if entry[1] != "" or entry[0] == "Fishotgun" else 26, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+		big.custom_minimum_size.x = 720
+		Ink.stroke(big, 8)
+		if entry[0] == "":
+			big.custom_minimum_size.y = 30
+		if entry[1] != "":
+			var small := Ink.label(roll, entry[1], 20, Ink.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			small.custom_minimum_size.x = 720
+			Ink.stroke(small, 6)
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 14
+			roll.add_child(gap)
