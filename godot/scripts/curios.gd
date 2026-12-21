@@ -33,7 +33,7 @@ const LIST := [
 	{"id": "tuyau", "name": "Tuyau vert", "pos": Vector3(-60, 0, 90),
 		"note": "Un gros tuyau vert qui sort du sol. On entend un « tou-dou-dou » quand on s'en approche.",
 		"hint": "Au sud-ouest, un tuyau qui ne mène nulle part."},
-	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(-7.1, 0, -4.95), "casino": true,
+	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(-7.05, 0, -4.0), "casino": true,
 		"note": "Un squelette en costume, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
 		"hint": "Là où l'on parie, tout au fond, une silhouette en costume attend son train."},
 	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -11.72), "wall": true,

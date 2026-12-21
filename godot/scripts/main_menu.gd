@@ -108,6 +108,16 @@ func _build_front() -> void:
 	_choice(choices, "Quitter", _on_quit_pressed)
 	choices.hide()
 
+	# Mention du moteur en bas à droite (version lue dans le moteur lui-même).
+	var info := Engine.get_version_info()
+	var engine := Ink.label(front, "Made with Godot %d.%d" % [info.major, info.minor], 16, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	engine.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	engine.offset_left = -320
+	engine.offset_right = -22
+	engine.offset_top = -34
+	engine.offset_bottom = -10
+	Ink.stroke(engine, 4)
+
 	var credit := Ink.label(front, "Un jeu de Rabbit Hole", 16, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	credit.anchor_left = 0.5
 	credit.anchor_right = 0.5
