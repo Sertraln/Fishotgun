@@ -294,19 +294,26 @@ func _flip(step: int, pages: int) -> void:
 
 ## Petite vue 3D de la trouvaille (le même modèle que dans le village).
 func _curio_icon(id: String) -> SubViewportContainer:
+	var maker: Node3D = preload("res://scripts/curios.gd").new()
+	var box := _model_icon(Callable(maker, "_build_" + id))
+	maker.free()
+	return box
+
+
+## Petite vignette 3D : build(model) remplit le modèle, la caméra se cadre toute seule.
+func _model_icon(build: Callable, side := 100, view_dir := Vector3(0.9, 0.6, 1.3)) -> SubViewportContainer:
 	var box := SubViewportContainer.new()
-	box.size = Vector2(100, 100)
+	box.size = Vector2(side, side)
 	box.stretch = true
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.transparent_bg = true
-	view.size = Vector2i(100, 100)
+	view.size = Vector2i(side, side)
 	box.add_child(view)
-	var maker: Node3D = preload("res://scripts/curios.gd").new()
 	var model := Node3D.new()
 	view.add_child(model)
-	maker.call("_build_" + id, model)
-	maker.free()
+	build.call(model)
 	var bounds := AABB()
 	var first := true
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
@@ -322,7 +329,7 @@ func _curio_icon(id: String) -> SubViewportContainer:
 	var cam := Camera3D.new()
 	view.add_child(cam)
 	cam.fov = 35
-	cam.look_at_from_position(center + Vector3(0.9, 0.6, 1.3).normalized() * radius / tan(deg_to_rad(17.0)) * 1.05, center, Vector3.UP)
+	cam.look_at_from_position(center + view_dir.normalized() * radius / tan(deg_to_rad(17.0)) * 1.05, center, Vector3.UP)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, 35, 0)
 	view.add_child(sun)
@@ -386,12 +393,17 @@ func _shop() -> void:
 	var card := Ink.panel(sheet, 73, 162, 880, 330, Color("fbf8f0"))
 	match shop_tab:
 		0:
-			Ink.label(card, "Ton panier vaut %d écailles" % Game.total_value(), 30, Ink.DARK).position = Vector2(36, 30)
-			Ink.label(card, "%d coquillages (25 écailles pièce)" % Game.shells, 19, Ink.BLUE).position = Vector2(36, 86)
-			Ink.place(Ink.button(card, "Choisir une prise", _show.bind("dex"), Ink.MINT), 36, 160, 380, 56)
+			var catch_id := maxi(0, Game.unlocked.find(true))
+			Ink.sticker(card, FishDB.image_path(catch_id), 26, 14, 78)
+			Ink.label(card, "Ton panier vaut %d écailles" % Game.total_value(), 30, Ink.DARK).position = Vector2(116, 30)
+			var shell := _model_icon(_icon_shell, 56, Vector3(0.3, 1.4, 0.8))
+			card.add_child(shell)
+			shell.position = Vector2(40, 92)
+			Ink.label(card, "%d coquillages (25 écailles pièce)" % Game.shells, 19, Ink.BLUE).position = Vector2(116, 106)
+			Ink.place(Ink.button(card, "Choisir une prise", _show.bind("dex"), Ink.MINT), 36, 200, 380, 56)
 			var sell := Ink.button(card, "Tout vendre", _trade.bind("all"), Ink.GOLD)
 			sell.disabled = Game.total_value() == 0
-			Ink.place(sell, 450, 160, 380, 56)
+			Ink.place(sell, 450, 200, 380, 56)
 		1:
 			Ink.label(card, "Fusil niveau %d   •   %d dégâts par tir" % [Game.gun_level, Game.damage_per_shot()], 28, Ink.DARK).position = Vector2(36, 30)
 			for i in 10:
@@ -400,14 +412,56 @@ func _shop() -> void:
 			var upgrade := Ink.button(card, "Canon au maximum" if full else "Améliorer (+5 dégâts)   •   %d écailles" % Game.upgrade_cost(), _trade.bind("upgrade"), Ink.GOLD, 21)
 			upgrade.disabled = full or Game.scales < Game.upgrade_cost()
 			Ink.place(upgrade, 36, 170, 600, 56)
+			var gun := _model_icon(_icon_shotgun, 190, Vector3(0.05, 0.2, 1.0))
+			card.add_child(gun)
+			gun.position = Vector2(665, 70)
 		2:
 			Ink.label(card, "%d tirs   •   %d spéciaux   •   chance %d/5" % [Game.ammo, Game.specials, Game.luck], 26, Ink.DARK).position = Vector2(36, 30)
 			var prices := [50, 150, (Game.luck + 1) * 500]
+			var looks: Array[Callable] = [_icon_cartridge.bind(Color("d8433b"), 3), _icon_cartridge.bind(Color("59efd4"), 1), _icon_clover]
 			for i in 3:
+				var icon := _model_icon(looks[i], 96, Vector3(0.3, 1.1, 1.0) if i == 2 else Vector3(0.9, 0.6, 1.3))
+				card.add_child(icon)
+				icon.position = Vector2(36 + i * 275 + 82, 88)
 				var text: String = ["20 tirs   •   50", "5 spéciaux   •   150", "Chance +1   •   %d" % prices[2]][i]
 				var b := Ink.button(card, text, _trade.bind(["ammo", "special", "luck"][i]), Ink.MINT, 20)
-				Ink.place(b, 36 + i * 275, 150, 260, 56)
+				Ink.place(b, 36 + i * 275, 200, 260, 56)
 				b.disabled = Game.scales < prices[i] or (i == 2 and Game.luck >= 5)
+
+
+# --- Vignettes de la boutique -------------------------------------------------
+
+func _icon_shell(m: Node3D) -> void:
+	Props.part(m, "ball", Vector3.ZERO, Vector3(0.52, 0.2, 0.46), Color(1.0, 0.72, 0.66))
+	for i in 5:
+		var a := -0.9 + i * 0.45
+		Props.part(m, "box", Vector3(sin(a) * 0.12, 0.08, cos(a) * 0.12 - 0.04), Vector3(0.03, 0.05, 0.36), Color(0.93, 0.55, 0.5)).rotation.y = a
+
+
+func _icon_shotgun(m: Node3D) -> void:
+	var source: Node3D = (load("res://assets/models/player_rounded.glb") as PackedScene).instantiate()
+	var mesh := source.find_child("Shotgun", true, false) as MeshInstance3D
+	if mesh:
+		var copy := MeshInstance3D.new()
+		copy.mesh = mesh.mesh
+		m.add_child(copy)
+		# Le canon du modèle est le long de Y : on le couche à l'horizontale, vu de profil.
+		copy.rotation = Vector3(0, 0, PI / 2.0)
+	source.free()
+
+
+func _icon_cartridge(m: Node3D, tint: Color, count: int) -> void:
+	for i in count:
+		var x := (i - (count - 1) / 2.0) * 0.24
+		Props.part(m, "drum", Vector3(x, 0.32, 0), Vector3(0.2, 0.5, 0.2), tint)
+		Props.part(m, "drum", Vector3(x, 0.06, 0), Vector3(0.22, 0.12, 0.22), Color("e0b24a"))
+
+
+func _icon_clover(m: Node3D) -> void:
+	for i in 4:
+		var a := i * PI / 2.0 + PI / 4.0
+		Props.part(m, "ball", Vector3(cos(a) * 0.17, 0.3, sin(a) * 0.17), Vector3(0.26, 0.06, 0.26), Color("4fb25a"))
+	Props.part(m, "box", Vector3(0.0, 0.14, 0.12), Vector3(0.03, 0.3, 0.03), Color("3a8a44")).rotation.x = 0.5
 
 func _map() -> void:
 	var frame := Ink.panel(sheet, 28, 91, 474, 474, Ink.BLUE)

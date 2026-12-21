@@ -251,7 +251,7 @@ func _spawn_shop() -> void:
 	keeper.scale = Vector3.ONE * 0.96
 	keeper.rotation_degrees.y = 180
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
-	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0), SHOPKEEPER_POS.z)
+	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0) + 0.04, SHOPKEEPER_POS.z)
 	var anims := keeper.find_children("*", "AnimationPlayer", true, false)
 	if anims.size() > 0:
 		var ap := anims[0] as AnimationPlayer
@@ -308,7 +308,8 @@ func _process(_delta: float) -> void:
 	_update_weather()
 	var target := _current_interactable()
 	if target and not get_tree().paused and not fishing:
-		prompt_label.text = target.prompt.replace("[E]","[%s]" % Game.key_name("interact"))
+		var copy: String = "[E]   Se lever" if player.seated else target.prompt
+		prompt_label.text = copy.replace("[E]","[%s]" % Game.key_name("interact"))
 		prompt_label.show()
 	else:
 		prompt_label.hide()
@@ -682,7 +683,6 @@ func _thrown_out() -> void:
 	var landing: Vector3 = door + out * 7.0
 	var h: Variant = ground_height(landing.x, landing.z)
 	landing.y = float(h) if h != null else door.y
-	var bouncer := Node3D.new()
 	await Transition.play(func():
 		if _casino_screen:
 			_casino_screen.queue_free()
@@ -698,18 +698,12 @@ func _thrown_out() -> void:
 		interior.queue_free()
 		interior = null
 		hud.show()
-		Music.resume_game()
-		# Le videur : une silhouette en costume et lunettes noires dans l'embrasure.
-		add_child(bouncer)
-		bouncer.global_position = door - out * 0.6
-		bouncer.rotation.y = atan2(out.x, out.z)
-		Props.part(bouncer, "ball", Vector3(0, 1.3, 0), Vector3(1.5, 2.1, 1.1), Color("1d1b26"))
-		Props.part(bouncer, "ball", Vector3(0, 2.6, 0), Vector3(.9, .85, .85), Color("e8c9a4"))
-		Props.part(bouncer, "box", Vector3(0, 2.68, .4), Vector3(.75, .16, .1), Color("0c0c10"))
-		Props.part(bouncer, "box", Vector3(0, 1.9, .5), Vector3(.12, .5, .06), Color("c8343f"))
-		Props.part(bouncer, "ball", Vector3(.55, 1.6, .55), Vector3(.45, .45, .9), Color("1d1b26")))
+		Music.resume_game())
 	player.set_controls_enabled(false)
 	player.set_physics_process(false)
+	# Pas de videur visible : les portes s'ouvrent d'un coup et claquent derrière lui.
+	casino.swing_doors(0.75)
+	await get_tree().create_timer(0.12).timeout
 	var body: Node3D = player.model
 	var start: Vector3 = player.global_position
 	Music.sfx("ko")
@@ -727,8 +721,7 @@ func _thrown_out() -> void:
 	slide.tween_property(player, "global_position", landing + out * 1.2 + Vector3.UP * 0.05, 0.35).set_ease(Tween.EASE_OUT)
 	slide.parallel().tween_property(player.pivot, "global_position", landing + out * 1.2 + player._pivot_offset, 0.35).set_ease(Tween.EASE_OUT)
 	await slide.finished
-	bouncer.queue_free()
-	hud.toast("Le videur : « Et ne reviens pas sans écailles ! »")
+	hud.toast("Derrière la porte : « Et ne reviens pas sans écailles ! »")
 	await get_tree().create_timer(0.7).timeout
 	# Il se relève péniblement : deux tentatives, puis debout.
 	var rise := create_tween()

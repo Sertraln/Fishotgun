@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 		var n: Node3D = b[0]
 		match b[1]:
 			"sway": n.rotation.z = 0.25 * sin(_clock * 4.0)
-			"float": n.position.y = 0.15 * sin(_clock * 1.6)
+			"float": n.position.y = (b[2] if b.size() > 2 else 0.0) + 0.15 * sin(_clock * 1.6)
 			"spin": n.rotation.y = _clock * 1.2
 
 
@@ -178,15 +178,16 @@ func _build_soucis(n: Node3D) -> void:
 func _build_bacon(n: Node3D) -> void:
 	var slice := Node3D.new()
 	n.add_child(slice)
-	slice.position.y = 0.35
-	slice.rotation.z = 0.3
+	slice.position.y = 0.62
+	slice.rotation.z = 0.2
 	for i in 5:
 		var x := -0.3 + i * 0.15
 		var y := 0.05 * sin(i * 1.6)
 		Props.part(slice, "box", Vector3(x, y, 0), Vector3(0.16, 0.03, 0.22), Color("b8453b"))
 		Props.part(slice, "box", Vector3(x, y + 0.001, 0.04), Vector3(0.16, 0.032, 0.05), Color("f2d2b8"))
 	Props.part(n, "ball", Vector3(0, 0.15, 0), Vector3(0.7, 0.3, 0.6), Color("8d8a86"))
-	_bobbers.append([slice, "float"])
+	# Flotte au-dessus de son rocher sans jamais le traverser.
+	_bobbers.append([slice, "float", slice.position.y])
 
 
 func _build_tuyau(n: Node3D) -> void:

@@ -117,18 +117,19 @@ func _end(trade: bool) -> void:
 	queue_free()
 
 ## Source voisée et deux résonances par voyelle. Une syllabe dure 95 ms.
-static func _voice_sample(index: int) -> AudioStreamWAV:
+## base et duration permettent d'obtenir d'autres timbres (grognement grave des toilettes).
+static func _voice_sample(index: int, base := 212.0, duration := 0.095) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = 22050
-	var frames := 2095
+	var frames := int(22050 * duration)
 	var bytes := PackedByteArray()
 	bytes.resize(frames*2)
 	var phase := 0.0
 	var formant: Vector2 = FORMANTS[index]
 	for i in frames:
 		var t := float(i)/frames
-		var pitch := 212.0 + 43.0*sin(t*3.6) + index*8.0
+		var pitch := base + base*0.2*sin(t*3.6) + index*8.0
 		phase += TAU*pitch/wav.mix_rate
 		var val := sin(phase)*0.38
 		for k in range(2,13):
