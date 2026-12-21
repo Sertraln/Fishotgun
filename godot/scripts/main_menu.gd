@@ -80,7 +80,8 @@ func _build_front() -> void:
 	Ink.pop(logo)
 
 	press = Ink.label(front, "Appuie sur un bouton" if Pad.showing() else "Appuie sur une touche", 34, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	Game.changed.connect(func(): press.text = "Appuie sur un bouton" if Pad.showing() else "Appuie sur une touche")
+	# Méthode et pas fonction anonyme : la connexion disparaît avec l'écran titre.
+	Game.changed.connect(_press_text)
 	press.anchor_left = 0.5
 	press.anchor_right = 0.5
 	press.anchor_top = 1.0
@@ -106,6 +107,16 @@ func _build_front() -> void:
 	_choice(choices, "Réglages", _settings)
 	_choice(choices, "Quitter", _on_quit_pressed)
 	choices.hide()
+
+	# Mention du moteur en bas à droite (version lue dans le moteur lui-même).
+	var info := Engine.get_version_info()
+	var engine := Ink.label(front, "Made with Godot %d.%d" % [info.major, info.minor], 16, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	engine.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	engine.offset_left = -320
+	engine.offset_right = -22
+	engine.offset_top = -34
+	engine.offset_bottom = -10
+	Ink.stroke(engine, 4)
 
 	var credit := Ink.label(front, "Un jeu de Rabbit Hole", 16, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	credit.anchor_left = 0.5
@@ -137,6 +148,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_quit_pressed()
 		return
 	_show_menu(true)
+
+func _press_text() -> void:
+	if is_instance_valid(press):
+		press.text = "Appuie sur un bouton" if Pad.showing() else "Appuie sur une touche"
+
 
 func _show_menu(on: bool) -> void:
 	_menu_open = on
