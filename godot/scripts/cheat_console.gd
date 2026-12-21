@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Console de triche cachée. S'ouvre avec le code ↑ ↑ ↓ ↓ ← → ← → B A
-## (ou Ctrl + Maj + K). « aide » liste les commandes.
+## (ou Ctrl + Maj + V). « aide » liste les commandes.
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 const SKINS := {
@@ -83,7 +83,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_toggle(false)
 		return
-	if key == KEY_K and event.ctrl_pressed and event.shift_pressed:
+	if key == KEY_V and event.ctrl_pressed and event.shift_pressed:
 		get_viewport().set_input_as_handled()
 		_toggle(true)
 		return

@@ -152,44 +152,41 @@ func _ride() -> void:
 	var wall := Color("f26e7c")
 	Props.part(inside, "box", Vector3(0, -0.45, 0), Vector3(4.0, 0.1, 1.5), Color("8a5a3c"))
 	Props.part(inside, "box", Vector3(0, 1.45, 0), Vector3(4.0, 0.1, 1.5), pink)
-	Props.part(inside, "box", Vector3(0, 0.5, -0.75), Vector3(4.0, 2.0, 0.08), pink)
+	Props.part(inside, "box", Vector3(0, 0.5, 0.75), Vector3(4.0, 2.0, 0.08), pink)
 	for x in [-2.0, 2.0]:
 		Props.part(inside, "box", Vector3(x, 0.5, 0), Vector3(0.08, 2.0, 1.5), pink)
-	# Paroi côté vitre, percée d'une grande fenêtre derrière le lapin.
-	Props.part(inside, "box", Vector3(0, -0.12, 0.75), Vector3(4.0, 0.62, 0.08), wall)
-	Props.part(inside, "box", Vector3(0, 1.3, 0.75), Vector3(4.0, 0.3, 0.08), wall)
-	Props.part(inside, "box", Vector3(-1.4, 0.6, 0.75), Vector3(1.2, 1.2, 0.08), wall)
-	Props.part(inside, "box", Vector3(1.4, 0.6, 0.75), Vector3(1.2, 1.2, 0.08), wall)
-	Props.part(inside, "box", Vector3(0.0, 0.19, 0.74), Vector3(1.7, 0.06, 0.12), Color("fff4d8"))
-	for x in [-0.8, 0.8]:
-		Props.part(inside, "box", Vector3(x, 0.6, 0.74), Vector3(0.08, 1.2, 0.12), Color("fff4d8"))
+	# Paroi côté vitre, percée d'une grande fenêtre à côté du lapin.
+	Props.part(inside, "box", Vector3(0, -0.12, -0.75), Vector3(4.0, 0.62, 0.08), wall)
+	Props.part(inside, "box", Vector3(0, 1.3, -0.75), Vector3(4.0, 0.3, 0.08), wall)
+	Props.part(inside, "box", Vector3(-0.95, 0.6, -0.75), Vector3(2.1, 1.2, 0.08), wall)
+	Props.part(inside, "box", Vector3(1.85, 0.6, -0.75), Vector3(0.3, 1.2, 0.08), wall)
+	Props.part(inside, "box", Vector3(0.9, 0.19, -0.74), Vector3(1.7, 0.06, 0.12), Color("fff4d8"))
+	for x in [0.1, 1.7]:
+		Props.part(inside, "box", Vector3(x, 0.6, -0.74), Vector3(0.08, 1.2, 0.12), Color("fff4d8"))
 	# Lumière douce dans le bus pour ne pas avoir le visage dans l'ombre.
 	Props.lamp(inside, Vector3(-0.2, 0.9, 0.0), Color("fff0e0"), 3.0, 1.1)
-	# Banquette contre la paroi.
-	Props.part(inside, "box", Vector3(0.75, -0.25, 0.4), Vector3(0.7, 0.16, 0.6), Color("3e7167"))
-	Props.part(inside, "box", Vector3(1.12, 0.1, 0.4), Vector3(0.14, 0.75, 0.6), Color("3e7167"))
+	# Banquette tournée vers l'avant du bus (l'avant est du côté +X).
+	Props.part(inside, "box", Vector3(0.72, -0.25, -0.4), Vector3(0.7, 0.16, 0.6), Color("3e7167"))
+	Props.part(inside, "box", Vector3(0.33, 0.1, -0.4), Vector3(0.14, 0.75, 0.6), Color("3e7167"))
 	var rabbit: Node3D = (load(RABBIT) as PackedScene).instantiate()
 	inside.add_child(rabbit)
-	rabbit.position = Vector3(0.72, -0.17, 0.38)
 	rabbit.scale = Vector3.ONE * 0.6
 	var gun := rabbit.find_child("Shotgun", true, false)
 	if gun:
 		gun.hide()
 	Toon.apply(rabbit)
-	# Tourné vers la vitre, comme s'il regardait le paysage défiler.
-	rabbit.rotation.y = 2.0
-	var anims := rabbit.find_children("*", "AnimationPlayer", true, false)
-	if anims.size() > 0:
-		var ap := anims[0] as AnimationPlayer
-		if ap.has_animation("reste"):
-			ap.get_animation("reste").loop_mode = Animation.LOOP_LINEAR
-			ap.play("reste")
-	# Gros plan sur le buste, de face ; la vitre occupe le tiers droit de l'image.
+	# Assis face à la route, la tête un peu tournée vers la vitre.
+	rabbit.rotation.y = -PI / 2.0 + 0.35
+	SitPose.freeze(rabbit, true)
+	SitPose.apply(rabbit, true)
+	# Les hanches juste au-dessus de l'assise (dessus à -0,17).
+	rabbit.position = Vector3(0.74, -0.17 + 0.04 - 0.491 * 0.6, -0.38)
+	# Gros plan sur le buste, de face, depuis l'avant du bus ; la vitre occupe le tiers droit.
 	cam.reparent(inside, false)
-	cam.fov = 42
-	cam.position = Vector3(-0.62, 0.64, -0.3)
-	cam.look_at(inside.to_global(Vector3(0.72, 0.5, 0.38)), Vector3.UP)
-	cam.rotate_object_local(Vector3.UP, 0.05)
+	cam.fov = 50
+	cam.position = Vector3(1.94, 0.4, 0.05)
+	cam.look_at(inside.to_global(Vector3(0.72, 0.26, -0.4)), Vector3.UP)
+	cam.rotate_object_local(Vector3.UP, -0.32)
 	_cam_base = cam.position
 	_motor = Music.play_file(MOTOR, -10.0, 0.9, true)
 	var tree_dist := start.distance_to(crash_tree.global_position) if crash_tree else 50.0

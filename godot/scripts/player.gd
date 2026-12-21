@@ -6,6 +6,10 @@ extends CharacterBody3D
 
 ## Limite du bhop (la version d'origine plafonnait à 13,5 et 4 sauts enchaînés).
 ## La commande « vitesse » de la console l'enlève.
+## Marge sous les pieds pour qu'ils ne s'enfoncent pas dans le sol.
+const FOOT_LIFT := 0.045
+var seated := false
+var _seat_return := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
 const MAX_CHAIN := 5
 @export var walk_speed := 6.0
@@ -114,7 +118,8 @@ func set_skin(path: String) -> void:
 func _fit_model_on_feet() -> void:
 	var box := _merged_aabb(model, model.global_transform.affine_inverse())
 	if box.size != Vector3.ZERO:
-		model.position.y -= box.position.y
+		# Petite marge : l'animation de repos abaisse les pieds de 2 à 3 cm.
+		model.position.y -= box.position.y - FOOT_LIFT
 		_model_base_y = model.position.y
 		pivot.position.y = box.size.y * camera_height
 
@@ -153,6 +158,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if seated:
+		# Assis : un pas ou un saut suffit pour se relever.
+		var push := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if controls_enabled else Vector2.ZERO
+		if push.length() > 0.3 or (controls_enabled and Input.is_action_just_pressed("jump")):
+			stand_up()
+		else:
+			_update_camera(delta)
+			return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
@@ -297,6 +310,47 @@ func _play(anim_name: String, speed := 1.0) -> void:
 	_current_anim = anim_name
 	# Fondu de 0,2 s : remplace les animations de transition dont Ursina avait besoin.
 	_anim.play(anim_name, 0.2, speed)
+
+
+## Assis sur un banc ou une souche : seat_top est le dessus de l'assise,
+## facing la direction que le lapin regarde.
+func sit_on(seat_top: Vector3, facing: Vector3) -> void:
+	if seated:
+		return
+	seated = true
+	_seat_return = global_position
+	velocity = Vector3.ZERO
+	_current_anim = ""
+	if _anim and _anim.has_animation("reste"):
+		_anim.play("reste")
+		_anim.seek(0.0, true)
+		_anim.pause()
+	SitPose.apply(model, true)
+	model.scale = Vector3.ONE
+	model.rotation = Vector3(0.0, atan2(facing.x, facing.z) + deg_to_rad(model_yaw_offset), 0.0)
+	global_position = seat_top + Vector3.UP * (0.06 - _hip_height())
+
+
+func stand_up() -> void:
+	if not seated:
+		return
+	seated = false
+	SitPose.apply(model, false)
+	global_position = _seat_return
+	velocity = Vector3.ZERO
+	if _anim:
+		_anim.play("reste")
+		_current_anim = "reste"
+
+
+## Hauteur des hanches au-dessus de l'origine du corps (os de la cuisse).
+func _hip_height() -> float:
+	for node in model.find_children("*", "Skeleton3D", true, false):
+		var skel := node as Skeleton3D
+		var bone := skel.find_bone("Os.003.L")
+		if bone >= 0:
+			return (skel.global_transform * skel.get_bone_global_pose(bone).origin).y - global_position.y
+	return 0.3
 
 
 func set_controls_enabled(on: bool) -> void:

@@ -63,6 +63,8 @@ func _table(at: Vector3, yaw: float) -> void:
 	var shadow := Toon.blob_shadow(2.8)
 	shadow.position.y = 0.04
 	t.add_child(shadow)
+	for side in [-1, 1]:
+		_seat(t, Vector3(0, 0.495, side * 0.82), Vector3(0, 0, -side), 1.2)
 
 
 func _campfire(at: Vector3) -> void:
@@ -86,7 +88,9 @@ func _campfire(at: Vector3) -> void:
 	f.add_child(shadow)
 	# Deux souches pour s'asseoir.
 	for a in [0.6, 2.4]:
-		Props.part(f, "drum", Vector3(cos(a) * 1.7, 0.22, sin(a) * 1.7), Vector3(0.5, 0.44, 0.5), WOOD)
+		var stump := Vector3(cos(a) * 1.7, 0.22, sin(a) * 1.7)
+		Props.part(f, "drum", stump, Vector3(0.5, 0.44, 0.5), WOOD)
+		_seat(f, stump + Vector3.UP * 0.22, -Vector3(stump.x, 0, stump.z).normalized(), 1.0)
 
 
 func _toilet(at: Vector3, yaw: float) -> void:
@@ -107,6 +111,66 @@ func _toilet(at: Vector3, yaw: float) -> void:
 	var shadow := Toon.blob_shadow(2.0)
 	shadow.position.y = 0.04
 	c.add_child(shadow)
+	# On peut frapper à la porte : quelqu'un grogne à l'intérieur.
+	var knock := Interactable.new()
+	knock.prompt = "[E]   Frapper à la porte"
+	knock.radius = 2.0
+	c.add_child(knock)
+	knock.position = Vector3(0, 0.8, 1.4)
+	knock.interacted.connect(func(_by): _knock(c))
+
+
+## Place assise : appuyer sur E pour s'asseoir, bouger ou sauter pour se relever.
+func _seat(owner_node: Node3D, top: Vector3, facing: Vector3, reach: float) -> void:
+	var spot := Interactable.new()
+	spot.prompt = "[E]   S'asseoir"
+	spot.radius = reach
+	owner_node.add_child(spot)
+	spot.position = top
+	spot.interacted.connect(_sit.bind(spot, facing))
+
+
+func _sit(_by: Node, spot: Interactable, facing: Vector3) -> void:
+	var player = world.player
+	if player.seated:
+		player.stand_up()
+		return
+	if not player.is_on_floor():
+		return
+	player.sit_on(spot.global_position, spot.get_parent().global_basis * facing)
+
+
+var _knocking := false
+var _grunt: AudioStreamWAV
+
+
+func _knock(cabin: Node3D) -> void:
+	if _knocking:
+		return
+	_knocking = true
+	for i in 3:
+		Music.sfx("knock")
+		await get_tree().create_timer(0.2).timeout
+	await get_tree().create_timer(0.35).timeout
+	# Même voix synthétique que le marchand, mais bien plus grave et traînante.
+	if _grunt == null:
+		_grunt = preload("res://scripts/shopkeeper.gd")._voice_sample(4, 92.0, 0.55)
+	var voice := AudioStreamPlayer.new()
+	voice.stream = _grunt
+	voice.bus = "Effects"
+	voice.pitch_scale = 0.82
+	voice.volume_db = 2.0
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+	var home := cabin.position
+	var shake := create_tween()
+	for i in 8:
+		shake.tween_property(cabin, "position", home + Vector3(randf_range(-0.05, 0.05), 0, randf_range(-0.05, 0.05)), 0.05)
+	shake.tween_property(cabin, "position", home, 0.05)
+	world.hud.toast("Elles semblent occupées pour le moment.")
+	await shake.finished
+	_knocking = false
 
 
 func _fireflies(at: Vector3) -> void:

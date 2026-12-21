@@ -9,6 +9,8 @@ var pin: Node3D
 var mini := false
 var scale_m := 1.0
 var center := Vector2.ZERO
+## Rotation de la minimap : la direction de la caméra pointe vers le haut.
+var spin := 0.0
 
 func _ready() -> void:
 	clip_contents = true
@@ -18,6 +20,12 @@ func _ready() -> void:
 func follow(player: CharacterBody3D, destination: Node3D) -> void:
 	player_pos = flat(player.global_position)
 	facing = flat(-player.pivot.global_basis.z).normalized()
+	spin = 0.0
+	var cam := get_viewport().get_camera_3d()
+	if mini and cam:
+		var ahead := flat(-cam.global_basis.z)
+		if ahead.length() > 0.01:
+			spin = Vector2.UP.angle() - ahead.angle()
 	pin = destination
 	queue_redraw()
 
@@ -25,7 +33,7 @@ func flat(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
 
 func plot(p: Vector2) -> Vector2:
-	return (p - center) * scale_m + size * 0.5
+	return ((p - center) * scale_m).rotated(spin) + size * 0.5
 
 func caption(copy: String, p: Vector2, px: int, color: Color) -> void:
 	var font := get_theme_default_font()
@@ -40,7 +48,10 @@ func _draw() -> void:
 	center = player_pos if mini else Vector2.ZERO
 	scale_m = 2.15 if mini else size.x / 341.0
 	draw_rect(Rect2(Vector2.ZERO, size), Color("507768"))
-	draw_texture_rect(ATLAS, Rect2(plot(Vector2(-170.5,-170.5)), Vector2.ONE * 341 * scale_m), false)
+	if spin != 0.0:
+		draw_set_transform_matrix(Transform2D(spin, size * 0.5) * Transform2D(0.0, -size * 0.5))
+	draw_texture_rect(ATLAS, Rect2((Vector2(-170.5,-170.5) - center) * scale_m + size * 0.5, Vector2.ONE * 341 * scale_m), false)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 	for point in points:
 		var dot := plot(flat(point.global_position))
 		draw_circle(dot, 6, Ink.NAVY)
@@ -74,12 +85,14 @@ func _draw() -> void:
 		draw_circle(marker,10,Ink.GOLD,false,3,true)
 	_bunny(plot(player_pos))
 	if mini:
-		caption("N", Vector2(size.x - 15, 15), 16, Ink.PAPER)
+		var north := size * 0.5 + Vector2.UP.rotated(spin) * (minf(size.x, size.y) * 0.5 - 14)
+		caption("N", north, 16, Ink.PAPER)
 
 func _bunny(p: Vector2) -> void:
-	var nose := p + facing * 26
-	var base := p + facing * 16
-	var side := facing.orthogonal() * 6
+	var heading := facing.rotated(spin)
+	var nose := p + heading * 26
+	var base := p + heading * 16
+	var side := heading.orthogonal() * 6
 	draw_colored_polygon(PackedVector2Array([nose,base-side,base+side]), Ink.GOLD)
 	draw_polyline(PackedVector2Array([base-side,nose,base+side,base-side]), Ink.DARK, 2, true)
 	for sign_x in [-1,1]:
