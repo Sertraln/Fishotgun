@@ -52,14 +52,25 @@ vec2 trail_at(vec2 px) {
 
 // Terre battue : petites plaques polygonales disjointes sur un fond uni.
 vec3 dirt_color(vec2 px, float worn) {
-	vec4 m = texelFetch(dirt_mosaic, ivec2(mod(px, TEXELS)), 0);
+	// Quatre carrés de 5 m : nu, empreintes de lapin, gros cailloux, gravier.
+	vec2 slab = floor(px / TEXELS);
+	float draw = fract(sin(dot(slab, vec2(17.3, 59.1))) * 913.7);
+	float kind = draw < 0.42 ? 0.0 : draw < 0.55 ? 1.0 : draw < 0.83 ? 2.0 : 3.0;
+	vec4 m = texelFetch(dirt_mosaic, ivec2(mod(px, TEXELS) + vec2(kind * TEXELS, 0.0)), 0);
 	float edge = m.r * 12.75;
 	float pick = m.g;
 	vec3 col = mix(vec3(0.60, 0.46, 0.30), vec3(0.72, 0.56, 0.37), smoothstep(0.35, 0.75, worn));
-	if (pick > 0.99) {
-		// Empreintes de lapin, une mosaïque sur trois seulement.
-		vec2 slab = floor(px / TEXELS);
-		return mod(slab.x + slab.y * 2.0, 3.0) < 0.5 ? col * 0.72 : col;
+	float mark = floor(m.g * 255.0 + 0.5);
+	if (mark > 254.5) {
+		return col * 0.72; // empreinte
+	} else if (mark > 253.5) {
+		return vec3(0.66, 0.61, 0.56);
+	} else if (mark > 252.5) {
+		return vec3(0.83, 0.79, 0.72);
+	} else if (mark > 251.5) {
+		return vec3(0.61, 0.60, 0.61);
+	} else if (mark > 250.5) {
+		return col * 0.66; // ombre du caillou
 	}
 	float gap = 1.3 + 2.2 * fract(pick * 7.3);
 	if (edge > gap) {
@@ -69,7 +80,7 @@ vec3 dirt_color(vec2 px, float worn) {
 	return col;
 }
 
-// Herbe : polygones irréguliers emboîtés. En s'approchant d'un chemin ou du sable, chaque polygone
+// Herbe : polygones simples et espacés, à peine plus clairs que le fond. En s'approchant d'un chemin ou du sable, chaque polygone
 // rétrécit d'un bloc, le sol apparaît dans les joints, puis il ne reste que des éclats isolés.
 vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
 	vec2 px = floor(ground / MOSAIC * TEXELS);
@@ -83,12 +94,12 @@ vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
 
 	// Retrait du bord du polygone, en pixels.
 	float path_wear = heart.r > 0.01 ? heart.r + luck * 0.62 * smoothstep(0.02, 0.25, heart.r) : 0.0;
-	float path_gap = 9.0 * smoothstep(0.14, 0.86, path_wear);
+	float path_gap = 7.0 * smoothstep(0.14, 0.86, path_wear);
 	float beach = 1.0 - clamp((heart.g * 8.0 + luck * 0.8 - 0.5) / 1.9, 0.0, 1.0);
-	float gap = 0.8 + max(path_gap, 8.0 * beach) + 5.0 * smoothstep(0.12, 0.32, slope);
+	float gap = 0.05 + max(path_gap, 6.5 * beach) + 5.0 * smoothstep(0.12, 0.32, slope);
 
 	float show = 1.0 - 0.7 * smoothstep(26.0, 64.0, dist);
-	vec3 joint = mix(tint, tint * vec3(0.80, 0.89, 0.90), show);
+	vec3 joint = tint * mix(vec3(1.0), vec3(0.97, 0.985, 0.98), show);
 	// Sous l'herbe usée : la terre, ou le sable près de l'eau.
 	vec3 under = joint;
 	if (here.r + luck * 0.16 > 0.16) {
@@ -98,12 +109,10 @@ vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
 	}
 	if (edge <= gap) {
 		// Ombre portée juste autour des polygones détachés.
-		bool shade = gap > 1.6 && edge > gap - 1.3 && gap < 7.5;
+		bool shade = path_gap > 1.0 && path_gap > 6.5 * beach && edge > 0.0 && edge > gap - 1.2 && gap < 6.0;
 		return shade ? under * vec3(0.74, 0.76, 0.80) : under;
 	}
-	vec3 paint = pick < 0.26 ? vec3(1.00, 1.01, 0.98) : pick < 0.48 ? vec3(0.91, 0.98, 0.98) : pick < 0.68 ? vec3(1.09, 1.06, 0.98) : pick < 0.86 ? vec3(0.97, 1.05, 0.95) : vec3(1.22, 1.12, 0.96);
-	// Coeur plus clair des grands polygones.
-	paint *= edge > gap + 2.6 ? 1.035 : 1.0;
+	vec3 paint = pick < 0.40 ? vec3(1.085, 1.06, 1.00) : pick < 0.68 ? vec3(1.045, 1.065, 1.03) : pick < 0.88 ? vec3(1.13, 1.085, 1.00) : vec3(1.19, 1.12, 0.99);
 	return tint * mix(vec3(1.0), paint, show);
 }
 
