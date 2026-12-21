@@ -34,6 +34,8 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 7)
 	center.add_child(body)
 	stake = clampi(stake, 1, maxi(1, Game.scales))
+	# Passage clavier / manette : l'aide des raccourcis apparaît ou disparaît.
+	Game.changed.connect(refresh)
 
 
 ## Titre et sous-titre, puis le contenu propre au jeu, puis la barre de mise.
@@ -113,8 +115,8 @@ func play_button(text: String, width := 150) -> Button:
 
 func refresh() -> void:
 	if _stake_hint:
-		_stake_hint.text = "LB / RB   Mise −10 / +10     •     LT / RT   −100 / +100" if Pad.connected() else ""
-		_stake_hint.visible = Pad.connected()
+		_stake_hint.text = "LB / RB   Mise −10 / +10     •     LT / RT   −100 / +100" if Pad.showing() else ""
+		_stake_hint.visible = Pad.showing()
 	if _wallet:
 		_wallet.text = "Tes écailles : %d    Mise : %d" % [Game.scales, stake]
 	for b in _play_buttons:

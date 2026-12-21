@@ -79,7 +79,8 @@ func _build_front() -> void:
 	logo.position.y = _logo_top()
 	Ink.pop(logo)
 
-	press = Ink.label(front, "Appuie sur un bouton" if Pad.connected() else "Appuie sur une touche", 34, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	press = Ink.label(front, "Appuie sur un bouton" if Pad.showing() else "Appuie sur une touche", 34, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Game.changed.connect(func(): press.text = "Appuie sur un bouton" if Pad.showing() else "Appuie sur une touche")
 	press.anchor_left = 0.5
 	press.anchor_right = 0.5
 	press.anchor_top = 1.0

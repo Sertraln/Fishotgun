@@ -80,7 +80,7 @@ const QTE_LOSS := 0.28
 func _ready() -> void:
 	layer = 50
 	_special = Game.ammo == 0 and Game.specials > 0
-	pad_mode = Pad.connected()
+	pad_mode = Pad.showing()
 	_build_water()
 	_fish_layer = Node2D.new()
 	add_child(_fish_layer)

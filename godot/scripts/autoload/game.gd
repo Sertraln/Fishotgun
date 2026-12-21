@@ -479,7 +479,7 @@ const KEY_NAMES := {"back": "Échap", "shoot": "Clic"}
 ## Nom de la touche (ou du bouton de manette si une manette est branchée) d'une action.
 ## Accepte aussi « back » (retour, fermer) et « shoot » (tirer à la pêche).
 func key_name(action: String) -> String:
-	if Pad.connected() and PAD_NAMES.has(action):
+	if Pad.showing() and PAD_NAMES.has(action):
 		return PAD_NAMES[action]
 	if KEY_NAMES.has(action):
 		return KEY_NAMES[action]
