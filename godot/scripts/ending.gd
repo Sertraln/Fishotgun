@@ -148,8 +148,8 @@ func _ride() -> void:
 	bus.fin.visible = false
 	var inside := Node3D.new()
 	hull.add_child(inside)
-	var pink := Color("f7a1ab")
-	var wall := Color("f26e7c")
+	var pink := Color("fbe0a6")
+	var wall := Color("e3a03f")
 	Props.part(inside, "box", Vector3(0, -0.45, 0), Vector3(4.0, 0.1, 1.5), Color("8a5a3c"))
 	Props.part(inside, "box", Vector3(0, 1.45, 0), Vector3(4.0, 0.1, 1.5), pink)
 	Props.part(inside, "box", Vector3(0, 0.5, 0.75), Vector3(4.0, 2.0, 0.08), pink)

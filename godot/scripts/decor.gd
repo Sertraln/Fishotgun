@@ -27,8 +27,9 @@ func plant(w: Node3D) -> void:
 		_table(_spot(p), randf() * TAU)
 	for p in FIRES:
 		_campfire(_spot(p))
-	for p in TOILETS:
-		_toilet(_spot(p), randf_range(-0.6, 0.6))
+	for i in TOILETS.size():
+		# Celles d'à côté de la boutique sont fermées ; dans l'autre, il y a quelqu'un.
+		_toilet(_spot(TOILETS[i]), randf_range(-0.6, 0.6), i == 1)
 	for p in FIREFLIES:
 		_fireflies(_spot(p))
 
@@ -93,31 +94,149 @@ func _campfire(at: Vector3) -> void:
 		_seat(f, stump + Vector3.UP * 0.22, -Vector3(stump.x, 0, stump.z).normalized(), 1.0)
 
 
-func _toilet(at: Vector3, yaw: float) -> void:
+func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	var c := _place(at, yaw)
 	Props.solid(c, Vector3(0, 1.2, 0), Vector3(1.4, 2.4, 1.4))
-	Props.part(c, "box", Vector3(0, 1.15, 0), Vector3(1.3, 2.3, 1.3), Color("8c5a33"))
-	for i in 5:
-		Props.part(c, "box", Vector3(-0.52 + i * 0.26, 1.15, 0.66), Vector3(0.03, 2.2, 0.02), WOOD_DARK)
+	# Cabine creuse : on voit l'intérieur quand la porte s'ouvre.
+	var plank := Color("8c5a33")
+	Props.part(c, "box", Vector3(0, 1.15, -0.62), Vector3(1.3, 2.3, 0.06), plank)
+	for x in [-0.62, 0.62]:
+		Props.part(c, "box", Vector3(x, 1.15, 0), Vector3(0.06, 2.3, 1.3), plank)
+		Props.part(c, "box", Vector3(x * 0.85, 1.15, 0.62), Vector3(0.25, 2.3, 0.06), plank)
+		Props.part(c, "box", Vector3(x * 0.85, 1.15, 0.66), Vector3(0.03, 2.2, 0.02), WOOD_DARK)
+	Props.part(c, "box", Vector3(0, 2.15, 0.62), Vector3(0.8, 0.3, 0.06), plank)
+	Props.part(c, "box", Vector3(0, 2.27, 0), Vector3(1.3, 0.06, 1.3), plank)
+	Props.part(c, "box", Vector3(0, 0.04, 0), Vector3(1.24, 0.08, 1.24), Color("5e3d24"))
 	var roof := Props.part(c, "box", Vector3(0, 2.42, 0), Vector3(1.6, 0.14, 1.7), Color("5b6e4a"))
 	roof.rotation.x = -0.18
-	# Porte avec la lune découpée.
-	Props.part(c, "box", Vector3(0, 1.05, 0.67), Vector3(0.8, 1.9, 0.04), Color("a8713f"))
-	Props.part(c, "ball", Vector3(0, 1.7, 0.69), Vector3(0.24, 0.24, 0.02), Color("2a1d17"))
-	Props.part(c, "ball", Vector3(0.07, 1.73, 0.70), Vector3(0.2, 0.2, 0.02), Color("a8713f"))
-	Props.part(c, "ball", Vector3(0.3, 1.05, 0.71), Vector3(0.06, 0.06, 0.04), Color("d6b04a"))
+	# Le siège au fond.
+	Props.part(c, "box", Vector3(0, 0.25, -0.38), Vector3(0.5, 0.42, 0.42), Color("ececec"))
+	Props.part(c, "drum", Vector3(0, 0.48, -0.32), Vector3(0.44, 0.05, 0.4), Color("f7f7f7"))
+	# Porte sur charnière, avec la lune découpée.
+	var hinge := Node3D.new()
+	hinge.name = "Hinge"
+	c.add_child(hinge)
+	hinge.position = Vector3(-0.4, 0, 0.67)
+	Props.part(hinge, "box", Vector3(0.4, 1.05, 0), Vector3(0.8, 1.9, 0.04), Color("a8713f"))
+	Props.part(hinge, "ball", Vector3(0.4, 1.7, 0.02), Vector3(0.24, 0.24, 0.02), Color("2a1d17"))
+	Props.part(hinge, "ball", Vector3(0.47, 1.73, 0.03), Vector3(0.2, 0.2, 0.02), Color("a8713f"))
+	Props.part(hinge, "ball", Vector3(0.7, 1.05, 0.04), Vector3(0.06, 0.06, 0.04), Color("d6b04a"))
 	Props.part(c, "box", Vector3(0.45, 0.25, 0.9), Vector3(0.3, 0.5, 0.25), Color("ececec"))
 	Props.part(c, "drum", Vector3(0.45, 0.55, 0.9), Vector3(0.18, 0.12, 0.18), Color("f7f7f7"))
 	var shadow := Toon.blob_shadow(2.0)
 	shadow.position.y = 0.04
 	c.add_child(shadow)
-	# On peut frapper à la porte : quelqu'un grogne à l'intérieur.
+	if not occupied:
+		return
+	_ogre(c)
+	# On peut frapper à la porte. Trois coups d'affilée et l'occupant ouvre.
 	var knock := Interactable.new()
 	knock.prompt = "[E]   Frapper à la porte"
 	knock.radius = 2.0
 	c.add_child(knock)
 	knock.position = Vector3(0, 0.8, 1.4)
-	knock.interacted.connect(func(_by): _knock(c))
+	knock.interacted.connect(func(_by): _knock(c, hinge))
+
+
+## Un grand ogre vert assis sur le trône, journal en main (clin d'œil à Shrek).
+func _ogre(c: Node3D) -> void:
+	var o := Node3D.new()
+	o.name = "Ogre"
+	c.add_child(o)
+	o.position = Vector3(0, 0, -0.3)
+	var green := Color("8fb13c")
+	var shirt := Color("e6dcc0")
+	var vest := Color("5c4127")
+	var pants := Color("7b6142")
+	Props.part(o, "ball", Vector3(0, 0.92, 0), Vector3(0.66, 0.72, 0.5), shirt)
+	Props.part(o, "box", Vector3(-0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
+	Props.part(o, "box", Vector3(0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
+	Props.part(o, "box", Vector3(0, 0.7, 0.08), Vector3(0.62, 0.08, 0.42), Color("3b2a1b"))
+	# Tête ronde, oreilles en trompette, petits yeux.
+	Props.part(o, "ball", Vector3(0, 1.45, 0.04), Vector3(0.46, 0.44, 0.42), green)
+	Props.part(o, "ball", Vector3(0, 1.36, 0.2), Vector3(0.3, 0.16, 0.16), green)
+	for side in [-1, 1]:
+		var ear := Props.part(o, "drum", Vector3(0.25 * side, 1.56, 0.02), Vector3(0.07, 0.16, 0.07), green)
+		ear.rotation.z = -1.1 * side
+		Props.part(o, "drum", Vector3(0.33 * side, 1.6, 0.02), Vector3(0.11, 0.03, 0.11), green).rotation.z = -1.1 * side
+		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.23), Vector3(0.07, 0.07, 0.03), Color("fff8e8"))
+		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.245), Vector3(0.035, 0.035, 0.02), Color("4a3a20"))
+		Props.part(o, "box", Vector3(0.09 * side, 1.57, 0.22), Vector3(0.1, 0.025, 0.02), Color("4d5a20")).rotation.z = 0.25 * side
+		# Jambes repliées sur le siège, bottes sombres.
+		Props.part(o, "box", Vector3(0.15 * side, 0.6, 0.22), Vector3(0.22, 0.2, 0.46), pants)
+		Props.part(o, "box", Vector3(0.15 * side, 0.32, 0.42), Vector3(0.2, 0.42, 0.2), pants)
+		Props.part(o, "box", Vector3(0.15 * side, 0.08, 0.47), Vector3(0.22, 0.12, 0.3), Color("3a2a1e"))
+		# Bras qui tiennent le journal.
+		var arm := Props.part(o, "box", Vector3(0.33 * side, 0.92, 0.2), Vector3(0.15, 0.15, 0.45), green)
+		arm.rotation.y = -0.35 * side
+	var paper := Props.part(o, "box", Vector3(0, 0.98, 0.45), Vector3(0.5, 0.36, 0.02), Color("f2efe4"))
+	paper.rotation.x = -0.3
+	for i in 3:
+		Props.part(paper, "box", Vector3(0, 0.1 - i * 0.08, 0.6), Vector3(0.8, 0.06, 0.2), Color("9a968a"))
+
+
+var _knocking := false
+var _knocks := 0
+var _last_knock := -10.0
+var _grunt: AudioStreamWAV
+
+
+func _voice(pitch: float, db: float) -> void:
+	# Même voix synthétique que le marchand, mais bien plus grave et traînante.
+	if _grunt == null:
+		_grunt = preload("res://scripts/shopkeeper.gd")._voice_sample(4, 92.0, 0.55)
+	var voice := AudioStreamPlayer.new()
+	voice.stream = _grunt
+	voice.bus = "Effects"
+	voice.pitch_scale = pitch
+	voice.volume_db = db
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+
+
+func _knock(cabin: Node3D, hinge: Node3D) -> void:
+	if _knocking:
+		return
+	_knocking = true
+	var now := Time.get_ticks_msec() / 1000.0
+	_knocks = _knocks + 1 if now - _last_knock < 4.0 else 1
+	_last_knock = now
+	for i in 2:
+		Music.sfx("knock")
+		await get_tree().create_timer(0.16).timeout
+	await get_tree().create_timer(0.3).timeout
+	if _knocks < 3:
+		_voice(0.82 + 0.06 * _knocks, 0.0 + 3.0 * _knocks)
+		var home := cabin.position
+		var shake := create_tween()
+		for i in 6 + 4 * _knocks:
+			var amp := 0.03 * _knocks
+			shake.tween_property(cabin, "position", home + Vector3(randf_range(-amp, amp), 0, randf_range(-amp, amp)), 0.05)
+		shake.tween_property(cabin, "position", home, 0.05)
+		world.hud.toast("Elles semblent occupées pour le moment." if _knocks == 1 else "Le grognement se fait plus menaçant...")
+		await shake.finished
+		_knocking = false
+		return
+	# Troisième fois : la porte s'ouvre sur l'occupant, qui la referme aussitôt.
+	_knocks = 0
+	var open := create_tween()
+	open.tween_property(hinge, "rotation:y", -1.75, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await open.finished
+	_voice(0.7, 5.0)
+	world.hud.toast("QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!")
+	await get_tree().create_timer(2.4).timeout
+	var slam := create_tween()
+	slam.tween_property(hinge, "rotation:y", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await slam.finished
+	Music.sfx("knock")
+	var home := cabin.position
+	var shake := create_tween()
+	for i in 6:
+		shake.tween_property(cabin, "position", home + Vector3(randf_range(-0.06, 0.06), 0, randf_range(-0.06, 0.06)), 0.04)
+	shake.tween_property(cabin, "position", home, 0.04)
+	await shake.finished
+	_knocking = false
 
 
 ## Place assise : appuyer sur E pour s'asseoir, bouger ou sauter pour se relever.
@@ -138,39 +257,6 @@ func _sit(_by: Node, spot: Interactable, facing: Vector3) -> void:
 	if not player.is_on_floor():
 		return
 	player.sit_on(spot.global_position, spot.get_parent().global_basis * facing)
-
-
-var _knocking := false
-var _grunt: AudioStreamWAV
-
-
-func _knock(cabin: Node3D) -> void:
-	if _knocking:
-		return
-	_knocking = true
-	for i in 3:
-		Music.sfx("knock")
-		await get_tree().create_timer(0.2).timeout
-	await get_tree().create_timer(0.35).timeout
-	# Même voix synthétique que le marchand, mais bien plus grave et traînante.
-	if _grunt == null:
-		_grunt = preload("res://scripts/shopkeeper.gd")._voice_sample(4, 92.0, 0.55)
-	var voice := AudioStreamPlayer.new()
-	voice.stream = _grunt
-	voice.bus = "Effects"
-	voice.pitch_scale = 0.82
-	voice.volume_db = 2.0
-	add_child(voice)
-	voice.finished.connect(voice.queue_free)
-	voice.play()
-	var home := cabin.position
-	var shake := create_tween()
-	for i in 8:
-		shake.tween_property(cabin, "position", home + Vector3(randf_range(-0.05, 0.05), 0, randf_range(-0.05, 0.05)), 0.05)
-	shake.tween_property(cabin, "position", home, 0.05)
-	world.hud.toast("Elles semblent occupées pour le moment.")
-	await shake.finished
-	_knocking = false
 
 
 func _fireflies(at: Vector3) -> void:

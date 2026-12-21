@@ -146,6 +146,8 @@ func _show_menu(on: bool) -> void:
 		Ink.pop(choices)
 		play.grab_focus()
 
+const BROWN := Color("6e4a2f")
+
 func _choice(parent: Node, copy: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = copy
@@ -155,9 +157,9 @@ func _choice(parent: Node, copy: String, action: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 32)
 	b.add_theme_color_override("font_outline_color", Ink.DARK)
 	b.add_theme_constant_override("outline_size", 10)
-	for key in ["normal", "hover", "focus", "pressed", "disabled"]:
+	for key in ["normal", "hover", "focus", "pressed", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(key, StyleBoxEmpty.new())
-		b.add_theme_color_override("font_" + key + "_color", Ink.DARK if key in ["focus", "hover", "pressed"] else Ink.PAPER)
+		b.add_theme_color_override("font_" + key + "_color", BROWN if key in ["focus", "hover", "pressed", "hover_pressed"] else Ink.PAPER)
 	b.add_theme_color_override("font_color", Ink.PAPER)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	parent.add_child(b)
@@ -173,10 +175,16 @@ func _choice(parent: Node, copy: String, action: Callable) -> Button:
 		brush.draw_colored_polygon(shape, Ink.DARK)
 		brush.draw_set_transform(Vector2(11, 0))
 		brush.draw_colored_polygon(shape, Ink.GOLD))
+	# Bouton survolé ou choisi : texte marron, contour blanc.
+	var lit := func():
+		var on := b.has_focus() or b.is_hovered()
+		b.add_theme_color_override("font_outline_color", Color.WHITE if on else Ink.DARK)
+		brush.queue_redraw()
 	b.mouse_entered.connect(b.grab_focus)
-	b.focus_entered.connect(brush.queue_redraw)
-	b.focus_exited.connect(brush.queue_redraw)
-	b.mouse_exited.connect(brush.queue_redraw)
+	b.mouse_entered.connect(lit)
+	b.focus_entered.connect(lit)
+	b.focus_exited.connect(lit)
+	b.mouse_exited.connect(lit)
 	b.pressed.connect(func(): Music.cue(430))
 	b.pressed.connect(action)
 	return b

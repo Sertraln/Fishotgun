@@ -70,6 +70,7 @@ func _ready() -> void:
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	preload("res://scripts/decor.gd").new().plant(self)
 	preload("res://scripts/curios.gd").new().plant(self)
+	preload("res://scripts/fences.gd").new().plant(self)
 	_setup_day_night()
 	_spawn_player()
 	Toon.apply($Shop)
@@ -641,6 +642,11 @@ func _enter_casino() -> void:
 		add_child(interior)
 		interior.open(self)
 		Music.play_casino())
+	# Sans une écaille en poche, on ne fait que passer la porte : retour dehors aussitôt.
+	if Game.scales <= 0:
+		await get_tree().create_timer(0.8).timeout
+		_thrown_out()
+		return
 	player.set_controls_enabled(true)
 
 

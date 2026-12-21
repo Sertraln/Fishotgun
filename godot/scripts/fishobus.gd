@@ -1,14 +1,16 @@
 extends Node3D
 ## Le même véhicule embarque le joueur et traverse la carte au-dessus des arbres.
 ## Modèle d'après les rendus de face et de profil de l'équipe (Assets/Fishobus) :
-## un bus rose posé sur un poisson, tête et queue pêche, châssis brun, trois
+## un bus jaune posé sur un poisson, tête et queue crème, châssis brun, trois
 ## roues de chaque côté et une rangée de fenêtres en arche.
-const PINK := Color("f26e7c")
-const PINK_DARK := Color("d4566a")
-const FISH := Color("fac588")
-const FISH_DARK := Color("de9a52")
+## Couleurs reprises du pixel art du Fishobus (assets/textures/fish/fishobus.png).
+const YELLOW := Color("e3a03f")
+const YELLOW_LIGHT := Color("f8bf4e")
+const YELLOW_DARK := Color("be772b")
+const FISH := Color("f1d3a8")
+const FISH_DARK := Color("d9b18a")
 const WOOD := Color("b87630")
-const GLASS := Color("6ff2f0")
+const GLASS := Color("a2efd2")
 const TYRE := Color("2b2530")
 const BASE := -1.0
 var hull: Node3D
@@ -28,11 +30,11 @@ func _ready() -> void:
 	Props.part(hull,"box",Vector3(-.12,BASE+.5,0),Vector3(3.5,.9,1.36),WOOD)
 	for x in [-1.86,1.62]:
 		Props.part(hull,"drum",Vector3(x,BASE+.5,0),Vector3(.42,1.36,.9),WOOD).rotation.x = PI/2
-	# Cabine rose, plus large en haut, toit arrondi.
-	Props.part(hull,"box",Vector3(-.15,BASE+1.05,0),Vector3(3.84,.9,1.38),PINK)
-	Props.part(hull,"box",Vector3(-.15,BASE+1.72,0),Vector3(3.9,.62,1.52),PINK)
-	Props.part(hull,"ball",Vector3(-.15,BASE+2.02,0),Vector3(4.1,.42,1.56),PINK)
-	Props.part(hull,"box",Vector3(-.15,BASE+.6,0),Vector3(3.62,.08,1.46),PINK_DARK)
+	# Cabine jaune, plus large en haut, toit arrondi.
+	Props.part(hull,"box",Vector3(-.15,BASE+1.05,0),Vector3(3.84,.9,1.38),YELLOW)
+	Props.part(hull,"box",Vector3(-.15,BASE+1.72,0),Vector3(3.9,.62,1.52),YELLOW_LIGHT)
+	Props.part(hull,"ball",Vector3(-.15,BASE+2.02,0),Vector3(4.1,.42,1.56),YELLOW_LIGHT)
+	Props.part(hull,"box",Vector3(-.15,BASE+.6,0),Vector3(3.62,.08,1.46),YELLOW_DARK)
 	# Fenêtres en arche sur les deux flancs.
 	for side in [-1,1]:
 		for i in 5:
@@ -47,7 +49,7 @@ func _ready() -> void:
 			Props.part(hull,"drum",Vector3(x,BASE+.02,.62*side),Vector3(.4,.16,.4),TYRE).rotation.x = PI/2
 			Props.part(hull,"drum",Vector3(x,BASE+.02,.71*side),Vector3(.18,.03,.18),FISH_DARK).rotation.x = PI/2
 	# Porte côté trottoir, près de l'avant.
-	Props.part(hull,"box",Vector3(1.09,BASE+1.2,.77),Vector3(.5,1.15,.05),PINK_DARK)
+	Props.part(hull,"box",Vector3(1.09,BASE+1.2,.77),Vector3(.5,1.15,.05),YELLOW_DARK)
 	Props.part(hull,"ball",Vector3(1.09,BASE+1.68,.79),Vector3(.26,.26,.04),GLASS)
 	# Pare-brise en deux arches, comme le rendu de face.
 	for z in [-.3,.3]:

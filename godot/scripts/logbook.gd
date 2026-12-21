@@ -77,11 +77,15 @@ func _show(which: String) -> void:
 	sheet.add_theme_stylebox_override("panel", cover)
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	sheet.draw.connect(_binding)
-	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES", "finds":"TROUVAILLES"}[page]
-	Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
+	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES", "finds":"CLINS D'ŒIL"}[page]
+	if page == "finds" or (page == "dex" and not trading):
+		_book_tabs()
+	else:
+		Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
 	Ink.place(Ink.button(sheet, "Fermer   [%s]" % Game.key_name("back"), _close, Ink.PAPER, 18), 797, 20, 193, 49)
 	if page != "settings" and page != "finds":
-		Ink.label(sheet, "%d écailles   •   %d prises" % [Game.scales, Game.catches], 18, Ink.MINT).position = Vector2(452, 34)
+		var tabs := page == "dex" and not trading
+		Ink.label(sheet, "%d écailles   •   %d prises" % [Game.scales, Game.catches], 16 if tabs else 18, Ink.MINT).position = Vector2(510 if tabs else 452, 36 if tabs else 34)
 	match page:
 		"settings": _settings()
 		"map": _map()
@@ -232,8 +236,6 @@ func _dex() -> void:
 			image.modulate = Color("101814")
 		else:
 			Ink.label(b, "x%d" % Game.inventory[i], 15, Ink.DARK).position = Vector2(9, 60)
-	if not trading:
-		Ink.place(Ink.button(sheet, "Trouvailles %d/%d" % [Game.curios.size(), CURIOS.size()], _show.bind("finds"), Ink.MINT, 16), 628, 22, 160, 45)
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
 	var paper := Ink.panel(sheet, 628, 95, 360, 405, Ink.PAPER)
@@ -272,14 +274,14 @@ const FINDS_PER_PAGE := 6
 
 func _finds() -> void:
 	var pages := ceili(CURIOS.size() / float(FINDS_PER_PAGE))
-	Ink.label(sheet, "%d / %d trouvailles" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
+	Ink.label(sheet, "%d / %d clins d'œil trouvés" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
 	for slot in FINDS_PER_PAGE:
 		var i := finds_page * FINDS_PER_PAGE + slot
 		if i >= CURIOS.size():
 			break
 		var entry: Dictionary = CURIOS[i]
 		var found: bool = Game.curios.has(entry.id)
-		var card := Ink.panel(sheet, 73 + (slot % 2) * 465, 124 + (slot / 2) * 140, 445, 128, Color("fbf8f0") if found else Color("e3dccd"))
+		var card := Ink.panel(sheet, 73 + (slot % 2) * 465, 114 + (slot / 2) * 145, 445, 138, Color("fbf8f0") if found else Color("e3dccd"))
 		if found:
 			var icon := _curio_icon(entry.id)
 			card.add_child(icon)
@@ -287,18 +289,33 @@ func _finds() -> void:
 		else:
 			Ink.place(Ink.label(card, "?", 54, Color("a89a86"), HORIZONTAL_ALIGNMENT_CENTER), 10, 24, 100, 80)
 		var title := Ink.label(card, entry.name if found else "???", 20, Ink.DARK)
-		title.position = Vector2(124, 10)
-		var note := Ink.label(card, "", 15, Ink.BLUE if found else Color("8a7a68"))
+		title.position = Vector2(124, 8)
+		var note := Ink.label(card, "", 14 if found else 16, Ink.BLUE if found else Color("6e5a44"))
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		Ink.place(note, 124, 40, 308, 84)
-		note.text = entry.note if found else "Quelque chose d'étrange se cache quelque part..."
+		Ink.place(note, 124, 36, 310, 66 if found else 90)
+		note.text = entry.note if found else entry.hint
+		if found:
+			# L'indice reste lisible une fois l'objet trouvé, en plus petit.
+			var hint := Ink.label(card, "", 12, Color("a6531f"))
+			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			Ink.place(hint, 124, 104, 310, 32)
+			hint.text = entry.hint
 	if pages > 1:
 		Ink.label(sheet, "Page %d / %d" % [finds_page + 1, pages], 18, Ink.DARK).position = Vector2(468, 555)
 		var prev := Ink.button(sheet, "<", _flip.bind(-1, pages), Ink.MINT, 18)
 		Ink.place(prev, 400, 545, 56, 44)
 		var next := Ink.button(sheet, ">", _flip.bind(1, pages), Ink.MINT, 18)
 		Ink.place(next, 595, 545, 56, 44)
-	Ink.place(Ink.button(sheet, "Retour au Fishodex", _show.bind("dex"), Ink.MINT, 17), 560, 22, 220, 45)
+
+## Deux onglets en haut à gauche du carnet : le Fishodex (par défaut) et les clins d'œil.
+func _book_tabs() -> void:
+	var labels := [["dex", "Fishodex"], ["finds", "Clins d'œil  %d/%d" % [Game.curios.size(), CURIOS.size()]]]
+	var x := 30
+	for t in labels:
+		var on: bool = page == t[0]
+		var b := Ink.button(sheet, t[1], _show.bind(t[0]), Ink.GOLD if on else Ink.PAPER, 22 if on else 19)
+		Ink.place(b, x, 16 if on else 22, 200 if t[0] == "dex" else 230, 54 if on else 46)
+		x += 210 if t[0] == "dex" else 240
 
 func _flip(step: int, pages: int) -> void:
 	finds_page = posmod(finds_page + step, pages)
