@@ -211,6 +211,7 @@ func _input(event: InputEvent) -> void:
 			_choose(-1)
 		return
 	var advance: bool = event.is_action_pressed("interact") or event.is_action_pressed("jump") \
+		or Pad.face_button(event) == JOY_BUTTON_B \
 		or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 	if not advance:
 		return

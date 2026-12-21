@@ -22,6 +22,8 @@ func open(w: Node3D) -> void:
 	var gold := Color("ffbe5e")
 	var dark := Color("392238")
 	Props.part(self,"box",Vector3(0,-.17,0),Vector3(17,.34,13),wine)
+	# Grand socle noir sous la salle : on ne voit plus le village par le bas de l'écran.
+	Props.part(self,"box",Vector3(0,-1.2,0),Vector3(60,.4,60),Color.BLACK)
 	Props.solid(self,Vector3(0,-.25,0),Vector3(17,.5,13))
 	for s in [-1,1]:
 		Props.solid(self,Vector3(8.1*s,3,0),Vector3(.6,6,14))
@@ -154,7 +156,7 @@ func _hide_curio() -> void:
 	curio = Node3D.new()
 	add_child(curio)
 	curio.position = curio_spot
-	curio.rotation.y = 0.6
+	curio.rotation.y = 0.5
 	curio.scale = Vector3.ONE * 1.3
 	var look := Node3D.new()
 	look.name = "Look"
@@ -194,12 +196,13 @@ func _process(delta: float) -> void:
 	interact_key = Game.key_name("interact")
 	_flash_left -= delta
 	if _flash_left > 0.0:
-		hint.text = _flash
+		Ink.button_prompt(hint, _flash)
 		return
 	if near == -3:
-		hint.text = "[%s]   Examiner" % interact_key
+		Ink.button_prompt(hint, "[E]   Examiner")
 		return
-	hint.text = "[%s]   %s" % [interact_key, ["Jouer à la machine","Jouer à la roulette","Parier sur la course"][near]] if near>=0 else "[%s]   Sortir" % interact_key if near == -2 else "Approche-toi d’une machine    •    %s pour sortir" % Game.key_name("back")
+	var copy: String = ("[E]   " + ["Jouer à la machine","Jouer à la roulette","Parier sur la course"][near]) if near>=0 else "[E]   Sortir" if near == -2 else "Approche-toi d’une machine    •    %s pour sortir" % Game.key_name("back")
+	Ink.button_prompt(hint, copy)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not world or world.fishing or Transition.busy:
