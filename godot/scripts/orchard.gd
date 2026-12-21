@@ -11,10 +11,10 @@ func scatter(w: Node3D, tree: Vector3) -> void:
 	world = w
 	for i in randi_range(2,6):
 		var dir := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/6.0)
-		var dest := tree + dir*randf_range(1.15,2.1)
+		var dest := tree + dir*randf_range(1.9,2.6)
 		var h: Variant = world.ground_height(dest.x,dest.z)
 		if h == null or h < world.WATER_LEVEL or absf(h-tree.y)>0.8:
-			dest = tree + dir*0.88
+			dest = tree + dir*1.2
 			h = tree.y
 		dest.y = float(h)+0.29
 		var token := Node3D.new()
