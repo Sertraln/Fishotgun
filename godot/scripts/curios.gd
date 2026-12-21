@@ -36,6 +36,9 @@ const LIST := [
 	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(-150, 0, -44),
 		"note": "Un squelette en costume, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
 		"hint": "À l'extrême ouest, une silhouette en costume attend son train."},
+	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-30.1, 0, -8.1), "shop": true,
+		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
+		"hint": "Le marchand cache quelque chose derrière son comptoir. Ça ronronne."},
 	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(96, 0, -46),
 		"note": "Colle-la à ton oreille : « Ici l'entraîneur Oleander ! Le camp psychique attend ta recrue ! »",
 		"hint": "Au nord-est du Grand lac, posée sur une pierre."},
@@ -57,14 +60,22 @@ func plant(w: Node3D) -> void:
 			Game.curios.erase(id)
 	for entry in LIST:
 		var at: Vector3 = _summit(entry.pos) if entry.get("peak", false) else w._nearest_land(entry.pos)
+		if entry.get("shop", false):
+			# Derrière le comptoir de la boutique, sur son plancher.
+			var floor_h: Variant = w.ground_height(entry.pos.x, entry.pos.z, 1.6, true)
+			at = Vector3(entry.pos.x, float(floor_h) if floor_h != null else 0.36, entry.pos.z)
 		var spot := Interactable.new()
-		spot.radius = 2.2
+		spot.radius = 3.2 if entry.get("shop", false) else 2.2
 		spot.prompt = "[E]   Examiner"
 		add_child(spot)
 		spot.global_position = at
 		var look := Node3D.new()
 		spot.add_child(look)
 		call("_build_" + entry.id, look)
+		if entry.get("shop", false):
+			# Fusil debout contre le comptoir, le chat dépasse par-dessus.
+			look.rotation = Vector3(PI / 2.0 - 0.18, 0.5, 0)
+			look.position.y = 0.55
 		spot.interacted.connect(func(_by): _found(entry, look))
 
 
@@ -86,7 +97,13 @@ func _found(entry: Dictionary, look: Node3D) -> void:
 	Game.curios[entry.id] = true
 	Game.save()
 	Music.sfx("catch" if first else "coins")
-	if first:
+	if first and entry.id == "chat":
+		# Il s'équipe tout seul ; on peut le ranger depuis le carnet.
+		Game.cat_gun = true
+		Game.changed.emit()
+		Game.save()
+		world.hud.toast("Clin d'œil : %s  (%d/%d). Le chat s'installe au bout de ton fusil !" % [entry.name, Game.curios.size(), LIST.size()])
+	elif first:
 		world.hud.toast("Clin d'œil : %s  (%d/%d)" % [entry.name, Game.curios.size(), LIST.size()])
 	else:
 		world.hud.toast(entry.name)
@@ -189,6 +206,24 @@ func _build_epee(n: Node3D) -> void:
 	Props.part(n, "box", Vector3(0, 1.68, 0), Vector3(0.5, 0.08, 0.1), Color("4a5fb0"))
 	Props.part(n, "box", Vector3(0, 1.88, 0), Vector3(0.07, 0.35, 0.07), Color("4a5fb0"))
 	Props.part(n, "ball", Vector3(0, 2.07, 0), Vector3.ONE * 0.1, Color("e4b43a"))
+
+
+## Le fusil du lapin, couché dans l'herbe, avec le chat au bout du canon.
+func _build_chat(n: Node3D) -> void:
+	var source: Node3D = (load("res://assets/models/player_rounded.glb") as PackedScene).instantiate()
+	var mesh := source.find_child("Shotgun", true, false) as MeshInstance3D
+	var gun := MeshInstance3D.new()
+	gun.name = "Shotgun"
+	if mesh:
+		gun.mesh = mesh.mesh
+	source.free()
+	n.add_child(gun)
+	gun.scale = Vector3.ONE * 0.3
+	# Canon (-Y du mesh) vers l'avant, posé à plat.
+	gun.rotation = Vector3(PI / 2.0, 0, 0)
+	gun.position = Vector3(0, 0.12, -0.15)
+	Toon.apply(gun)
+	CatGun.attach(gun, true)
 
 
 func _build_wilson(n: Node3D) -> void:

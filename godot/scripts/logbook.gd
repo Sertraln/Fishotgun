@@ -300,12 +300,24 @@ func _finds() -> void:
 			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			Ink.place(hint, 124, 104, 310, 32)
 			hint.text = entry.hint
+		if found and entry.id == "chat":
+			# Le chat se range ou s'équipe depuis le carnet.
+			var toggle := Ink.button(card, "Équipé" if Game.cat_gun else "Rangé", _toggle_cat, Ink.GOLD if Game.cat_gun else Ink.PAPER, 14)
+			Ink.place(toggle, 12, 102, 96, 30)
 	if pages > 1:
 		Ink.label(sheet, "Page %d / %d" % [finds_page + 1, pages], 18, Ink.DARK).position = Vector2(468, 555)
 		var prev := Ink.button(sheet, "<", _flip.bind(-1, pages), Ink.MINT, 18)
 		Ink.place(prev, 400, 545, 56, 44)
 		var next := Ink.button(sheet, ">", _flip.bind(1, pages), Ink.MINT, 18)
 		Ink.place(next, 595, 545, 56, 44)
+
+func _toggle_cat() -> void:
+	Game.cat_gun = not Game.cat_gun
+	Game.changed.emit()
+	Game.save()
+	message = "Chat équipé." if Game.cat_gun else "Chat rangé."
+	_show("finds")
+
 
 ## Deux onglets en haut à gauche du carnet : le Fishodex (par défaut) et les clins d'œil.
 func _book_tabs() -> void:

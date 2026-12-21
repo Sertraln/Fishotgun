@@ -268,6 +268,34 @@ func _spawn_shop() -> void:
 	add_child(talk)
 	talk.global_position = keeper.global_position + Vector3(0, 1, 0)
 	talk.interacted.connect(func(_by): hud.talk())
+	_shop_gift_zone(keeper.global_position)
+
+
+## Première entrée dans la boutique : le marchand offre des cartouches, une seule fois.
+const SHOP_GIFT := 20
+
+func _shop_gift_zone(at: Vector3) -> void:
+	if Game.shop_gift:
+		return
+	var zone := Area3D.new()
+	zone.name = "ShopGift"
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 3.2
+	shape.shape = sphere
+	zone.add_child(shape)
+	add_child(zone)
+	zone.global_position = at + Vector3(0, 1, 0)
+	zone.body_entered.connect(func(body: Node3D):
+		if body != player or Game.shop_gift:
+			return
+		Game.shop_gift = true
+		Game.ammo += SHOP_GIFT
+		Game.changed.emit()
+		Game.save()
+		Music.sfx("coins")
+		hud.toast("Première visite : le marchand t'offre %d cartouches !" % SHOP_GIFT)
+		zone.queue_free())
 
 
 func _spawn_fishing_spots() -> void:

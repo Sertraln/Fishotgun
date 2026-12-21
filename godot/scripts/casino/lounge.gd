@@ -63,6 +63,13 @@ func open(w: Node3D) -> void:
 	cam.position = Vector3(0,9.3,13.3)
 	cam.look_at(global_position+Vector3(0,1.2,-.25))
 	cam.fov = 49
+	# Fond de nuit : plus de ciel bleu derrière la salle.
+	var env: Environment = (world.get_node("WorldEnvironment") as WorldEnvironment).environment.duplicate()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("0d0810")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.fog_enabled = false
+	cam.environment = env
 	cam.make_current()
 	world.player.pivot.rotation = Vector3(-.6,0,0)
 	world.player.set_process_unhandled_input(false)

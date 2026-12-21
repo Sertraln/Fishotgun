@@ -168,6 +168,10 @@ var ambience := 70
 var tutorial_done := false
 ## La scène de fin se lance d'elle-même la première fois que le Fishodex est complet.
 var ending_seen := false
+## Clin d'œil Postal 2 : chat au bout du fusil (miaule à chaque tir).
+var cat_gun := false
+## Munitions offertes à la première entrée dans la boutique.
+var shop_gift := false
 var fullscreen := false
 ## Rendu façon DS : 0 désactivé, 1 à 4 de plus en plus pixelisé.
 var ds_level := 1
@@ -379,7 +383,7 @@ func load_profile() -> void:
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
-	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen"]:
+	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","cat_gun","shop_gift"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -399,7 +403,7 @@ func save() -> void:
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen"]:
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","cat_gun","shop_gift"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)
