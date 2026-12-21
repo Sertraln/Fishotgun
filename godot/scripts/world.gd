@@ -207,12 +207,17 @@ func _spawn_trees() -> void:
 			continue
 		if absf(p.x-CASINO_POS.x)<4. and p.z>CASINO_POS.z and p.z<CASINO_POS.z+12.:
 			continue
-		var t := RoundTree.new()
+		var t := PineTree.new()
 		t.position = Vector3(p.x,h-0.06,p.z)
+		# Orientation et taille légèrement différentes d'un sapin à l'autre.
+		t.rotation.y = parent.get_child_count() * 2.4
+		t.scale = Vector3.ONE * (0.9 + 0.2 * fmod(parent.get_child_count() * 0.618, 1.0))
 		parent.add_child(t)
 		t.add_to_group("shakable_tree")
 		_add_trunk_collision(t)
-		t.add_child(Toon.blob_shadow(2.9))
+		var shadow := Toon.blob_shadow(3.0)
+		shadow.position.y = 0.14
+		t.add_child(shadow)
 
 
 func _add_trunk_collision(tree: Node3D) -> void:
@@ -492,7 +497,7 @@ func _setup_day_night() -> void:
 # --- Construction du monde --------------------------------------------------
 
 
-func _shake_tree(tree: RoundTree) -> void:
+func _shake_tree(tree: PineTree) -> void:
 	tree.shake()
 	Music.sfx("leaves")
 	var key := str(tree.global_position.snapped(Vector3.ONE*0.1))
@@ -522,7 +527,7 @@ func _respawn_shells() -> void:
 func _spawn_tree_interactions() -> void:
 	for tree in $Trees.get_children():
 		var it := Interactable.new()
-		it.prompt = "[E]   Secouer le pommier"
+		it.prompt = "[E]   Secouer le sapin"
 		it.radius = 2.6
 		add_child(it)
 		it.global_position = (tree as Node3D).global_position + Vector3.UP
