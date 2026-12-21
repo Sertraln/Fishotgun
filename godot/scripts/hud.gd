@@ -84,9 +84,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and Pad.face_button(event) != JOY_BUTTON_B:
 		get_viewport().set_input_as_handled()
 		world._set_paused(not get_tree().paused)
-	elif not get_tree().paused and (event.is_action_pressed("fishodex") or event.is_action_pressed("map")):
+	elif not get_tree().paused and (event.is_action_pressed("fishodex") or event.is_action_pressed("map") or event.is_action_pressed("curios")):
 		get_viewport().set_input_as_handled()
-		open_book("dex" if event.is_action_pressed("fishodex") else "map")
+		open_book("dex" if event.is_action_pressed("fishodex") else "finds" if event.is_action_pressed("curios") else "map")
 
 func talk() -> void:
 	if is_instance_valid(book) or Transition.busy:
