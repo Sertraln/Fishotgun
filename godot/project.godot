@@ -62,3 +62,11 @@ night_amount={
 "type": "float",
 "value": 0.0
 }
+player_focus={
+"type": "vec3",
+"value": Vector3(0, -1000, 0)
+}
+ds_block={
+"type": "float",
+"value": 2.0
+}

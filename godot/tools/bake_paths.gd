@@ -1,0 +1,375 @@
+extends SceneTree
+## Trace les chemins du village et plante les bosquets, puis enregistre :
+## - assets/textures/terrain/paths.png : 2 pixels par mètre. Rouge = usure de l'herbe (0 = intacte,
+##   1 = terre nue), vert = distance à la rive (8 m et plus = 255) ;
+## - assets/data/groves.csv : sapins ajoutés à ceux de l'équipe (trees.csv).
+## À relancer si le terrain, les arrêts, la boutique ou les points de pêche bougent, puis réimporter :
+## godot --headless --path godot --script res://tools/bake_paths.gd
+##
+## Les chemins cherchent le trajet le plus facile (plat, sec, loin des troncs) et réutilisent
+## ceux déjà tracés, comme de vrais sentiers. Aucun ne mène aux clins d'œil : ils restent cachés.
+
+const HALF := 170          # la carte va de -170 à +170 m
+const SIDE := HALF * 2 + 1 # une case de recherche par mètre
+const FINE := SIDE * 2     # pixels de l'image d'usure
+const GROVES := 17
+const LONERS := 26
+
+var world: Node3D
+var heights := PackedFloat32Array()
+var wear := PackedFloat32Array()
+var shore := PackedFloat32Array()
+var grid := AStarGrid2D.new()
+var used := {}
+var rng := RandomNumberGenerator.new()
+var bends := FastNoiseLite.new()
+var trees: Array[Vector2] = []
+var planted: Array[Vector3] = [] # x, z, taille
+var keep_clear: Array[Vector3] = [] # x, z, rayon
+var bus_line: Array[Vector2] = []
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	world = load("res://scenes/world.tscn").instantiate()
+	world.preview = true
+	root.add_child(world)
+	await world.built
+	rng.seed = 2026
+	bends.seed = 7
+	bends.frequency = 0.045
+	for t: Node3D in world.get_node("Trees").get_children():
+		trees.append(flat(t.global_position))
+	_survey()
+	_measure_shore()
+	_trace_all()
+	_list_clearings()
+	_plant()
+	_save()
+	world.queue_free()
+	await process_frame
+	quit()
+
+
+static func flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+
+func height(x: int, z: int) -> float:
+	if absi(x) > HALF or absi(z) > HALF:
+		return -99.0
+	return heights[(z + HALF) * SIDE + x + HALF]
+
+
+# --- Chemins -----------------------------------------------------------------
+
+func _survey() -> void:
+	heights.resize(SIDE * SIDE)
+	for z in SIDE:
+		for x in SIDE:
+			var h: Variant = world.ground_height(x - HALF, z - HALF)
+			heights[z * SIDE + x] = -99.0 if h == null else h
+	grid.region = Rect2i(-HALF, -HALF, SIDE, SIDE)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var low: float = world.WATER_LEVEL + 0.2
+	for z in range(-HALF, HALF + 1):
+		for x in range(-HALF, HALF + 1):
+			var id := Vector2i(x, z)
+			var here := height(x, z)
+			var climb := 0.0
+			var shore := false
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				climb = maxf(climb, absf(height(x + d.x, z + d.y) - here))
+				shore = shore or height(x + d.x * 3, z + d.y * 3) < low
+			if here < low or climb > 0.9 or maxi(absi(x), absi(z)) > 162:
+				grid.set_point_solid(id)
+				continue
+			var cost := 3.0 + climb * 14.0 + (6.0 if shore else 0.0)
+			# Un peu de relief invisible dans les coûts : les sentiers serpentent au lieu d'aller tout droit.
+			cost += 3.2 * absf(bends.get_noise_2d(x, z)) * 2.0
+			grid.set_point_weight_scale(id, cost)
+	for t in trees:
+		_repel(t, 1.7, 3.2)
+	# Boutique et casino : on arrive par la porte, jamais à travers les murs.
+	_block(Rect2(-33, -15, 10, 9))
+	var casino := flat(world.casino.global_position)
+	_block(Rect2(casino.x - 6, casino.y - 6, 12, 6.5))
+	for spot: Node3D in world.get_node("Decor").get_children():
+		_repel(flat(spot.global_position), 1.9, 3.0)
+	for spot in world.spots:
+		_repel(flat(spot.signpost.global_position), 0.9, 1.6)
+
+
+func _repel(at: Vector2, solid: float, wide: float) -> void:
+	for z in range(int(at.y - wide), int(at.y + wide) + 2):
+		for x in range(int(at.x - wide), int(at.x + wide) + 2):
+			var id := Vector2i(x, z)
+			if not grid.is_in_boundsv(id):
+				continue
+			var d := at.distance_to(Vector2(id))
+			if d < solid:
+				grid.set_point_solid(id)
+			elif d < wide:
+				grid.set_point_weight_scale(id, grid.get_point_weight_scale(id) + 7.0)
+
+
+func _block(area: Rect2) -> void:
+	for z in range(int(area.position.y), int(area.end.y) + 1):
+		for x in range(int(area.position.x), int(area.end.x) + 1):
+			grid.set_point_solid(Vector2i(x, z))
+
+
+func _open_cell(at: Vector2) -> Vector2i:
+	var best := Vector2i(at.round())
+	var best_d := INF
+	for z in range(-7, 8):
+		for x in range(-7, 8):
+			var id := Vector2i(at.round()) + Vector2i(x, z)
+			if grid.is_in_boundsv(id) and not grid.is_point_solid(id) and at.distance_to(Vector2(id)) < best_d:
+				best = id
+				best_d = at.distance_to(Vector2(id))
+	return best
+
+
+func _trace_all() -> void:
+	wear.resize(FINE * FINE)
+	var shop := Vector2(world.SHOP_POS.x, world.SHOP_POS.z + 5.6)
+	var casino := flat(world.casino.global_position) + Vector2(0, 2.2)
+	var stops: Array[Vector2] = []
+	for stop: Node3D in world.bus_stops:
+		stops.append(flat(stop.global_position) + Vector2(0, 1.6))
+	# Grands chemins entre les lieux du village.
+	# Celui du sud-ouest en premier : sinon il ferait le détour par les chemins déjà tracés.
+	_trace(stops[4], stops[1], true)
+	_trace(shop, stops[0], true)
+	_trace(shop, casino, true)
+	_trace(casino, stops[0], true)
+	_trace(stops[0], stops[2], true)
+	_trace(stops[0], stops[1], true)
+	_trace(shop, stops[3], true)
+	_trace(shop, stops[4], true)
+	_trace(stops[3], stops[4], true)
+	# Sentiers vers les berges, les tables et les feux de camp.
+	var ends: Array[Vector2] = []
+	for spot in world.spots:
+		ends.append(flat(spot.bank))
+	var decor: GDScript = load("res://scripts/decor.gd")
+	for p: Vector3 in decor.TABLES:
+		ends.append(flat(world._nearest_land(p)))
+	for f in world.get_node("Decor").get_children():
+		if f is Campfire:
+			ends.append(flat(f.global_position))
+	ends.sort_custom(func(a, b): return a.distance_to(shop) < b.distance_to(shop))
+	for e in ends:
+		_trace(_closest_used(e), e, false)
+	# Sol piétiné devant les lieux où l'on s'arrête.
+	_stamp(shop, 3.0, 1.0)
+	_stamp(casino, 3.0, 1.0)
+	for s in stops:
+		_stamp(s, 2.6, 1.0)
+	for spot in world.spots:
+		_stamp(flat(spot.bank), 1.7, 0.85)
+
+
+func _closest_used(at: Vector2) -> Vector2:
+	var best := at
+	var best_d := INF
+	for id: Vector2i in used:
+		var d := at.distance_squared_to(Vector2(id))
+		if d < best_d:
+			best = Vector2(id)
+			best_d = d
+	return best
+
+
+func _trace(a: Vector2, b: Vector2, main: bool) -> void:
+	var cells := grid.get_id_path(_open_cell(a), _open_cell(b))
+	if cells.is_empty():
+		print("Pas de passage à sec entre ", a, " et ", b)
+		return
+	for id in cells:
+		if not used.has(id):
+			used[id] = true
+			grid.set_point_weight_scale(id, 1.0)
+	var line := PackedVector2Array()
+	for id in cells:
+		line.append(Vector2(id))
+	# Moyenne glissante : efface l'escalier de la grille.
+	for turn in 4:
+		var soft := line.duplicate()
+		for i in range(1, line.size() - 1):
+			soft[i] = (line[i - 1] + line[i] * 2.0 + line[i + 1]) / 4.0
+		line = soft
+	var walked := 0.0
+	for i in line.size() - 1:
+		for k in 3:
+			var p := line[i].lerp(line[i + 1], k / 3.0)
+			var wobble := bends.get_noise_2d(p.x * 5.0 + 900.0, p.y * 5.0)
+			if main:
+				_stamp(p, 3.5 + 0.7 * wobble, 0.9 + 0.35 * wobble)
+			else:
+				_stamp(p, 2.9 + 0.7 * wobble, 0.74 + 0.5 * wobble)
+		walked += line[i].distance_to(line[i + 1])
+	print("%s de %d m" % ["Chemin" if main else "Sentier", walked])
+
+
+func _stamp(at: Vector2, radius: float, strength: float) -> void:
+	var c := (at + Vector2.ONE * HALF) * 2.0
+	var reach := int(radius * 2.0) + 1
+	for z in range(maxi(0, int(c.y) - reach), mini(FINE, int(c.y) + reach + 2)):
+		for x in range(maxi(0, int(c.x) - reach), mini(FINE, int(c.x) + reach + 2)):
+			# Le centre du pixel (x, z) est à x + 0,5 dans l'image, donc à (x + 0,5) / 2 - 170,5 m.
+			var d := Vector2(x - 0.5, z - 0.5).distance_to(c) / 2.0
+			var amount := strength * (1.0 - smoothstep(radius * 0.15, radius, d))
+			var i := z * FINE + x
+			wear[i] = maxf(wear[i], clampf(amount, 0.0, 1.0))
+
+
+func worn(p: Vector2, around := 0.0) -> float:
+	var most := 0.0
+	for i in (9 if around > 0.0 else 1):
+		var q := p + (Vector2.from_angle(i * TAU / 8.0) * around if i < 8 and around > 0.0 else Vector2.ZERO)
+		var x := int((q.x + HALF + 0.5) * 2.0)
+		var z := int((q.y + HALF + 0.5) * 2.0)
+		if x >= 0 and z >= 0 and x < FINE and z < FINE:
+			most = maxf(most, wear[z * FINE + x])
+	return most
+
+
+## Distance au sable ou à l'eau, plafonnée à 8 m.
+func _shore_distance(x: float, z: float) -> float:
+	var cx := roundi(x)
+	var cz := roundi(z)
+	if absi(cx) > HALF or absi(cz) > HALF:
+		return 8.0
+	return minf(8.0, shore[(cz + HALF) * SIDE + cx + HALF])
+
+
+## Propagation en deux passes sur la grille d'un mètre.
+func _measure_shore() -> void:
+	shore.resize(SIDE * SIDE)
+	for i in shore.size():
+		shore[i] = 0.0 if heights[i] < world.WATER_LEVEL + 0.25 else 99.0
+	for back in 2:
+		for n in SIDE * SIDE:
+			var i := SIDE * SIDE - 1 - n if back else n
+			var x := i % SIDE
+			var z := i / SIDE
+			var way := 1 if back else -1
+			for d: Vector2i in [Vector2i(way, 0), Vector2i(0, way), Vector2i(way, way), Vector2i(-way, way)]:
+				var a := x + d.x
+				var b := z + d.y
+				if a >= 0 and b >= 0 and a < SIDE and b < SIDE:
+					shore[i] = minf(shore[i], shore[b * SIDE + a] + (1.41 if d.x and d.y else 1.0))
+
+
+# --- Sapins ------------------------------------------------------------------
+
+func _list_clearings() -> void:
+	# Place du village : la caméra de l'écran titre tourne autour, à 17 m.
+	keep_clear.append(Vector3(-24, -6, 22.0))
+	keep_clear.append(Vector3(world.casino.global_position.x, world.casino.global_position.z, 11.0))
+	for stop: Node3D in world.bus_stops:
+		var p := flat(stop.global_position)
+		keep_clear.append(Vector3(p.x, p.y, 7.0))
+		# Le bus arrive par la gauche, sa caméra est au sud.
+		keep_clear.append(Vector3(p.x + 1.5, p.y + 9.0, 6.0))
+		keep_clear.append(Vector3(p.x - 8.0, p.y + 1.5, 4.0))
+	for spot in world.spots:
+		var bank := flat(spot.bank)
+		keep_clear.append(Vector3(bank.x, bank.y, 5.5))
+		keep_clear.append(Vector3(bank.x, bank.y + 5.0, 3.5))
+	for d: Node3D in world.get_node("Decor").get_children():
+		keep_clear.append(Vector3(d.global_position.x, d.global_position.z, 6.0))
+	for c: Node3D in world.get_node("Curios").get_children():
+		keep_clear.append(Vector3(c.global_position.x, c.global_position.z, 4.5))
+	# Trajet du bus dans la scène de fin.
+	var ending = load("res://scripts/ending.gd").new()
+	ending.world = world
+	ending._pick_route()
+	bus_line = [flat(ending.start), flat(ending.crash_tree.global_position)]
+	ending.free()
+
+
+func _fits(p: Vector2, gap: float) -> bool:
+	if maxf(absf(p.x), absf(p.y)) > 156.0 or worn(p, 1.0) > 0.12:
+		return false
+	for c in keep_clear:
+		if p.distance_to(Vector2(c.x, c.y)) < c.z:
+			return false
+	if p.distance_to(Geometry2D.get_closest_point_to_segment(p, bus_line[0], bus_line[1])) < 5.5:
+		return false
+	for t in trees:
+		if p.distance_to(t) < gap:
+			return false
+	var low := INF
+	var high := -INF
+	for i in 9:
+		var q := p + (Vector2.from_angle(i * TAU / 8.0) * 1.5 if i < 8 else Vector2.ZERO)
+		var h: Variant = world.ground_height(q.x, q.y)
+		if h == null:
+			return false
+		low = minf(low, h)
+		high = maxf(high, h)
+	return low > world.WATER_LEVEL + 0.2 and high < 9.0 and high - low < 0.8
+
+
+func _add(p: Vector2, size: float) -> void:
+	trees.append(p)
+	planted.append(Vector3(p.x, p.y, size))
+
+
+func _plant() -> void:
+	var centers: Array[Vector2] = []
+	for tries in 6000:
+		if centers.size() >= GROVES:
+			break
+		var c := Vector2(rng.randf_range(-150, 150), rng.randf_range(-150, 150))
+		if centers.any(func(o): return o.distance_to(c) < 34.0) or not _fits(c, 3.0):
+			continue
+		# Les premiers se voient depuis un chemin, les autres remplissent les prairies.
+		if centers.size() < 11 and maxf(worn(c, 8.0), worn(c, 11.0)) < 0.3:
+			continue
+		# Essai sur papier : le bosquet n'est gardé que s'il tient au moins quatre arbres.
+		var group: Array[Vector2] = [c]
+		var wanted := rng.randi_range(5, 8)
+		for i in 60:
+			if group.size() >= wanted:
+				break
+			var from: Vector2 = group[rng.randi_range(0, group.size() - 1)]
+			var p := from + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(2.7, 3.5)
+			if p.distance_to(c) < 5.6 and _fits(p, 2.7) and not group.any(func(o): return o.distance_to(p) < 2.7):
+				group.append(p)
+		if group.size() < 4:
+			continue
+		centers.append(c)
+		# Les plus grands au milieu, les jeunes au bord.
+		for p in group:
+			_add(p, snappedf(lerpf(1.14, 0.7, p.distance_to(c) / 5.6) + rng.randf_range(-0.05, 0.05), 0.01))
+	var grove_trees := planted.size()
+	# Sapins isolés le long des chemins.
+	for tries in 8000:
+		if planted.size() - grove_trees >= LONERS:
+			break
+		var p := Vector2(rng.randf_range(-155, 155), rng.randf_range(-155, 155))
+		if worn(p, 4.5) > 0.3 and _fits(p, 7.0):
+			_add(p, snappedf(rng.randf_range(0.8, 1.1), 0.01))
+	print("%d bosquets (%d sapins) et %d sapins isolés" % [centers.size(), grove_trees, planted.size() - grove_trees])
+	print("Centres : ", centers)
+
+
+func _save() -> void:
+	var img := Image.create(FINE, FINE, false, Image.FORMAT_RGB8)
+	for z in FINE:
+		for x in FINE:
+			var v := wear[z * FINE + x]
+			img.set_pixel(x, z, Color(v, _shore_distance((x - 0.5) / 2.0 - HALF, (z - 0.5) / 2.0 - HALF) / 8.0, 0.0))
+	img.save_png("res://assets/textures/terrain/paths.png")
+	var out := FileAccess.open("res://assets/data/groves.csv", FileAccess.WRITE)
+	out.store_line("x;z;size")
+	for t in planted:
+		out.store_line("%.2f;%.2f;%.2f" % [t.x, t.y, t.z])

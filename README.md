@@ -67,6 +67,8 @@ Chaque tour a une chance sur deux de rapporter un bénéfice, quelle que soit la
 
 Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les positions des 20 bancs de poissons et des arrêts sur la rive sont en coordonnées monde dans `assets/data/pdpeche.csv`. Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png`.
 
+Les chemins et les bosquets sont calculés une fois pour toutes par `godot --headless --script res://tools/bake_paths.gd` (depuis `godot/`), qui écrit `assets/textures/terrain/paths.png` (usure de l'herbe et distance à la rive ; les motifs viennent de `mosaic_grass.png` et `mosaic_dirt.png`) et `assets/data/groves.csv` (sapins ajoutés). À relancer, puis réimporter, si le terrain, les arrêts ou les points de pêche bougent. Pour déplacer un sapin ajouté, modifier directement le CSV.
+
 La progression et les réglages sont enregistrés dans `user://lake.cfg`, avec une copie de secours `lake.cfg.bak`. Les espèces sont enregistrées par identifiant.
 
 Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et textures des modèles d'origine. Pour les reconstruire après une modification des modèles sources, lancer `python tools/characters.py` depuis `godot/`, puis laisser Godot réimporter les fichiers.

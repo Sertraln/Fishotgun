@@ -8,6 +8,7 @@ radius = 0.35
 height = 1.55
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
+collision_mask = 17
 floor_max_angle = 0.8
 floor_snap_length = 0.5
 script = ExtResource("1_player")
