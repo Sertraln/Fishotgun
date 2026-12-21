@@ -56,6 +56,9 @@ var _anim: AnimationPlayer
 ## Dernières positions sûres (sur la terre ferme), pour ramener le lapin après une chute dans l'eau.
 var _safe_positions: Array[Vector3] = []
 var _safe_timer := 0.0
+var _jump_spot := Vector3.ZERO
+## Vrai tant qu'on n'a pas retouché le sol depuis le dernier saut.
+var _from_jump := false
 var _in_water := false
 var _current_anim := ""
 var _pivot_offset := Vector3.ZERO
@@ -89,6 +92,13 @@ func _ready() -> void:
 				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		_play("reste")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Game.changed.connect(update_cat)
+	update_cat()
+
+
+## Chat au bout du fusil (clin d'œil Postal 2), selon le choix fait dans le carnet.
+func update_cat() -> void:
+	CatGun.attach(model.find_child("Shotgun", true, false) as Node3D, Game.cat_gun)
 
 
 ## Change le modèle du joueur (console de triche). Le nouveau modèle garde
@@ -113,6 +123,7 @@ func set_skin(path: String) -> void:
 			if _anim.has_animation(a):
 				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		_play("reste")
+	update_cat()
 
 
 ## Place les pieds du modèle sur l'origine du corps physique, quelle que soit
@@ -182,6 +193,10 @@ func _physics_process(delta: float) -> void:
 				_chain = mini(_chain, MAX_CHAIN)
 			velocity.y = jump_velocity + mini(_chain,4)*0.22
 			Music.sfx("jump")
+			# Point d'appel du saut : on y revient si ce saut finit dans l'eau.
+			if global_position.y > water_level + 0.15:
+				_jump_spot = global_position
+				_from_jump = true
 
 	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
 	var yaw := pivot.global_basis.get_euler().y
@@ -265,6 +280,8 @@ func _update_shadow() -> void:
 
 
 func _track_safe_position(delta: float) -> void:
+	if is_on_floor() and velocity.y <= 0.0 and global_position.y > water_level + 0.15:
+		_from_jump = false
 	_safe_timer += delta
 	if _safe_timer < 0.25:
 		return
@@ -275,14 +292,18 @@ func _track_safe_position(delta: float) -> void:
 			_safe_positions.pop_front()
 
 
-## Ramène le lapin sur la terre ferme, environ une seconde avant sa chute.
+## Ramène le lapin sur la terre ferme : au point du dernier saut s'il est tombé
+## en sautant (bhop compris), sinon environ une seconde avant sa chute.
 func return_to_safe_ground() -> void:
 	var target := spawn_point
-	if _safe_positions.size() > 0:
+	if _from_jump:
+		target = _jump_spot
+	elif _safe_positions.size() > 0:
 		target = _safe_positions[maxi(0, _safe_positions.size() - 4)]
 	global_position = target + Vector3.UP * 0.3
 	velocity = Vector3.ZERO
 	_safe_positions.clear()
+	_from_jump = false
 	_in_water = false
 	snap_camera()
 

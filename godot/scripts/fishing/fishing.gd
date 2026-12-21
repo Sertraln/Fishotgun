@@ -39,6 +39,7 @@ var _special := false
 var _recoil := 0.0
 var _cooldown := 0.0
 var _shot_player: AudioStreamPlayer
+var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
 var _sight: ShaderMaterial
 var _title: Label
@@ -266,6 +267,12 @@ func _build_fx() -> void:
 	_shot_player.bus = "Effects"
 	_shot_player.max_polyphony = 4
 	add_child(_shot_player)
+	_cat_player = AudioStreamPlayer.new()
+	_cat_player.stream = CatGun.meow()
+	_cat_player.bus = "Effects"
+	_cat_player.max_polyphony = 3
+	_cat_player.volume_db = -2.0
+	add_child(_cat_player)
 
 
 # --- Boucle de jeu -----------------------------------------------------------
@@ -358,6 +365,9 @@ func _shoot(at: Vector2) -> void:
 	_recoil = 13.0 if charged else 7.0
 	_shot_player.pitch_scale = 0.77 if charged else randf_range(0.94,1.05)
 	_shot_player.play()
+	if Game.cat_gun:
+		_cat_player.pitch_scale = randf_range(0.85, 1.2)
+		_cat_player.play()
 	_splash(at,charged)
 	var tw := create_tween()
 	tw.tween_property(_crosshair, "scale", Vector2(1.3, 1.3), 0.05)
