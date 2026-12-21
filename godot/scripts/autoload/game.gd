@@ -116,10 +116,14 @@ var shells := 0
 var luck := 0
 var sizes := {}
 var best := {}
+## Trouvailles (easter eggs) déjà examinées, par identifiant.
+var curios := {}
 var totals := {}
 var picked_today := {}
 var ambience := 70
 var tutorial_done := false
+## La scène de fin se lance d'elle-même la première fois que le Fishodex est complet.
+var ending_seen := false
 var fullscreen := false
 var bindings := {}
 var _elapsed := 0.0
@@ -173,6 +177,14 @@ func collect() -> void:
 	var length := int(pending.get("length",100))
 	pending.clear()
 	add_fish(index, lake, trophy, length)
+
+
+func dex_complete() -> bool:
+	_ensure_inventory()
+	for u in unlocked:
+		if not u:
+			return false
+	return unlocked.size() > 0
 
 
 func add_fish(index: int, lake := -1, trophy := false, length := 100) -> void:
@@ -298,7 +310,7 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["sizes","best","totals","picked_today","shaken_today","bindings"]:
+	for key in ["sizes","best","totals","picked_today","shaken_today","bindings","curios"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	for i in FishDB.count():
@@ -317,7 +329,7 @@ func load_profile() -> void:
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
-	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen"]:
+	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -337,7 +349,7 @@ func save() -> void:
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings"]:
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)

@@ -1,5 +1,5 @@
 extends Control
-## Interface commune au menu principal, au journal et au comptoir.
+## Interface commune au menu principal, au journal et à la boutique.
 signal closed
 signal waypoint(lake: int)
 
@@ -68,35 +68,79 @@ func _show(which: String) -> void:
 	if sheet:
 		remove_child(sheet)
 		sheet.queue_free()
-	sheet = Ink.panel(self, 0, 0, 1020, 604, Ink.NAVY, Ink.PAPER)
+	sheet = Ink.panel(self, 0, 0, 1020, 604, PAGE, LEATHER)
+	var cover := sheet.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	cover.set_border_width_all(7)
+	cover.border_blend = false
+	cover.shadow_size = 14
+	cover.shadow_offset = Vector2(4, 8)
+	sheet.add_theme_stylebox_override("panel", cover)
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	sheet.draw.connect(_binding)
-	var title: String = {"dex":"FISHODEX", "shop":"LE COMPTOIR", "map":"CARTE DES LACS", "settings":"RÉGLAGES"}[page]
+	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES", "finds":"TROUVAILLES"}[page]
 	Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
 	Ink.place(Ink.button(sheet, "Fermer   [Échap]", _close, Ink.PAPER, 18), 797, 20, 193, 49)
-	if page != "settings":
+	if page != "settings" and page != "finds":
 		Ink.label(sheet, "%d écailles   •   %d prises" % [Game.scales, Game.catches], 18, Ink.MINT).position = Vector2(452, 34)
 	match page:
 		"settings": _settings()
 		"map": _map()
 		"shop": _shop()
 		"dex": _dex()
+		"finds": _finds()
 	if message:
 		Ink.label(sheet, message, 17, Ink.GOLD).position = Vector2(34, 562)
 		message = ""
+	_inkify(sheet)
+
+## Couleurs du carnet de pêcheur : papier crème, couverture de cuir, encres foncées.
+const PAGE := Color("f4e6c4")
+const LEATHER := Color("6e4a2f")
+const LINES := Color("8fb3c25c")
+const MARGIN := Color("d9645a")
+const INK_MAP := {
+	"fff4d8": Color("3b2f2a"),
+	"a4e5be": Color("2c6b55"),
+	"ffc66a": Color("a6531f"),
+	"a4c6ca": Color("8a7a68"),
+}
+
+## Les textes pensés pour un fond sombre passent en encre sur le papier.
+## Les étiquettes posées sur des boutons ou des cartes gardent leurs couleurs.
+func _inkify(root: Node) -> void:
+	for child in root.get_children():
+		if child is Button:
+			continue
+		if child is Label:
+			var tint: Color = (child as Label).get_theme_color("font_color")
+			var key: String = tint.to_html(false)
+			if INK_MAP.has(key):
+				(child as Label).add_theme_color_override("font_color", INK_MAP[key])
+			elif tint.get_luminance() > 0.6:
+				(child as Label).add_theme_color_override("font_color", tint.darkened(0.45))
+		elif child is Panel and child != sheet:
+			continue
+		_inkify(child)
 
 func _binding() -> void:
-	# Couture de la couverture et agrafes du carnet.
-	for i in 12:
-		var p := Vector2(9,43+i*47)
-		sheet.draw_circle(p,6,Ink.DARK)
-		sheet.draw_line(p-Vector2(20,-3),p,Ink.DARK,9,true)
-		sheet.draw_line(p-Vector2(20,-1),p,Ink.MUTED,5,true)
-		sheet.draw_line(p-Vector2(19,1),p-Vector2(1,2),Ink.PAPER,1,true)
-	sheet.draw_dashed_line(Vector2(19,15),Vector2(19,590),Color("87bec674"),1.4,6)
+	# Lignes du cahier, marge rouge, taches et spirale de reliure.
+	for i in 27:
+		var y := 92.0 + i * 19.0
+		sheet.draw_line(Vector2(26, y), Vector2(1008, y), LINES, 1.0)
+	sheet.draw_line(Vector2(26, 76), Vector2(1008, 76), Color("8fb3c2"), 1.4)
+	sheet.draw_line(Vector2(56, 10), Vector2(56, 594), MARGIN, 1.4)
+	sheet.draw_circle(Vector2(930, 560), 34, Color("b07a4518"))
+	sheet.draw_arc(Vector2(930, 560), 31, 0.3, 5.6, 40, Color("8a5a3030"), 3.0)
+	sheet.draw_colored_polygon(PackedVector2Array([Vector2(470, -8), Vector2(560, -14), Vector2(562, 12), Vector2(472, 18)]), Color("ffd98a9c"))
+	for i in 14:
+		var p := Vector2(14, 30 + i * 41)
+		sheet.draw_circle(p + Vector2(2, 2), 7, Color("2b1d1340"))
+		sheet.draw_circle(p, 7, Color("3a2a22"))
+		sheet.draw_arc(p + Vector2(-10, 0), 12, -1.1, 1.1, 12, Color("b9b4ac"), 3.5, true)
+		sheet.draw_arc(p + Vector2(-10, 0), 12, -1.0, 0.2, 8, Color("f2efe8"), 1.2, true)
 	var width := 345 if page == "map" else 261
-	sheet.draw_line(Vector2(34,70),Vector2(width,67),Ink.RED,3,true)
-	sheet.draw_line(Vector2(50,74),Vector2(width-40,70),Ink.RED,1,true)
+	sheet.draw_line(Vector2(34,70),Vector2(width,67),MARGIN,3,true)
+	sheet.draw_line(Vector2(50,74),Vector2(width-40,70),MARGIN,1,true)
 
 func _settings() -> void:
 	for i in 4:
@@ -152,6 +196,8 @@ func _dex() -> void:
 			image.modulate = Color("101814")
 		else:
 			Ink.label(b, "x%d" % Game.inventory[i], 15, Ink.DARK).position = Vector2(9, 60)
+	if not trading:
+		Ink.place(Ink.button(sheet, "Trouvailles %d/%d" % [Game.curios.size(), CURIOS.size()], _show.bind("finds"), Ink.MINT, 16), 628, 22, 160, 45)
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
 	var paper := Ink.panel(sheet, 628, 95, 360, 405, Ink.PAPER)
@@ -175,12 +221,31 @@ func _dex() -> void:
 	Ink.place(Ink.label(paper, FishDB.LAKES[[4, 0, 1, 7][data.category]][0], 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
 	Ink.place(Ink.label(paper, "%s   /   %d écailles" % [rarity.label, value], 18, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
 	if trading:
-		Ink.place(Ink.button(sheet, "Retour au comptoir", _show.bind("shop"), Ink.MINT, 19), 32, 507, 300, 49)
+		Ink.place(Ink.button(sheet, "Retour à la boutique", _show.bind("shop"), Ink.MINT, 19), 32, 507, 300, 49)
 		var sell := Ink.button(sheet, "Vendre une prise", _trade.bind("single"), Ink.GOLD, 20)
 		sell.disabled = Game.inventory[selected] == 0
 		Ink.place(sell, 631, 508, 355, 49)
 	else:
 		_reward()
+
+const CURIOS := preload("res://scripts/curios.gd").LIST
+
+## Page des trouvailles : une case par clin d'œil, avec sa note une fois trouvée.
+func _finds() -> void:
+	Ink.label(sheet, "%d / %d trouvailles dénichées dans le village" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
+	for i in CURIOS.size():
+		var entry: Dictionary = CURIOS[i]
+		var found: bool = Game.curios.has(entry.id)
+		var col := i % 2
+		var row := i / 2
+		var card := Ink.panel(sheet, 73 + col * 465, 120 + row * 82, 445, 76, Color("fffaf0") if found else Color("e6d7b4"))
+		var title := Ink.label(card, entry.name if found else "???", 19, Ink.DARK)
+		title.position = Vector2(14, 6)
+		var note := Ink.label(card, "", 13, Ink.BLUE if found else Color("8a7a68"))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		Ink.place(note, 14, 29, 420, 44)
+		note.text = entry.note if found else "Quelque chose d'étrange se cache quelque part..."
+	Ink.place(Ink.button(sheet, "Retour au Fishodex", _show.bind("dex"), Ink.MINT, 17), 560, 22, 220, 45)
 
 func _select(i: int) -> void:
 	selected = i

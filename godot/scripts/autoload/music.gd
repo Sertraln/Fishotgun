@@ -237,6 +237,23 @@ func play_cutscene(path: String) -> void:
 	_switch_to(path, false)
 
 
+## Joue un fichier son sur le bus des effets ; renvoie le lecteur pour l'arrêter.
+func play_file(path: String, db := 0.0, pitch := 1.0, loop := false) -> AudioStreamPlayer:
+	var stream: AudioStream = load(path)
+	if loop and stream is AudioStreamMP3:
+		stream = stream.duplicate()
+		stream.loop = true
+	var voice := AudioStreamPlayer.new()
+	voice.stream = stream
+	voice.bus = "Effects"
+	voice.volume_db = db
+	voice.pitch_scale = pitch
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+	return voice
+
+
 ## Coupe net la musique (et l'ambiance), sans fondu.
 func cut() -> void:
 	mode = Mode.NONE

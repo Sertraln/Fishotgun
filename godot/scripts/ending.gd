@@ -12,6 +12,8 @@ signal finished
 const ROAD_STORY := "res://assets/music/road_story.mp3"
 const BUS_CRASHED := "res://assets/music/the_bus_crashed.mp3"
 const RABBIT := "res://assets/models/player_rounded.glb"
+const MOTOR := "res://assets/sfx/bus_motor.mp3"
+const CRASH := "res://assets/sfx/bus_crash.mp3"
 ## Hauteur entre le centre du bus et le bas des roues.
 const RIDE_HEIGHT := 1.18
 
@@ -44,6 +46,8 @@ var _skippable := false
 var _done := false
 var _saved_hour := 0.0
 var _focus := Vector3.ZERO
+var _cam_base := Vector3.ZERO
+var _motor: AudioStreamPlayer
 
 
 func play(w: Node3D) -> void:
@@ -149,52 +153,75 @@ func _ride() -> void:
 	Props.part(inside, "box", Vector3(0, -0.45, 0), Vector3(4.0, 0.1, 1.5), Color("8a5a3c"))
 	Props.part(inside, "box", Vector3(0, 1.45, 0), Vector3(4.0, 0.1, 1.5), pink)
 	Props.part(inside, "box", Vector3(0, 0.5, -0.75), Vector3(4.0, 2.0, 0.08), pink)
-	# Paroi côté vitre, percée d'une grande fenêtre.
+	for x in [-2.0, 2.0]:
+		Props.part(inside, "box", Vector3(x, 0.5, 0), Vector3(0.08, 2.0, 1.5), pink)
+	# Paroi côté vitre, percée d'une grande fenêtre derrière le lapin.
 	Props.part(inside, "box", Vector3(0, -0.12, 0.75), Vector3(4.0, 0.62, 0.08), wall)
 	Props.part(inside, "box", Vector3(0, 1.3, 0.75), Vector3(4.0, 0.3, 0.08), wall)
-	for x in [-1.55, 1.55]:
-		Props.part(inside, "box", Vector3(x, 0.6, 0.75), Vector3(0.9, 1.2, 0.08), wall)
-	Props.part(inside, "box", Vector3(0, 0.19, 0.78), Vector3(2.2, 0.06, 0.12), Color("fff4d8"))
-	# Banquette.
-	Props.part(inside, "box", Vector3(0.55, -0.25, 0.25), Vector3(0.9, 0.16, 0.6), Color("3e7167"))
-	Props.part(inside, "box", Vector3(0.12, 0.05, 0.25), Vector3(0.14, 0.6, 0.6), Color("3e7167"))
+	Props.part(inside, "box", Vector3(-1.4, 0.6, 0.75), Vector3(1.2, 1.2, 0.08), wall)
+	Props.part(inside, "box", Vector3(1.4, 0.6, 0.75), Vector3(1.2, 1.2, 0.08), wall)
+	Props.part(inside, "box", Vector3(0.0, 0.19, 0.74), Vector3(1.7, 0.06, 0.12), Color("fff4d8"))
+	for x in [-0.8, 0.8]:
+		Props.part(inside, "box", Vector3(x, 0.6, 0.74), Vector3(0.08, 1.2, 0.12), Color("fff4d8"))
+	# Lumière douce dans le bus pour ne pas avoir le visage dans l'ombre.
+	Props.lamp(inside, Vector3(-0.2, 0.9, 0.0), Color("fff0e0"), 3.0, 1.1)
+	# Banquette contre la paroi.
+	Props.part(inside, "box", Vector3(0.75, -0.25, 0.4), Vector3(0.7, 0.16, 0.6), Color("3e7167"))
+	Props.part(inside, "box", Vector3(1.12, 0.1, 0.4), Vector3(0.14, 0.75, 0.6), Color("3e7167"))
 	var rabbit: Node3D = (load(RABBIT) as PackedScene).instantiate()
 	inside.add_child(rabbit)
-	rabbit.position = Vector3(0.55, -0.2, 0.2)
+	rabbit.position = Vector3(0.72, -0.17, 0.38)
 	rabbit.scale = Vector3.ONE * 0.6
 	var gun := rabbit.find_child("Shotgun", true, false)
 	if gun:
 		gun.hide()
-	# Le lapin tourne le dos à la caméra et regarde par la vitre.
-	rabbit.rotation.y = PI
+	Toon.apply(rabbit)
+	# Assis face à la caméra, le corps tourné de trois quarts vers la vitre.
+	rabbit.rotation.y = 0.29
 	var anims := rabbit.find_children("*", "AnimationPlayer", true, false)
 	if anims.size() > 0:
 		var ap := anims[0] as AnimationPlayer
 		if ap.has_animation("reste"):
 			ap.get_animation("reste").loop_mode = Animation.LOOP_LINEAR
 			ap.play("reste")
-	# Caméra dans le bus, derrière le lapin, cadrée sur la fenêtre.
+	# Gros plan sur le buste, de face ; la vitre occupe le tiers droit de l'image.
 	cam.reparent(inside, false)
-	cam.position = Vector3(-1.55, 0.85, -0.6)
-	cam.fov = 68
-	cam.look_at(inside.to_global(Vector3(0.1, 0.45, 0.75)), Vector3.UP)
+	cam.fov = 42
+	cam.position = Vector3(-0.62, 0.64, -0.3)
+	cam.look_at(inside.to_global(Vector3(0.72, 0.5, 0.38)), Vector3.UP)
+	cam.rotate_object_local(Vector3.UP, 0.05)
+	_cam_base = cam.position
+	_motor = Music.play_file(MOTOR, -10.0, 0.9, true)
 	var tree_dist := start.distance_to(crash_tree.global_position) if crash_tree else 50.0
 	var ride := create_tween()
 	ride.tween_method(_drive, 0.0, tree_dist - 12.0, 10.0)
 	await ride.finished
+	_cam_base = Vector3.ZERO
 	cam.reparent(self)
 	inside.queue_free()
 
 
 func _blackout() -> void:
-	black.color.a = 1.0
+	black.color = Color.BLACK
 	black.show()
 	Music.cut()
-	await get_tree().create_timer(0.6).timeout
-	Music.sfx("screech")
-	await get_tree().create_timer(1.35).timeout
+	if is_instance_valid(_motor):
+		_motor.stop()
+		_motor.queue_free()
+	await get_tree().create_timer(0.5).timeout
+	# Le vrai bruitage (dérapage puis choc à 0,9 s), doublé d'une version grave
+	# et d'un coup sourd de synthèse au moment du choc pour le rendre plus violent.
+	Music.play_file(CRASH, 4.0)
+	Music.play_file(CRASH, -2.0, 0.72)
+	await get_tree().create_timer(0.88).timeout
 	Music.sfx("crash")
-	await get_tree().create_timer(2.2).timeout
+	# Un éclair blanc d'une image, puis le noir.
+	black.color = Color(1, 0.95, 0.9)
+	await get_tree().create_timer(0.05).timeout
+	black.color = Color(0.35, 0.02, 0.0)
+	await get_tree().create_timer(0.07).timeout
+	black.color = Color.BLACK
+	await get_tree().create_timer(3.4).timeout
 
 
 func _crash() -> void:
@@ -241,6 +268,9 @@ func _crash() -> void:
 func _drive(s: float) -> void:
 	_place_bus(s)
 	bus.hull.rotation.z = 0.02 * sin(s * 2.3)
+	if _cam_base != Vector3.ZERO:
+		# Légères vibrations du bus sur la route.
+		cam.position = _cam_base + Vector3(0, 0.006 * sin(s * 11.0) + 0.004 * sin(s * 27.0), 0)
 
 
 func _pull_back(t: float) -> void:

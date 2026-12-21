@@ -121,7 +121,7 @@ func run() -> void:
 	assert(w._current_interactable()==w.casino)
 	await w._enter_casino()
 	assert(w.interior and not w.hud.visible)
-	w.player.arrive(w.interior.to_global(w.interior.seats[1]),w.interior.global_position+Vector3.FORWARD*5.)
+	w.player.arrive(w.interior.to_global(w.interior.seats[0]),w.interior.global_position+Vector3.FORWARD*5.)
 	for i in 12:
 		await physics_frame
 	key("interact")

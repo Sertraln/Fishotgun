@@ -1,8 +1,14 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
+#include "res://shaders/curve.gdshaderinc"
+
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool evergreen = false;
+
+void vertex() {
+	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+}
 
 void fragment() {
 	if (evergreen && length(VERTEX) < 5.6) { discard; }

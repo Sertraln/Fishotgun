@@ -82,6 +82,29 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Change le modèle du joueur (console de triche). Le nouveau modèle garde
+## les animations « reste » et « walk » s'il les possède.
+func set_skin(path: String) -> void:
+	for child in model.get_children():
+		model.remove_child(child)
+		child.queue_free()
+	var skin: Node3D = (load(path) as PackedScene).instantiate()
+	model.add_child(skin)
+	model.position.y = 0.0
+	_fit_model_on_feet()
+	# Le pivot de caméra est indépendant (top_level) : seule sa hauteur compte ici.
+	_pivot_offset = Vector3(0, pivot.position.y, 0)
+	snap_camera()
+	Toon.apply(model)
+	_anim = _find_anim_player(model)
+	_current_anim = ""
+	if _anim:
+		for a in ["reste", "walk"]:
+			if _anim.has_animation(a):
+				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+		_play("reste")
+
+
 ## Place les pieds du modèle sur l'origine du corps physique, quelle que soit
 ## l'origine choisie dans Blender.
 func _fit_model_on_feet() -> void:
@@ -134,8 +157,9 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		# Maintenir Espace enchaîne les sauts automatiquement.
 		if Input.is_action_pressed("jump") and is_on_floor():
-			_chain = mini(4,_chain+1) if _last_ground < 0.12 and input.length() > 0.7 else 0
-			velocity.y = jump_velocity + _chain*0.22
+			# Pas de plafond : chaque saut enchaîné ajoute de la vitesse (bhop).
+			_chain = _chain+1 if _last_ground < 0.12 and input.length() > 0.7 else 0
+			velocity.y = jump_velocity + mini(_chain,4)*0.22
 			Music.sfx("jump")
 
 	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
@@ -148,7 +172,11 @@ func _physics_process(delta: float) -> void:
 	var wish := Vector2(dir.x,dir.z)
 	if is_on_floor() and velocity.y <= 0.0:
 		_last_ground += delta
-		planar = planar.lerp(wish*speed, minf(acceleration*delta,1.0))
+		if _chain > 0 and controls_enabled and Input.is_action_pressed("jump") and planar.length() > speed:
+			# Atterrissage d'un bhop : on garde l'élan, on ne fait que l'orienter.
+			planar = planar.length() * planar.normalized().slerp(wish.normalized() if wish.length() > 0.1 else planar.normalized(), minf(acceleration*delta,1.0))
+		else:
+			planar = planar.lerp(wish*speed, minf(acceleration*delta,1.0))
 		if _last_ground > 0.14:
 			_chain = 0
 		if planar.length() > 1.4:
@@ -160,7 +188,7 @@ func _physics_process(delta: float) -> void:
 		_last_ground = 0.0
 		var limit := speed + 0.95*_chain
 		var gain := minf(26.0*delta,maxf(0.0,limit-planar.dot(wish)))
-		planar = (planar + wish*gain).limit_length(13.5)
+		planar = planar + wish*gain
 	velocity.x = planar.x
 	velocity.z = planar.y
 	move_and_slide()
