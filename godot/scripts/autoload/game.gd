@@ -29,6 +29,7 @@ func _setup_input_map() -> void:
 	_add_keys("interact", [KEY_E])
 	_add_keys("fishodex", [KEY_F])
 	_add_keys("map", [KEY_C])
+	_add_keys("curios", [KEY_G])
 	_add_keys("skip_hour", [KEY_N])
 	_add_keys("special", [KEY_R])
 	_add_keys("pause", [KEY_ESCAPE])
@@ -57,6 +58,7 @@ const PAD := {
 	"sprint": [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
 	"fishodex": [[JOY_BUTTON_Y], []],
 	"map": [[JOY_BUTTON_BACK], []],
+	"curios": [[JOY_BUTTON_RIGHT_STICK], []],
 	"special": [[JOY_BUTTON_RIGHT_SHOULDER], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
 	"pause": [[JOY_BUTTON_START, JOY_BUTTON_B], []],
 }
@@ -469,7 +471,7 @@ func rebind(action: String, key: int) -> void:
 ## Noms affichés à l'écran quand une manette Xbox est branchée.
 const PAD_NAMES := {
 	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
-	"jump": "A", "interact": "X", "fishodex": "Y", "map": "Vue", "pause": "Menu",
+	"jump": "A", "interact": "X", "fishodex": "Y", "map": "Vue", "curios": "R3", "pause": "Menu",
 	"special": "RB", "sprint": "LB", "back": "B", "shoot": "A", "skip_hour": "",
 }
 ## Noms au clavier et à la souris des commandes qui ne sont pas des touches réglables.
