@@ -33,9 +33,9 @@ const LIST := [
 	{"id": "tuyau", "name": "Tuyau vert", "pos": Vector3(-60, 0, 90),
 		"note": "Un gros tuyau vert qui sort du sol. On entend un « tou-dou-dou » quand on s'en approche.",
 		"hint": "Au sud-ouest, un tuyau qui ne mène nulle part."},
-	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(-150, 0, -44),
+	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(-7.1, 0, -4.95), "casino": true,
 		"note": "Un squelette en costume, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
-		"hint": "À l'extrême ouest, une silhouette en costume attend son train."},
+		"hint": "Là où l'on parie, tout au fond, une silhouette en costume attend son train."},
 	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -11.72), "wall": true,
 		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
 		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
@@ -59,6 +59,9 @@ func plant(w: Node3D) -> void:
 		if id not in ids:
 			Game.curios.erase(id)
 	for entry in LIST:
+		# Ceux de la salle du casino sont posés par la salle elle-même (casino/lounge.gd).
+		if entry.get("casino", false):
+			continue
 		var at: Vector3 = _summit(entry.pos) if entry.get("peak", false) else w._nearest_land(entry.pos)
 		if entry.get("wall", false):
 			# Accroché tel quel au mur du fond de la boutique.
@@ -90,6 +93,14 @@ func _summit(p: Vector3) -> Vector3:
 				top = h
 				best = Vector3(p.x + dx, h, p.z + dz)
 	return best
+
+
+## Entrée de la liste par identifiant.
+static func entry_of(id: String) -> Dictionary:
+	for entry in LIST:
+		if entry.id == id:
+			return entry
+	return {}
 
 
 func _found(entry: Dictionary, look: Node3D) -> void:

@@ -8,6 +8,11 @@ var glow: Array[MeshInstance3D] = []
 var age := 0.0
 var light_step := -1
 var interact_key := ""
+## Clin d'œil caché au fond de la salle (figurine de Manny, Grim Fandango).
+var curio: Node3D
+var curio_spot := Vector3.ZERO
+var _flash := ""
+var _flash_left := 0.0
 
 func open(w: Node3D) -> void:
 	world = w
@@ -41,6 +46,7 @@ func open(w: Node3D) -> void:
 		Props.part(self,"box",Vector3(side*1.73,.038,1.55),Vector3(.09,.025,5.1),gold,true)
 	Props.part(self,"box",Vector3(0,.028,1.55),Vector3(3.43,.028,5.1),Color("ad3558"))
 	_machine(Vector3(-4.75,0,-3.6),Color("ed6165"))
+	_hide_curio()
 	_roulette(Vector3(0,0,-3.3))
 	_race_board(Vector3(4.75,0,-3.6))
 	for j in 11:
@@ -139,6 +145,33 @@ func _race_board(p: Vector3) -> void:
 		glow.append(Props.part(self,"ball",p+Vector3(-1.43+j*.315,3.86,.45),Vector3.ONE*.17,gold,true))
 	Props.lamp(self,p+Vector3(0,2,2.),Color("8e64bb"),5.,1.9)
 
+func _hide_curio() -> void:
+	var curios := world.get_node_or_null("Curios")
+	var entry: Dictionary = preload("res://scripts/curios.gd").entry_of("soucis")
+	if curios == null or entry.is_empty():
+		return
+	curio_spot = entry.pos
+	curio = Node3D.new()
+	add_child(curio)
+	curio.position = curio_spot
+	curio.rotation.y = 0.6
+	curio.scale = Vector3.ONE * 1.3
+	var look := Node3D.new()
+	look.name = "Look"
+	curio.add_child(look)
+	curios._build_soucis(look)
+
+
+func _examine_curio() -> void:
+	var curios := world.get_node_or_null("Curios")
+	var entry: Dictionary = preload("res://scripts/curios.gd").entry_of("soucis")
+	var first := not Game.curios.has("soucis")
+	curios._found(entry, curio.get_node("Look"))
+	# Le HUD est caché dans la salle : on affiche la trouvaille dans la ligne d'aide.
+	_flash = ("Clin d'œil : %s  (%d/%d)" % [entry.name, Game.curios.size(), preload("res://scripts/curios.gd").LIST.size()]) if first else entry.name
+	_flash_left = 2.5
+
+
 func _process(delta: float) -> void:
 	if not world:
 		return
@@ -156,7 +189,16 @@ func _process(delta: float) -> void:
 			near = i
 	if here.z > 4:
 		near = -2
+	if curio and Vector2(here.x - curio_spot.x, here.z - curio_spot.z).length() < 1.8:
+		near = -3
 	interact_key = Game.key_name("interact")
+	_flash_left -= delta
+	if _flash_left > 0.0:
+		hint.text = _flash
+		return
+	if near == -3:
+		hint.text = "[%s]   Examiner" % interact_key
+		return
 	hint.text = "[%s]   %s" % [interact_key, ["Jouer à la machine","Jouer à la roulette","Parier sur la course"][near]] if near>=0 else "[%s]   Sortir" % interact_key if near == -2 else "Approche-toi d’une machine    •    %s pour sortir" % Game.key_name("back")
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,6 +208,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		world.player.set_process_unhandled_input(true)
 		world._leave_casino()
+	elif event.is_action_pressed("interact") and near == -3:
+		get_viewport().set_input_as_handled()
+		_examine_curio()
 	elif event.is_action_pressed("interact") and near>=0:
 		get_viewport().set_input_as_handled()
 		world._play_slots(near)

@@ -41,6 +41,7 @@ func _ready() -> void:
 		_result[i] = _roll()
 		_reels[i].texture = _textures[_result[i]]
 	_refresh()
+	Game.changed.connect(_refresh)
 
 
 func _build() -> void:
@@ -135,7 +136,7 @@ func _build() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 16)
 	col.add_child(actions)
-	_spin_button = _button("Tirer le levier (%s)" % ("A" if Pad.connected() else "Espace"))
+	_spin_button = _button("Tirer le levier (%s)" % ("A" if Pad.showing() else "Espace"))
 	_spin_button.pressed.connect(spin)
 	actions.add_child(_spin_button)
 	var quit := _button("Retour en salle")
@@ -170,6 +171,8 @@ func _button(text: String) -> Button:
 
 
 func _refresh() -> void:
+	if _spin_button:
+		_spin_button.text = "Tirer le levier (%s)" % ("A" if Pad.showing() else "Espace")
 	_scales_label.text = "Tes écailles : %d    Mise : %d" % [Game.scales, bet]
 	for i in BETS.size():
 		_bet_buttons[i].modulate = Color(1, 1, 1) if BETS[i] == bet else Color(0.7, 0.7, 0.7)

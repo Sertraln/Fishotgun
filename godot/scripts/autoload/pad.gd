@@ -13,6 +13,20 @@ func connected() -> bool:
 	return forced or not Input.get_connected_joypads().is_empty()
 
 
+## Vrai si l'affichage doit montrer les boutons de la manette : la dernière
+## entrée venait de la manette (clavier ou souris repassent en mode clavier).
+func showing() -> bool:
+	return forced or active
+
+
+func _set_active(on: bool) -> void:
+	if active == on:
+		return
+	active = on
+	# Les textes d'aide (HUD, invites, carnet...) changent de boutons tout de suite.
+	Game.changed.emit.call_deferred()
+
+
 ## Vrai si c'est nous qui avons caché le curseur (on le rend à la souris).
 var _hid_cursor := false
 
@@ -36,7 +50,7 @@ func _process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
-		active = true
+		_set_active(true)
 		var owner := get_viewport().gui_get_focus_owner()
 		if owner == null or not owner.is_visible_in_tree() or (owner is BaseButton and owner.disabled):
 			var first := first_button()
@@ -46,8 +60,8 @@ func _input(event: InputEvent) -> void:
 				if event is InputEventJoypadButton:
 					get_viewport().set_input_as_handled()
 	elif event is InputEventKey or event is InputEventMouseButton \
-			or (event is InputEventMouseMotion and event.relative.length() > 4.0 and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED):
-		active = false
+			or (event is InputEventMouseMotion and event.relative.length() > 4.0):
+		_set_active(false)
 
 
 ## Premier bouton utilisable du calque d'interface le plus haut.
