@@ -35,7 +35,7 @@ void fragment() {
 	vec2 uv = (floor(UV * grain) + 0.5) / grain;
 	vec2 p = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y);
 	// Un corps central large et plein, et une pointe plus basse de chaque côté.
-	float f = tongue(p, 0.02, 0.88, 0.50, 1.6, 0.0, t);
+	float f = tongue(p, 0.02, 0.78, 0.50, 1.6, 0.0, t);
 	f = blend(f, tongue(p, -0.36, 0.60, 0.27, 1.4, 2.0, t));
 	f = blend(f, tongue(p, 0.38, 0.64, 0.26, 1.5, 4.1, t));
 	f = f * (1.0 - 0.45 * p.y) + (noise(vec2(p.x * 3.0, p.y * 3.0 - t * 1.3)) - 0.5) * 0.22;
