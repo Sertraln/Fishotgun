@@ -10,7 +10,11 @@ static var _shader: Shader
 static func apply(root: Node) -> void:
 	if _shader == null:
 		_shader = load("res://shaders/toon_object.gdshader")
-	for child in root.find_children("*", "MeshInstance3D", true, false):
+	# find_children ne renvoie que les descendants : la racine peut elle-même être un maillage.
+	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root)
+	for child in meshes:
 		var mi := child as MeshInstance3D
 		if mi.mesh == null:
 			continue

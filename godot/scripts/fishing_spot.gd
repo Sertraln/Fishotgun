@@ -113,9 +113,7 @@ func _sign(world: Node3D) -> void:
 		var bolt := MeshInstance3D.new()
 		var nail := BoxMesh.new()
 		nail.size = Vector3(.076,.076,.165)
-		var metal := StandardMaterial3D.new()
-		metal.albedo_color = Ink.NAVY
-		nail.material = metal
+		nail.material = Props.material(Ink.NAVY)
 		bolt.mesh = nail
 		bolt.position = Vector3(x,1.31,0)
 		bolt.visibility_range_end = 31.0
