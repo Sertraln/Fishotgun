@@ -76,6 +76,10 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if panel.visible and Pad.face_button(event) == JOY_BUTTON_B:
+		get_viewport().set_input_as_handled()
+		_toggle(false)
+		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key: int = event.keycode

@@ -45,21 +45,22 @@ func _setup_input_map() -> void:
 ## Manette (disposition Xbox ; A, B, X, Y = bas, droite, gauche, haut sur les autres manettes).
 ## Boutons et axes (axe, sens) de chaque action. B sert aussi de retour dans les menus.
 const PAD := {
-	"move_forward": [[JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]]],
-	"move_back": [[JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]]],
-	"move_left": [[JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]]],
-	"move_right": [[JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]]],
+	# On marche au stick gauche ; la croix sert aux carnets (Fishodex, carte, clins d'œil).
+	"move_forward": [[], [[JOY_AXIS_LEFT_Y, -1.0]]],
+	"move_back": [[], [[JOY_AXIS_LEFT_Y, 1.0]]],
+	"move_left": [[], [[JOY_AXIS_LEFT_X, -1.0]]],
+	"move_right": [[], [[JOY_AXIS_LEFT_X, 1.0]]],
 	"look_left": [[], [[JOY_AXIS_RIGHT_X, -1.0]]],
 	"look_right": [[], [[JOY_AXIS_RIGHT_X, 1.0]]],
 	"look_up": [[], [[JOY_AXIS_RIGHT_Y, -1.0]]],
 	"look_down": [[], [[JOY_AXIS_RIGHT_Y, 1.0]]],
 	"jump": [[JOY_BUTTON_A], []],
 	"interact": [[JOY_BUTTON_X], []],
-	"sprint": [[JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
-	"fishodex": [[JOY_BUTTON_Y], []],
-	"map": [[JOY_BUTTON_BACK], []],
-	"curios": [[JOY_BUTTON_RIGHT_STICK], []],
-	"special": [[JOY_BUTTON_RIGHT_SHOULDER], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	"sprint": [[], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	"fishodex": [[JOY_BUTTON_DPAD_UP, JOY_BUTTON_Y], []],
+	"map": [[JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_BACK], []],
+	"curios": [[JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_STICK], []],
+	"special": [[JOY_BUTTON_RIGHT_SHOULDER], []],
 	"pause": [[JOY_BUTTON_START, JOY_BUTTON_B], []],
 }
 
@@ -471,11 +472,21 @@ func rebind(action: String, key: int) -> void:
 ## Noms affichés à l'écran quand une manette Xbox est branchée.
 const PAD_NAMES := {
 	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
-	"jump": "A", "interact": "X", "fishodex": "Y", "map": "Vue", "curios": "R3", "pause": "Menu",
-	"special": "RB", "sprint": "LB", "back": "B", "shoot": "A", "skip_hour": "",
+	"jump": "A", "interact": "X", "fishodex": "↑", "map": "←", "curios": "→", "pause": "Menu",
+	"special": "RB", "sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
 }
 ## Noms au clavier et à la souris des commandes qui ne sont pas des touches réglables.
 const KEY_NAMES := {"back": "Échap", "shoot": "Clic"}
+
+
+## Bouton de manette (A, B, X ou Y) d'une action, ou -1 : sert aux pastilles de couleur.
+func pad_face(action: String) -> int:
+	if not PAD.has(action):
+		return {"back": JOY_BUTTON_B, "shoot": JOY_BUTTON_A}.get(action, -1)
+	for button in PAD[action][0]:
+		if button in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]:
+			return button
+	return -1
 
 
 ## Nom de la touche (ou du bouton de manette si une manette est branchée) d'une action.

@@ -41,7 +41,7 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.physical_keycode
 		if key != KEY_ESCAPE:
 			var busy := false
-			for action in ["special","fishodex","map","interact","jump","sprint","move_forward","move_back","move_left","move_right","skip_hour"]:
+			for action in ["special","fishodex","map","curios","interact","jump","sprint","move_forward","move_back","move_left","move_right","skip_hour"]:
 				if action != waiting_key and InputMap.event_is_action(event,action):
 					busy = true
 			if busy:
@@ -51,7 +51,9 @@ func _input(event: InputEvent) -> void:
 		waiting_key = ""
 		_show("settings")
 		return
-	if event.is_action_pressed("pause") or (page == "dex" and event.is_action_pressed("fishodex")) or (page == "map" and event.is_action_pressed("map")) or (page == "finds" and event.is_action_pressed("curios")):
+	# Dans le carnet, la croix sert à se déplacer entre les boutons : elle ne le ferme pas (B oui).
+	var dpad: bool = event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+	if event.is_action_pressed("pause") or (not dpad and ((page == "dex" and event.is_action_pressed("fishodex")) or (page == "map" and event.is_action_pressed("map")) or (page == "finds" and event.is_action_pressed("curios")))):
 		get_viewport().set_input_as_handled()
 		_close()
 
@@ -212,7 +214,7 @@ func _keys() -> void:
 		var copy := "%s  [%s]" % [["Parler","Spécial","Fishodex","Carte","Clins d'œil"][i],Game.key_name(action)]
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
 		Ink.place(b,75+176*i,230,166,48)
-	var moves := "Stick G   Bouger   •   LB   Courir   •   A   Sauter   •   Stick D   Caméra" if Pad.showing() else "Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter"
+	var moves := "Stick G   Bouger   •   RT   Courir   •   A   Sauter   •   Stick D   Caméra   •   Croix   Carnets" if Pad.showing() else "Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter"
 	Ink.label(sheet,moves,17,Ink.MINT).position = Vector2(75,330)
 
 func _wait(action: String) -> void:

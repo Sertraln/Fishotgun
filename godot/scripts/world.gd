@@ -339,7 +339,7 @@ func _process(_delta: float) -> void:
 	var target := _current_interactable()
 	if target and not get_tree().paused and not fishing:
 		var copy: String = "[E]   Se lever" if player.seated else target.prompt
-		prompt_label.text = copy.replace("[E]","[%s]" % Game.key_name("interact"))
+		Ink.button_prompt(prompt_label, copy)
 		prompt_label.show()
 	else:
 		prompt_label.hide()

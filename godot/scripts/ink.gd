@@ -99,3 +99,56 @@ static func pop(c: Control) -> void:
 	c.pivot_offset = c.size * 0.5
 	c.scale = Vector2.ONE * 0.91
 	c.create_tween().tween_property(c, "scale", Vector2.ONE, 0.23).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Couleurs des boutons de la manette (les mêmes que le QTE de la pêche).
+const PAD_COLORS := {JOY_BUTTON_A: Color("5fc25a"), JOY_BUTTON_B: Color("e5534b"), JOY_BUTTON_X: Color("4b8fe5"), JOY_BUTTON_Y: Color("f2c230")}
+const PAD_LETTERS := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y"}
+
+
+## Invite d'action : « [E]   Examiner » au clavier, pastille du bouton + texte à la manette.
+## copy contient le repère [E], remplacé par la touche de l'action.
+static func button_prompt(l: Label, copy: String, action := "interact") -> void:
+	var badge := l.get_node_or_null("PadBadge") as Panel
+	var face := Game.pad_face(action)
+	if not Pad.showing() or face < 0 or not copy.contains("[E]"):
+		l.text = copy.replace("[E]", "[%s]" % Game.key_name(action))
+		if badge:
+			badge.hide()
+		return
+	var text := copy.replace("[E]", "").strip_edges()
+	l.text = text
+	var px := l.get_theme_font_size("font_size")
+	var side := roundi(px * 1.35)
+	if badge == null:
+		badge = Panel.new()
+		badge.name = "PadBadge"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var disc := StyleBoxFlat.new()
+		disc.set_border_width_all(3)
+		disc.border_color = DARK
+		badge.add_theme_stylebox_override("panel", disc)
+		var letter := Label.new()
+		letter.name = "Letter"
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		letter.add_theme_color_override("font_color", Color.WHITE)
+		stroke(letter, 6)
+		badge.add_child(letter)
+		l.add_child(badge)
+	var style := badge.get_theme_stylebox("panel") as StyleBoxFlat
+	style.bg_color = PAD_COLORS[face]
+	style.set_corner_radius_all(side / 2)
+	var letter := badge.get_node("Letter") as Label
+	letter.text = PAD_LETTERS[face]
+	letter.add_theme_font_size_override("font_size", roundi(px * 0.95))
+	letter.size = Vector2(side, side)
+	letter.position = Vector2.ZERO
+	badge.size = Vector2(side, side)
+	# La pastille se place juste à gauche du texte (centré ou non).
+	var width := l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var start := 0.0
+	if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		start = (l.size.x - width) * 0.5
+	badge.position = Vector2(start - side - 10, (l.size.y - side) * 0.5)
+	badge.show()
