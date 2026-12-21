@@ -65,7 +65,7 @@ func _draw() -> void:
 	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)
 	draw_colored_polygon(PackedVector2Array([shop+Vector2(-10,-3), shop+Vector2(0,-12), shop+Vector2(10,-3)]), Ink.RED)
 	if not mini or (shop.distance_to(size/2) > 42 and Rect2(Vector2.ZERO,size).has_point(shop)):
-		caption("Comptoir", shop - Vector2(0,20), 13, Ink.GOLD)
+		caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
 	if is_instance_valid(pin):
 		var marker := plot(flat(pin.global_position))
 		var inset := Vector2(13,13)

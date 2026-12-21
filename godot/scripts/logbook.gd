@@ -1,5 +1,5 @@
 extends Control
-## Interface commune au menu principal, au journal et au comptoir.
+## Interface commune au menu principal, au journal et à la boutique.
 signal closed
 signal waypoint(lake: int)
 
@@ -71,7 +71,7 @@ func _show(which: String) -> void:
 	sheet = Ink.panel(self, 0, 0, 1020, 604, Ink.NAVY, Ink.PAPER)
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	sheet.draw.connect(_binding)
-	var title: String = {"dex":"FISHODEX", "shop":"LE COMPTOIR", "map":"CARTE DES LACS", "settings":"RÉGLAGES"}[page]
+	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES"}[page]
 	Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
 	Ink.place(Ink.button(sheet, "Fermer   [Échap]", _close, Ink.PAPER, 18), 797, 20, 193, 49)
 	if page != "settings":
@@ -175,7 +175,7 @@ func _dex() -> void:
 	Ink.place(Ink.label(paper, FishDB.LAKES[[4, 0, 1, 7][data.category]][0], 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
 	Ink.place(Ink.label(paper, "%s   /   %d écailles" % [rarity.label, value], 18, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
 	if trading:
-		Ink.place(Ink.button(sheet, "Retour au comptoir", _show.bind("shop"), Ink.MINT, 19), 32, 507, 300, 49)
+		Ink.place(Ink.button(sheet, "Retour à la boutique", _show.bind("shop"), Ink.MINT, 19), 32, 507, 300, 49)
 		var sell := Ink.button(sheet, "Vendre une prise", _trade.bind("single"), Ink.GOLD, 20)
 		sell.disabled = Game.inventory[selected] == 0
 		Ink.place(sell, 631, 508, 355, 49)

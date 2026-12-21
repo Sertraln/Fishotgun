@@ -134,8 +134,9 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		# Maintenir Espace enchaîne les sauts automatiquement.
 		if Input.is_action_pressed("jump") and is_on_floor():
-			_chain = mini(4,_chain+1) if _last_ground < 0.12 and input.length() > 0.7 else 0
-			velocity.y = jump_velocity + _chain*0.22
+			# Pas de plafond : chaque saut enchaîné ajoute de la vitesse (bhop).
+			_chain = _chain+1 if _last_ground < 0.12 and input.length() > 0.7 else 0
+			velocity.y = jump_velocity + mini(_chain,4)*0.22
 			Music.sfx("jump")
 
 	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
@@ -148,7 +149,11 @@ func _physics_process(delta: float) -> void:
 	var wish := Vector2(dir.x,dir.z)
 	if is_on_floor() and velocity.y <= 0.0:
 		_last_ground += delta
-		planar = planar.lerp(wish*speed, minf(acceleration*delta,1.0))
+		if _chain > 0 and controls_enabled and Input.is_action_pressed("jump") and planar.length() > speed:
+			# Atterrissage d'un bhop : on garde l'élan, on ne fait que l'orienter.
+			planar = planar.length() * planar.normalized().slerp(wish.normalized() if wish.length() > 0.1 else planar.normalized(), minf(acceleration*delta,1.0))
+		else:
+			planar = planar.lerp(wish*speed, minf(acceleration*delta,1.0))
 		if _last_ground > 0.14:
 			_chain = 0
 		if planar.length() > 1.4:
@@ -160,7 +165,7 @@ func _physics_process(delta: float) -> void:
 		_last_ground = 0.0
 		var limit := speed + 0.95*_chain
 		var gain := minf(26.0*delta,maxf(0.0,limit-planar.dot(wish)))
-		planar = (planar + wish*gain).limit_length(13.5)
+		planar = planar + wish*gain
 	velocity.x = planar.x
 	velocity.z = planar.y
 	move_and_slide()

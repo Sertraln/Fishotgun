@@ -4,15 +4,21 @@ extends RefCounted
 static var palette := {}
 static var forms := {}
 
-static func material(color: Color, neon := false) -> StandardMaterial3D:
+## Matériaux partagés, tous soumis à la courbure du monde en rouleau
+## (sinon les décors lointains semblent flotter au-dessus du sol qui s'enroule).
+static func material(color: Color, neon := false) -> Material:
 	var key := color.to_html()+str(neon)
 	if not palette.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = 0.88
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if color.a < 1 else BaseMaterial3D.TRANSPARENCY_DISABLED
-		if neon:
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var m := ShaderMaterial.new()
+		if neon or color.a < 1:
+			m.shader = preload("res://shaders/prop_neon.gdshader") if color.a < 1 else preload("res://shaders/prop_neon_opaque.gdshader")
+			m.set_shader_parameter("albedo_col", color)
+			if color.a < 1 and not neon:
+				# Transparent mais éclairé à l'origine : on garde une teinte un peu plus sombre.
+				m.set_shader_parameter("albedo_col", Color(color.r*.85,color.g*.85,color.b*.85,color.a))
+		else:
+			m.shader = preload("res://shaders/toon_object.gdshader")
+			m.set_shader_parameter("albedo_col", color)
 		palette[key] = m
 	return palette[key]
 
@@ -54,6 +60,7 @@ static func label(parent: Node3D, copy: String, p: Vector3, height: float, color
 	l.outline_size = 12
 	l.outline_modulate = Color("492b43")
 	parent.add_child(l)
+	CurveFollow.attach(l)
 	return l
 
 static func solid(parent: Node3D, p: Vector3, size: Vector3) -> StaticBody3D:

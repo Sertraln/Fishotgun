@@ -124,7 +124,9 @@ func present_catch() -> void:
 	book.closed.connect(func():
 		set_overlay_visible(true)
 		world._set_paused(false)
-		toast("Prise ajoutée au panier !"))
+		toast("Prise ajoutée au panier !")
+		if Game.dex_complete() and not Game.ending_seen:
+			world.play_ending())
 	book.open()
 
 
@@ -152,7 +154,7 @@ func route(lake: int) -> void:
 		_pin_name = "FishoBus"
 	elif lake == -1:
 		pin = world.get_node("ShopkeeperTalk")
-		_pin_name = "Comptoir"
+		_pin_name = "Boutique"
 	else:
 		_pin_name = FishDB.LAKES[lake][0]
 		for spot in world.spots:

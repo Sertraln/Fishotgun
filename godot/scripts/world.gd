@@ -73,6 +73,7 @@ func _ready() -> void:
 	Toon.apply($Shop)
 	Toon.apply($Shopkeeper)
 	day_night.set_process(not preview)
+	_follow_curve(self)
 	if preview:
 		hud.hide()
 		$BusStops.hide()
@@ -82,6 +83,12 @@ func _ready() -> void:
 		built.emit()
 		return
 	enter_game()
+
+
+## Textes et sprites 3D : suivent la courbure du monde (voir CurveFollow).
+func _follow_curve(root: Node) -> void:
+	for n in root.find_children("*", "Label3D", true, false) + root.find_children("*", "Sprite3D", true, false):
+		CurveFollow.attach(n as Node3D)
 
 
 func enter_game() -> void:
@@ -360,7 +367,7 @@ func start_fishing(spot: FishingSpot) -> void:
 	if fishing or Transition.busy:
 		return
 	if Game.ammo + Game.specials == 0:
-		hud.toast("Plus de cartouches ! Passe au comptoir.")
+		hud.toast("Plus de cartouches ! Passe à la boutique.")
 		return
 	fishing = true
 	player.set_controls_enabled(false)
@@ -400,6 +407,7 @@ func _on_menu_pressed() -> void:
 func play_ending() -> void:
 	if travelling or Transition.busy:
 		return
+	Game.ending_seen = true
 	Game.save()
 	travelling = true
 	get_tree().paused = false
