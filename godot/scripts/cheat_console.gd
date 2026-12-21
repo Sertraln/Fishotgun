@@ -18,6 +18,7 @@ const HELP := """Commandes :
   heure <h>           règle l'heure (0 à 24)
   modele <nom>        lapin, ancien, marchand, marchand_ancien
   trouvailles         débloque toutes les trouvailles
+  meteo <pluie|beau>  lance une averse ou ramène le soleil
   vitesse             enlève ou remet la limite de vitesse du bhop
   fin                 lance la scène de fin
   fusil <n>           niveau du fusil (1 à 10)
@@ -28,7 +29,7 @@ var panel: PanelContainer
 var log_label: Label
 var field: LineEdit
 var hint: Label
-const COMMANDS := ["aide", "fishodex", "ecailles", "tirs", "speciales", "jour", "nuit", "heure", "modele", "trouvailles", "fusil", "vitesse", "fin"]
+const COMMANDS := ["aide", "fishodex", "ecailles", "tirs", "speciales", "jour", "nuit", "heure", "modele", "trouvailles", "fusil", "vitesse", "meteo", "fin"]
 var _typed: Array[int] = []
 var _was_paused := false
 
@@ -184,6 +185,17 @@ func _run(text: String) -> void:
 			Game.specials += int(arg) if arg.is_valid_int() else 20
 			Game.save()
 			_print("Cartouches spéciales : %d." % Game.specials)
+		"meteo", "météo":
+			if arg == "pluie":
+				Game.set_weather("pluie", -1.0, float(words[2]) if words.size() > 2 and words[2].is_valid_float() else 2.5)
+				Game.save()
+				_print("Averse pour %.1f h de jeu." % Game.rain_hours)
+			elif arg in ["beau", "soleil"]:
+				Game.set_weather("beau")
+				Game.save()
+				_print("Le soleil revient.")
+			else:
+				_print("Usage : meteo pluie [heures]  ou  meteo beau")
 		"jour":
 			Game.time_of_day = 12.0
 			_print("Il est midi.")

@@ -142,6 +142,7 @@ func _build() -> void:
 	quit.pressed.connect(_close)
 	actions.add_child(quit)
 
+	_spin_button.call_deferred("grab_focus")
 	var table := "Paire   ×1,5  (40 %)      •      Trio   ×4  (10 %)      •      Trois différents   0  (50 %)"
 	col.add_child(_label(table, 16, Color(1, 0.9, 0.95)))
 
@@ -163,7 +164,8 @@ func _button(text: String) -> Button:
 	b.add_theme_font_size_override("font_size", 22)
 	Ink.style(b,Ink.MINT if text.begins_with("Retour") else Ink.GOLD,21)
 	b.custom_minimum_size = Vector2(158 if text.begins_with("Mise") else 293,49)
-	b.focus_mode = Control.FOCUS_NONE
+	# Croix ou stick pour passer d'un bouton à l'autre, A pour valider.
+	b.focus_mode = Control.FOCUS_ALL
 	return b
 
 
@@ -270,6 +272,13 @@ func _process(delta: float) -> void:
 		for i in 3:
 			if not _stopped[i]:
 				_reels[i].texture = _textures[randi() % _textures.size()]
+
+
+## Au clavier, Espace tire toujours le levier, même si un bouton de mise a le focus.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.is_action_pressed("jump") and is_processing_unhandled_input():
+		get_viewport().set_input_as_handled()
+		spin()
 
 
 func _unhandled_input(event: InputEvent) -> void:

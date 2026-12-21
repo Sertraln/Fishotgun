@@ -205,7 +205,8 @@ func _setting_text(i: int, v: float) -> String:
 	return str(int(v))
 
 func _keys() -> void:
-	Ink.label(sheet,"Choisis une action, puis une touche. Échap pour annuler.",18,Ink.PAPER).position = Vector2(75,175)
+	var how := "Les boutons de la manette sont fixes. Ces touches servent au clavier." if Pad.connected() else "Choisis une action, puis une touche. %s pour annuler." % Game.key_name("back")
+	Ink.label(sheet,how,18,Ink.PAPER).position = Vector2(75,175)
 	for i in 4:
 		var action: String = ["interact","special","fishodex","map"][i]
 		var copy := "%s  [%s]" % [["Parler","Spécial","Fishodex","Carte"][i],Game.key_name(action)]

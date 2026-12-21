@@ -21,7 +21,7 @@ func _ready() -> void:
 	super._ready()
 	header("Roulette des Magouilles", "Mise ce que tu veux  •  Chances simples ×2  •  Numéro plein ×36")
 	wheel = Control.new()
-	wheel.custom_minimum_size = Vector2(330, 330)
+	wheel.custom_minimum_size = Vector2(290, 290)
 	wheel.draw.connect(_draw_wheel)
 	var holder := CenterContainer.new()
 	holder.add_child(wheel)
@@ -59,7 +59,7 @@ func _ready() -> void:
 func _set_number(n: int) -> void:
 	number = posmod(n, 37)
 	_number_label.text = str(number)
-	_number_label.add_theme_color_override("font_color", _color_of(number).lightened(0.35))
+	_number_label.add_theme_color_override("font_color", Color("e8e0ee") if _color_of(number) == BLACK else _color_of(number).lightened(0.35))
 
 
 func _color_of(n: int) -> Color:
@@ -119,7 +119,10 @@ func _draw_wheel() -> void:
 		wheel.draw_colored_polygon(pts, _color_of(ORDER[i]))
 		var mid := a0 + slot / 2.0
 		var at := c + Vector2(cos(mid), sin(mid)) * (r - 16.0)
-		wheel.draw_string(ThemeDB.fallback_font, at - Vector2(8, -5), str(ORDER[i]), HORIZONTAL_ALIGNMENT_CENTER, 16, 11, Color.WHITE)
+		# Numéro tourné avec sa case, assez large pour deux chiffres.
+		wheel.draw_set_transform(at, mid + PI / 2.0)
+		wheel.draw_string(ThemeDB.fallback_font, Vector2(-15, 4), str(ORDER[i]), HORIZONTAL_ALIGNMENT_CENTER, 30, 12, Color.WHITE)
+		wheel.draw_set_transform(Vector2.ZERO)
 	wheel.draw_circle(c, r * 0.62, Color("6e3b2d"))
 	wheel.draw_circle(c, r * 0.5, Color("ffcd68"))
 	wheel.draw_circle(c, r * 0.12, Color("6e3b2d"))
