@@ -1,5 +1,5 @@
 extends Node3D
-## Les pièces se ramassent au contact. L'essaim ne poursuit pas le lapin sous l'eau.
+## Les écailles se ramassent au contact. L'essaim ne poursuit pas le lapin sous l'eau.
 var world: Node3D
 var age := 0.0
 var chasing := false
@@ -11,22 +11,27 @@ func scatter(w: Node3D, tree: Vector3) -> void:
 	world = w
 	for i in randi_range(2,6):
 		var dir := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/6.0)
-		var dest := tree + dir*randf_range(1.9,2.6)
-		var h: Variant = world.ground_height(dest.x,dest.z)
-		if h == null or h < world.WATER_LEVEL or absf(h-tree.y)>0.8:
-			dest = tree + dir*1.2
-			h = tree.y
+		# Au-delà des branches si le terrain le permet, sinon de plus en plus près du tronc.
+		var dest := tree + dir*1.2
+		var h: Variant = tree.y
+		for reach: float in [randf_range(1.9,2.6),1.6,1.2]:
+			var spot := tree + dir*reach
+			var ground: Variant = world.ground_height(spot.x,spot.z)
+			if ground != null and ground >= world.WATER_LEVEL and absf(ground-tree.y) <= 1.4:
+				dest = spot
+				h = ground
+				break
 		dest.y = float(h)+0.29
 		var token := Node3D.new()
 		add_child(token)
 		token.position = tree + Vector3.UP*2.35
 		var icon := Sprite3D.new()
 		icon.texture = preload("res://assets/textures/fish_scale.png")
-		icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		# Pas de billboard : l'écaille tourne sur elle-même comme une pièce, visible des deux côtés.
+		icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		icon.pixel_size = .62 / icon.texture.get_width()
 		token.add_child(icon)
 		CurveFollow.attach(icon)
-		Props.part(token,"ball",Vector3.ZERO,Vector3(.34,.32,.20),Color("ffce59"),true)
 		var tw := token.create_tween().set_parallel()
 		tw.tween_property(token,"position:x",dest.x,0.51)
 		tw.tween_property(token,"position:z",dest.z,0.51)
@@ -56,7 +61,7 @@ func _process(delta: float) -> void:
 		if age < .7:
 			return
 		for token in drops.duplicate():
-			token.rotation.y += delta*2.
+			token.rotation.y += delta*3.
 			if token.position.distance_to(world.player.global_position) < 1.45:
 				drops.erase(token)
 				token.queue_free()

@@ -14,7 +14,6 @@ const TOILETS := [Vector3(-33, 0, -18), Vector3(26, 0, 104)]
 const FIREFLIES := [Vector3(-40, 0, -4), Vector3(-10, 0, 14), Vector3(8, 0, 70), Vector3(40, 0, 20), Vector3(-90, 0, 30), Vector3(-130, 0, -10), Vector3(75, 0, -20), Vector3(-60, 0, 60), Vector3(30, 0, -40), Vector3(-20, 0, 40)]
 
 var world: Node3D
-var _flames: Array = []
 var _swarms: Array = []
 var _clock := 0.0
 
@@ -25,8 +24,13 @@ func plant(w: Node3D) -> void:
 	w.add_child(self)
 	for p in TABLES:
 		_table(_spot(p), randf() * TAU)
-	for p in FIRES:
-		_campfire(_spot(p))
+	# Avec ou sans poissons sur piques, au hasard ; il y a toujours au moins un feu de chaque sorte.
+	var grills := [true, false]
+	while grills.size() < FIRES.size():
+		grills.append(randf() < 0.5)
+	grills.shuffle()
+	for i in FIRES.size():
+		_campfire(_fire_spot(FIRES[i]), grills[i])
 	for i in TOILETS.size():
 		# Celles d'à côté de la boutique sont fermées ; dans l'autre, il y a quelqu'un.
 		_toilet(_spot(TOILETS[i]), randf_range(-0.6, 0.6), i == 1)
@@ -36,6 +40,46 @@ func plant(w: Node3D) -> void:
 
 func _spot(p: Vector3) -> Vector3:
 	return world._nearest_land(p)
+
+
+## Endroit dégagé le plus proche pour un feu et ses souches : sol plat et sec tout autour,
+## sans arbre, buisson, rocher, table ni arrêt de bus.
+func _fire_spot(p: Vector3) -> Vector3:
+	var taken: Array[Vector3] = []
+	for t: Node3D in world.get_node("Trees").get_children():
+		taken.append(t.global_position)
+	for stop: Node3D in world.bus_stops:
+		taken.append(stop.global_position)
+	for table in TABLES:
+		taken.append(_spot(table))
+	for lot in ["Buissons", "Galets"]:
+		var batch: MultiMesh = (world.get_node(lot) as MultiMeshInstance3D).multimesh
+		for i in batch.instance_count:
+			taken.append(batch.get_instance_transform(i).origin)
+	for r in range(0, 30, 2):
+		var steps: int = maxi(1, r * 3)
+		for i in steps:
+			var at := p + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / steps) * r
+			if _is_clear(at, taken):
+				at.y = world.ground_height(at.x, at.z)
+				return at
+	return _spot(p)
+
+
+func _is_clear(at: Vector3, taken: Array[Vector3]) -> bool:
+	for other in taken:
+		if Vector2(other.x - at.x, other.z - at.z).length() < 4.0:
+			return false
+	var low := INF
+	var high := -INF
+	for i in 9:
+		var rim := at + (Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0) * 3.2 if i < 8 else Vector3.ZERO)
+		var h: Variant = world.ground_height(rim.x, rim.z)
+		if h == null or h < world.WATER_LEVEL + 0.25:
+			return false
+		low = minf(low, h)
+		high = maxf(high, h)
+	return high - low < 0.25
 
 
 func _place(at: Vector3, yaw := 0.0) -> Node3D:
@@ -68,30 +112,24 @@ func _table(at: Vector3, yaw: float) -> void:
 		_seat(t, Vector3(0, 0.495, side * 0.82), Vector3(0, 0, -side), 1.2)
 
 
-func _campfire(at: Vector3) -> void:
-	var f := _place(at)
-	for i in 9:
-		var a := i * TAU / 9.0
-		Props.part(f, "ball", Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.75), Vector3(0.38, 0.26, 0.34), STONE)
-	for i in 3:
-		Props.part(f, "drum", Vector3(0, 0.16, 0), Vector3(0.14, 1.1, 0.14), WOOD_DARK).rotation = Vector3(PI / 2.0 - 0.35, i * PI / 3.0, 0)
-	var flame := Node3D.new()
-	f.add_child(flame)
-	flame.position.y = 0.2
-	var parts: Array = []
-	for i in 5:
-		var color: Color = [Color("ff7a1f"), Color("ffb02e"), Color("ffe27a"), Color("ff5a1f"), Color("ffd24a")][i]
-		parts.append(Props.part(flame, "ball", Vector3(randf_range(-0.12, 0.12), 0.25 + i * 0.07, randf_range(-0.12, 0.12)), Vector3(0.38, 0.6, 0.38) * (1.0 - i * 0.14), color, true))
-	var light := Props.lamp(f, Vector3(0, 0.9, 0), Color("ff9a3c"), 7.0, 1.8)
-	_flames.append([flame, parts, light, randf() * 10.0])
-	var shadow := Toon.blob_shadow(2.2)
-	shadow.position.y = 0.03
-	f.add_child(shadow)
+func _campfire(at: Vector3, fish: bool) -> void:
+	var f := Campfire.new()
+	f.world = world
+	f.fish = fish
+	add_child(f)
+	f.global_position = at
 	# Deux souches pour s'asseoir.
-	for a in [0.6, 2.4]:
-		var stump := Vector3(cos(a) * 1.7, 0.22, sin(a) * 1.7)
-		Props.part(f, "drum", stump, Vector3(0.5, 0.44, 0.5), WOOD)
-		_seat(f, stump + Vector3.UP * 0.22, -Vector3(stump.x, 0, stump.z).normalized(), 1.0)
+	for a in [0.75, 2.45]:
+		var foot := Vector3(cos(a), 0, sin(a)) * 2.1
+		var stump: Node3D = preload("res://assets/models/stump.glb").instantiate()
+		f.add_child(stump)
+		stump.position = foot
+		stump.rotation.y = a * 3.0
+		Toon.apply(stump)
+		var shadow := Toon.blob_shadow(1.1)
+		shadow.position = foot + Vector3.UP * 0.03
+		f.add_child(shadow)
+		_seat(f, foot + Vector3.UP * 0.45, -foot.normalized(), 1.0)
 
 
 func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
@@ -285,17 +323,6 @@ func _process(delta: float) -> void:
 	_clock += delta
 	var cam := get_viewport().get_camera_3d()
 	var eye := cam.global_position if cam else Vector3.ZERO
-	for f in _flames:
-		var node: Node3D = f[0]
-		if node.global_position.distance_to(eye) > 70.0:
-			continue
-		var t: float = _clock + f[3]
-		for i in f[1].size():
-			var p: MeshInstance3D = f[1][i]
-			var s := 1.0 + 0.18 * sin(t * (9.0 + i * 2.3)) + 0.08 * sin(t * 23.0 + i)
-			p.scale = Vector3(0.38, 0.6, 0.38) * (1.0 - i * 0.14) * s
-			p.position.x = 0.05 * sin(t * 5.0 + i * 2.0)
-		(f[2] as OmniLight3D).light_energy = 1.6 + 0.4 * sin(t * 13.0) + 0.2 * sin(t * 31.0)
 	var night := _night()
 	for sw in _swarms:
 		var swarm: Node3D = sw[0]
