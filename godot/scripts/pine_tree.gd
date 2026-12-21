@@ -4,6 +4,7 @@ extends Node3D
 ## Le modèle (assets/models/pine.glb) est fait de petits triangles : il suit bien le monde en rouleau.
 ## Tous les sapins partagent le même maillage.
 static var pine_mesh: Mesh
+static var _leaves: Array[Material] = []
 
 
 func _ready() -> void:
@@ -15,6 +16,14 @@ func _ready() -> void:
 	body.mesh = pine_mesh
 	add_child(body)
 	Toon.apply(self)
+	# Matériaux propres aux sapins : ils laissent voir le lapin quand ils passent devant lui.
+	if _leaves.is_empty():
+		for s in pine_mesh.get_surface_count():
+			var own := body.get_surface_override_material(s).duplicate() as ShaderMaterial
+			own.set_shader_parameter("see_through", true)
+			_leaves.append(own)
+	for s in _leaves.size():
+		body.set_surface_override_material(s, _leaves[s])
 
 
 func shake() -> void:

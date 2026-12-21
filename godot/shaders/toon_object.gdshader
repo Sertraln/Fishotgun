@@ -19,6 +19,18 @@ uniform float shade = 0.55;
 // Textures des personnages : gardées à leur taille d'origine même en rendu DS.
 uniform bool ds_keep = false;
 
+// Sapins : ils s'effacent en trame quand ils passent entre la caméra et le lapin.
+uniform bool see_through = false;
+global uniform vec3 player_focus;
+global uniform float ds_block;
+
+// Trame 4 x 4 à la taille des gros pixels de l'écran.
+float veil_pattern(vec2 pixel) {
+	ivec2 c = ivec2(pixel / max(ds_block, 1.0)) % 4;
+	int a = c.x ^ c.y;
+	return (float(((a & 1) << 3) | ((c.y & 1) << 2) | (a & 2) | ((c.y & 2) >> 1)) + 0.5) / 16.0;
+}
+
 void vertex() {
 	UV = UV * uv_scale.xy + uv_offset.xy;
 	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
@@ -31,6 +43,16 @@ void fragment() {
 	}
 	if (use_vertex_color) {
 		c *= COLOR;
+	}
+	if (see_through) {
+		vec3 rabbit = (VIEW_MATRIX * vec4(player_focus, 1.0)).xyz;
+		float t = dot(VERTEX, rabbit) / dot(rabbit, rabbit);
+		if (t > 0.0 && t < 0.95) {
+			float solid = smoothstep(1.0, 2.1, length(VERTEX / t - rabbit));
+			if (veil_pattern(FRAGCOORD.xy) > max(solid, 0.16)) {
+				discard;
+			}
+		}
 	}
 	float edge = 1.-abs(dot(normalize(NORMAL),normalize(VIEW)));
 	ALBEDO = c.rgb * (.93-.13*smoothstep(.55,1.,edge));

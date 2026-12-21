@@ -8,6 +8,8 @@ const SHOP_SCENE := "res://assets/models/Shop.glb"
 const SHOPKEEPER_SCENE := "res://assets/models/Shopkeeper_rounded.glb"
 const PLAYER_SCENE := "res://scenes/player.tscn"
 const TREES_CSV := "res://assets/data/trees.csv"
+## Sapins ajoutés (bosquets et bords de chemin), en coordonnées monde : tools/bake_paths.gd.
+const GROVES_CSV := "res://assets/data/groves.csv"
 const SPOTS_CSV := "res://assets/data/pdpeche.csv"
 const FISHING_SCENE := "res://scenes/fishing.tscn"
 
@@ -63,6 +65,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_spawn_trees()
+	_spawn_groves()
 	await _spawn_shop()
 	_spawn_fishing_spots()
 	_spawn_bus_stops()
@@ -136,6 +139,9 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("rock_tex", load("res://assets/textures/terrain/rock.png"))
 	mat.set_shader_parameter("sand_tex", load("res://assets/textures/terrain/sand.png"))
 	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.30)
+	mat.set_shader_parameter("path_mask", Trails.MASK)
+	mat.set_shader_parameter("path_tex", Trails.DIRT)
+	mat.set_shader_parameter("path_span", Trails.SPAN)
 	mi.material_override = mat
 	add_child(mi)
 	# Collision exacte sur le maillage du terrain (ce qui manquait à la version Ursina).
@@ -207,21 +213,42 @@ func _spawn_trees() -> void:
 			continue
 		if absf(p.x-CASINO_POS.x)<4. and p.z>CASINO_POS.z and p.z<CASINO_POS.z+12.:
 			continue
-		var t := PineTree.new()
-		t.position = Vector3(p.x,h-0.06,p.z)
 		# Orientation et taille légèrement différentes d'un sapin à l'autre.
-		t.rotation.y = parent.get_child_count() * 2.4
-		t.scale = Vector3.ONE * (0.9 + 0.2 * fmod(parent.get_child_count() * 0.618, 1.0))
-		parent.add_child(t)
-		t.add_to_group("shakable_tree")
-		_add_trunk_collision(t)
-		var shadow := Toon.blob_shadow(3.0)
-		shadow.position.y = 0.14
-		t.add_child(shadow)
+		var n := parent.get_child_count()
+		_plant_pine(parent, Vector3(p.x, h, p.z), n * 2.4, 0.9 + 0.2 * fmod(n * 0.618, 1.0))
+
+
+## Bosquets et sapins de bord de chemin, à part des arbres de l'équipe :
+## la scène de fin choisit l'arbre de l'accident parmi ceux du noeud « Trees ».
+func _spawn_groves() -> void:
+	var parent := Node3D.new()
+	parent.name = "Groves"
+	add_child(parent)
+	for row in Game.read_csv(GROVES_CSV):
+		var x := float(row["x"])
+		var z := float(row["z"])
+		var h: Variant = ground_height(x, z)
+		if h != null:
+			_plant_pine(parent, Vector3(x, h, z), parent.get_child_count() * 2.4, float(row["size"]))
+
+
+func _plant_pine(parent: Node3D, at: Vector3, yaw: float, size: float) -> void:
+	var t := PineTree.new()
+	t.position = at - Vector3(0, 0.06, 0)
+	t.rotation.y = yaw
+	t.scale = Vector3.ONE * size
+	parent.add_child(t)
+	t.add_to_group("shakable_tree")
+	_add_trunk_collision(t)
+	var shadow := Toon.blob_shadow(3.0)
+	shadow.position.y = 0.14
+	t.add_child(shadow)
 
 
 func _add_trunk_collision(tree: Node3D) -> void:
 	var body := StaticBody3D.new()
+	# Couche 5, vue par le lapin mais pas par le bras de la caméra : sinon chaque tronc la fait sauter.
+	body.collision_layer = 1 << 4
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = 0.6
@@ -338,6 +365,8 @@ func _spawn_player() -> void:
 # --- Interactions, HUD et pause ---------------------------------------------
 
 func _process(_delta: float) -> void:
+	if player:
+		RenderingServer.global_shader_parameter_set("player_focus", Vector3(0, -1000, 0) if preview else player.global_position + Vector3(0, 0.8, 0))
 	if preview or travelling or interior:
 		return
 	_update_weather()
@@ -525,7 +554,7 @@ func _respawn_shells() -> void:
 
 
 func _spawn_tree_interactions() -> void:
-	for tree in $Trees.get_children():
+	for tree in $Trees.get_children() + $Groves.get_children():
 		var it := Interactable.new()
 		it.prompt = "[E]   Secouer le sapin"
 		it.radius = 2.6

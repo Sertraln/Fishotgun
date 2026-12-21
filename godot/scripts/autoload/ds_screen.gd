@@ -34,4 +34,5 @@ func apply() -> void:
 	# La taille des gros pixels suit la hauteur de la fenêtre (réglée pour 720 lignes).
 	var factor := maxf(1.0, get_viewport().get_visible_rect().size.y / 720.0) if is_inside_tree() else 1.0
 	_mat.set_shader_parameter("block", BLOCKS[level] * factor)
+	RenderingServer.global_shader_parameter_set("ds_block", BLOCKS[level] * factor)
 	RenderingServer.global_shader_parameter_set("ds_texels", TEXELS if level > 0 else 0.0)

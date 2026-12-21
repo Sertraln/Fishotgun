@@ -1,0 +1,23 @@
+class_name Trails
+extends RefCounted
+## Chemins du village : lecture de l'usure de l'herbe calculée par tools/bake_paths.gd.
+## Même image que celle utilisée par le shader du terrain.
+
+const MASK := preload("res://assets/textures/terrain/paths.png")
+const DIRT := preload("res://assets/textures/terrain/path_dirt.png")
+## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
+const SPAN := 341.0
+
+static var _pixels: Image
+
+
+## Usure du sol en (x, z) : 0 = herbe intacte, 1 = terre nue.
+static func worn(x: float, z: float) -> float:
+	if _pixels == null:
+		_pixels = MASK.get_image()
+	var size := _pixels.get_width()
+	var px := int((x / SPAN + 0.5) * size)
+	var pz := int((z / SPAN + 0.5) * size)
+	if px < 0 or pz < 0 or px >= size or pz >= size:
+		return 0.0
+	return _pixels.get_pixel(px, pz).r
