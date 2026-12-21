@@ -6,6 +6,7 @@ extends Control
 signal resume_pressed
 signal menu_pressed
 signal quit_pressed
+signal ending_pressed
 
 const PAPER := Color(1.0, 0.96, 0.84)
 const INK := Color(0.36, 0.26, 0.18)
@@ -88,6 +89,9 @@ func _ready() -> void:
 	var settings := _button("Réglages")
 	settings.pressed.connect(func(): world.hud.open_book("settings"))
 	col.add_child(settings)
+	var ending := _button("Scène de fin")
+	ending.pressed.connect(func(): ending_pressed.emit())
+	col.add_child(ending)
 	var menu := _button("Écran d'accueil")
 	menu.pressed.connect(func(): menu_pressed.emit())
 	col.add_child(menu)
