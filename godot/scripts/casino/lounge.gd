@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 			near = i
 	if here.z > 4:
 		near = -2
-	hint.text = "[%s]   %s" % [interact_key, ["Jouer à la machine","Jouer à la roulette","Parier sur la course"][near]] if near>=0 else "[%s]   Sortir" % interact_key if near == -2 else "Approche-toi d’une machine    •    Échap pour sortir"
+	hint.text = "[%s]   %s" % [interact_key, ["Jouer à la machine","Jouer à la roulette","Parier sur la course"][near]] if near>=0 else "[%s]   Sortir" % interact_key if near == -2 else "Approche-toi d’une machine    •    %s pour sortir" % Game.key_name("back")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not world or world.fishing or Transition.busy:

@@ -78,7 +78,7 @@ func bet_bar() -> void:
 
 
 func footer() -> void:
-	var quit := _button("Retour en salle (Échap)", Ink.MINT, 300)
+	var quit := _button("Retour en salle (%s)" % Game.key_name("back"), Ink.MINT, 300)
 	quit.pressed.connect(close)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -135,7 +135,7 @@ func _build() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 16)
 	col.add_child(actions)
-	_spin_button = _button("Tirer le levier (Espace)")
+	_spin_button = _button("Tirer le levier (%s)" % ("A" if Pad.connected() else "Espace"))
 	_spin_button.pressed.connect(spin)
 	actions.add_child(_spin_button)
 	var quit := _button("Retour en salle")

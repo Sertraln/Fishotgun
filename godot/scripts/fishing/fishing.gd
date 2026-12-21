@@ -222,11 +222,11 @@ func _update_hint() -> void:
 	if pad_mode:
 		var special := "RB   Spécial chargé" if _special else "RB   Spécial"
 		var pad_tip := "Croix   Choisir   •   A   Tirer" if state == State.CHOOSING else "Appuie à temps sur le bouton affiché"
-		_hint.text = "%s   •   %d tirs   •   %s ×%d   •   Start   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
+		_hint.text = "%s   •   %d tirs   •   %s ×%d   •   Menu   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
 		return
-	var tip := "Clic   Tirer" if state == State.CHOOSING else "Garde la cible en joue"
+	var tip := "%s   Tirer" % Game.key_name("shoot") if state == State.CHOOSING else "Garde la cible en joue"
 	var ammo := "Spécial chargé" if _special else "Spécial"
-	_hint.text = "%s   •   %d tirs   •   %s   %s ×%d   •   Échap   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials]
+	_hint.text = "%s   •   %d tirs   •   %s   %s ×%d   •   %s   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials,Game.key_name("back")]
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -321,7 +321,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Music.cue(320, 2.1)
 			_update_hint()
 		else:
-			_hint.text = "Prochain tir spécial dans %d prise(s)   /   Clic   Tirer" % (3 - Game.catches % 3)
+			_hint.text = "Prochain tir spécial dans %d prise(s)   /   %s   Tirer" % [3 - Game.catches % 3, Game.key_name("shoot")]
 	elif event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		if state == State.RESULT:

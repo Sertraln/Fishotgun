@@ -3,7 +3,7 @@ extends CanvasLayer
 ## toutes les interfaces pixelise l'image 3D et limite ses couleurs à 5 bits par canal,
 ## avec un léger tramage. Les textures 3D passent à 64 px au plus proche voisin
 ## (paramètre global « ds_texels », lu par les shaders toon et terrain).
-## Game.ds_level : 0 = désactivé, puis 1 à 4 de plus en plus pixelisé.
+## Game.ds_level : 0 = désactivé, puis 1 (par défaut) à 4 de plus en plus pixelisé.
 
 const BLOCKS := [1.0, 2.0, 3.0, 4.0, 5.0]
 const TEXELS := 64.0

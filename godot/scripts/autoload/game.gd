@@ -11,6 +11,8 @@ var free_camera := false
 
 func _ready() -> void:
 	_setup_input_map()
+	# Brancher ou débrancher une manette met à jour les commandes affichées.
+	Input.joy_connection_changed.connect(func(_device, _on): changed.emit())
 	# FishDB est le singleton suivant dans project.godot.
 	call_deferred("load_profile")
 
@@ -168,7 +170,9 @@ var tutorial_done := false
 var ending_seen := false
 var fullscreen := false
 ## Rendu façon DS : 0 désactivé, 1 à 4 de plus en plus pixelisé.
-var ds_level := 2
+var ds_level := 1
+## Vrai une fois la jauge touchée : sinon on applique la valeur par défaut actuelle.
+var ds_chosen := false
 var bindings := {}
 var _elapsed := 0.0
 
@@ -370,7 +374,8 @@ func load_profile() -> void:
 	shells = maxi(0,int(cfg.get_value("village","shells",0)))
 	luck = clampi(int(cfg.get_value("village","luck",0)),0,5)
 	ambience = clampi(int(cfg.get_value("village","ambience",70)),0,100)
-	ds_level = clampi(int(cfg.get_value("village","ds_level",2)),0,4)
+	ds_chosen = cfg.get_value("village","ds_chosen",false) == true
+	ds_level = clampi(int(cfg.get_value("village","ds_level",1)),0,4) if ds_chosen else 1
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
@@ -394,7 +399,7 @@ func save() -> void:
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level"]:
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)
@@ -430,7 +435,23 @@ func rebind(action: String, key: int) -> void:
 		_add_pad(action)
 	bindings[action] = key
 
+## Noms affichés à l'écran quand une manette Xbox est branchée.
+const PAD_NAMES := {
+	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
+	"jump": "A", "interact": "X", "fishodex": "Y", "map": "Vue", "pause": "Menu",
+	"special": "RB", "sprint": "LB", "back": "B", "shoot": "A", "skip_hour": "",
+}
+## Noms au clavier et à la souris des commandes qui ne sont pas des touches réglables.
+const KEY_NAMES := {"back": "Échap", "shoot": "Clic"}
+
+
+## Nom de la touche (ou du bouton de manette si une manette est branchée) d'une action.
+## Accepte aussi « back » (retour, fermer) et « shoot » (tirer à la pêche).
 func key_name(action: String) -> String:
+	if Pad.connected() and PAD_NAMES.has(action):
+		return PAD_NAMES[action]
+	if KEY_NAMES.has(action):
+		return KEY_NAMES[action]
 	var events := InputMap.action_get_events(action)
 	if events.is_empty():
 		return ""
