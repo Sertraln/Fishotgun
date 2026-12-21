@@ -18,7 +18,7 @@ uniform sampler2D sand_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float tex_size = 5.0;
 // Pente (0 = plat, 1 = vertical) à partir de laquelle la roche apparaît.
 uniform float rock_slope = 0.45;
-// Plan de pose des tuiles de chemin (tools/bake_paths.gd), lu au pixel près puis lissé, et les 8 tuiles.
+// Plan de pose des tuiles de chemin (tools/bake_paths.gd), lu au pixel près puis lissé, et les 24 tuiles.
 uniform sampler2D path_plan : filter_nearest, repeat_disable;
 uniform sampler2D path_corners : filter_linear, repeat_disable;
 uniform sampler2D path_tiles : source_color, filter_nearest, repeat_disable;
@@ -42,39 +42,58 @@ vec3 triplanar(sampler2D tex, vec3 p, vec3 n) {
 }
 
 const float TILE = 2.5;     // mètres
-const float TEXELS = 32.0;  // pixels par tuile
+const float TEXELS = 64.0;  // pixels par tuile
 const float CELLS = 140.0;  // tuiles sur un côté du plan
 
-// Herbe en écailles de poisson : des rangées en quinconce de 8 pixels. Chaque écaille rapetisse,
-// devient un petit carré puis disparaît à l'approche de la terre, du sable et de la roche.
+float grass_dice(vec2 c, float salt) {
+	// Le tirage se répète tous les 16 motifs (10 m), comme une grande tuile.
+	c = mod(c, 16.0);
+	return fract(sin(dot(c, vec2(12.71, 78.23)) + salt * 37.7) * 4375.85);
+}
+
+// Herbe en écailles de poisson, en quinconce sur des cases de 16 pixels. Chacune a sa taille, sa teinte
+// et un léger décalage. Elles rapetissent, deviennent de petits carrés puis disparaissent vers la terre,
+// le sable et la roche, pendant que l'herbe jaunit au bord des chemins.
 vec3 grass_scales(vec2 ground, vec3 tint, float slope, float dist) {
 	vec2 px = floor(ground / TILE * TEXELS);
-	float row = floor(px.y / 8.0);
-	float shift = mod(row, 2.0) * 4.0;
-	float column = floor((px.x + shift) / 8.0);
-	vec2 center = vec2(column * 8.0 + 4.0 - shift, row * 8.0 + 4.0);
+	vec4 here = texture(path_corners, ((px + 0.5) / TEXELS + CELLS * 0.5 + 0.5) / CELLS);
+	// Herbe usée : trois paliers, bords mouchetés.
+	float grain = fract(sin(dot(px, vec2(41.7, 289.3))) * 7341.3);
+	float worn = floor(clamp(here.g * 4.6 - 0.5 + (grain - 0.5) * 0.8, 0.0, 2.99)) / 2.0;
+	tint = mix(tint, vec3(0.74, 0.74, 0.40), worn * 0.42);
+
+	float row = floor(px.y / 16.0);
+	float shift = mod(row, 2.0) * 8.0;
+	float column = floor((px.x + shift) / 16.0);
+	vec2 id = vec2(column, row);
+	vec2 center = vec2(column * 16.0 + 8.0 - shift, row * 16.0 + 8.0);
 	vec4 around = texture(path_corners, (center / TEXELS + CELLS * 0.5 + 0.5) / CELLS);
-	float room = clamp((0.66 - around.g) / 0.6, 0.0, 1.0);
-	room = min(room, clamp((around.b - 0.10) / 0.45, 0.0, 1.0));
+	center += floor(vec2(grass_dice(id, 1.0), grass_dice(id, 2.0)) * 5.0) - 2.0;
+	float room = clamp((0.68 - around.g) / 0.62, 0.0, 1.0);
+	room = min(room, clamp((around.b - 0.08) / 0.45, 0.0, 1.0));
 	room = min(room, 1.0 - smoothstep(0.10, 0.30, slope));
-	// Quatre tailles seulement, comme des dessins séparés.
-	float size = floor(room * 3.0 + 0.5);
-	vec2 l = abs(px + 0.5 - center);
-	float wide = l.x + l.y;
-	// 3 : écaille ronde de 6 px ; 2 : petite écaille de 4 px ; 1 : carré de 2 px.
-	bool inside = max(l.x, l.y) < size && (size < 2.0 || wide < size * 1.8 - 1.5);
-	// Reflet en croissant sur le ventre de l'écaille.
-	bool lip = inside && size >= 2.0 && px.y + 0.5 > center.y && (l.y + 1.0 >= size || wide + 1.0 >= size * 1.8 - 1.5);
-	float show = 1.0 - 0.75 * smoothstep(28.0, 70.0, dist);
-	bool accent = mod(column + floor(row * 0.5) * 2.0, 4.0) < 0.5 && mod(row, 2.0) < 0.5;
-	vec3 col = tint * vec3(0.93, 0.95, 0.94);
+	float pick = grass_dice(id, 3.0);
+	float size = floor(room * (4.9 + 2.2 * pick) + 0.4);
+	vec2 l = px + 0.5 - center;
+	vec2 a = abs(l);
+	bool inside = max(a.x, a.y) < size && (size < 3.0 || dot(a, a) < size * size + 1.0);
+	bool belly = inside && size >= 3.0 && dot(l + vec2(0.0, 2.0), l + vec2(0.0, 2.0)) > size * size;
+	bool back = inside && size >= 4.0 && dot(l - vec2(0.0, 2.0), l - vec2(0.0, 2.0)) > size * size;
+
+	vec3 col = tint * (0.95 + 0.035 * step(0.7, grain));
+	// Quatre teintes d'écailles : vert tendre, vert frais, vert bleuté, jaune-vert.
+	float hue = grass_dice(id, 4.0);
+	vec3 paint = hue < 0.4 ? vec3(1.07, 1.05, 1.00) : hue < 0.65 ? vec3(1.00, 1.03, 0.97) : hue < 0.85 ? vec3(0.88, 0.95, 1.00) : vec3(1.20, 1.11, 0.98);
 	if (inside) {
-		col = accent ? tint * vec3(1.16, 1.11, 1.02) : tint * vec3(1.05, 1.04, 1.0);
+		col = tint * paint;
 	}
-	if (lip) {
-		col = tint * vec3(1.20, 1.14, 1.02);
+	if (belly) {
+		col = tint * paint * vec3(1.12, 1.09, 1.02);
 	}
-	return mix(tint, col, show);
+	if (back) {
+		col = tint * paint * vec3(0.90, 0.94, 0.95);
+	}
+	return mix(tint, col, 1.0 - 0.8 * smoothstep(24.0, 60.0, dist));
 }
 
 // Pose la tuile de chemin, tournée par quarts de tour.
@@ -93,7 +112,7 @@ vec3 add_path(vec3 grass, vec2 ground) {
 		uv = vec2(uv.y, 1.0 - uv.x);
 	}
 	int tile = code / 4 - 1;
-	vec4 dirt = texelFetch(path_tiles, ivec2((vec2(float(tile % 4), float(tile / 4)) + uv) * TEXELS), 0);
+	vec4 dirt = texelFetch(path_tiles, ivec2((vec2(float(tile % 8), float(tile / 8)) + uv) * TEXELS), 0);
 	return dirt.a > 0.5 ? dirt.rgb : grass;
 }
 

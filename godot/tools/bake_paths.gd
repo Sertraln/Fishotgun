@@ -8,16 +8,20 @@ extends SceneTree
 ## godot --headless --path godot --script res://tools/bake_paths.gd
 ##
 ## Les chemins cherchent le trajet le plus facile (plat, sec, loin des troncs) et réutilisent
-## ceux déjà tracés. Ils suivent une grille, avec peu de virages : une poignée de
+## ceux déjà tracés. Ils suivent une grille et ses diagonales, avec peu de virages : une poignée de
 ## tuiles tournées (assets/textures/terrain/path_tiles.png) suffit à les dessiner. Aucun ne mène aux clins d'œil : ils restent cachés.
 
 const HALF := 170          # la carte va de -170 à +170 m
 const SIDE := HALF * 2 + 1 # une case de recherche par mètre
 const LOW := Trails.CELLS / 2 # la case (0, 0) du monde est au milieu du plan
-const TURN := 20           # prix d'un virage, en plus du terrain
+const TURN := 9            # prix d'un virage d'un huitième de tour, en plus du terrain
 ## Coins en terre de chaque tuile, dans le sens horaire depuis le haut gauche (voir tuiles.py).
 const SHAPES := [[1, 1, 0, 0], [1, 0, 0, 0], [1, 1, 0, 1], [1, 0, 1, 0]]
-const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
+## Variantes de chaque forme : première tuile et nombre de tuiles.
+const VARIANTS := [[0, 5], [5, 4], [9, 4], [13, 1]]
+## Tuiles pleines, les plus simples revenant plus souvent.
+const FULL := [14, 15, 16, 17, 18, 19, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
 const GROVES := 17
 const LONERS := 26
 
@@ -194,7 +198,7 @@ func _trace(a: Vector2, b: Vector2, width: int) -> void:
 	var best := {}
 	var from := {}
 	var queue: Array[Array] = [[]]
-	for d in 4:
+	for d in STEPS.size():
 		queue[0].append(Vector3i(start.x, start.y, d))
 		best[Vector3i(start.x, start.y, d)] = 0
 	var last := Vector3i(-1, -1, -1)
@@ -207,11 +211,17 @@ func _trace(a: Vector2, b: Vector2, width: int) -> void:
 			if id == goal or (b == Vector2.INF and used.has(id)):
 				last = state
 				break
-			for d in 4:
+			for d in STEPS.size():
+				var bend: int = absi(posmod(d - state.z + 4, 8) - 4)
 				var next := id + STEPS[d]
-				if (d + 2) % 4 == state.z or not _free(next):
+				if bend > 2 or not _free(next):
 					continue
-				var total: int = cost + maxi(1, 3 if used.has(next) else price[_index(next)]) + (0 if d == state.z else TURN)
+				var slanted := d % 2 == 1
+				# En diagonale, on passe aussi par la case voisine, sinon la terre se couperait.
+				if slanted and not _free(id + Vector2i(STEPS[d].x, 0)):
+					continue
+				var step: int = 3 if used.has(next) else price[_index(next)]
+				var total: int = cost + (step * 7 / 5 if slanted else step) + bend * bend * TURN
 				var to := Vector3i(next.x, next.y, d)
 				if total < best.get(to, 1 << 30):
 					best[to] = total
@@ -230,7 +240,10 @@ func _trace(a: Vector2, b: Vector2, width: int) -> void:
 		_paint(Vector2i(at.x, at.y), width)
 		if not from.has(at):
 			break
-		at = from[at]
+		var before: Vector3i = from[at]
+		if at.z % 2 == 1 and width == 1:
+			_paint(Vector2i(at.x, before.y), width)
+		at = before
 		count += 1
 	print("%s de %d m" % ["Chemin" if width > 1 else "Sentier", count * Trails.TILE])
 
@@ -262,18 +275,17 @@ func _tile_code(id: Vector2i) -> int:
 	var full := corners.count(1)
 	if full == 0:
 		return 0
-	# Les variantes reviennent selon un motif fixe, comme sur une planche de tuiles.
-	var beat := posmod(id.x + id.y * 2, 5)
+	# Variante tirée au sort, mais toujours la même pour une case donnée.
+	var draw := posmod(hash(id), 9973)
 	if full == 4:
-		var kind: int = [5, 6, 5, 7, 5][beat]
-		return (kind + 1) * 4 + posmod(id.x + id.y, 4)
+		return (FULL[draw % FULL.size()] + 1) * 4 + draw / 16 % 4
 	for shape in SHAPES.size():
 		for turn in 4:
 			var same := true
 			for c in 4:
 				same = same and SHAPES[shape][posmod(c - turn, 4)] == corners[c]
 			if same:
-				var kind: int = beat % 2 if shape == 0 else shape + 1
+				var kind: int = VARIANTS[shape][0] + draw % int(VARIANTS[shape][1])
 				return (kind + 1) * 4 + turn
 	return 0
 
