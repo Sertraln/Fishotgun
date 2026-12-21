@@ -82,7 +82,7 @@ func _line_paths(world: Node3D) -> void:
 			var turn := dice.randf() * TAU
 			var size := dice.randf_range(0.7, 1.25)
 			var wear := Trails.worn(x, z)
-			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.6:
+			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.3:
 				continue
 			var h: Variant = world.ground_height(x, z)
 			if h == null or h < world.WATER_LEVEL + 0.25:

@@ -55,7 +55,7 @@ vec3 dirt_color(vec2 px, float worn) {
 	// Quatre carrés de 5 m : nu, empreintes de lapin, gros cailloux, gravier.
 	vec2 slab = floor(px / TEXELS);
 	float draw = fract(sin(dot(slab, vec2(17.3, 59.1))) * 913.7);
-	float kind = draw < 0.42 ? 0.0 : draw < 0.55 ? 1.0 : draw < 0.83 ? 2.0 : 3.0;
+	float kind = draw < 0.64 ? 0.0 : draw < 0.78 ? 1.0 : draw < 0.93 ? 2.0 : 3.0;
 	vec4 m = texelFetch(dirt_mosaic, ivec2(mod(px, TEXELS) + vec2(kind * TEXELS, 0.0)), 0);
 	float edge = m.r * 12.75;
 	float pick = m.g;
@@ -130,7 +130,7 @@ void fragment() {
 	// Rendu DS : les motifs procéduraux de l'herbe suivent la même grille de gros texels.
 	vec2 p = ds_snap(world_pos.xz / tex_size) * tex_size;
 	float meadow = sin(p.x*.43) + cos(p.y*.54+sin(p.x*.58)) + sin(p.y*.92+p.x*.78)*.42;
-	vec3 grass = mix(vec3(.27,.61,.37),vec3(.65,.79,.34),.52+.10*meadow);
+	vec3 grass = mix(vec3(.21,.55,.41),vec3(.52,.72,.40),.52+.10*meadow);
 	grass = ground_mosaic(world_pos.xz, grass, slope, length(VERTEX));
 	// Terre et herbe : couleurs plus franches, ombres un peu plus profondes.
 	grass = mix(vec3(dot(grass, vec3(0.299, 0.587, 0.114))), grass, 1.05);
