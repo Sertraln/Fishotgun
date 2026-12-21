@@ -34,6 +34,11 @@ func _setup_input_map() -> void:
 	_add_keys("pause", [KEY_ESCAPE])
 	for action in PAD:
 		_add_pad(action)
+	# A valide le bouton sélectionné dans tous les menus (équivalent du clic).
+	var accept := InputEventJoypadButton.new()
+	accept.button_index = JOY_BUTTON_A
+	accept.device = -1
+	InputMap.action_add_event("ui_accept", accept)
 
 
 ## Manette (disposition Xbox ; A, B, X, Y = bas, droite, gauche, haut sur les autres manettes).
