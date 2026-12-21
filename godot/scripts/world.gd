@@ -692,6 +692,9 @@ func _thrown_out() -> void:
 		player.set_process_unhandled_input(true)
 		player.arrive(door + Vector3.UP * 0.4, door + out)
 		player.model.rotation.y = atan2(out.x, out.z) + PI
+		if Game.free_camera:
+			# Caméra libre : on la place face au lapin, dos au village, pour voir l'éjection.
+			player.pivot.rotation = Vector3(-0.32, atan2(out.x, out.z), 0)
 		interior.queue_free()
 		interior = null
 		hud.show()

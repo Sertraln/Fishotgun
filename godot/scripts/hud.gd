@@ -38,9 +38,16 @@ func setup() -> void:
 	Ink.stroke(guide)
 	Ink.stroke($Prompt, 8)
 	$Prompt.add_theme_color_override("font_color", Ink.GOLD)
-	$Message.position.y = 31
-	$Message.add_theme_font_size_override("font_size", 20)
-	Ink.stroke($Message)
+	# Bandeau des messages : étroit, pour ne passer ni sous la minicarte ni sous
+	# les compteurs, avec un fond pour rester lisible.
+	$Message.add_theme_font_size_override("font_size", 18)
+	$Message.add_theme_color_override("font_outline_color", Ink.DARK)
+	$Message.add_theme_constant_override("outline_size", 0)
+	var plate := Ink.box(Color(0.14, 0.2, 0.22, 0.86), Ink.DARK, 2, 2)
+	plate.set_content_margin_all(8)
+	plate.content_margin_left = 16
+	plate.content_margin_right = 16
+	$Message.add_theme_stylebox_override("normal", plate)
 	Game.changed.connect(refresh)
 	Game.save_failed.connect(func(): toast("Sauvegarde impossible !"))
 	refresh()
@@ -60,6 +67,10 @@ func toast(copy: String) -> void:
 	if _toast:
 		_toast.kill()
 	$Message.text = copy
+	var width := 480.0
+	$Message.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	$Message.size = Vector2(width, 0)
+	$Message.position = Vector2((get_viewport().get_visible_rect().size.x - width) / 2.0, 24)
 	$Message.modulate.a = 1.0
 	$Message.show()
 	_toast = create_tween()

@@ -25,6 +25,7 @@ func scatter(w: Node3D, tree: Vector3) -> void:
 		icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		icon.pixel_size = .62 / icon.texture.get_width()
 		token.add_child(icon)
+		CurveFollow.attach(icon)
 		Props.part(token,"ball",Vector3.ZERO,Vector3(.34,.32,.20),Color("ffce59"),true)
 		var tw := token.create_tween().set_parallel()
 		tw.tween_property(token,"position:x",dest.x,0.51)

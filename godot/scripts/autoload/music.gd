@@ -238,7 +238,7 @@ func play_cutscene(path: String) -> void:
 
 
 ## Joue un fichier son sur le bus des effets ; renvoie le lecteur pour l'arrêter.
-func play_file(path: String, db := 0.0, pitch := 1.0, loop := false) -> AudioStreamPlayer:
+func play_file(path: String, db := 0.0, pitch := 1.0, loop := false, from := 0.0) -> AudioStreamPlayer:
 	var stream: AudioStream = load(path)
 	if loop and stream is AudioStreamMP3:
 		stream = stream.duplicate()
@@ -250,7 +250,7 @@ func play_file(path: String, db := 0.0, pitch := 1.0, loop := false) -> AudioStr
 	voice.pitch_scale = pitch
 	add_child(voice)
 	voice.finished.connect(voice.queue_free)
-	voice.play()
+	voice.play(from)
 	return voice
 
 

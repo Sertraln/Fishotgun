@@ -23,6 +23,10 @@ const LIST := [
 		"note": "Un anneau tout simple, étrangement lourd. Quelqu'un murmure « mon précieux » derrière un rocher."},
 	{"id": "tuyau", "name": "Tuyau vert", "pos": Vector3(-60, 0, 90),
 		"note": "Un gros tuyau vert qui sort du sol. On entend un « tou-dou-dou » quand on s'en approche."},
+	{"id": "soucis", "name": "Soucis et billet numéro 9", "pos": Vector3(-150, 0, -44),
+		"note": "Des fleurs orange et un billet pour le train Numéro Neuf. Au Pays des morts, ces fleurs font « germer » les squelettes."},
+	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(96, 0, -46),
+		"note": "Colle-la à ton oreille : « Ici l'entraîneur Oleander ! Le camp psychique attend ta recrue ! »"},
 ]
 
 var world: Node3D
@@ -53,7 +57,7 @@ func _found(entry: Dictionary, look: Node3D) -> void:
 	Game.save()
 	Music.sfx("catch" if first else "coins")
 	if first:
-		world.hud.toast("Trouvaille %d / %d : %s  (carnet, page Trouvailles)" % [Game.curios.size(), LIST.size(), entry.name])
+		world.hud.toast("Trouvaille : %s  (%d/%d)" % [entry.name, Game.curios.size(), LIST.size()])
 	else:
 		world.hud.toast(entry.name)
 	var tw := look.create_tween()
@@ -156,6 +160,33 @@ func _build_anneau(n: Node3D) -> void:
 		var a := i * TAU / 12.0
 		Props.part(ring, "ball", Vector3(cos(a) * 0.13, sin(a) * 0.13, 0), Vector3.ONE * 0.06, Color("f2c94c"), true)
 	_bobbers.append([ring, "spin"])
+
+
+func _build_soucis(n: Node3D) -> void:
+	Props.part(n, "drum", Vector3(0, 0.2, 0), Vector3(0.35, 0.4, 0.35), Color("4a3a5e"))
+	for i in 6:
+		var a := i * TAU / 6.0
+		var stem := Vector3(cos(a) * 0.1, 0.55, sin(a) * 0.1)
+		Props.part(n, "box", stem, Vector3(0.025, 0.4, 0.025), Color("3f8a3a"))
+		Props.part(n, "ball", stem + Vector3(cos(a) * 0.05, 0.22, sin(a) * 0.05), Vector3(0.2, 0.12, 0.2), Color("ff8a1c"))
+		Props.part(n, "ball", stem + Vector3(cos(a) * 0.05, 0.27, sin(a) * 0.05), Vector3(0.1, 0.08, 0.1), Color("ffb52e"))
+	var ticket := Props.part(n, "box", Vector3(0.35, 0.02, 0.2), Vector3(0.4, 0.01, 0.2), Color("f2e2b8"))
+	ticket.rotation.y = 0.4
+	Props.part(n, "box", Vector3(0.35, 0.03, 0.2), Vector3(0.1, 0.01, 0.1), Color("c8343f")).rotation.y = 0.4
+
+
+func _build_bacon(n: Node3D) -> void:
+	var slice := Node3D.new()
+	n.add_child(slice)
+	slice.position.y = 0.35
+	slice.rotation.z = 0.3
+	for i in 5:
+		var x := -0.3 + i * 0.15
+		var y := 0.05 * sin(i * 1.6)
+		Props.part(slice, "box", Vector3(x, y, 0), Vector3(0.16, 0.03, 0.22), Color("b8453b"))
+		Props.part(slice, "box", Vector3(x, y + 0.001, 0.04), Vector3(0.16, 0.032, 0.05), Color("f2d2b8"))
+	Props.part(n, "ball", Vector3(0, 0.15, 0), Vector3(0.7, 0.3, 0.6), Color("8d8a86"))
+	_bobbers.append([slice, "float"])
 
 
 func _build_tuyau(n: Node3D) -> void:

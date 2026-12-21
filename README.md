@@ -19,7 +19,7 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Sauter (maintenir pour enchaîner) | Espace |
 | Interagir | E |
 | Fishodex, inventaire et primes | F |
-| Carte et guidage à pied | M |
+| Carte et guidage à pied | C |
 | Pause et réglages | Échap |
 | Caméra fixe ou libre | Échap pour choisir, souris en mode libre, molette pour zoomer |
 | Avancer d’une heure en temps de jeu | N |
@@ -46,7 +46,7 @@ Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
 - Le Fishodex complet lance la scène de fin la première fois ; ensuite elle reste disponible dans le menu pause.
 - Dix trouvailles (clins d'œil à Animal Crossing et à d'autres œuvres) sont cachées dans le village : E pour les examiner, elles s'inscrivent dans le carnet (Fishodex, bouton Trouvailles).
-- Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + C), puis « aide ».
+- Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + K), puis « aide ».
 - Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, le videur te jette dehors. Échap ramène dans la salle puis au village.
 
 ## Chances au casino
