@@ -125,7 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		or (event is InputEventJoypadButton and event.pressed)
 	if not pressed:
 		return
-	var back: bool = event is InputEventKey and event.physical_keycode == KEY_ESCAPE
+	var back: bool = (event is InputEventKey and event.physical_keycode == KEY_ESCAPE) or Pad.face_button(event) == JOY_BUTTON_B
 	if _menu_open:
 		if back:
 			get_viewport().set_input_as_handled()

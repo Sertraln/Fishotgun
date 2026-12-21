@@ -12,21 +12,25 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 
 ## Commandes
 
-| Action | Touche (AZERTY) |
-| --- | --- |
-| Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) |
-| Courir | Maj |
-| Sauter (maintenir pour enchaîner) | Espace |
-| Interagir | E |
-| Fishodex, inventaire et primes | F |
-| Carte et guidage à pied | C |
-| Pause et réglages | Échap |
-| Caméra fixe ou libre | Échap pour choisir, souris en mode libre, molette pour zoomer |
-| Avancer d’une heure en temps de jeu | N |
-| Pêche : tirer | Clic gauche |
-| Charger ou retirer une cartouche spéciale | R |
-| Abandonner la pêche | Échap |
-| Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée |
+| Action | Touche (AZERTY) | Manette |
+| --- | --- | --- |
+| Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) | Stick gauche ou croix |
+| Courir | Maj | LB, gâchette gauche ou clic du stick gauche |
+| Sauter (maintenir pour enchaîner) | Espace | A |
+| Interagir, s'asseoir | E | X |
+| Fishodex, inventaire et primes | F | Y |
+| Carte et guidage à pied | C | Select / Back |
+| Pause et réglages | Échap | Start |
+| Retour dans les menus | Échap | B |
+| Naviguer dans les menus | Souris | Croix ou stick gauche, A pour valider |
+| Caméra fixe ou libre | Échap pour choisir, souris en mode libre, molette pour zoomer | Stick droit en mode libre |
+| Avancer d’une heure en temps de jeu | N | |
+| Pêche : tirer | Clic gauche | Croix pour choisir le poisson, A pour tirer, puis QTE (A, B, X ou Y à temps) |
+| Charger ou retirer une cartouche spéciale | R | RB ou gâchette droite |
+| Abandonner la pêche | Échap | Start |
+| Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée | A |
+
+Rendu façon DS (réglages, jauge « Rendu DS » de 0 à 4) : image 3D en basse résolution agrandie sans lissage, textures à 64 px au plus proche voisin, couleurs sur 5 bits par canal avec un léger tramage. 0 désactive l'effet.
 
 Les touches sont déclarées par position physique : sur un clavier QWERTY, ce sont W, S, A, D.
 

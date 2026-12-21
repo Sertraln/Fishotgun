@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 #include "res://shaders/curve.gdshaderinc"
+#include "res://shaders/ds_tex.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 albedo_col : source_color = vec4(1.0);
@@ -24,7 +25,7 @@ void vertex() {
 void fragment() {
 	vec4 c = albedo_col;
 	if (use_tex) {
-		c *= texture(albedo_tex, UV);
+		c *= ds_texture(albedo_tex, UV);
 	}
 	if (use_vertex_color) {
 		c *= COLOR;

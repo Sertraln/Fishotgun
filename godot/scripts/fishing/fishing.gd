@@ -1,5 +1,7 @@
 extends CanvasLayer
 ## Écran de combat de pêche. Le monde affiche la prise au retour sur la berge.
+## À la manette, la visée est remplacée par des QTE : on choisit un poisson avec la croix,
+## A pour tirer, puis il faut appuyer à temps sur le bouton affiché (A, B, X ou Y).
 ## Déroulé : 4 ombres nagent, le premier tir qui touche choisit le poisson (les autres fuient),
 ## puis il faut garder le viseur près de lui pour maintenir la pression et tirer jusqu'à
 ## vider ses PV. Si la pression tombe à zéro, il s'échappe. Échap abandonne.
@@ -50,10 +52,34 @@ var _banner: Control
 var _result_time := 0.0
 var _done := false
 
+## Mode manette (QTE), choisi à l'ouverture si une manette est branchée.
+var pad_mode := false
+var _aim := Vector2.ZERO
+var _pick := 0
+var _qte_button := -1
+var _qte_left := 0.0
+var _qte_window := 1.0
+var _qte_pause := 0.0
+var _qte_box: Control
+var _qte_letter: Label
+var _qte_bar: ProgressBar
+var _qte_fill: StyleBoxFlat
+var _qte_disc := StyleBoxFlat.new()
+
+const QTE_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]
+const QTE_NAMES := ["A", "B", "X", "Y"]
+const QTE_COLORS := [Color("5fc25a"), Color("e5534b"), Color("4b8fe5"), Color("f2c230")]
+## Temps pour appuyer, selon la rareté (Abondants, Discrets, Insaisissables), puis le roi du lac.
+const QTE_WINDOWS := [1.25, 1.0, 0.8]
+const QTE_BOSS_WINDOW := 0.7
+const QTE_GAIN := 0.2
+const QTE_LOSS := 0.28
+
 
 func _ready() -> void:
 	layer = 50
 	_special = Game.ammo == 0 and Game.specials > 0
+	pad_mode = Pad.connected()
 	_build_water()
 	_fish_layer = Node2D.new()
 	add_child(_fish_layer)
@@ -161,9 +187,43 @@ func _build_hud() -> void:
 	sight.material = _sight
 	_crosshair = sight
 	add_child(sight)
+	_build_qte(root)
+
+
+func _build_qte(root: Control) -> void:
+	_qte_box = Control.new()
+	_qte_box.size = Vector2(84, 100)
+	_qte_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qte_box.visible = false
+	root.add_child(_qte_box)
+	var disc := Panel.new()
+	disc.size = Vector2(84, 84)
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qte_disc.set_corner_radius_all(42)
+	_qte_disc.set_border_width_all(4)
+	_qte_disc.border_color = Ink.DARK
+	disc.add_theme_stylebox_override("panel", _qte_disc)
+	_qte_box.add_child(disc)
+	_qte_letter = _make_label(46)
+	_qte_letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_qte_letter.custom_minimum_size = Vector2(84, 84)
+	_qte_box.add_child(_qte_letter)
+	_qte_letter.position = Vector2.ZERO
+	_qte_letter.size = Vector2(84, 84)
+	_qte_fill = StyleBoxFlat.new()
+	_qte_bar = _make_bar(_qte_fill)
+	_qte_bar.custom_minimum_size = Vector2(84, 12)
+	_qte_bar.size = Vector2(84, 12)
+	_qte_bar.position = Vector2(0, 90)
+	_qte_box.add_child(_qte_bar)
 
 
 func _update_hint() -> void:
+	if pad_mode:
+		var special := "RB   Spécial chargé" if _special else "RB   Spécial"
+		var pad_tip := "Croix   Choisir   •   A   Tirer" if state == State.CHOOSING else "Appuie à temps sur le bouton affiché"
+		_hint.text = "%s   •   %d tirs   •   %s ×%d   •   Start   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
+		return
 	var tip := "Clic   Tirer" if state == State.CHOOSING else "Garde la cible en joue"
 	var ammo := "Spécial chargé" if _special else "Spécial"
 	_hint.text = "%s   •   %d tirs   •   %s   %s ×%d   •   Échap   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials]
@@ -212,6 +272,9 @@ func _build_fx() -> void:
 
 func _process(delta: float) -> void:
 	var mouse := get_viewport().get_mouse_position()
+	if pad_mode:
+		_pad_process(delta)
+		mouse = _aim
 	_crosshair.position = mouse
 	_sight.set_shader_parameter("shot", smoothstep(.02,.19,_cooldown))
 	_age += delta
@@ -229,7 +292,9 @@ func _process(delta: float) -> void:
 			if not is_instance_valid(target):
 				_end_fight(false)
 				return
-			if target.distance_to_body(mouse) <= PRESSURE_RANGE:
+			if pad_mode:
+				pass
+			elif target.distance_to_body(mouse) <= PRESSURE_RANGE:
 				pressure += PRESSURE_GAIN * delta
 			else:
 				pressure -= PRESSURE_LOSS * delta
@@ -246,6 +311,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Transition.busy or _done:
+		return
+	if pad_mode and _pad_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("special") and state != State.RESULT:
 		if Game.specials > 0:
@@ -345,6 +413,10 @@ func _start_fight(fish: FishingFish) -> void:
 	_update_hint()
 	_fight_box.visible = true
 	_update_bars()
+	if pad_mode:
+		var rarity := int(FishDB.get_fish(fish.index).rarity)
+		_qte_window = QTE_BOSS_WINDOW if fish.boss else QTE_WINDOWS[clampi(rarity, 0, 2)]
+		_qte_pause = 0.5
 
 
 func _update_bars() -> void:
@@ -364,6 +436,8 @@ func _update_bars() -> void:
 
 func _end_fight(caught: bool, abandoned := false) -> void:
 	state = State.RESULT
+	_qte_box.visible = false
+	_qte_button = -1
 	_fight_box.visible = false
 	_hint.visible = false
 	_title.visible = false
@@ -405,6 +479,107 @@ func _finish() -> void:
 	set_process(false)
 	set_process_unhandled_input(false)
 	finished.emit(caught_index)
+
+
+# --- Manette : choix du poisson et QTE ----------------------------------------
+
+func _alive() -> Array:
+	var out := []
+	for f in _fish_layer.get_children():
+		if f is FishingFish and not f.fleeing:
+			out.append(f)
+	return out
+
+
+func _pad_process(delta: float) -> void:
+	match state:
+		State.CHOOSING:
+			var fish := _alive()
+			if fish.is_empty():
+				return
+			_pick = posmod(_pick, fish.size())
+			_aim = _aim.lerp((fish[_pick] as FishingFish).position, minf(delta * 14.0, 1.0)) if _aim != Vector2.ZERO else (fish[_pick] as FishingFish).position
+		State.FIGHTING:
+			if not is_instance_valid(target):
+				return
+			_aim = _aim.lerp(target.position, minf(delta * 14.0, 1.0))
+			# Sans QTE réussi, la pression retombe doucement.
+			pressure = maxf(0.0, pressure - 0.05 * delta)
+			if _qte_button < 0:
+				_qte_pause -= delta
+				if _qte_pause <= 0.0:
+					_next_qte()
+			else:
+				_qte_left -= delta
+				_qte_bar.value = _qte_left / _qte_window
+				_qte_fill.bg_color = QTE_COLORS[QTE_BUTTONS.find(_qte_button)]
+				var r := get_viewport().get_visible_rect()
+				_qte_box.position = (target.position + Vector2(-42, -150)).clamp(r.position + Vector2(10, 150), r.end - Vector2(94, 110))
+				if _qte_left <= 0.0:
+					_qte_result(false)
+
+
+func _next_qte() -> void:
+	var k := randi() % QTE_BUTTONS.size()
+	_qte_button = QTE_BUTTONS[k]
+	_qte_left = _qte_window
+	_qte_letter.text = QTE_NAMES[k]
+	_qte_disc.bg_color = QTE_COLORS[k]
+	_qte_box.visible = true
+	_qte_box.scale = Vector2(0.6, 0.6)
+	_qte_box.pivot_offset = Vector2(42, 42)
+	create_tween().tween_property(_qte_box, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _qte_result(success: bool) -> void:
+	_qte_button = -1
+	_qte_box.visible = false
+	_qte_pause = 0.3
+	if success:
+		pressure = minf(1.0, pressure + QTE_GAIN)
+		_cooldown = 0.0
+		_shoot(target.position)
+	else:
+		pressure -= QTE_LOSS
+		Music.cue(200, 0.5)
+		if pressure <= 0.0 and is_instance_valid(target):
+			pressure = 0.0
+			_update_bars()
+			target.flee()
+			_end_fight(false)
+			return
+	_update_bars()
+
+
+## Renvoie vrai si l'événement a été utilisé par le mode manette.
+func _pad_input(event: InputEvent) -> bool:
+	var face := Pad.face_button(event)
+	match state:
+		State.CHOOSING:
+			if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
+				_pick -= 1
+				Music.cue(520, 0.3)
+				return true
+			if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
+				_pick += 1
+				Music.cue(520, 0.3)
+				return true
+			if face == JOY_BUTTON_A:
+				var fish := _alive()
+				if not fish.is_empty():
+					_shoot((fish[posmod(_pick, fish.size())] as FishingFish).position)
+				return true
+		State.FIGHTING:
+			if face >= 0:
+				if _qte_button >= 0:
+					_qte_result(face == _qte_button)
+				return true
+		State.RESULT:
+			if face == JOY_BUTTON_A:
+				if _result_time < RESULT_TIME - 0.6:
+					_finish()
+				return true
+	return false
 
 
 # --- Effets ------------------------------------------------------------------

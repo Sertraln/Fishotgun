@@ -300,7 +300,7 @@ func _finish() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Échap passe directement à la fin, une fois le crash montré.
-	if _skippable and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+	if _skippable and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		_finish()
 
