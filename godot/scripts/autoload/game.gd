@@ -116,6 +116,8 @@ var shells := 0
 var luck := 0
 var sizes := {}
 var best := {}
+## Trouvailles (easter eggs) déjà examinées, par identifiant.
+var curios := {}
 var totals := {}
 var picked_today := {}
 var ambience := 70
@@ -308,7 +310,7 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["sizes","best","totals","picked_today","shaken_today","bindings"]:
+	for key in ["sizes","best","totals","picked_today","shaken_today","bindings","curios"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	for i in FishDB.count():
@@ -347,7 +349,7 @@ func save() -> void:
 		cfg.set_value("bag", id, inventory[i])
 		cfg.set_value("dex", id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen"]:
+	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)

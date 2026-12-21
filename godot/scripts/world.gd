@@ -68,6 +68,8 @@ func _ready() -> void:
 	_spawn_bus_stops()
 	_spawn_casino()
 	preload("res://scripts/undergrowth.gd").new().plant(self)
+	preload("res://scripts/decor.gd").new().plant(self)
+	preload("res://scripts/curios.gd").new().plant(self)
 	_setup_day_night()
 	_spawn_player()
 	Toon.apply($Shop)
@@ -93,6 +95,10 @@ func _follow_curve(root: Node) -> void:
 
 func enter_game() -> void:
 	preview = false
+	if not has_node("CheatConsole"):
+		var console := preload("res://scripts/cheat_console.gd").new(self)
+		console.name = "CheatConsole"
+		add_child(console)
 	$BusStops.show()
 	$FishingSpots.show()
 	day_night.set_process(true)

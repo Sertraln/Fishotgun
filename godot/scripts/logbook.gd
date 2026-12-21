@@ -77,16 +77,17 @@ func _show(which: String) -> void:
 	sheet.add_theme_stylebox_override("panel", cover)
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	sheet.draw.connect(_binding)
-	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES"}[page]
+	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES", "finds":"TROUVAILLES"}[page]
 	Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
 	Ink.place(Ink.button(sheet, "Fermer   [Échap]", _close, Ink.PAPER, 18), 797, 20, 193, 49)
-	if page != "settings":
+	if page != "settings" and page != "finds":
 		Ink.label(sheet, "%d écailles   •   %d prises" % [Game.scales, Game.catches], 18, Ink.MINT).position = Vector2(452, 34)
 	match page:
 		"settings": _settings()
 		"map": _map()
 		"shop": _shop()
 		"dex": _dex()
+		"finds": _finds()
 	if message:
 		Ink.label(sheet, message, 17, Ink.GOLD).position = Vector2(34, 562)
 		message = ""
@@ -195,6 +196,8 @@ func _dex() -> void:
 			image.modulate = Color("101814")
 		else:
 			Ink.label(b, "x%d" % Game.inventory[i], 15, Ink.DARK).position = Vector2(9, 60)
+	if not trading:
+		Ink.place(Ink.button(sheet, "Trouvailles %d/%d" % [Game.curios.size(), CURIOS.size()], _show.bind("finds"), Ink.MINT, 16), 628, 22, 160, 45)
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
 	var paper := Ink.panel(sheet, 628, 95, 360, 405, Ink.PAPER)
@@ -224,6 +227,25 @@ func _dex() -> void:
 		Ink.place(sell, 631, 508, 355, 49)
 	else:
 		_reward()
+
+const CURIOS := preload("res://scripts/curios.gd").LIST
+
+## Page des trouvailles : une case par clin d'œil, avec sa note une fois trouvée.
+func _finds() -> void:
+	Ink.label(sheet, "%d / %d trouvailles dénichées dans le village" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
+	for i in CURIOS.size():
+		var entry: Dictionary = CURIOS[i]
+		var found: bool = Game.curios.has(entry.id)
+		var col := i % 2
+		var row := i / 2
+		var card := Ink.panel(sheet, 73 + col * 465, 120 + row * 82, 445, 76, Color("fffaf0") if found else Color("e6d7b4"))
+		var title := Ink.label(card, entry.name if found else "???", 19, Ink.DARK)
+		title.position = Vector2(14, 6)
+		var note := Ink.label(card, "", 13, Ink.BLUE if found else Color("8a7a68"))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		Ink.place(note, 14, 29, 420, 44)
+		note.text = entry.note if found else "Quelque chose d'étrange se cache quelque part..."
+	Ink.place(Ink.button(sheet, "Retour au Fishodex", _show.bind("dex"), Ink.MINT, 17), 560, 22, 220, 45)
 
 func _select(i: int) -> void:
 	selected = i

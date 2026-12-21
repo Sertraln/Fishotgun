@@ -82,6 +82,29 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Change le modèle du joueur (console de triche). Le nouveau modèle garde
+## les animations « reste » et « walk » s'il les possède.
+func set_skin(path: String) -> void:
+	for child in model.get_children():
+		model.remove_child(child)
+		child.queue_free()
+	var skin: Node3D = (load(path) as PackedScene).instantiate()
+	model.add_child(skin)
+	model.position.y = 0.0
+	_fit_model_on_feet()
+	# Le pivot de caméra est indépendant (top_level) : seule sa hauteur compte ici.
+	_pivot_offset = Vector3(0, pivot.position.y, 0)
+	snap_camera()
+	Toon.apply(model)
+	_anim = _find_anim_player(model)
+	_current_anim = ""
+	if _anim:
+		for a in ["reste", "walk"]:
+			if _anim.has_animation(a):
+				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+		_play("reste")
+
+
 ## Place les pieds du modèle sur l'origine du corps physique, quelle que soit
 ## l'origine choisie dans Blender.
 func _fit_model_on_feet() -> void:
