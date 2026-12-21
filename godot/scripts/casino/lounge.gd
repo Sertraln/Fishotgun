@@ -48,6 +48,8 @@ func open(w: Node3D) -> void:
 		Props.part(self,"box",Vector3(side*1.73,.038,1.55),Vector3(.09,.025,5.1),gold,true)
 	Props.part(self,"box",Vector3(0,.028,1.55),Vector3(3.43,.028,5.1),Color("ad3558"))
 	_machine(Vector3(-4.75,0,-3.6),Color("ed6165"))
+	for side in [-1, 1]:
+		_plant(Vector3(7.15 * side, 0, 5.55))
 	_hide_curio()
 	_roulette(Vector3(0,0,-3.3))
 	_race_board(Vector3(4.75,0,-3.6))
@@ -147,6 +149,21 @@ func _race_board(p: Vector3) -> void:
 		glow.append(Props.part(self,"ball",p+Vector3(-1.43+j*.315,3.86,.45),Vector3.ONE*.17,gold,true))
 	Props.lamp(self,p+Vector3(0,2,2.),Color("8e64bb"),5.,1.9)
 
+## Plante en pot dans un coin de l'entrée.
+func _plant(p: Vector3) -> void:
+	Props.solid(self, p + Vector3(0, 0.5, 0), Vector3(0.9, 1.0, 0.9))
+	Props.part(self, "drum", p + Vector3(0, 0.32, 0), Vector3(0.78, 0.64, 0.78), Color("b5653a"))
+	Props.part(self, "drum", p + Vector3(0, 0.66, 0), Vector3(0.86, 0.08, 0.86), Color("8e4a2a"))
+	Props.part(self, "drum", p + Vector3(0, 0.68, 0), Vector3(0.7, 0.04, 0.7), Color("4a3020"))
+	var leaf := Color("3f8a4a")
+	var light := Color("5fae5a")
+	Props.part(self, "ball", p + Vector3(0, 1.25, 0), Vector3(0.95, 1.0, 0.95), leaf)
+	for i in 5:
+		var a := i * TAU / 5.0
+		Props.part(self, "ball", p + Vector3(cos(a) * 0.32, 1.0 + (i % 2) * 0.35, sin(a) * 0.32), Vector3(0.55, 0.6, 0.55), light if i % 2 else leaf)
+	Props.part(self, "ball", p + Vector3(0, 1.8, 0), Vector3(0.55, 0.6, 0.55), light)
+
+
 func _hide_curio() -> void:
 	var curios := world.get_node_or_null("Curios")
 	var entry: Dictionary = preload("res://scripts/curios.gd").entry_of("soucis")
@@ -156,7 +173,8 @@ func _hide_curio() -> void:
 	curio = Node3D.new()
 	add_child(curio)
 	curio.position = curio_spot
-	curio.rotation.y = 0.5
+	# Face à la caméra, caché derrière la plante de droite.
+	curio.rotation.y = 0.0
 	curio.scale = Vector3.ONE * 1.3
 	var look := Node3D.new()
 	look.name = "Look"
