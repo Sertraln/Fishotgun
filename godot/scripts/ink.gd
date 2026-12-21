@@ -46,9 +46,20 @@ static func style(b: Button, color := PAPER, px := 23) -> void:
 	b.add_theme_stylebox_override("hover", box(MINT))
 	b.add_theme_stylebox_override("pressed", box(RED, DARK, 3, 0))
 	b.add_theme_stylebox_override("disabled", box(BLUE, DARK, 2, 0))
-	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, RED, 3, 0))
+	b.add_theme_stylebox_override("focus", focus_box())
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func(): Music.cue(430))
+
+## Contour jaune vif du bouton sélectionné (manette ou Tab), bien visible sur le papier
+## et sur les bordures marron des boutons.
+static func focus_box() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.draw_center = false
+	s.border_color = Color("ffe14d")
+	s.set_border_width_all(4)
+	s.set_corner_radius_all(17)
+	s.set_expand_margin_all(3)
+	return s
 
 static func button(parent: Node, copy: String, cb: Callable, color := PAPER, px := 23) -> Button:
 	var b := Button.new()

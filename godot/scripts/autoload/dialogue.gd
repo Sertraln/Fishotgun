@@ -144,7 +144,10 @@ func ask(speaker: String, question: String, options: PackedStringArray, pitch :=
 		hover.bg_color = NAME_COL.lightened(0.4)
 		b.add_theme_stylebox_override("normal", st)
 		b.add_theme_stylebox_override("hover", hover)
-		b.add_theme_stylebox_override("focus", hover)
+		var chosen := hover.duplicate() as StyleBoxFlat
+		chosen.border_color = Color("ffe14d")
+		chosen.set_border_width_all(4)
+		b.add_theme_stylebox_override("focus", chosen)
 		b.add_theme_stylebox_override("pressed", hover)
 		b.add_theme_color_override("font_color", TEXT_COL)
 		b.add_theme_color_override("font_hover_color", TEXT_COL)
