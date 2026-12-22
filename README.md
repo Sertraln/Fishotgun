@@ -23,7 +23,7 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Pause et réglages | Échap | Menu |
 | Retour dans les menus | Échap | B |
 | Naviguer dans les menus | Souris | Croix ou stick gauche, A pour valider |
-| Caméra fixe ou libre | Échap pour choisir, souris en mode libre, molette pour zoomer | Stick droit en mode libre |
+| Caméra fixe ou libre | Réglages pour choisir, souris en mode libre, molette pour zoomer | Stick droit en mode libre |
 | Avancer d’une heure en temps de jeu | N | |
 | Pêche : tirer | Clic gauche | Croix pour choisir le poisson, A pour tirer, puis QTE (A, B, X ou Y à temps) |
 | Charger ou retirer une cartouche spéciale | R | RB ou gâchette droite |
@@ -39,14 +39,14 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans son dos quand tu joues.
 
 - Repère les bancs de poissons et les panneaux en bois sur les berges. Sur la minicarte, la tête de lapin indique ta position et la flèche jaune suit la caméra. Sur la carte, choisis un lac pour le rejoindre à pied.
-- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la pression. À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
+- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. En bas, la tête du lapin est calme, joyeuse (tir réussi, dégâts doublés) ou apeurée (précision basse, plus de munitions). À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
 - Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
 - Après trois prises dans ce lac, cherche la couronne. Chaque roi rapporte une fois 500 écailles.
 - Consulte les fiches des 24 espèces et récupère les primes de collection avec F. Le marchand rachète les prises et améliore le fusil jusqu'au niveau 10. Les fiches restent débloquées après la vente.
-- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la pression en cas de touche.
+- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Dans la boutique, chaque produit est une carte (icône, nom, quantité, prix) : un clic achète, ou vend un exemplaire de la prise. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la précision en cas de touche.
 - Rejoins un des cinq arrêts signalés par un B et appelle le FishoBus avec E. Choisis une destination dans sa bulle. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton inventaire.
-- Une journée dure 24 minutes. La pause permet de suivre l’heure de l’ordinateur. La météo, les coquillages et les arbres se renouvellent à minuit.
+- Une journée dure 24 minutes. Les réglages permettent de suivre l’heure de l’ordinateur et de choisir la caméra. La météo, les coquillages et les arbres se renouvellent à minuit.
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
 - Le Fishodex complet lance la scène de fin la première fois ; ensuite elle reste disponible dans le menu pause.
 - Dix trouvailles (clins d'œil à Animal Crossing et à d'autres œuvres) sont cachées dans le village : E pour les examiner, elles s'inscrivent dans le carnet (Fishodex, bouton Trouvailles).

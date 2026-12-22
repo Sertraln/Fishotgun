@@ -12,7 +12,7 @@ var _normal: Vector3
 var _school_center := Vector3.ZERO
 
 func _ready() -> void:
-	prompt = "[E]   Pêcher   /   " + FishDB.LAKES[lake][0]
+	prompt = "[E]   Pêcher"
 	radius = 7.0
 	super._ready()
 

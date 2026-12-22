@@ -3,8 +3,8 @@ extends CanvasLayer
 ## À la manette, la visée est remplacée par des QTE : on choisit un poisson avec la croix,
 ## A pour tirer, puis il faut appuyer à temps sur le bouton affiché (A, B, X ou Y).
 ## Déroulé : 4 ombres nagent, le premier tir qui touche choisit le poisson (les autres fuient),
-## puis il faut garder le viseur près de lui pour maintenir la pression et tirer jusqu'à
-## vider ses PV. Si la pression tombe à zéro, il s'échappe. Échap abandonne.
+## puis il faut garder le viseur près de lui pour maintenir la précision et tirer jusqu'à
+## vider ses PV. Si la précision tombe à zéro, il s'échappe. Échap abandonne.
 
 ## Émis à la fin du combat : index du poisson attrapé, ou -1.
 signal finished(caught_index: int)
@@ -13,13 +13,15 @@ enum State { CHOOSING, FIGHTING, RESULT }
 
 const POOL_SIZE := 4
 const FIRE_COOLDOWN := 0.3
-## Pression au début du combat, puis gain / perte par seconde.
+## Précision (« pressure » dans le code) au début du combat, puis gain / perte par seconde.
 const PRESSURE_START := 0.5
 const PRESSURE_GAIN := 0.4
 const PRESSURE_LOSS := 0.6
 ## Au-dessus de ce seuil, les dégâts sont doublés (règle de la version Ursina).
 const PRESSURE_CRIT := 0.8
-## Distance (pixels) au corps du poisson sous laquelle la pression monte.
+## En dessous, le lapin prend peur.
+const PRESSURE_LOW := 0.3
+## Distance (pixels) au corps du poisson sous laquelle la précision monte.
 const PRESSURE_RANGE := 70.0
 const RESULT_TIME := 3.0
 
@@ -32,7 +34,7 @@ var caught_index := -1
 
 var _fish_layer: Node2D
 var _fx_layer: Node2D
-var _crosshair: Node2D
+var _crosshair: Crosshair
 var _surface: ShaderMaterial
 var _age := 10.0
 var _special := false
@@ -41,14 +43,8 @@ var _cooldown := 0.0
 var _shot_player: AudioStreamPlayer
 var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
-var _sight: ShaderMaterial
+var _bar: FishingBar
 var _title: Label
-var _hint: Label
-var _hp_bar: ProgressBar
-var _hp_fill: StyleBoxFlat
-var _pressure_bar: ProgressBar
-var _pressure_fill: StyleBoxFlat
-var _fight_box: VBoxContainer
 var _banner: Control
 var _result_time := 0.0
 var _done := false
@@ -63,8 +59,7 @@ var _qte_window := 1.0
 var _qte_pause := 0.0
 var _qte_box: Control
 var _qte_letter: Label
-var _qte_bar: ProgressBar
-var _qte_fill: StyleBoxFlat
+var _qte_bar: Gauge
 var _qte_disc := StyleBoxFlat.new()
 
 const QTE_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]
@@ -101,9 +96,9 @@ func _ready() -> void:
 
 
 func _arena() -> Rect2:
-	# On laisse le haut de l'écran aux barres de vie et de pression.
+	# On laisse le bas de l'écran à la barre et à la tête du lapin.
 	var r := get_viewport().get_visible_rect()
-	return Rect2(r.position + Vector2(134, 180), r.size - Vector2(268, 292))
+	return Rect2(r.position + Vector2(134, 90), r.size - Vector2(268, 292))
 
 
 # --- Construction de l'écran -------------------------------------------------
@@ -151,43 +146,19 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	_title = _make_label(32)
-	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_title.position.y = 18
-	_title.text = FishDB.LAKES[lake][0]
-	_title.add_theme_color_override("font_color", Ink.GOLD)
-	root.add_child(_title)
-
-	_hint = _make_label(18)
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position.y -= 40
+	_crosshair = Crosshair.new()
+	add_child(_crosshair)
+	_bar = FishingBar.new()
+	root.add_child(_bar)
+	_bar.precision.mark = PRESSURE_CRIT
+	_bar.precision.tones = Gauge.TEAL
 	_update_hint()
-	root.add_child(_hint)
-
-	_fight_box = VBoxContainer.new()
-	_fight_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_fight_box.position = Vector2(-220, 62)
-	_fight_box.custom_minimum_size = Vector2(440, 0)
-	_fight_box.add_theme_constant_override("separation", 6)
-	_fight_box.visible = false
-	root.add_child(_fight_box)
-
-	_fight_box.add_child(_make_label(16, "Vie du poisson"))
-	_hp_fill = StyleBoxFlat.new()
-	_hp_bar = _make_bar(_hp_fill)
-	_fight_box.add_child(_hp_bar)
-	_fight_box.add_child(_make_label(16, "Pression   /   80 % = dégâts x2"))
-	_pressure_fill = StyleBoxFlat.new()
-	_pressure_bar = _make_bar(_pressure_fill)
-	_fight_box.add_child(_pressure_bar)
-
-	var sight := Sprite2D.new()
-	sight.texture = preload("res://assets/textures/crosshair.png")
-	_sight = ShaderMaterial.new()
-	_sight.shader = preload("res://shaders/reticle.gdshader")
-	sight.material = _sight
-	_crosshair = sight
-	add_child(sight)
+	_title = _make_label(34)
+	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_title.position.y = 18
+	_title.visible = false
+	root.add_child(_title)
 	_build_qte(root)
 
 
@@ -211,23 +182,13 @@ func _build_qte(root: Control) -> void:
 	_qte_box.add_child(_qte_letter)
 	_qte_letter.position = Vector2.ZERO
 	_qte_letter.size = Vector2(84, 84)
-	_qte_fill = StyleBoxFlat.new()
-	_qte_bar = _make_bar(_qte_fill)
-	_qte_bar.custom_minimum_size = Vector2(84, 12)
-	_qte_bar.size = Vector2(84, 12)
+	_qte_bar = Gauge.new(84, 15)
 	_qte_bar.position = Vector2(0, 90)
 	_qte_box.add_child(_qte_bar)
 
 
 func _update_hint() -> void:
-	if pad_mode:
-		var special := "RB   \ue002 chargée" if _special else "RB   \ue002"
-		var pad_tip := "Croix   Choisir   •   A   Tirer" if state == State.CHOOSING else "Appuie à temps sur le bouton affiché"
-		_hint.text = "%s   •   %d \ue001   •   %s ×%d   •   Menu   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
-		return
-	var tip := "%s   Tirer" % Game.key_name("shoot") if state == State.CHOOSING else "Garde la cible en joue"
-	var ammo := "\ue002 chargée" if _special else "\ue002"
-	_hint.text = "%s   •   %d \ue001   •   %s   %s ×%d   •   %s   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials,Game.key_name("back")]
+	_bar.show_stock(_special)
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -241,24 +202,6 @@ func _make_label(font_size: int, text := "") -> Label:
 	l.add_theme_constant_override("outline_size", 8)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
-
-
-func _make_bar(fill: StyleBoxFlat) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(440, 22)
-	bar.max_value = 1.0
-	bar.step = 0.0
-	bar.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Ink.NAVY
-	bg.set_corner_radius_all(6)
-	bg.set_border_width_all(2)
-	bg.border_color = Ink.DARK
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
-	return bar
 
 
 func _build_fx() -> void:
@@ -283,7 +226,6 @@ func _process(delta: float) -> void:
 		_pad_process(delta)
 		mouse = _aim
 	_crosshair.position = mouse
-	_sight.set_shader_parameter("shot", smoothstep(.02,.19,_cooldown))
 	_age += delta
 	_bed.set_shader_parameter("age", _age)
 	_surface.set_shader_parameter("age", _age)
@@ -294,6 +236,7 @@ func _process(delta: float) -> void:
 		_crosshair.position.y -= _recoil
 	_cooldown = max(_cooldown - delta, 0.0)
 
+	_update_mood(delta, mouse)
 	match state:
 		State.FIGHTING:
 			if not is_instance_valid(target):
@@ -316,6 +259,17 @@ func _process(delta: float) -> void:
 				_finish()
 
 
+## Tête du lapin et couleur du viseur, selon la précision et ce qu'il reste à tirer.
+func _update_mood(delta: float, aim: Vector2) -> void:
+	var fighting := state == State.FIGHTING
+	var crit := fighting and pressure >= PRESSURE_CRIT
+	var lost := state == State.RESULT and caught_index < 0
+	var worried := lost or (fighting and pressure < PRESSURE_LOW) or Game.ammo + Game.specials <= 3
+	_bar.update_face(delta, aim, worried, crit)
+	_crosshair.focus = pressure if fighting else 0.0
+	_crosshair.tint = Crosshair.CHARGED if _special else Crosshair.CRIT if crit else Crosshair.CALM
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if Transition.busy or _done:
 		return
@@ -328,7 +282,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Music.cue(320, 2.1)
 			_update_hint()
 		else:
-			_hint.text = "Prochaine munition spéciale dans %d prise(s)   /   %s   Tirer" % [3 - Game.catches % 3, Game.key_name("shoot")]
+			Music.cue(240, 0.3)
 	elif event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		if state == State.RESULT:
@@ -353,7 +307,6 @@ func _shoot(at: Vector2) -> void:
 	_age = 0.0
 	for mat in [_surface,_bed]:
 		mat.set_shader_parameter("impact",at/get_viewport().get_visible_rect().size)
-	_sight.set_shader_parameter("shot",1.)
 	var charged := (_special and Game.specials > 0) or Game.ammo == 0
 	if charged:
 		Game.specials -= 1
@@ -368,10 +321,8 @@ func _shoot(at: Vector2) -> void:
 	if Game.cat_gun:
 		_cat_player.pitch_scale = randf_range(0.85, 1.2)
 		_cat_player.play()
-	_splash(at,charged)
-	var tw := create_tween()
-	tw.tween_property(_crosshair, "scale", Vector2(1.3, 1.3), 0.05)
-	tw.tween_property(_crosshair, "scale", Vector2(0.9, 0.9), 0.15)
+	var spray := _splash(at, charged)
+	_crosshair.fire(charged)
 
 	var hit: FishingFish = null
 	if state == State.CHOOSING:
@@ -395,6 +346,8 @@ func _shoot(at: Vector2) -> void:
 		pressure = 1.0
 	Music.cue(890 if crit else 470, 0.6)
 	hit.take_damage(dmg)
+	spray.hit = true
+	_bar.cheer()
 	_damage_text(at, dmg, crit or charged)
 	if crit or charged:
 		Music.sfx("crit")
@@ -417,11 +370,10 @@ func _start_fight(fish: FishingFish) -> void:
 	for f in _fish_layer.get_children():
 		if f != fish:
 			(f as FishingFish).flee()
-	var st := FishDB.stats(fish.index)
-	_title.text = "ROI DU LAC" if fish.boss else "%s   /   %s" % [FishDB.LAKES[lake][0], st.label]
-	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.PAPER)
+	_title.text = "Roi du lac" if fish.boss else FishDB.rarity_title(fish.index)
+	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.RARITY[clampi(int(FishDB.get_fish(fish.index).rarity), 0, 2)])
+	_title.visible = true
 	_update_hint()
-	_fight_box.visible = true
 	_update_bars()
 	if pad_mode:
 		var rarity := int(FishDB.get_fish(fish.index).rarity)
@@ -433,24 +385,22 @@ func _update_bars() -> void:
 	if not is_instance_valid(target):
 		return
 	var ratio := target.hp / target.max_hp
-	_hp_bar.value = ratio
+	_bar.life.value = ratio
 	if ratio > 0.5:
-		_hp_fill.bg_color = Color(0.3, 0.85, 0.3)
+		_bar.life.tones = Gauge.GREEN
 	elif ratio > 0.25:
-		_hp_fill.bg_color = Color(1.0, 0.6, 0.1)
+		_bar.life.tones = Gauge.ORANGE
 	else:
-		_hp_fill.bg_color = Color(0.9, 0.2, 0.2)
-	_pressure_bar.value = pressure
-	_pressure_fill.bg_color = Color(1.0, 0.85, 0.2) if pressure >= PRESSURE_CRIT else Color(0.35, 0.7, 1.0)
+		_bar.life.tones = Gauge.RED
+	_bar.precision.value = pressure
+	_bar.precision.tones = Gauge.GOLD if pressure >= PRESSURE_CRIT else Gauge.TEAL
 
 
 func _end_fight(caught: bool, abandoned := false) -> void:
 	state = State.RESULT
+	_title.visible = false
 	_qte_box.visible = false
 	_qte_button = -1
-	_fight_box.visible = false
-	_hint.visible = false
-	_title.visible = false
 	if caught:
 		caught_index = target.index
 		Game.reserve(caught_index, lake, target.boss)
@@ -474,8 +424,7 @@ func _show_escape() -> void:
 	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
-	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "À court de munitions !"))
-	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la pression." if Game.ammo + Game.specials else "Le marchand vend des recharges de 20 \ue001."))
+	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "Plus de munitions !"))
 	_banner.scale = Vector2(0.6, 0.6)
 	_banner.pivot_offset = _banner.size / 2.0
 	var tw := create_tween()
@@ -513,7 +462,7 @@ func _pad_process(delta: float) -> void:
 			if not is_instance_valid(target):
 				return
 			_aim = _aim.lerp(target.position, minf(delta * 14.0, 1.0))
-			# Sans QTE réussi, la pression retombe doucement.
+			# Sans QTE réussi, la précision retombe doucement.
 			pressure = maxf(0.0, pressure - 0.05 * delta)
 			if _qte_button < 0:
 				_qte_pause -= delta
@@ -522,7 +471,7 @@ func _pad_process(delta: float) -> void:
 			else:
 				_qte_left -= delta
 				_qte_bar.value = _qte_left / _qte_window
-				_qte_fill.bg_color = QTE_COLORS[QTE_BUTTONS.find(_qte_button)]
+				_qte_bar.tones = Gauge.shades(QTE_COLORS[QTE_BUTTONS.find(_qte_button)])
 				var r := get_viewport().get_visible_rect()
 				_qte_box.position = (target.position + Vector2(-42, -150)).clamp(r.position + Vector2(10, 150), r.end - Vector2(94, 110))
 				if _qte_left <= 0.0:
@@ -594,12 +543,13 @@ func _pad_input(event: InputEvent) -> bool:
 
 # --- Effets ------------------------------------------------------------------
 
-func _splash(at: Vector2, charged: bool) -> void:
+func _splash(at: Vector2, charged: bool) -> Node2D:
 	Music.sfx("water")
 	var spray := preload("res://scripts/fishing/spray.gd").new()
 	spray.position = at
-	spray.scale = Vector2.ONE*(1.38 if charged else 1.)
+	spray.charged = charged
 	_fx_layer.add_child(spray)
+	return spray
 
 
 func _damage_text(at: Vector2, dmg: float, crit: bool) -> void:

@@ -14,7 +14,7 @@ var _kind: Dictionary
 
 
 func _ready() -> void:
-	prompt = "Appuyez sur E pour ramasser"
+	prompt = "[E]   Ramasser"
 	radius = 1.6
 	super._ready()
 	_kind = KINDS.pick_random()

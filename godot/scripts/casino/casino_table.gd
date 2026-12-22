@@ -1,6 +1,6 @@
 class_name CasinoTable
 extends CanvasLayer
-## Base commune des jeux à mise libre du casino (roulette, course de poissons) :
+## Base commune des jeux du casino (machine à sous, roulette, course de poissons) :
 ## fond, titre, solde, choix du montant de la mise et sortie.
 ## « broke » est émis quand le joueur n'a plus une seule écaille.
 
@@ -15,6 +15,7 @@ var _wallet: Label
 var _amount: LineEdit
 var _play_buttons: Array[Button] = []
 var _tick := 0.0
+var _lights: Control
 var _stake_hint: Label
 var _trigger_held := {}
 
@@ -26,6 +27,28 @@ func _ready() -> void:
 	bg.color = Color("3b1f37")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	# Petites lumières de casino qui clignotent.
+	var lights := Control.new()
+	lights.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lights.draw.connect(func():
+		var size := lights.size
+		for i in 25:
+			var x0 := i*size.x/24.
+			lights.draw_line(Vector2(x0,0), Vector2(x0,size.y),Color("562944"),size.x/48.)
+		for side in [-1,1]:
+			var x1: float = size.x*.5+side*545.
+			for j in 5:
+				var p := Vector2(x1+32*sin(j*4.),100+j*126)
+				var a := 22.+5.*sin(_tick*2+j)
+				lights.draw_colored_polygon(PackedVector2Array([p-Vector2(0,a*1.6),p+Vector2(a,0),p+Vector2(0,a*1.6),p-Vector2(a,0)]),Color("b65163"))
+		for i in 40:
+			var x := size.x * (i + 0.5) / 40.0
+			var on := (i + int(_tick * 6.0)) % 2 == 0
+			var c := Color(1, 0.85, 0.3) if on else Color(0.5, 0.25, 0.4)
+			lights.draw_circle(Vector2(x, 12), 6, c)
+			lights.draw_circle(Vector2(x, size.y - 12), 6, c))
+	add_child(lights)
+	_lights = lights
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -36,6 +59,11 @@ func _ready() -> void:
 	stake = clampi(stake, 1, maxi(1, Game.scales))
 	# Passage clavier / manette : l'aide des raccourcis apparaît ou disparaît.
 	Game.changed.connect(refresh)
+
+
+func _process(delta: float) -> void:
+	_tick += delta
+	_lights.queue_redraw()
 
 
 ## Titre et sous-titre, puis le contenu propre au jeu, puis la barre de mise.
@@ -53,7 +81,7 @@ func bet_bar() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	body.add_child(row)
-	row.add_child(_label("Mise :", 22, Color.WHITE))
+	row.add_child(_label("Mise", 22, Color.WHITE))
 	_amount = LineEdit.new()
 	_amount.custom_minimum_size = Vector2(150, 46)
 	_amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -70,7 +98,7 @@ func bet_bar() -> void:
 		refresh())
 	_amount.text_submitted.connect(func(_t): _amount.text = str(stake))
 	# Boutons de part et d'autre du montant : on atteint n'importe quelle mise exacte.
-	var steps := [["−100", -100], ["−10", -10], ["−1", -1], null, ["+1", 1], ["+10", 10], ["+100", 100], ["×2", 0], ["Tout", -2]]
+	var steps := [["−100", -100], ["−10", -10], ["−1", -1], null, ["+1", 1], ["+10", 10], ["+100", 100], ["x2", 0], ["Tout", -2]]
 	for step in steps:
 		if step == null:
 			row.add_child(_amount)
@@ -98,7 +126,7 @@ func change_stake(step: int) -> void:
 func footer() -> void:
 	if not _play_buttons.is_empty():
 		_play_buttons[0].call_deferred("grab_focus")
-	var quit := _button("Retour en salle (%s)" % Game.key_name("back"), Ink.MINT, 300)
+	var quit := _button(Ink.key("back", "Quitter"), Ink.MINT, 300)
 	quit.pressed.connect(close)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -115,10 +143,10 @@ func play_button(text: String, width := 150) -> Button:
 
 func refresh() -> void:
 	if _stake_hint:
-		_stake_hint.text = "LB / RB   Mise −10 / +10     •     LT / RT   −100 / +100" if Pad.showing() else ""
+		_stake_hint.text = "[LB] [RB]   −10  +10     •     [LT] [RT]   −100  +100" if Pad.showing() else ""
 		_stake_hint.visible = Pad.showing()
 	if _wallet:
-		_wallet.text = "\ue000 %d    Mise : %d" % [Game.scales, stake]
+		_wallet.text = "%d \ue000" % Game.scales
 	for b in _play_buttons:
 		b.disabled = busy or stake <= 0 or stake > Game.scales
 

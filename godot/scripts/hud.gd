@@ -27,10 +27,9 @@ func setup() -> void:
 	var legend := Ink.panel(frame, 3, 244, 232, 34, Ink.DARK)
 	map_key = Ink.label(legend,"",17,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(map_key,0,5,232,22)
-	var badge := Ink.panel(self, 24, 24, 339, 84)
-	Ink.sticker(badge, "res://assets/textures/fish_scale.png", 13, 9, 32)
+	var badge := Ink.panel(self, 24, 24, 356, 84)
 	wallet = Ink.label(badge, "", 16, Ink.GOLD)
-	wallet.position = Vector2(53, 12)
+	wallet.position = Vector2(17, 12)
 	mission = Ink.label(badge, "", 17, Ink.PAPER)
 	mission.position = Vector2(17, 49)
 	guide = Ink.label(self, "", 19, Ink.PAPER)
@@ -56,11 +55,11 @@ func setup() -> void:
 		route(0)
 
 func refresh() -> void:
-	map_key.text = "[%s]   Carte" % Game.key_name("map")
-	wallet.text = "%d   •   Niv.%d   •   %d \ue001" % [Game.scales, Game.gun_level,Game.ammo]
+	map_key.text = Ink.key("map", "Carte")
+	wallet.text = Ink.stock()
 	var found := Game.unlocked.count(true)
 	var can_claim: bool = Game.claimed < Game.GOALS.size() and found >= Game.GOALS[Game.claimed]
-	mission.text = "[%s]  Fishodex   %d/24%s" % [Game.key_name("fishodex"),found, "  Prime !" if can_claim else ""]
+	mission.text = Ink.key("fishodex", "Fishodex  %d/%d%s" % [found, FishDB.count(), "  •  Prime !" if can_claim else ""])
 	mission.add_theme_color_override("font_color", Ink.MINT if can_claim else Ink.PAPER)
 
 func toast(copy: String) -> void:

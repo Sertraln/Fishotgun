@@ -20,7 +20,7 @@ func open() -> void:
 	var info := FishDB.get_fish(index)
 	var lake := int(Game.pending.lake)
 	rarity = info.rarity
-	accent = [Ink.MINT, Ink.GOLD, Color("de9aff")][rarity]
+	accent = Ink.RARITY[rarity]
 	reveal = [0.48, 0.82, 1.18][rarity] if Game.motion else 0.12
 	var dusk := ColorRect.new()
 	add_child(dusk)
@@ -33,9 +33,9 @@ func open() -> void:
 	decor = Control.new()
 	stage.add_child(decor)
 	decor.draw.connect(_stars)
-	var tag: String = ["ABONDANT","DISCRET","INSAISISSABLE"][rarity]
+	var tag: String = FishDB.rarity_title(index)
 	if Game.pending.trophy:
-		tag = "ROI DU LAC   /   " + tag
+		tag = "Roi du lac"
 	var heading := Ink.label(stage,tag,29,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(heading,0,24,820,44)
 	Ink.stroke(heading)
