@@ -146,7 +146,7 @@ func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	c.add_child(shadow)
 	if not occupied:
 		return
-	_model(c, "wc_ogre").position.z = -0.34 if cabin == "wc_cabane" else -0.28
+	_ogre(c)
 	# On peut frapper à la porte. Trois coups d'affilée et l'occupant ouvre.
 	var knock := Interactable.new()
 	knock.prompt = "[E]   Frapper à la porte"
@@ -154,6 +154,43 @@ func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	c.add_child(knock)
 	knock.position = Vector3(0, 0.8, 1.4)
 	knock.interacted.connect(func(_by): _knock(c, hinge))
+
+
+## Un grand ogre vert assis sur le trône, journal en main (clin d'œil à Shrek).
+func _ogre(c: Node3D) -> void:
+	var o := Node3D.new()
+	o.name = "Ogre"
+	c.add_child(o)
+	o.position = Vector3(0, 0, -0.3)
+	var green := Color("8fb13c")
+	var shirt := Color("e6dcc0")
+	var vest := Color("5c4127")
+	var pants := Color("7b6142")
+	Props.part(o, "ball", Vector3(0, 0.92, 0), Vector3(0.66, 0.72, 0.5), shirt)
+	Props.part(o, "box", Vector3(-0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
+	Props.part(o, "box", Vector3(0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
+	Props.part(o, "box", Vector3(0, 0.7, 0.08), Vector3(0.62, 0.08, 0.42), Color("3b2a1b"))
+	# Tête ronde, oreilles en trompette, petits yeux.
+	Props.part(o, "ball", Vector3(0, 1.45, 0.04), Vector3(0.46, 0.44, 0.42), green)
+	Props.part(o, "ball", Vector3(0, 1.36, 0.2), Vector3(0.3, 0.16, 0.16), green)
+	for side in [-1, 1]:
+		var ear := Props.part(o, "drum", Vector3(0.25 * side, 1.56, 0.02), Vector3(0.07, 0.16, 0.07), green)
+		ear.rotation.z = -1.1 * side
+		Props.part(o, "drum", Vector3(0.33 * side, 1.6, 0.02), Vector3(0.11, 0.03, 0.11), green).rotation.z = -1.1 * side
+		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.23), Vector3(0.07, 0.07, 0.03), Color("fff8e8"))
+		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.245), Vector3(0.035, 0.035, 0.02), Color("4a3a20"))
+		Props.part(o, "box", Vector3(0.09 * side, 1.57, 0.22), Vector3(0.1, 0.025, 0.02), Color("4d5a20")).rotation.z = 0.25 * side
+		# Jambes repliées sur le siège, bottes sombres.
+		Props.part(o, "box", Vector3(0.15 * side, 0.6, 0.22), Vector3(0.22, 0.2, 0.46), pants)
+		Props.part(o, "box", Vector3(0.15 * side, 0.32, 0.42), Vector3(0.2, 0.42, 0.2), pants)
+		Props.part(o, "box", Vector3(0.15 * side, 0.08, 0.47), Vector3(0.22, 0.12, 0.3), Color("3a2a1e"))
+		# Bras qui tiennent le journal.
+		var arm := Props.part(o, "box", Vector3(0.33 * side, 0.92, 0.2), Vector3(0.15, 0.15, 0.45), green)
+		arm.rotation.y = -0.35 * side
+	var paper := Props.part(o, "box", Vector3(0, 0.98, 0.45), Vector3(0.5, 0.36, 0.02), Color("f2efe4"))
+	paper.rotation.x = -0.3
+	for i in 3:
+		Props.part(paper, "box", Vector3(0, 0.1 - i * 0.08, 0.6), Vector3(0.8, 0.06, 0.2), Color("9a968a"))
 
 
 var _knocking := false
