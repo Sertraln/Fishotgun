@@ -12,6 +12,49 @@ func key(action: String) -> void:
 	ev.pressed = false
 	root.push_input(ev)
 
+## Une barrière arrête la marche, un saut passe par-dessus, et rien d'autre ne bloque derrière.
+func fences(w) -> void:
+	assert(w.get_node("Fences").placed > 400)
+	var rows = root.get_node("Game").read_csv("res://assets/data/fences.csv")
+	var tried := 0
+	for i in range(0, rows.size() - 1, 40):
+		if rows[i].run != rows[i + 1].run:
+			continue
+		var a := Vector2(float(rows[i].x), float(rows[i].z))
+		var b := Vector2(float(rows[i + 1].x), float(rows[i + 1].z))
+		var mid := a.lerp(b, 0.5)
+		var across := (b - a).normalized().orthogonal()
+		var start := mid - across * 1.6
+		var beyond := mid + across * 2.5
+		var level: Array = [mid, start, beyond].map(func(p): return w.ground_height(p.x, p.y))
+		# Seulement sur sol à peu près plat et sec des deux côtés.
+		if level.has(null) or level.max() - level.min() > 0.25 or level.min() < w.WATER_LEVEL + 0.2:
+			continue
+		for leap in [false, true]:
+			w.player.arrive(Vector3(start.x, level[1] + 0.05, start.y), Vector3(mid.x, level[0], mid.y))
+			for frame in 8:
+				await physics_frame
+			var yaw: float = w.player.pivot.global_basis.get_euler().y
+			var push := Vector3(across.x, 0, across.y).rotated(Vector3.UP, -yaw)
+			Input.action_press("move_right", maxf(push.x, 0.0))
+			Input.action_press("move_left", maxf(-push.x, 0.0))
+			Input.action_press("move_back", maxf(push.z, 0.0))
+			Input.action_press("move_forward", maxf(-push.z, 0.0))
+			if leap:
+				Input.action_press("jump")
+			for frame in 45:
+				await physics_frame
+				if frame == 4:
+					Input.action_release("jump")
+			for action in ["move_right", "move_left", "move_back", "move_forward"]:
+				Input.action_release(action)
+			var side: float = (Vector2(w.player.global_position.x, w.player.global_position.z) - mid).dot(across)
+			assert(side > 0.3 if leap else side < 0.0, "barrière %s, saut %s, %.2f m" % [mid, leap, side])
+		tried += 1
+	assert(tried >= 5)
+	print("Barrières : %d essais, bloquent la marche et se sautent" % tried)
+
+
 func run() -> void:
 	var game = root.get_node("Game")
 	await process_frame
@@ -46,6 +89,7 @@ func run() -> void:
 			await physics_frame
 		assert(spot.player_inside() and w.player.is_on_floor(), str(spot.bank))
 	print("20 berges accessibles")
+	await fences(w)
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 1.5
 	var idx := AudioServer.get_bus_index("Effects")

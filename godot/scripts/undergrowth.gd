@@ -63,6 +63,8 @@ func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
 	# pour que le reste de la végétation garde exactement sa place.
 	if Trails.on_paving(x, z, 0.5) or Trails.worn(x, z) > (0.35 if kind == 2 else 0.12) or _in_grove(q, 1.0 if kind == 2 else 1.9):
 		return
+	if kind != 2 and Fences.near(x, z, 1.3):
+		return
 	batches[kind].append(Transform3D(pose,Vector3(x,h-0.045,z)))
 
 func _in_grove(q: Vector2, reach: float) -> bool:

@@ -1,90 +1,100 @@
+class_name Fences
 extends Node3D
-## Barrières en bois autour de la carte (consignes, section 6), première version.
-## Modèle de l'équipe (assets/models/barriers, poteau à gauche + planches, 3 m).
-## Pas de mur invisible : c'est un vrai obstacle de 1,25 m, mais un saut (1,4 m)
-## permet de passer par-dessus, c'est voulu.
-## Les panneaux suivent la pente et ne sont posés que sur la terre ferme.
+## Barrières en bois : le tour du village, le long de la côte et au pied des collines,
+## et quelques clôtures derrière la boutique, le casino et près de l'étang.
+## Le tracé est calculé par tools/bake_fences.gd (assets/data/fences.csv) : un poteau par ligne.
+## Les pièces viennent de Blender (assets/models/barrieres.glb) : poteaux et panneaux séparés.
+## Pas de mur invisible : c'est un vrai obstacle, mais un saut (1,4 m) permet de passer
+## par-dessus, c'est voulu.
 
-const MESH := "res://assets/models/barriers/barriers.obj"
-const TEXTURE := "res://assets/models/barriers/texture.png"
-## Demi-côté du carré de barrières (la carte du carnet couvre ±170 m).
-const HALF := 166.0
-const STEP := 3.0
-## Pente maximale entre les deux bouts d'un panneau (au-delà : falaise, pas de barrière).
-const MAX_RISE := 1.4
-const HEIGHT := 1.25
+const CSV := "res://assets/data/fences.csv"
+const PIECES := preload("res://assets/models/barrieres.glb")
+## Longueur des panneaux dans Blender.
+const PANEL := 2.5
 ## Collision un peu plus basse que le visuel pour que le saut passe à coup sûr.
 const SOLID := 1.05
 
-var world: Node3D
+static var _posts: Array[Vector2] = []
+
 var placed := 0
 
 
-func plant(w: Node3D) -> void:
-	world = w
+func plant(world: Node3D) -> void:
 	name = "Fences"
-	w.add_child(self)
-	var spots: Array[Transform3D] = []
-	var corners := [Vector2(-HALF, -HALF), Vector2(HALF, -HALF), Vector2(HALF, HALF), Vector2(-HALF, HALF)]
-	for side in 4:
-		var a: Vector2 = corners[side]
-		var b: Vector2 = corners[(side + 1) % 4]
-		var count := int(a.distance_to(b) / STEP)
-		for i in count:
-			var p0 := a.lerp(b, float(i) / count)
-			var p1 := a.lerp(b, float(i + 1) / count)
-			var t: Variant = _panel(p0, p1)
-			if t != null:
-				spots.append(t)
-	placed = spots.size()
+	world.add_child(self)
+	var spots := {}
+	var body := StaticBody3D.new()
+	# Couche 5, comme les troncs : le lapin s'y cogne, le bras de la caméra l'ignore.
+	body.collision_layer = 1 << 4
+	add_child(body)
+	var last := {}
+	for row in Game.read_csv(CSV):
+		var at := Vector3(float(row["x"]), 0.0, float(row["z"]))
+		var h: Variant = world.ground_height(at.x, at.z)
+		at.y = h if h != null else 0.0
+		_put(spots, row["post"], Transform3D(Basis(Vector3.UP, at.x * 7.0 + at.z), at))
+		if last and last.run == row["run"]:
+			var from: Vector3 = last.at
+			# Retourner un panneau revient à échanger ses deux bouts.
+			_put(spots, last.panel, _stretch(at, from) if last.flip == "1" else _stretch(from, at))
+			_block(body, from, at)
+			placed += 1
+		last = {"run": row["run"], "at": at, "panel": row["panel"], "flip": row["flip"]}
 	_build(spots)
 
 
-## Transformation d'un panneau entre deux points, ou null s'il ne doit pas être posé.
-func _panel(p0: Vector2, p1: Vector2) -> Variant:
-	var h0: Variant = world.ground_height(p0.x, p0.y)
-	var h1: Variant = world.ground_height(p1.x, p1.y)
-	if h0 == null or h1 == null:
-		return null
-	var low: float = world.WATER_LEVEL + 0.15
-	if h0 < low or h1 < low or absf(h1 - h0) > MAX_RISE:
-		return null
-	var along := (p1 - p0)
-	var length := along.length()
-	var yaw := -along.angle()
-	var pitch := atan2(h1 - h0, length)
-	var mid := (p0 + p1) * 0.5
-	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, pitch)
-	basis = basis.scaled(Vector3(length / 3.05, 1.0, 1.0))
-	# On enfonce un peu le panneau pour qu'il ne flotte pas au-dessus du sol en pente.
-	return Transform3D(basis, Vector3(mid.x, minf(h0, h1) + absf(h1 - h0) * 0.5 - 0.06, mid.y))
+## Vrai si (x, z) est à moins de « margin » mètres d'une barrière.
+static func near(x: float, z: float, margin: float) -> bool:
+	if _posts.is_empty():
+		for row in Game.read_csv(CSV):
+			_posts.append(Vector2(float(row["x"]), float(row["z"])))
+	# Les poteaux sont à 2,5 m l'un de l'autre : la moitié suffit à couvrir les panneaux.
+	var reach := sqrt(margin * margin + PANEL * PANEL * 0.25)
+	for p in _posts:
+		if absf(p.x - x) < reach and absf(p.y - z) < reach and p.distance_to(Vector2(x, z)) < reach:
+			return true
+	return false
 
 
-func _build(spots: Array[Transform3D]) -> void:
-	if spots.is_empty():
-		return
-	var mesh: Mesh = load(MESH)
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = mesh
-	multi.instance_count = spots.size()
-	var body := StaticBody3D.new()
-	add_child(body)
-	for i in spots.size():
-		multi.set_instance_transform(i, spots[i])
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(3.0, SOLID, 0.3)
-		shape.shape = box
-		shape.transform = Transform3D(spots[i].basis.orthonormalized(), spots[i].origin + spots[i].basis.y.normalized() * SOLID * 0.5)
-		body.add_child(shape)
-	var view := MultiMeshInstance3D.new()
-	view.multimesh = multi
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.extra_cull_margin = 16.0
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/toon_object.gdshader")
-	mat.set_shader_parameter("albedo_tex", load(TEXTURE))
-	mat.set_shader_parameter("use_tex", true)
-	view.material_override = mat
-	add_child(view)
+func _put(spots: Dictionary, piece: String, pose: Transform3D) -> void:
+	if not spots.has(piece):
+		spots[piece] = [] as Array[Transform3D]
+	spots[piece].append(pose)
+
+
+## Panneau tendu entre deux poteaux : il suit la pente mais ses planches restent d'aplomb.
+func _stretch(a: Vector3, b: Vector3) -> Transform3D:
+	var along := (b - a) / PANEL
+	return Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized()), (a + b) * 0.5)
+
+
+func _block(body: StaticBody3D, a: Vector3, b: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(a.distance_to(b) + 0.2, SOLID, 0.24)
+	shape.shape = box
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP).normalized()
+	shape.transform = Transform3D(Basis(along, side.cross(along), side), (a + b) * 0.5 + Vector3.UP * SOLID * 0.5)
+	body.add_child(shape)
+
+
+func _build(spots: Dictionary) -> void:
+	var pieces := PIECES.instantiate()
+	for piece: String in spots:
+		var source := pieces.find_child(piece) as MeshInstance3D
+		var poses: Array[Transform3D] = spots[piece]
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = source.mesh
+		multi.instance_count = poses.size()
+		for i in poses.size():
+			multi.set_instance_transform(i, poses[i])
+		var view := MultiMeshInstance3D.new()
+		view.name = piece
+		view.multimesh = multi
+		view.material_override = Toon.to_toon(source.mesh.surface_get_material(0))
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.extra_cull_margin = 16.0
+		add_child(view)
+	pieces.free()

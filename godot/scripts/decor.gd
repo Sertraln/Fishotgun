@@ -37,7 +37,7 @@ func _spot(p: Vector3) -> Vector3:
 
 
 ## Endroit dégagé le plus proche pour une table, ou un feu et ses souches : sol plat et sec
-## tout autour, sans arbre, buisson, rocher, table, arrêt de bus ni sol pavé des bâtiments.
+## tout autour, sans arbre, buisson, rocher, table, arrêt de bus, barrière ni sol pavé des bâtiments.
 func _clear_spot(p: Vector3) -> Vector3:
 	var taken: Array[Vector3] = []
 	for t: Node3D in world.get_node("Trees").get_children():
@@ -60,7 +60,7 @@ func _clear_spot(p: Vector3) -> Vector3:
 
 
 func _is_clear(at: Vector3, taken: Array[Vector3]) -> bool:
-	if Trails.on_paving(at.x, at.z, 1.5):
+	if Trails.on_paving(at.x, at.z, 1.5) or Fences.near(at.x, at.z, 2.5):
 		return false
 	for other in taken:
 		if Vector2(other.x - at.x, other.z - at.z).length() < 4.0:
