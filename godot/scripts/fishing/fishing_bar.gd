@@ -7,7 +7,12 @@ extends Control
 
 const TEXEL := 3.0
 const HEIGHT := 102.0
-const SHELLS := 228.0
+## Marge aux bords, espace entre les groupes, taille des étiquettes et des jauges.
+const MARGIN := 36.0
+const GAP := 48.0
+const CELL := Vector2(141, 48)
+const ICON := 64.0
+const THICK := 27.0
 const FACES := {
 	"calme": preload("res://assets/ui/peche/lapin_calme.png"),
 	"gauche": preload("res://assets/ui/peche/lapin_calme_gauche.png"),
@@ -71,10 +76,10 @@ func _cell() -> Panel:
 
 
 func _count(cell: Panel, icon: String) -> Label:
-	var l := Ink.label(cell, "", 46, Ink.DARK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var l := Ink.label(cell, "", 31, Ink.DARK, HORIZONTAL_ALIGNMENT_RIGHT)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Ink.place(l, 8, 0, 104, 72)
-	Ink.sticker(cell, "res://assets/ui/icones/%s.png" % icon, 112, -12, 96)
+	Ink.place(l, 6, 0, 68, CELL.y)
+	Ink.sticker(cell, "res://assets/ui/icones/%s.png" % icon, CELL.x - ICON - 1, (CELL.y - ICON) * 0.5, ICON)
 	return l
 
 
@@ -82,18 +87,21 @@ func _gauge(icon: String) -> Gauge:
 	var g := Gauge.new()
 	g.custom_minimum_size = Vector2.ZERO
 	add_child(g)
-	Ink.sticker(g, "res://assets/ui/icones/%s.png" % icon, -84, -27, 96)
+	Ink.sticker(g, "res://assets/ui/icones/%s.png" % icon, -ICON - 3, (THICK - ICON) * 0.5, ICON)
 	return g
 
 
 func _arrange() -> void:
-	Ink.place(_ammo_cell, 15, 15, SHELLS - 18, 72)
-	Ink.place(_special_cell, size.x - SHELLS + 3, 15, SHELLS - 18, 72)
 	var middle := snappedf(size.x * 0.5, TEXEL)
-	var wide := snappedf(middle - NICHE * 0.5 - SHELLS - 102.0, TEXEL)
-	for pair in [[life, SHELLS + 84.0], [precision, middle + NICHE * 0.5 + 87.0]]:
-		var g: Gauge = pair[0]
-		Ink.place(g, pair[1], 30, wide, 42)
+	var axis := 6 + (HEIGHT - 6) * 0.5
+	var top := roundf(axis - CELL.y * 0.5)
+	Ink.place(_ammo_cell, MARGIN, top, CELL.x, CELL.y)
+	Ink.place(_special_cell, size.x - MARGIN - CELL.x, top, CELL.x, CELL.y)
+	# Entre l'étiquette et la niche : un espace, l'icône, la jauge, un espace.
+	var from := MARGIN + CELL.x + GAP + ICON + 3
+	var wide := snappedf(middle - NICHE * 0.5 - GAP - from, TEXEL)
+	Ink.place(life, from, roundf(axis - THICK * 0.5), wide, THICK)
+	Ink.place(precision, middle + NICHE * 0.5 + GAP + ICON + 3, roundf(axis - THICK * 0.5), wide, THICK)
 	_face.position = _rest()
 	queue_redraw()
 
@@ -118,7 +126,7 @@ func show_stock(charged: bool) -> void:
 	_specials.text = str(Game.specials)
 	_key.text = Game.key_name("special")
 	_key.size = Vector2.ZERO
-	_key.position = Vector2(6, 6)
+	_key.position = Vector2(-9, -12)
 	_ammo_cell.add_theme_stylebox_override("panel", Ink.worn(PAPER, PLAIN if charged else Ink.GOLD, 5))
 	_special_cell.add_theme_stylebox_override("panel", Ink.worn(PAPER, Ink.GOLD if charged else PLAIN, 5))
 

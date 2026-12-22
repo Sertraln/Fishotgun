@@ -46,7 +46,7 @@ func _px(x: int, y: int, w: int, h: int, c: Color) -> void:
 func _draw() -> void:
 	var w := int(size.x / TEXEL)
 	var h := int(size.y / TEXEL)
-	var rim := 1 if h < 10 else 3
+	var rim := 1 if h < 8 else 2 if h < 12 else 3
 	# Coins coupés, un texel par marche.
 	for i in rim:
 		_px(rim - 1 - i, i, w - 2 * (rim - 1 - i), h - 2 * i, EDGE)
