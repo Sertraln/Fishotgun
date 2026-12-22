@@ -50,9 +50,9 @@ float steep_at(vec2 px, float slope) {
 	return max(side.x, side.y) > 0.495 ? slope : texture(shore_map, uv).a * 0.5;
 }
 
-const float STONE = 1.05;        // écart moyen entre deux pavés, en mètres
+const float STONE = 1.25;        // écart moyen entre deux pavés, en mètres
 const float TIER = 2.7;           // hauteur d'un palier de couleur, en mètres
-const float JOINT = 0.105;        // demi-largeur du joint entre deux pavés, en mètres
+const float JOINT = 0.18;        // demi-largeur de la marge entre deux pavés, en mètres
 const float ROCK_DENSITY = 25.6;  // pixels par mètre, comme l'herbe et la terre
 
 // Tirage de trois nombres entre 0 et 1 pour une case du volume (entiers : identique sur toutes les cartes).
@@ -72,9 +72,9 @@ vec4 stone_at(ivec3 cell) {
 
 vec3 tier_color(float level) {
 	int k = int(mod(level, 5.0));
-	if (k == 0) { return vec3(0.512, 0.545, 0.612); }
+	if (k == 0) { return vec3(0.536, 0.566, 0.632); }
 	if (k == 1) { return vec3(0.582, 0.600, 0.650); }
-	if (k == 2) { return vec3(0.525, 0.580, 0.628); }
+	if (k == 2) { return vec3(0.542, 0.596, 0.642); }
 	if (k == 3) { return vec3(0.568, 0.572, 0.648); }
 	return vec3(0.622, 0.645, 0.682);
 }
@@ -120,7 +120,8 @@ vec3 rock_color(vec3 p, vec3 n) {
 	vec3 col = tier_color(floor(high / TIER) + 50.0) * (0.985 + 0.03 * draw.x);
 	float rim = JOINT + 0.07 + 0.05 * draw.y;
 	if (edge < JOINT) {
-		col *= 0.875;
+		// Fond uni, le même partout : chaque pavé s'en détache.
+		col = vec3(0.482, 0.503, 0.562);
 	} else if (edge > rim + 0.10 && draw.z > 0.2) {
 		col *= 0.905;
 	} else if (edge > rim) {
