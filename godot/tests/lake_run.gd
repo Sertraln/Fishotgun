@@ -462,9 +462,27 @@ func run() -> void:
 	print("Voix, crête mesurée : ", peak)
 	assert(peak > 0.001 and peak < 1.0)
 	AudioServer.remove_bus_effect(idx,0)
-	key("interact")
+	# E finit la bulle, puis passe à la suivante ; la boutique n'ouvre qu'après la dernière.
+	var keeper = w.hud.book
+	assert(keeper.lines.size() == 3)
+	for i in 3:
+		assert(w.hud.book == keeper and keeper.page == i)
+		assert(keeper.speech.visible_characters < keeper.line.length())
+		key("interact")
+		assert(w.hud.book == keeper and keeper.page == i)
+		assert(keeper.speech.visible_characters == keeper.line.length())
+		key("interact")
 	await process_frame
 	assert(w.hud.book.page == "shop")
+	# Même règle pour les bulles du FishoBus.
+	var talk = root.get_node("Dialogue")
+	talk.say("FishoBus", ["Première bulle.", "Deuxième bulle."])
+	for i in 2:
+		assert(talk.active and talk._line == i and talk._text.visible_characters == 0)
+		key("interact")
+		assert(talk.active and talk._line == i and talk._text.visible_characters == talk._text.text.length())
+		key("interact")
+	assert(not talk.active)
 	key("pause")
 	await process_frame
 	assert(not paused)

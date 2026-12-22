@@ -20,6 +20,10 @@ var cadence := 0.0
 var beat := 0
 var done := false
 var line := ""
+## Bulles à dire l'une après l'autre ; « line » est celle qu'on lit.
+var lines: PackedStringArray = []
+var page := 0
+var next: Button
 
 func open(world: Node3D) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -42,17 +46,21 @@ func open(world: Node3D) -> void:
 	voice.bus = "Effects"
 	voice.volume_db = -6
 	add_child(voice)
-	line = "Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"
+	lines = ["Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"]
 	if not Game.tutorial_done:
-		line = "Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) ! Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes. Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact")
+		lines = [
+			"Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) !",
+			"Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes.",
+			"Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact"),
+		]
 		Game.tutorial_done = true
 		Game.save()
 	elif Game.total_value() > 0:
-		line = "Ça sent la marée ! Ton sac vaut %d \ue000. On fait affaire ?" % Game.total_value()
+		lines = ["Ça sent la marée ! Ton sac vaut %d \ue000. On fait affaire ?" % Game.total_value()]
 	elif Weapons.LIST.keys().any(func(id): return Weapons.cost(id) > 0 and Weapons.cost(id) <= Game.scales):
-		line = "Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?"
+		lines = ["Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?"]
 	elif Game.catches > 0:
-		line = ["Il y en a qui brillent, une fois visés. Blanc, doré, mauve... Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
+		lines = [["Il y en a qui brillent, une fois visés. Blanc, doré, mauve... Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]]
 	bubble = Ink.panel(self,0,0,830,201,Ink.PAPER)
 	bubble.add_theme_stylebox_override("panel", Ink.bubble())
 	bubble.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM,PRESET_MODE_KEEP_SIZE)
@@ -61,16 +69,42 @@ func open(world: Node3D) -> void:
 	speech = Ink.label(bubble,"",22,Ink.DARK)
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Ink.place(speech,34,32,767,89)
-	speech.text = line
-	speech.visible_characters = 0
 	Ink.place(Ink.button(bubble, Ink.key("back", "Au revoir"), _end.bind(false),Ink.MUTED,19), 250,134,250,48)
-	Ink.place(Ink.button(bubble, Ink.key("interact", "Boutique"), _end.bind(true), Ink.GOLD,19),515,134,286,48)
+	next = Ink.button(bubble, "", _advance, Ink.GOLD,19)
+	Ink.place(next,515,134,286,48)
+	_show_line()
 	Ink.pop(bubble)
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
-		_end(not event.is_action_pressed("pause"))
+		if event.is_action_pressed("pause"):
+			_end(false)
+		else:
+			_advance()
+
+func _show_line() -> void:
+	line = lines[page]
+	speech.text = line
+	speech.visible_characters = 0
+	cadence = 0.0
+	_label_next()
+
+## Bulle en cours : la finir. Bulle finie : la suivante, ou la boutique après la dernière.
+func _advance() -> void:
+	if speech.visible_characters < line.length():
+		speech.visible_characters = line.length()
+		_label_next()
+	elif page + 1 < lines.size():
+		page += 1
+		_show_line()
+	else:
+		_end(true)
+
+## Le bouton annonce ce que fera la touche.
+func _label_next() -> void:
+	var last := page + 1 == lines.size() and speech.visible_characters >= line.length()
+	next.text = Ink.key("interact", "Boutique" if last else "Suite")
 
 func _process(delta: float) -> void:
 	if done or not npc:
@@ -81,6 +115,7 @@ func _process(delta: float) -> void:
 	if cadence <= 0.0 and speech.visible_characters < line.length():
 		var ch := line[speech.visible_characters].to_lower()
 		speech.visible_characters += 1
+		_label_next()
 		cadence = 0.12 if ch in ".,!?" else 0.025
 		for i in VOWELS.size():
 			if ch in VOWELS[i] and not voice.playing:
