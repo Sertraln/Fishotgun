@@ -12,9 +12,9 @@ uniform vec4 halo_tint : source_color = vec4(0.62, 0.95, 0.26, 1.0);
 uniform float radius = 0.55;
 uniform float halo_strength = 0.5;
 // Nombre de gros pixels sur la largeur du halo (impair, pour garder un pixel au centre).
-uniform float grain = 15.0;
+uniform float grain = 23.0;
 // Nombre de paliers de lumière du halo.
-uniform float levels = 6.0;
+uniform float levels = 8.0;
 varying float glow;
 
 void vertex() {
@@ -36,9 +36,9 @@ void fragment() {
 	float edge = max(0.0, 1.0 - r);
 	// Paliers calculés après le clignotement : les anneaux s'élargissent et se resserrent.
 	float halo = round(edge * edge * glow * levels) / levels * halo_strength;
-	// Coeur : un pixel clair, et une croix plus douce autour.
-	float off = abs(cell.x) + abs(cell.y);
-	float core = (off < 0.5 ? 1.0 : off < 1.5 ? 0.35 : 0.0) * glow;
+	// Coeur : un pixel clair, une croix puis des coins de plus en plus doux.
+	float off = length(cell);
+	float core = (off < 0.5 ? 1.0 : off < 1.2 ? 0.7 : off < 1.5 ? 0.3 : 0.0) * glow;
 	ALBEDO = halo_tint.rgb * halo + core_tint.rgb * core * 0.7;
 	ALPHA = clamp(halo * 0.9 + core * 0.3, 0.0, 1.0);
 }

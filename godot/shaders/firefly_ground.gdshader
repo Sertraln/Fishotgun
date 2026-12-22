@@ -9,8 +9,8 @@ uniform vec4 tint : source_color = vec4(0.50, 0.85, 0.22, 1.0);
 uniform float radius = 1.5;
 uniform float strength = 0.19;
 // Gros pixels par mètre, et nombre de paliers de lumière.
-uniform float density = 8.0;
-uniform float levels = 6.0;
+uniform float density = 12.8;
+uniform float levels = 8.0;
 varying float glow;
 varying vec2 ground;
 varying flat vec3 centre;
