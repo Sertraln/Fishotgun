@@ -36,6 +36,9 @@ func plant(world: Node3D) -> void:
 		patch.multimesh = batch
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		world.add_child(patch)
+		# Seuls les rochers arrêtent le lapin : on traverse les buissons, l'herbe et les petits cailloux.
+		if kind == 1:
+			Props.hull_batch(patch, mesh, batches[kind])
 
 func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
 	var q := Vector2(x,z)

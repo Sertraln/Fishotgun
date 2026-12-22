@@ -4,6 +4,7 @@ extends CanvasLayer
 ## à la couleur la plus proche de la palette du jeu (un millier de couleurs, tools/palette.py).
 ## Un tramage entre deux couleurs de la palette garde les nuances des dégradés.
 ## Le sol est dessiné sur une grille de 64 pixels par tuile (paramètre global « ds_texels »).
+## Applique aussi le réglage des contours noirs (paramètre global « outlines », shaders/line.gdshader).
 ## Game.ds_level : 0 = désactivé, puis 1 (par défaut) à 4 de plus en plus pixelisé.
 
 const BLOCKS := [1, 2, 3, 4, 5]
@@ -39,3 +40,4 @@ func apply() -> void:
 	_mat.set_shader_parameter("block", block)
 	RenderingServer.global_shader_parameter_set("ds_block", float(block))
 	RenderingServer.global_shader_parameter_set("ds_texels", TEXELS if level > 0 else 0.0)
+	RenderingServer.global_shader_parameter_set("outlines", 1.0 if Game.outlines else 0.0)

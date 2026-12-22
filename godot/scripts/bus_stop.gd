@@ -25,6 +25,7 @@ func _ready() -> void:
 	sign.scale = Vector3.ONE * 0.42
 	add_child(sign)
 	var top := _stretch_pole(sign)
+	Props.pillar(self, Vector3.ZERO, 0.14, top * sign.scale.y)
 	Toon.apply(sign)
 	Toon.outline(sign)
 	var blob := Toon.blob_shadow(1.4)
