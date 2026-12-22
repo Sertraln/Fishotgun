@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2k2aiihf1qdi"
-path="res://.godot/imported/repere_boutique.png-ac059dfb7d80b9256a060df4b4dfa03d.ctex"
+uid="uid://c5tlhb4v6qmtk"
+path="res://.godot/imported/etiquette_rondins.png-84a199e12a7ca302b4f36704dfc381df.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/minimap/repere_boutique.png"
-dest_files=["res://.godot/imported/repere_boutique.png-ac059dfb7d80b9256a060df4b4dfa03d.ctex"]
+source_file="res://assets/ui/minimap/etiquette_rondins.png"
+dest_files=["res://.godot/imported/etiquette_rondins.png-84a199e12a7ca302b4f36704dfc381df.ctex"]
 
 [params]
 

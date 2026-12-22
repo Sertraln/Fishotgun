@@ -15,7 +15,7 @@ func reveal(lake: int) -> void:
 	pivot_offset = size / 2.0
 	var plate := Ink.panel(self, 30, 14, 620, 150, Ink.NAVY, Ink.GOLD)
 	var frame := Ink.panel(plate, 10, 10, 130, 130, Ink.NAVY, Ink.PAPER)
-	var chart := preload("res://scripts/lake_map.gd").tiny(frame, 5, 5, 40)
+	var chart := preload("res://scripts/lake_map.gd").tiny(frame, 5, 5, 120)
 	chart.bare = true
 	chart.player_pos = FishDB.LAKES[lake][2]
 	Ink.place(Ink.label(plate, "ZONE DÉBLOQUÉE", 19, Ink.MINT, HORIZONTAL_ALIGNMENT_CENTER), 140, 22, 480, 26)

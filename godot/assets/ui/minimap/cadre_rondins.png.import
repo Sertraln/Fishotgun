@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv7yfl7iof6pl"
-path="res://.godot/imported/cadre_planches.png-8a57274725107c0a6db2ebc2b1890890.ctex"
+uid="uid://dfmu4ytq0ms20"
+path="res://.godot/imported/cadre_rondins.png-13dda8e16fa2bbae66dcc2c160569b04.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/minimap/cadre_planches.png"
-dest_files=["res://.godot/imported/cadre_planches.png-8a57274725107c0a6db2ebc2b1890890.ctex"]
+source_file="res://assets/ui/minimap/cadre_rondins.png"
+dest_files=["res://.godot/imported/cadre_rondins.png-13dda8e16fa2bbae66dcc2c160569b04.ctex"]
 
 [params]
 

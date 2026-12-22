@@ -1,8 +1,5 @@
 extends CanvasLayer
 
-## Habillage de la minimap.
-const FRAME := "planches"
-
 var world: Node3D
 var chart: Control
 var board: Control
@@ -30,8 +27,8 @@ func setup() -> void:
 	add_child(board)
 	board.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	board.position = Vector2(get_viewport().get_visible_rect().size.x - 315, 9)
-	chart = preload("res://scripts/lake_map.gd").tiny(board, 39, 39, 75)
-	var legend := _wood("etiquette", 21, 285)
+	chart = preload("res://scripts/lake_map.gd").tiny(board, 39, 39, 225)
+	var legend := _wood("etiquette", 21, 291)
 	_wood("cadre", 0, 0)
 	map_key = Ink.label(legend, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.stroke(map_key)
@@ -84,7 +81,7 @@ func setup() -> void:
 
 func _wood(piece: String, x: float, y: float) -> TextureRect:
 	var rect := TextureRect.new()
-	rect.texture = load("res://assets/ui/minimap/%s_%s.png" % [piece, FRAME])
+	rect.texture = load("res://assets/ui/minimap/%s_rondins.png" % piece)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
