@@ -153,42 +153,28 @@ func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	knock.interacted.connect(func(_by): _knock(c, hinge))
 
 
-## Un grand ogre vert assis sur le trône, journal en main (clin d'œil à Shrek).
+## Shrek assis sur le trône, journal en main (modèle fait dans Blender).
 func _ogre(c: Node3D) -> void:
-	var o := Node3D.new()
+	var o: Node3D = (load("res://assets/models/curios/shrek.glb") as PackedScene).instantiate()
 	o.name = "Ogre"
 	c.add_child(o)
-	o.position = Vector3(0, 0, -0.3)
-	var green := Color("8fb13c")
-	var shirt := Color("e6dcc0")
-	var vest := Color("5c4127")
-	var pants := Color("7b6142")
-	Props.part(o, "ball", Vector3(0, 0.92, 0), Vector3(0.66, 0.72, 0.5), shirt)
-	Props.part(o, "box", Vector3(-0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
-	Props.part(o, "box", Vector3(0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
-	Props.part(o, "box", Vector3(0, 0.7, 0.08), Vector3(0.62, 0.08, 0.42), Color("3b2a1b"))
-	# Tête ronde, oreilles en trompette, petits yeux.
-	Props.part(o, "ball", Vector3(0, 1.45, 0.04), Vector3(0.46, 0.44, 0.42), green)
-	Props.part(o, "ball", Vector3(0, 1.36, 0.2), Vector3(0.3, 0.16, 0.16), green)
-	for side in [-1, 1]:
-		var ear := Props.part(o, "drum", Vector3(0.25 * side, 1.56, 0.02), Vector3(0.07, 0.16, 0.07), green)
-		ear.rotation.z = -1.1 * side
-		Props.part(o, "drum", Vector3(0.33 * side, 1.6, 0.02), Vector3(0.11, 0.03, 0.11), green).rotation.z = -1.1 * side
-		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.23), Vector3(0.07, 0.07, 0.03), Color("fff8e8"))
-		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.245), Vector3(0.035, 0.035, 0.02), Color("4a3a20"))
-		Props.part(o, "box", Vector3(0.09 * side, 1.57, 0.22), Vector3(0.1, 0.025, 0.02), Color("4d5a20")).rotation.z = 0.25 * side
-		# Jambes repliées sur le siège, bottes sombres.
-		Props.part(o, "box", Vector3(0.15 * side, 0.6, 0.22), Vector3(0.22, 0.2, 0.46), pants)
-		Props.part(o, "box", Vector3(0.15 * side, 0.32, 0.42), Vector3(0.2, 0.42, 0.2), pants)
-		Props.part(o, "box", Vector3(0.15 * side, 0.08, 0.47), Vector3(0.22, 0.12, 0.3), Color("3a2a1e"))
-		# Bras qui tiennent le journal.
-		var arm := Props.part(o, "box", Vector3(0.33 * side, 0.92, 0.2), Vector3(0.15, 0.15, 0.45), green)
-		arm.rotation.y = -0.35 * side
-	var paper := Props.part(o, "box", Vector3(0, 0.98, 0.45), Vector3(0.5, 0.36, 0.02), Color("f2efe4"))
-	paper.rotation.x = -0.3
-	for i in 3:
-		Props.part(paper, "box", Vector3(0, 0.1 - i * 0.08, 0.6), Vector3(0.8, 0.06, 0.2), Color("9a968a"))
+	o.position = Vector3(0, 0, -0.34)
+	Toon.apply(o)
+	_gaze(c, 2)
 
+
+## Regard de l'occupant : 0 = droit devant, 1 = à mi-chemin, 2 = baissé sur le journal.
+func _gaze(cabin: Node3D, step: int) -> void:
+	for mesh: MeshInstance3D in cabin.get_node("Ogre").find_children("*", "MeshInstance3D", true, false):
+		(mesh.get_active_material(0) as ShaderMaterial).set_shader_parameter("albedo_tex", OGRE_GAZE[step])
+
+
+## Même texture à chaque fois, seules les pupilles changent de place.
+const OGRE_GAZE: Array[Texture2D] = [
+	preload("res://assets/models/curios/shrek_shrek.png"),
+	preload("res://assets/models/curios/shrek_regard_1.png"),
+	preload("res://assets/models/curios/shrek_regard_2.png"),
+]
 
 var _knocking := false
 var _knocks := 0
@@ -238,12 +224,18 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 	var open := create_tween()
 	open.tween_property(hinge, "rotation:y", -2.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await open.finished
+	# Il finit sa ligne, puis lève les yeux vers le joueur.
+	await get_tree().create_timer(0.8).timeout
+	for step in [1, 0]:
+		_gaze(cabin, step)
+		await get_tree().create_timer(0.12).timeout
 	_voice(0.7, 5.0)
 	world.hud.toast("QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!")
 	await get_tree().create_timer(2.4).timeout
 	var slam := create_tween()
 	slam.tween_property(hinge, "rotation:y", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await slam.finished
+	_gaze(cabin, 2)
 	Music.sfx("knock")
 	var home := cabin.position
 	var shake := create_tween()

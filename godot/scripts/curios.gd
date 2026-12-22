@@ -1,10 +1,10 @@
 extends Node3D
-## Trouvailles cachées : dix clins d'œil (Animal Crossing et autres œuvres) à
+## Trouvailles cachées : treize clins d'œil (Animal Crossing et autres œuvres) à
 ## dénicher dans le village. Chacune s'inscrit dans le carnet (page Trouvailles).
 
 const LIST := [
 	{"id": "montgolfiere", "name": "Petite montgolfière", "pos": Vector3(-48, 0, -52),
-		"note": "Une montgolfière miniature, nacelle en osier et ballon à rayures. Elle semble prête à repartir explorer d'autres terres.",
+		"note": "Un ballon rayé, une caisse en bois et un petit lapin aux commandes. Il semble prêt à repartir explorer d'autres terres.",
 		"hint": "Au nord-ouest de la boutique, passé l'étang, quelque chose est descendu du ciel."},
 	{"id": "gyroide", "name": "Figurine qui chantonne", "pos": Vector3(18, 0, 58),
 		"note": "Une petite statuette d'argile qui se dandine et fait « bwoing ». On jurerait qu'elle sort d'un village voisin.",
@@ -13,7 +13,7 @@ const LIST := [
 		"note": "Une botte à crampons et un piolet plantés tout en haut. Quelqu'un est monté ici à la force des bras, prise après prise.",
 		"hint": "Tout en haut de la colline, à l'est du centre."},
 	{"id": "guitare", "name": "Guitare du chien musicien", "pos": Vector3(-26, 0, 20),
-		"note": "Une guitare acoustique posée contre une pierre. Un mot : « Concert samedi, 20 h, devant la gare. »",
+		"note": "Une guitare acoustique posée contre un tabouret. Un mot : « Concert samedi, 20 h, devant la gare. »",
 		"hint": "Au sud de la boutique, une musique attend son public."},
 	{"id": "ballon", "name": "Ballon-cadeau", "pos": Vector3(46, 0, 46),
 		"note": "Un cadeau accroché à un ballon, coincé dans les herbes. Pas besoin de lance-pierre cette fois.",
@@ -34,12 +34,12 @@ const LIST := [
 		"note": "Un gros tuyau vert qui sort du sol. On entend un « tou-dou-dou » quand on s'en approche.",
 		"hint": "Au sud-ouest, un tuyau qui ne mène nulle part."},
 	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(7.15, 0, 4.75), "casino": true,
-		"note": "Un squelette en costume, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
-		"hint": "Là où l'on parie, derrière une plante près de la sortie, une silhouette en costume attend son train."},
+		"note": "Un squelette en smoking blanc, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
+		"hint": "Là où l'on parie, derrière une plante, une silhouette en smoking attend son train."},
 	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -11.72), "wall": true,
 		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
 		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
-	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(96, 0, -46),
+	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(117, 0, -45),
 		"note": "Colle-la à ton oreille : « Ici l'entraîneur Oleander ! Le camp psychique attend ta recrue ! »",
 		"hint": "Au nord-est du Grand lac, posée sur une pierre."},
 ]
@@ -74,6 +74,10 @@ func plant(w: Node3D) -> void:
 		var look := Node3D.new()
 		spot.add_child(look)
 		call("_build_" + entry.id, look)
+		if not entry.get("wall", false) and not entry.get("peak", false):
+			var shadow := Toon.blob_shadow(1.9 if entry.id == "epee" else 1.4)
+			spot.add_child(shadow)
+			shadow.position.y = 0.04
 		if entry.get("wall", false):
 			# Fusil de profil sur le mur, canon vers la gauche, chat au bout.
 			look.rotation.y = PI / 2.0
@@ -135,88 +139,36 @@ func _process(delta: float) -> void:
 
 # --- Modèles ---------------------------------------------------------------------
 
+## Modèles faits dans Blender (assets/models/curios), textures de 64 px.
+func _model(n: Node3D, file: String) -> Node3D:
+	var m: Node3D = (load("res://assets/models/curios/%s.glb" % file) as PackedScene).instantiate()
+	n.add_child(m)
+	Toon.apply(m)
+	return m
+
+
 func _build_montgolfiere(n: Node3D) -> void:
-	var balloon := Node3D.new()
-	n.add_child(balloon)
-	balloon.position.y = 0.6
-	# Ballon à côtes de couleurs alternées.
-	var colors := [Color("e85d4f"), Color("f6d36b"), Color("5fb8d9"), Color("f4f1ea")]
-	for i in 8:
-		var gore := Props.part(balloon, "ball", Vector3(0, 0.9, 0), Vector3(0.95, 1.1, 0.32), colors[i % 4])
-		gore.rotation.y = i * PI / 8.0
-	Props.part(balloon, "drum", Vector3(0, 0.3, 0), Vector3(0.36, 0.2, 0.36), Color("e85d4f"))
-	for x in [-0.15, 0.15]:
-		for z in [-0.15, 0.15]:
-			Props.part(balloon, "box", Vector3(x, 0.05, z), Vector3(0.015, 0.45, 0.015), Color("5a3a24"))
-	Props.part(balloon, "drum", Vector3(0, -0.25, 0), Vector3(0.42, 0.28, 0.42), Color("b27a43"))
-	Props.part(balloon, "drum", Vector3(0, -0.11, 0), Vector3(0.45, 0.04, 0.45), Color("8a5a30"))
-	_bobbers.append([balloon, "float", balloon.position.y])
+	_bobbers.append([_model(n, "montgolfiere"), "float", 0.2])
 
 
 func _build_gyroide(n: Node3D) -> void:
-	var body := Node3D.new()
-	n.add_child(body)
-	Props.part(body, "ball", Vector3(0, 0.35, 0), Vector3(0.5, 0.7, 0.5), Color("b9774a"))
-	Props.part(body, "ball", Vector3(0, 0.8, 0), Vector3(0.42, 0.36, 0.42), Color("c98a5a"))
-	for x in [-0.09, 0.09]:
-		Props.part(body, "ball", Vector3(x, 0.82, 0.19), Vector3(0.07, 0.07, 0.03), Color("2a1d17"))
-	Props.part(body, "ball", Vector3(0, 0.68, 0.2), Vector3(0.1, 0.05, 0.03), Color("2a1d17"))
-	for x in [-0.3, 0.3]:
-		Props.part(body, "ball", Vector3(x, 0.45, 0), Vector3(0.14, 0.28, 0.14), Color("b9774a"))
-	_bobbers.append([body, "sway"])
+	_bobbers.append([_model(n, "gyroide"), "sway"])
 
 
 func _build_crampons(n: Node3D) -> void:
-	# Botte de montagne à crampons.
-	var boot := Node3D.new()
-	n.add_child(boot)
-	boot.rotation.y = 0.5
-	Props.part(boot, "box", Vector3(0, 0.25, 0), Vector3(0.22, 0.36, 0.24), Color("7a3e2a"))
-	Props.part(boot, "box", Vector3(0, 0.1, 0.12), Vector3(0.22, 0.16, 0.36), Color("7a3e2a"))
-	Props.part(boot, "box", Vector3(0, 0.02, 0.06), Vector3(0.24, 0.04, 0.5), Color("2b2b2b"))
-	Props.part(boot, "box", Vector3(0, 0.43, 0), Vector3(0.24, 0.05, 0.26), Color("d9a23b"))
-	for i in 4:
-		Props.part(boot, "box", Vector3(0, -0.03, -0.12 + i * 0.12), Vector3(0.26, 0.06, 0.02), Color("c9ccd1"))
-	# Piolet planté à côté.
-	var axe := Node3D.new()
-	n.add_child(axe)
-	axe.position = Vector3(0.45, 0, -0.1)
-	axe.rotation.z = -0.25
-	Props.part(axe, "box", Vector3(0, 0.45, 0), Vector3(0.05, 0.9, 0.05), Color("e2622f"))
-	Props.part(axe, "box", Vector3(0.05, 0.92, 0), Vector3(0.36, 0.06, 0.05), Color("c9ccd1"))
-	Props.part(axe, "box", Vector3(-0.13, 0.88, 0), Vector3(0.08, 0.12, 0.04), Color("c9ccd1"))
+	_model(n, "crampons").rotation.y = 0.35
 
 
 func _build_guitare(n: Node3D) -> void:
-	Props.part(n, "ball", Vector3(0, 0.3, 0), Vector3(1.0, 0.6, 0.9), Color("8d8a86"))
-	var g := Node3D.new()
-	n.add_child(g)
-	g.position = Vector3(0, 0.15, 0.5)
-	g.rotation.x = -0.35
-	Props.part(g, "ball", Vector3(0, 0.3, 0), Vector3(0.5, 0.55, 0.16), Color("d49a4e"))
-	Props.part(g, "ball", Vector3(0, 0.62, 0), Vector3(0.4, 0.42, 0.15), Color("d49a4e"))
-	Props.part(g, "ball", Vector3(0, 0.42, 0.08), Vector3(0.14, 0.14, 0.02), Color("3a2418"))
-	Props.part(g, "box", Vector3(0, 1.05, 0), Vector3(0.08, 0.7, 0.05), Color("6b3f22"))
-	Props.part(g, "box", Vector3(0, 1.45, 0), Vector3(0.14, 0.18, 0.06), Color("6b3f22"))
+	_model(n, "guitare").rotation.y = -0.25
 
 
 func _build_ballon(n: Node3D) -> void:
-	var f := Node3D.new()
-	n.add_child(f)
-	Props.part(f, "box", Vector3(0, 0.25, 0), Vector3(0.45, 0.45, 0.45), Color("e8433f"))
-	Props.part(f, "box", Vector3(0, 0.25, 0), Vector3(0.47, 0.47, 0.1), Color("ffd24a"))
-	Props.part(f, "box", Vector3(0, 0.25, 0), Vector3(0.1, 0.47, 0.47), Color("ffd24a"))
-	Props.part(f, "box", Vector3(0, 1.0, 0), Vector3(0.015, 1.1, 0.015), Color("f0f0f0"))
-	Props.part(f, "ball", Vector3(0, 1.85, 0), Vector3(0.6, 0.72, 0.6), Color("ff6fae"))
-	_bobbers.append([f, "float"])
+	_bobbers.append([_model(n, "ballon"), "float", 0.15])
 
 
 func _build_epee(n: Node3D) -> void:
-	Props.part(n, "ball", Vector3(0, 0.35, 0), Vector3(1.4, 0.8, 1.2), Color("8d8a86"))
-	Props.part(n, "box", Vector3(0, 1.1, 0), Vector3(0.1, 1.1, 0.03), Color("d9e3ea"))
-	Props.part(n, "box", Vector3(0, 1.68, 0), Vector3(0.5, 0.08, 0.1), Color("4a5fb0"))
-	Props.part(n, "box", Vector3(0, 1.88, 0), Vector3(0.07, 0.35, 0.07), Color("4a5fb0"))
-	Props.part(n, "ball", Vector3(0, 2.07, 0), Vector3.ONE * 0.1, Color("e4b43a"))
+	_model(n, "epee")
 
 
 ## Deux crochets en bois qui tiennent le fusil au mur.
@@ -244,78 +196,30 @@ func _build_chat(n: Node3D) -> void:
 
 
 func _build_wilson(n: Node3D) -> void:
-	Props.part(n, "ball", Vector3(0, 0.22, 0), Vector3.ONE * 0.45, Color("f4f1e8"))
-	Props.part(n, "box", Vector3(0, 0.3, 0.21), Vector3(0.24, 0.24, 0.02), Color("c2352f")).rotation.z = PI / 4
+	_model(n, "wilson").rotation.y = -0.25
 
 
 func _build_cube(n: Node3D) -> void:
-	Props.part(n, "box", Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), Color("aeb2b8"))
-	for face in [Vector3(0, 0.4, 0.41), Vector3(0.41, 0.4, 0)]:
-		var heart := Node3D.new()
-		n.add_child(heart)
-		heart.position = face
-		heart.rotation.y = 0.0 if face.z > 0 else PI / 2
-		Props.part(heart, "ball", Vector3(-0.06, 0.04, 0), Vector3(0.14, 0.14, 0.02), Color("ff6fae"))
-		Props.part(heart, "ball", Vector3(0.06, 0.04, 0), Vector3(0.14, 0.14, 0.02), Color("ff6fae"))
-		Props.part(heart, "box", Vector3(0, -0.04, 0), Vector3(0.13, 0.13, 0.02), Color("ff6fae")).rotation.z = PI / 4
+	_model(n, "cube").rotation.y = -0.5
 
 
 func _build_anneau(n: Node3D) -> void:
-	Props.part(n, "ball", Vector3(0, 0.2, 0), Vector3(0.7, 0.4, 0.6), Color("8d8a86"))
-	var ring := Node3D.new()
-	n.add_child(ring)
-	ring.position.y = 0.55
-	for i in 12:
-		var a := i * TAU / 12.0
-		Props.part(ring, "ball", Vector3(cos(a) * 0.13, sin(a) * 0.13, 0), Vector3.ONE * 0.06, Color("f2c94c"), true)
-	_bobbers.append([ring, "spin"])
+	_model(n, "rocher")
+	_bobbers.append([_model(n, "anneau"), "spin"])
 
 
 func _build_soucis(n: Node3D) -> void:
-	# Figurine de squelette en costume, faux à la main, soucis à ses pieds.
-	var fig := Node3D.new()
-	n.add_child(fig)
-	fig.rotation.y = 0.3
-	Props.part(fig, "drum", Vector3(0, 0.04, 0), Vector3(0.55, 0.08, 0.55), Color("4a3a5e"))
-	for x in [-0.08, 0.08]:
-		Props.part(fig, "box", Vector3(x, 0.28, 0), Vector3(0.09, 0.4, 0.1), Color("2a2730"))
-	Props.part(fig, "box", Vector3(0, 0.66, 0), Vector3(0.32, 0.42, 0.2), Color("2a2730"))
-	Props.part(fig, "box", Vector3(0, 0.72, 0.1), Vector3(0.08, 0.28, 0.02), Color("f4f1ea"))
-	Props.part(fig, "box", Vector3(0, 0.7, 0.115), Vector3(0.04, 0.2, 0.02), Color("b23b3b"))
-	for x in [-0.21, 0.21]:
-		Props.part(fig, "box", Vector3(x, 0.62, 0), Vector3(0.08, 0.36, 0.09), Color("2a2730"))
-	# Crâne.
-	Props.part(fig, "ball", Vector3(0, 1.02, 0), Vector3(0.3, 0.32, 0.3), Color("f2eee2"))
-	Props.part(fig, "box", Vector3(0, 0.91, 0.04), Vector3(0.18, 0.08, 0.2), Color("f2eee2"))
-	for x in [-0.065, 0.065]:
-		Props.part(fig, "ball", Vector3(x, 1.04, 0.13), Vector3(0.09, 0.1, 0.04), Color("1d1b26"))
-	Props.part(fig, "box", Vector3(0, 0.9, 0.145), Vector3(0.12, 0.02, 0.01), Color("1d1b26"))
-	# Faux.
-	Props.part(fig, "box", Vector3(0.3, 0.7, 0), Vector3(0.03, 1.3, 0.03), Color("6b4a2f"))
-	Props.part(fig, "box", Vector3(0.18, 1.33, 0), Vector3(0.3, 0.06, 0.02), Color("c9ccd1")).rotation.z = 0.25
-	for i in 3:
-		var a := i * 2.1
-		var stem := Vector3(-0.2 + cos(a) * 0.06, 0.16, 0.18 + sin(a) * 0.06)
-		Props.part(n, "box", stem, Vector3(0.02, 0.22, 0.02), Color("3f8a3a"))
-		Props.part(n, "ball", stem + Vector3(0, 0.13, 0), Vector3(0.12, 0.08, 0.12), Color("ff8a1c"))
+	# Manny Calavera en smoking blanc, faux à la main, soucis à ses pieds.
+	var fig := _model(n, "manny")
+	fig.scale = Vector3.ONE * 0.8
+	fig.rotation.y = -0.2
 
 
 func _build_bacon(n: Node3D) -> void:
-	var slice := Node3D.new()
-	n.add_child(slice)
-	slice.position.y = 0.62
-	slice.rotation.z = 0.2
-	for i in 5:
-		var x := -0.3 + i * 0.15
-		var y := 0.05 * sin(i * 1.6)
-		Props.part(slice, "box", Vector3(x, y, 0), Vector3(0.16, 0.03, 0.22), Color("b8453b"))
-		Props.part(slice, "box", Vector3(x, y + 0.001, 0.04), Vector3(0.16, 0.032, 0.05), Color("f2d2b8"))
-	Props.part(n, "ball", Vector3(0, 0.15, 0), Vector3(0.7, 0.3, 0.6), Color("8d8a86"))
+	_model(n, "rocher").rotation.y = 1.3
 	# Flotte au-dessus de son rocher sans jamais le traverser.
-	_bobbers.append([slice, "float", slice.position.y])
+	_bobbers.append([_model(n, "bacon"), "float", 0.12])
 
 
 func _build_tuyau(n: Node3D) -> void:
-	Props.part(n, "drum", Vector3(0, 0.5, 0), Vector3(1.0, 1.0, 1.0), Color("2fa84f"))
-	Props.part(n, "drum", Vector3(0, 1.05, 0), Vector3(1.25, 0.32, 1.25), Color("38c25c"))
-	Props.part(n, "drum", Vector3(0, 1.22, 0), Vector3(0.95, 0.02, 0.95), Color("143d20"))
+	_model(n, "tuyau")
