@@ -9,9 +9,6 @@ const FIRES := [Vector3(-22, 0, 4), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
 const TOILETS := [Vector3(-33, 0, -18), Vector3(26, 0, 104)]
 const FIREFLIES := [Vector3(-40, 0, -4), Vector3(-10, 0, 14), Vector3(8, 0, 70), Vector3(40, 0, 20), Vector3(-90, 0, 30), Vector3(-130, 0, -10), Vector3(75, 0, -20), Vector3(-60, 0, 60), Vector3(30, 0, -40), Vector3(-20, 0, 40)]
 
-## Modèle des toilettes : « wc_cabane » ou « wc_tonneau ».
-static var cabin := "wc_cabane"
-
 var world: Node3D
 var _tables: Array[Vector3] = []
 var _swarms: Array = []
@@ -135,12 +132,12 @@ func _campfire(at: Vector3, fish: bool) -> void:
 func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	var c := _place(at, yaw)
 	Props.solid(c, Vector3(0, 1.2, 0), Vector3(1.5, 2.4, 1.5))
-	_model(c, cabin)
+	_model(c, "wc_cabane")
 	var hinge := Node3D.new()
 	hinge.name = "Hinge"
 	c.add_child(hinge)
-	hinge.position = Vector3(-0.4, 0.13, 0.67) if cabin == "wc_cabane" else Vector3(-0.378, 0.0, 0.682)
-	_model(hinge, cabin + "_porte")
+	hinge.position = Vector3(-0.4, 0.13, 0.67)
+	_model(hinge, "wc_cabane_porte")
 	var shadow := Toon.blob_shadow(2.6)
 	shadow.position.y = 0.04
 	c.add_child(shadow)

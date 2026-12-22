@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5r5kouosnsb5"
-path="res://.godot/imported/wc_tonneau_obj_ecorce.png-2d4e1d9c1b779566762d11b9d14fb5dd.ctex"
+uid="uid://dendji2wsfbyk"
+path="res://.godot/imported/wc_cabane_obj_planches_usees.png-1b9f2e1eed61ec49248ded92d13ffe9b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "913305ab9cf83057b720d906660f3aae"
+"md5": "5de8eff1698311963bf012760ad93ee7"
 }
 
 [deps]
 
-source_file="res://assets/models/wc_tonneau_obj_ecorce.png"
-dest_files=["res://.godot/imported/wc_tonneau_obj_ecorce.png-2d4e1d9c1b779566762d11b9d14fb5dd.ctex"]
+source_file="res://assets/models/wc_cabane_obj_planches_usees.png"
+dest_files=["res://.godot/imported/wc_cabane_obj_planches_usees.png-1b9f2e1eed61ec49248ded92d13ffe9b.ctex"]
 
 [params]
 

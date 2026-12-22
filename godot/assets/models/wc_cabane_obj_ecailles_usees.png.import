@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxqkap7touhc2"
-path="res://.godot/imported/wc_tonneau_obj_ogre.png-31ddc27c97b9e5e11ae4c334490ef8ca.ctex"
+uid="uid://dpvx4ptfklb4k"
+path="res://.godot/imported/wc_cabane_obj_ecailles_usees.png-ae6e5c16e63ab36961cc8a03e93d4c1b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "4e09f838a4055956ef1dcc5d0866605e"
+"md5": "8feeb9021fd52209e48463a5369defb0"
 }
 
 [deps]
 
-source_file="res://assets/models/wc_tonneau_obj_ogre.png"
-dest_files=["res://.godot/imported/wc_tonneau_obj_ogre.png-31ddc27c97b9e5e11ae4c334490ef8ca.ctex"]
+source_file="res://assets/models/wc_cabane_obj_ecailles_usees.png"
+dest_files=["res://.godot/imported/wc_cabane_obj_ecailles_usees.png-ae6e5c16e63ab36961cc8a03e93d4c1b.ctex"]
 
 [params]
 
