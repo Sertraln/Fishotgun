@@ -6,7 +6,7 @@ render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled, depth_draw_
 #include "res://shaders/firefly_flight.gdshaderinc"
 uniform vec4 tint : source_color = vec4(0.50, 0.85, 0.22, 1.0);
 uniform float radius = 1.5;
-uniform float strength = 0.3;
+uniform float strength = 0.19;
 varying float glow;
 
 void vertex() {
