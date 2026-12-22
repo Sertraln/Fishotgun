@@ -33,7 +33,7 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Abandonner la pêche | Échap | Menu |
 | Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée | A |
 
-Rendu façon DS (réglages, jauge « Rendu DS » de 0 à 4, 1 par défaut) : image 3D en basse résolution agrandie sans lissage, textures du décor à 64 px au plus proche voisin (celles des personnages gardent leur taille), couleurs sur 5 bits par canal avec un léger tramage. 0 désactive l'effet.
+Rendu façon DS (réglages, jauge « Rendu DS » de 0 à 4, 1 par défaut) : image 3D en gros pixels lus au plus proche voisin, chacun ramené à la couleur la plus proche de la palette du jeu (`assets/textures/ds_palette.png`, calculée par `tools/palette.py`). La taille des gros pixels suit celle de la fenêtre. 0 désactive l'effet. Les textures des objets sont toujours affichées pixel par pixel, sans lissage.
 
 Les touches sont déclarées par position physique : sur un clavier QWERTY, ce sont W, S, A, D.
 

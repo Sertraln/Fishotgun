@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pm33qcscalyp"
-path.s3tc="res://.godot/imported/bus_sign_bark.png-14c15b05970fa8c6aeba221d072c253b.s3tc.ctex"
+path="res://.godot/imported/bus_sign_bark.png-14c15b05970fa8c6aeba221d072c253b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "913305ab9cf83057b720d906660f3aae"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bus_sign_bark.png"
-dest_files=["res://.godot/imported/bus_sign_bark.png-14c15b05970fa8c6aeba221d072c253b.s3tc.ctex"]
+dest_files=["res://.godot/imported/bus_sign_bark.png-14c15b05970fa8c6aeba221d072c253b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -100,6 +100,7 @@ func _machine(p: Vector3, color: Color) -> void:
 		var symbol := Sprite3D.new()
 		symbol.texture = load(FishDB.image_path([0,8,4][i]))
 		symbol.pixel_size = .85/symbol.texture.get_width()
+		symbol.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		symbol.position = at+Vector3.BACK*.08
 		add_child(symbol)
 	for j in 10:
@@ -140,6 +141,7 @@ func _race_board(p: Vector3) -> void:
 		var fish := Sprite3D.new()
 		fish.texture = load(FishDB.image_path([0,3,2,11][i]))
 		fish.pixel_size = .4/fish.texture.get_width()
+		fish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		fish.position = p+Vector3(-1.1+.55*i,1.45+i*.5+.22,.5)
 		add_child(fish)
 	Props.part(self,"box",p+Vector3(1.2,2.2,.47),Vector3(.05,2.,.03),Color.WHITE,true)

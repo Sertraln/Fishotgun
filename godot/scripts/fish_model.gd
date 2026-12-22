@@ -19,7 +19,6 @@ static func build(fish: Dictionary) -> Node3D:
 	paint.shader = preload("res://shaders/toon_object.gdshader")
 	paint.set_shader_parameter("albedo_tex", tex)
 	paint.set_shader_parameter("use_tex", true)
-	paint.set_shader_parameter("ds_keep", true)
 	paint.set_shader_parameter("alpha_cut", 0.5)
 	paint.set_shader_parameter("skin", fish.mut)
 	paint.set_shader_parameter("skin_grain", 110.0)

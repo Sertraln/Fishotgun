@@ -13,7 +13,7 @@ render_mode cull_disabled, unshaded;
 global uniform vec4 day_tint;
 global uniform float night_amount;
 uniform vec2 marquee = vec2(-12.,-23.);
-uniform sampler2D sand_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D sand_tex : source_color, filter_nearest, repeat_enable;
 // Mètres couverts par une répétition de texture.
 uniform float tex_size = 5.0;
 // Usure de l'herbe et distance à la rive (tools/bake_paths.gd), sur path_span mètres centrés sur l'origine.
@@ -273,7 +273,7 @@ void fragment() {
 	// Terre et herbe : couleurs plus franches, ombres un peu plus profondes.
 	grass = mix(vec3(dot(grass, vec3(0.299, 0.587, 0.114))), grass, 1.05);
 	grass = clamp((grass - 0.5) * 1.12 + 0.485, 0.0, 1.0);
-	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),ds_texture(sand_tex,p/tex_size).r);
+	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),crisp(sand_tex,p/tex_size).r);
 	// Sable mouillé : des plaques plus sombres qui rapetissent en montant. Foncées quand la vague
 	// vient de les quitter, elles s'éclaircissent d'un rien, une à une, jusqu'à la suivante.
 	vec4 damp = texelFetch(dirt_mosaic, ivec2(mod(floor(world_pos.xz / MOSAIC * TEXELS), TEXELS)), 0);
