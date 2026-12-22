@@ -106,6 +106,9 @@ const TAPE := preload("res://assets/ui/carnet/tape.png")
 const COFFEE := preload("res://assets/ui/carnet/coffee.png")
 const DAMP := preload("res://assets/ui/carnet/damp.png")
 const SPOTS := preload("res://assets/ui/carnet/ink.png")
+const CIRCLE := preload("res://assets/ui/carnet/circle.png")
+const MARKER := preload("res://assets/ui/carnet/marker.png")
+const CUTOUT := preload("res://shaders/cutout.gdshader")
 const TEXEL := 3.0
 const MARGIN := Color("b8493f")
 const FADED := Color("d8bf8a")
@@ -175,6 +178,17 @@ func _worn(texture: Texture2D, tint: Color, margin: int) -> StyleBoxTexture:
 	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	return s
+
+enum Look { STICKER, SHADOW, PRINT }
+
+## Image découpée posée sur le papier : autocollant, ombre portée, ou silhouette imprimée à l'encre.
+func _cutout(image: CanvasItem, side: float, look: Look, pad := 1.0) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = CUTOUT
+	m.set_shader_parameter("look", look)
+	m.set_shader_parameter("side", side)
+	m.set_shader_parameter("pad", pad)
+	image.material = m
 
 ## Fiche de papier collée sur la page.
 func _scrap(x: float, y: float, w: float, h: float, tint := CARD) -> Panel:
@@ -259,16 +273,8 @@ func _toggle(key: String) -> void:
 
 func _dex() -> void:
 	var found := Game.unlocked.count(true)
-	Ink.label(sheet, "%d / 24 espèces découvertes" % found, 21, Ink.MINT).position = Vector2(33, 85)
-	for i in FishDB.count():
-		var known := Game.unlocked[i]
-		var b := Ink.button(sheet, "", _select.bind(i), Ink.GOLD if selected == i else (Ink.PAPER if known else Ink.MUTED), 28)
-		Ink.place(b, 32 + (i % 6) * 96, 129 + floori(i / 6.0) * 95, 88, 85)
-		var image := Ink.sticker(b,FishDB.image_path(i),8,3,70)
-		if not known:
-			image.modulate = Color("101814")
-		else:
-			Ink.label(b, "x%d" % Game.inventory[i], 15, Ink.DARK).position = Vector2(12, 59)
+	Ink.label(sheet, "%d / 24 espèces découvertes" % found, 21, Ink.MINT).position = Vector2(33, 81)
+	_fish_board()
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
 	var paper := _scrap(628, 95, 360, 405)
@@ -277,7 +283,8 @@ func _dex() -> void:
 			paper.draw_line(Vector2(15,252+i*19),Vector2(345,252+i*19),Color("527e8b50"),1)
 		paper.draw_texture(TAPE, Vector2(129, -21)))
 	var fish := Ink.sticker(paper, FishDB.image_path(selected), 95, 10, 170)
-	fish.modulate = Color.WHITE if known else Ink.NAVY
+	if not known:
+		_cutout(fish, 170, Look.PRINT)
 	var title := Ink.label(paper, data.name if known else "Espèce inconnue", 24, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(title, 6, 155, 348, 36)
 	if known:
@@ -299,6 +306,70 @@ func _dex() -> void:
 	else:
 		_reward()
 
+static var dex_look := 0
+static var finds_look := 0
+
+func _fish_board() -> void:
+	for row in 4:
+		var y := (117.0 if dex_look == 0 else 113.0) + row * 97.0
+		if dex_look == 0:
+			_family_line(row, y)
+		else:
+			_family_strip(row, y)
+		for col in 6:
+			var i := row * 6 + col
+			if dex_look == 0:
+				_fish_slot(i, Rect2(31 + col * 97, y + 17, 92, 78))
+			else:
+				_fish_slot(i, Rect2(66 + col * 90, y + 6, 86, 80))
+
+## Nom de la famille écrit à la main, prolongé par un trait de crayon.
+func _family_line(row: int, y: float) -> void:
+	var title := Ink.label(sheet, FishDB.FAMILIES[row], 16, Color("8f4015"))
+	title.position = Vector2(34, y - 3)
+	var from := 46.0 + title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var line := Control.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(line)
+	line.draw.connect(func():
+		var x := from
+		while x < 606:
+			line.draw_rect(Rect2(x, y + 9 + (3 if int(x / 90) % 3 == 1 else 0), 6, TEXEL), Color("a9814f"))
+			x += 9)
+
+## Bande de papier scotchée, une par famille.
+func _family_strip(row: int, y: float) -> void:
+	var strip := _scrap(30, y, 582, 92)
+	strip.draw.connect(func(): strip.draw_texture(TAPE, Vector2([452, 40, 380, 90][row], -20)))
+	var title := Ink.label(strip, ["Poissons", "Crustacés", "Requins", "Magiques"][row], 14, Color("8f4015"), HORIZONTAL_ALIGNMENT_CENTER)
+	title.rotation = -PI / 2.0
+	Ink.place(title, 14, 89, 86, 22)
+
+func _fish_slot(i: int, rect: Rect2) -> void:
+	var known := Game.unlocked[i]
+	var b := Button.new()
+	b.pressed.connect(_select.bind(i))
+	b.pressed.connect(func(): Music.cue(430))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var hover := _worn(MARKER, Color(1, 1, 1, 0.45), 2)
+	hover.set_expand_margin_all(0)
+	for state in ["normal", "disabled"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.add_theme_stylebox_override("focus", Ink.focus_box())
+	sheet.add_child(b)
+	Ink.place(b, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
+	if selected == i:
+		var texture: Texture2D = CIRCLE if dex_look == 0 else MARKER
+		b.draw.connect(func(): b.draw_texture(texture, ((rect.size - texture.get_size()) * 0.5).round()))
+	var side := 82.0
+	var image := Ink.sticker(b, FishDB.image_path(i), (rect.size.x - side) * 0.5, (rect.size.y - side) * 0.5 - 2, side)
+	_cutout(image, side, (Look.STICKER if dex_look == 0 else Look.SHADOW) if known else Look.PRINT, 1.12)
+	if known:
+		var count := Ink.label(b, "x%d" % Game.inventory[i], 15, Color("38291f"))
+		count.position = Vector2(rect.size.x - 25, rect.size.y - 23)
+
 const CURIOS := preload("res://scripts/curios.gd").LIST
 
 ## Page des trouvailles : six par page, avec l'icône de l'objet une fois trouvé.
@@ -317,6 +388,7 @@ func _finds() -> void:
 		var card := _scrap(73 + (slot % 2) * 465, 114 + (slot / 2) * 145, 445, 138, CARD if found else CARD_HIDDEN)
 		if found:
 			var icon := _curio_icon(entry.id)
+			_cutout(icon, 100, Look.STICKER if finds_look == 0 else Look.SHADOW)
 			card.add_child(icon)
 			icon.position = Vector2(10, 14)
 		else:
