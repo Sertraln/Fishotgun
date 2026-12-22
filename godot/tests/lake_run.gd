@@ -75,6 +75,92 @@ func fences(w) -> void:
 	print("Barrières : %d essais, bloquent la marche et se sautent" % tried)
 
 
+## Marche tout droit vers « goal » pendant « frames » pas de physique.
+func walk(w, goal: Vector3, frames: int) -> void:
+	for frame in frames:
+		var yaw: float = w.player.pivot.global_basis.get_euler().y
+		var to: Vector3 = goal - w.player.global_position
+		var push := Vector3(to.x, 0, to.z).normalized().rotated(Vector3.UP, -yaw)
+		Input.action_press("move_right", maxf(push.x, 0.0))
+		Input.action_press("move_left", maxf(-push.x, 0.0))
+		Input.action_press("move_back", maxf(push.z, 0.0))
+		Input.action_press("move_forward", maxf(-push.z, 0.0))
+		await physics_frame
+	for action in ["move_right", "move_left", "move_back", "move_forward"]:
+		Input.action_release(action)
+
+
+## Ce que touche le lapin debout en « at », hors terrain.
+func touching(w, at: Vector3) -> Array:
+	var probe := PhysicsShapeQueryParameters3D.new()
+	probe.shape = w.player.get_node("Collision").shape
+	probe.transform.origin = at + Vector3.UP * 0.9
+	probe.collision_mask = 1 << 4
+	return w.get_world_3d().direct_space_state.intersect_shape(probe, 1)
+
+
+## Rochers, souches, feux, panneaux et clins d'œil arrêtent le lapin ; pas les buissons.
+func obstacles(w) -> void:
+	var solid := {}
+	for lot: Array in [["Galets", 12], ["Volcano/Basalt", 8]]:
+		var shapes: Array = w.get_node(lot[0]).get_child(0).get_children()
+		assert(shapes.size() == w.get_node(lot[0]).multimesh.instance_count)
+		for i in range(0, shapes.size(), lot[1]):
+			solid["%s %d" % [lot[0], i]] = shapes[i].global_position
+	assert(w.get_node("Buissons").get_child_count() == 0)
+	for fire in w.get_node("Decor").get_children().filter(func(n): return n is Campfire):
+		solid["feu %s" % fire.global_position] = fire.global_position
+		for n in fire.get_children().filter(func(n): return n is Interactable):
+			solid["souche %s" % n.global_position] = n.global_position
+	for stop in w.bus_stops:
+		solid["panneau " + stop.id] = stop.global_position
+	for spot in w.get_node("Curios").get_children():
+		if spot.global_position.distance_to(w.SHOP_POS) > 5.0:
+			solid["clin d'œil %s" % spot.global_position] = spot.global_position
+	# Huit fois plus vite, avec des pas de physique inchangés.
+	Engine.time_scale = 8.0
+	Engine.physics_ticks_per_second = 480
+	Engine.max_physics_steps_per_frame = 64
+	var tried := 0
+	for title: String in solid:
+		var at: Vector3 = solid[title]
+		# Départ à 2 m, du premier côté plat, sec et libre jusqu'au but.
+		for turn in 8:
+			var away := Vector3.RIGHT.rotated(Vector3.UP, turn * TAU / 8.0)
+			var from := at + away * 2.0
+			var ends: Array = [at, from].map(func(p): return w.ground_height(p.x, p.z))
+			if ends.has(null) or absf(ends[0] - ends[1]) > 0.35 or ends.min() < w.water_level(at.x, at.z) + 0.2:
+				continue
+			from.y = ends[1] + 0.05
+			if touching(w, from):
+				continue
+			w.player.arrive(from, at)
+			for frame in 6:
+				await physics_frame
+			await walk(w, at, 40)
+			var left := Vector2(w.player.global_position.x - at.x, w.player.global_position.z - at.z).length()
+			# Un rocher en pente douce se gravit : le lapin doit alors être dessus, pas dedans.
+			var raised: float = w.player.global_position.y - w.ground_height(w.player.global_position.x, w.player.global_position.z)
+			assert(left > 0.3 or raised > 0.15, "%s traversé (%.2f m)" % [title, left])
+			# Il repart sans rester accroché.
+			await walk(w, from + away, 40)
+			assert(Vector2(w.player.global_position.x - at.x, w.player.global_position.z - at.z).length() > 1.5, "coincé contre " + title)
+			tried += 1
+			break
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 8
+	assert(tried > 40)
+	# Rien de plein là où le jeu pose le lapin.
+	var landings: Array = w.banks.map(func(b): return b.global_position) + w.bus_stops.map(func(s): return s.arrival_point()) + [w.player.spawn_point]
+	for i in 9:
+		landings.append(w.casino.to_global(Vector3(0, 0, 1.4 + i * 0.85)))
+	for at: Vector3 in landings:
+		assert(touching(w, Vector3(at.x, w.ground_height(at.x, at.z) + 0.05, at.z)).is_empty(), "décor plein en %s" % at)
+	signed += 1
+	print("Décors pleins : %d essais sur %d" % [tried, solid.size()])
+
+
 ## On pêche partout, sans point fixe : chaque berge a son banc de poissons, dans le bon lac.
 func shores(w, game) -> void:
 	assert(w.banks.size() == 20)
@@ -185,6 +271,17 @@ func satchel(game) -> void:
 	for i in 3:
 		game.add_fish(i, 0, 40 + i, i)
 	assert(game.bag_full() and game.unlocked.count(true) == 3)
+	# Les coquillages s'affichent à côté des cases, sans en occuper.
+	var bar = load("res://scripts/bag_bar.gd").new()
+	root.add_child(bar)
+	assert(bar._slots.size() == 3 and bar._shells == null)
+	game.shells = 4
+	game.changed.emit()
+	assert(bar._slots.size() == 3 and bar._shells != null and game.bag.size() == 3)
+	game.shells = 0
+	game.changed.emit()
+	assert(bar._shells == null)
+	bar.free()
 	game.hold(2)
 	game.release(0)
 	assert(game.held == 1 and game.bag[1].cm == 42)
@@ -298,6 +395,7 @@ func run() -> void:
 	await shores(w, game)
 	await splashes(w)
 	await fences(w)
+	await obstacles(w)
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 1.5
 	var idx := AudioServer.get_bus_index("Effects")

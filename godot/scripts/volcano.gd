@@ -288,28 +288,13 @@ func _char_trees(world: Node3D) -> void:
 		var pose := Basis(Vector3.UP, dice.randf() * TAU)
 		if trunks.size() < 26 and turn % 2:
 			trunks.append(Transform3D(pose.rotated(Vector3.RIGHT, dice.randf_range(-0.12, 0.12)).scaled(Vector3.ONE * dice.randf_range(0.8, 1.3)), at - Vector3.UP * 0.1))
-			_post(at, 0.4, 5.0)
+			Props.pillar(self, at, 0.4, 5.0)
 		elif rocks.size() < 40:
 			var size := dice.randf_range(0.5, 1.5)
 			rocks.append(Transform3D(pose.scaled(Vector3(size, size * dice.randf_range(0.7, 1.5), size)), at - Vector3.UP * 0.15))
-			if size > 0.9:
-				_post(at, size * 0.6, 2.0)
 	_scatter("BurntTrees", _burnt_tree(), trunks)
 	_scatter("Basalt", _basalt(), rocks)
-
-
-func _post(at: Vector3, radius: float, tall: float) -> void:
-	var tube := CylinderShape3D.new()
-	tube.radius = radius
-	tube.height = tall
-	var shape := CollisionShape3D.new()
-	shape.shape = tube
-	var body := StaticBody3D.new()
-	# Couche 5, comme les troncs des sapins.
-	body.collision_layer = 1 << 4
-	body.add_child(shape)
-	body.position = at + Vector3.UP * tall * 0.5
-	add_child(body)
+	Props.hull_batch($Basalt, ($Basalt as MultiMeshInstance3D).multimesh.mesh, rocks)
 
 
 func _scatter(title: String, mesh: Mesh, poses: Array[Transform3D]) -> void:

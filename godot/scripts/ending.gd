@@ -399,10 +399,12 @@ func _build_ui() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.anchor_left = 0.5
 	logo.anchor_right = 0.5
-	logo.offset_left = -230
-	logo.offset_right = 230
-	logo.offset_top = 24
-	logo.offset_bottom = 274
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var art := logo.texture.get_size() * 3.0
+	logo.offset_left = -art.x * 0.5
+	logo.offset_right = art.x * 0.5
+	logo.offset_top = 48
+	logo.offset_bottom = 48 + art.y
 	logo.hide()
 	ui.add_child(logo)
 	# Zone des crédits sous le logo : le texte y monte et disparaît en haut de la zone.

@@ -1,5 +1,5 @@
-// Matériau des objets du décor et des personnages : ombrage doux à deux tons
-// (au lieu d'un éclairage réaliste) et courbure du monde en rouleau.
+// Matériau des objets du décor et des personnages : deux tons, lumière et ombre, séparés par
+// un bord net (au lieu d'un éclairage réaliste), et courbure du monde en rouleau.
 // Les matériaux importés des .glb sont convertis automatiquement (scripts/toon.gd).
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
@@ -16,8 +16,14 @@ uniform bool use_vertex_color = false;
 uniform float alpha_cut = 0.0;
 uniform vec3 uv_scale = vec3(1.0);
 uniform vec3 uv_offset = vec3(0.0);
-// Luminosité de la face à l'ombre (0 = noir, 1 = aucune ombre).
-uniform float shade = 0.55;
+// Part du soleil qui reste sur la face à l'ombre (0 = ombre la plus marquée, 1 = aucune ombre).
+uniform float shade = 0.1;
+// Faux : l'objet garde l'ombre de ses propres faces, mais rien ne le couvre (le marchand sous son toit).
+uniform bool covered = true;
+// Même réglage pour les lampes (feu de camp, lucioles, casino), dont le bord reste doux.
+const float LAMP_SHADE = 0.55;
+// Inclinaison à partir de laquelle une face passe à l'ombre du soleil.
+const float SUN_EDGE = 0.16;
 
 // Peau spéciale (mutation d'un poisson, arme au niveau 7), et gros pixels par unité du modèle.
 uniform int skin = 0;
@@ -54,7 +60,7 @@ void fragment() {
 	if (use_vertex_color) {
 		c *= COLOR;
 	}
-	if (see_through) {
+	if (see_through && !IN_SHADOW_PASS) {
 		vec3 rabbit = (VIEW_MATRIX * vec4(player_focus, 1.0)).xyz;
 		float t = dot(VERTEX, rabbit) / dot(rabbit, rabbit);
 		if (t > 0.0 && t < 0.95) {
@@ -77,6 +83,11 @@ void fragment() {
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float band = mix(shade, 1.0, smoothstep(-0.05, 0.12, ndl));
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * band / PI;
+	float band = mix(LAMP_SHADE, 1.0, smoothstep(-0.05, 0.12, ndl)) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		// À l'ombre si la face tourne le dos au soleil, ou si un autre morceau du décor la couvre
+		// (ATTENUATION : toit de la cabane sur ses murs, tête du lapin sur son corps).
+		band = mix(shade, 1.0, step(SUN_EDGE, ndl) * (covered ? step(0.5, ATTENUATION) : 1.0));
+	}
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * band / PI;
 }
