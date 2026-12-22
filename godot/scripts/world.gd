@@ -141,7 +141,6 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("water_level", WATER_LEVEL)
 	mat.set_shader_parameter("shore_map", Trails.SHORE)
 	mat.set_shader_parameter("cliff_map", Trails.CLIFFS)
-	mat.set_shader_parameter("rock_mosaic", Trails.ROCK_MOSAIC)
 	mat.set_shader_parameter("path_mask", Trails.MASK)
 	mat.set_shader_parameter("path_span", Trails.SPAN)
 	mat.set_shader_parameter("grass_mosaic", Trails.GRASS_MOSAIC)
