@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends Control
-## Menu pause : la carte du village à gauche (avec le lapin, la boutique, le casino,
-## les arrêts de bus et les points de pêche), les infos et les boutons à droite.
+## Menu pause : la carte du village à gauche (avec le lapin, la boutique, le casino
+## et les arrêts de bus), les infos et les boutons à droite.
 
 signal resume_pressed
 signal menu_pressed
@@ -56,7 +56,6 @@ func _ready() -> void:
 	map_box.add_child(_label("Carte du village", 26, ACCENT))
 	_map = preload("res://scripts/lake_map.gd").new()
 	_map.custom_minimum_size = Vector2(460,460)
-	_map.points = world.spots
 	map_box.add_child(_map)
 
 	# Colonne de droite
@@ -107,12 +106,7 @@ func open() -> void:
 
 
 func refresh() -> void:
-	var caught := 0
-	var species := 0
-	for i in Game.inventory.size():
-		caught += Game.inventory[i]
-		if Game.unlocked[i]:
-			species += 1
+	var species := Game.unlocked.count(true)
 	var h := Game.time_of_day
 	_info.text = "Jour %d  •  %02d:%02d\n%d \ue000  •  %d \ue001\nFishodex %d/%d" % [
 		Game.day, int(h), int(fmod(h, 1.0) * 60.0), Game.scales, Game.ammo, species, FishDB.count()]

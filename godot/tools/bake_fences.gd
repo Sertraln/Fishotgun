@@ -152,9 +152,8 @@ func _list_clearings() -> void:
 		var p := flat(stop.global_position)
 		clear.append(Vector3(p.x, p.y, 5.0))
 		clear.append(Vector3(p.x - 4.0, p.y + 1.5, 4.0))
-	for spot in world.spots:
-		clear.append(Vector3(spot.bank.x, spot.bank.z, 5.0))
-		clear.append(Vector3(spot.signpost.global_position.x, spot.signpost.global_position.z, 1.6))
+	for bank in world.banks:
+		clear.append(Vector3(bank.global_position.x, bank.global_position.z, 5.0))
 	for d: Node3D in world.get_node("Decor").get_children():
 		clear.append(Vector3(d.global_position.x, d.global_position.z, 3.0))
 	for c: Node3D in world.get_node("Curios").get_children():
@@ -172,7 +171,7 @@ func _fits(p: Vector2, slack := 0.0) -> bool:
 	for i in 5:
 		var q := p + (Vector2.from_angle(i * TAU / 4.0) * 0.8 if i < 4 else Vector2.ZERO)
 		var h: Variant = world.ground_height(q.x, q.y)
-		if h == null or h < world.WATER_LEVEL + 0.25 or Trails.worn(q.x, q.y) > 0.3:
+		if h == null or h < world.water_level(q.x, q.y) + 0.25 or Trails.worn(q.x, q.y) > 0.3:
 			return false
 	for c in clear:
 		if p.distance_to(Vector2(c.x, c.y)) < c.z - slack:

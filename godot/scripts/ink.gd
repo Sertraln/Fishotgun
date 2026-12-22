@@ -93,6 +93,42 @@ static func sticker(parent: Node, path: String, x: float, y: float, side: float)
 	place(rect, x, y, side, side)
 	return rect
 
+enum Look { STICKER, PRINT }
+
+## Couleurs de rareté des poissons : contour de l'autocollant, liseré, encre de la fiche.
+const RARITY_TINTS := {
+	FishDB.Rarity.ABONDANTS: [Color("fffdf6"), Color("9e7a52"), Color("24544f")],
+	FishDB.Rarity.DISCRETS: [Color("ffcb2e"), Color("8f5c0c"), Color("8a5a06")],
+	FishDB.Rarity.INSAISISSABLES: [Color("b873f2"), Color("5a2d8c"), Color("6d35a8")],
+}
+
+## Image découpée posée sur le papier : autocollant, ou silhouette imprimée à l'encre.
+static func cutout(image: CanvasItem, side: float, look: Look, pad := 1.0) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/cutout.gdshader")
+	m.set_shader_parameter("look", look)
+	m.set_shader_parameter("side", side)
+	m.set_shader_parameter("pad", pad)
+	image.material = m
+
+## Autocollant d'un poisson, bordé à la couleur de sa rareté, avec sa mutation.
+static func fish_sticker(image: CanvasItem, index: int, side: float, pad := 1.0, mut := 0) -> void:
+	cutout(image, side, Look.STICKER, pad)
+	var tints: Array = RARITY_TINTS[FishDB.get_fish(index).rarity]
+	image.material.set_shader_parameter("paper", tints[0])
+	image.material.set_shader_parameter("rim", tints[1])
+	image.material.set_shader_parameter("skin", mut)
+	image.material.set_shader_parameter("border", clampf(side * 0.045, 2.0, 4.0))
+
+## Une prise du sac : son autocollant et ses éclats.
+static func catch_icon(parent: Node, fish: Dictionary, x: float, y: float, side: float) -> TextureRect:
+	var index := FishDB.index_of(fish.id)
+	var image := sticker(parent, FishDB.image_path(index), x, y, side)
+	fish_sticker(image, index, side, 1.12, fish.mut)
+	if fish.mut > 0:
+		Glints.over(image, fish.mut, Vector2.ONE * side * 0.5, Vector2(0.42, 0.26) * side, side * 0.11, 5)
+	return image
+
 static func pop(c: Control) -> void:
 	if not Game.motion:
 		return
@@ -152,3 +188,49 @@ static func button_prompt(l: Label, copy: String, action := "interact") -> void:
 		start = (l.size.x - width) * 0.5
 	badge.position = Vector2(start - side - 10, (l.size.y - side) * 0.5)
 	badge.show()
+
+
+## Petite vignette 3D : build(model) remplit le modèle, la caméra se cadre toute seule.
+static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := Vector3(0.9, 0.6, 1.3)) -> SubViewportContainer:
+	var box := SubViewportContainer.new()
+	box.size = side
+	box.stretch = true
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.size = side
+	box.add_child(view)
+	var model := Node3D.new()
+	view.add_child(model)
+	build.call(model)
+	var bounds := AABB()
+	var first := true
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).get_transform() * (mi as MeshInstance3D).get_aabb()
+		var p: Node = mi.get_parent()
+		while p != model and p is Node3D:
+			b = (p as Node3D).transform * b
+			p = p.get_parent()
+		bounds = b if first else bounds.merge(b)
+		first = false
+	var center := bounds.get_center()
+	var radius := maxf(bounds.size.length() * 0.5, 0.3)
+	var cam := Camera3D.new()
+	view.add_child(cam)
+	cam.fov = 35
+	# Une vignette large se cadre au plus juste, en largeur ou en hauteur.
+	if side.x > side.y:
+		radius = maxf(bounds.size.y, bounds.size.x * side.y / side.x) * 0.58
+	cam.look_at_from_position(center + view_dir.normalized() * radius / tan(deg_to_rad(17.0)) * 1.05, center, Vector3.UP)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 35, 0)
+	view.add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_energy = 0.7
+	view.add_child(env)
+	return box

@@ -144,6 +144,7 @@ func _model(n: Node3D, file: String) -> Node3D:
 	var m: Node3D = (load("res://assets/models/curios/%s.glb" % file) as PackedScene).instantiate()
 	n.add_child(m)
 	Toon.apply(m)
+	Toon.outline(m, 3.0)
 	return m
 
 

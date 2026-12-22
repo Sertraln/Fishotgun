@@ -44,15 +44,15 @@ func open(world: Node3D) -> void:
 	add_child(voice)
 	line = "Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"
 	if not Game.tutorial_done:
-		line = "Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) ! Je rachète tes prises et je vends des munitions. Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact")
+		line = "Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) ! Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes. Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact")
 		Game.tutorial_done = true
 		Game.save()
 	elif Game.total_value() > 0:
-		line = "Ça sent la marée ! Ton panier vaut %d \ue000. On fait affaire ?" % Game.total_value()
-	elif Game.scales >= Game.upgrade_cost() and Game.gun_level < 10:
-		line = "Hé, l'oreillard ! Tu as de quoi améliorer ton fusil. Je sors mes outils ?"
+		line = "Ça sent la marée ! Ton sac vaut %d \ue000. On fait affaire ?" % Game.total_value()
+	elif Weapons.LIST.keys().any(func(id): return Weapons.cost(id) > 0 and Weapons.cost(id) <= Game.scales):
+		line = "Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?"
 	elif Game.catches > 0:
-		line = ["Trois prises au même lac et son roi sort de sa cachette. Vise la couronne !", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
+		line = ["Il y en a qui brillent, une fois visés. Blanc, doré, mauve... Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
 	bubble = Ink.panel(self,0,0,830,201,Ink.PAPER)
 	var paper := Ink.box(Ink.PAPER,Color("d9a969"),2,5)
 	paper.set_corner_radius_all(51)

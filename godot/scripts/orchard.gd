@@ -17,7 +17,7 @@ func scatter(w: Node3D, tree: Vector3) -> void:
 		for reach: float in [randf_range(1.9,2.6),1.6,1.2]:
 			var spot := tree + dir*reach
 			var ground: Variant = world.ground_height(spot.x,spot.z)
-			if ground != null and ground >= world.WATER_LEVEL and absf(ground-tree.y) <= 1.4:
+			if ground != null and ground >= world.water_level(spot.x,spot.z) and absf(ground-tree.y) <= 1.4:
 				dest = spot
 				h = ground
 				break
@@ -47,6 +47,7 @@ func chase(w: Node3D, tree: Vector3) -> void:
 		add_child(bee)
 		bee.add_child(preload("res://assets/models/abeille.glb").instantiate())
 		Toon.apply(bee)
+		Toon.outline(bee, 3.0)
 	world.hud.toast("Bzzzz ! Cours ou saute dans l’eau !")
 	Music.sfx("buzz")
 

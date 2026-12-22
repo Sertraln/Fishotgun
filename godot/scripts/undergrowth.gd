@@ -18,10 +18,10 @@ func plant(world: Node3D) -> void:
 			_scatter(world,x,z,kind)
 			if kind == 0:
 				_scatter(world,x+1.55,z-.6,2)
-	for point in world.spots:
+	for point in world.banks:
 		for i in 7:
 			var dir := Vector2.from_angle(i*TAU/7.)*rng.randf_range(4.2,9.0)
-			_scatter(world,point.bank.x+dir.x,point.bank.z+dir.y, i%3)
+			_scatter(world,point.position.x+dir.x,point.position.z+dir.y, i%3)
 	_line_paths(world)
 	for kind in 4:
 		var mesh := _cluster(kind)
@@ -53,8 +53,8 @@ func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
 		for p in occupied:
 			if p.distance_squared_to(q) < 7.6:
 				return
-		for spot in world.spots:
-			if Vector2(x-spot.bank.x,z-spot.bank.z).length_squared() < 5.0:
+		for bank in world.banks:
+			if Vector2(x-bank.position.x,z-bank.position.z).length_squared() < 5.0:
 				return
 		occupied.append(q)
 	var scale := rng.randf_range(0.62,1.02)
@@ -87,7 +87,7 @@ func _line_paths(world: Node3D) -> void:
 			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.3 or Trails.on_paving(x, z):
 				continue
 			var h: Variant = world.ground_height(x, z)
-			if h == null or h < world.WATER_LEVEL + 0.25:
+			if h == null or h < world.water_level(x, z) + 0.25:
 				continue
 			batches[3].append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(x, h - 0.02, z)))
 

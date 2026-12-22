@@ -39,9 +39,9 @@ theme/custom_font="res://assets/font/FishoFont.ttf"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/canvas_textures/default_texture_filter=0
 
 [shader_globals]
 
@@ -49,7 +49,6 @@ ds_texels={
 "type": "float",
 "value": 64.0
 }
-
 day_tint={
 "type": "color",
 "value": Color(1, 1, 1, 1)

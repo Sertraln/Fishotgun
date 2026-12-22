@@ -3,13 +3,14 @@ extends RefCounted
 ## Convertit les matériaux importés (.glb) vers le matériau "toon" du jeu
 ## (ombrage doux et monde en rouleau). Un même matériau d'origine n'est converti qu'une fois.
 
+## Contour général : noir, à peine réchauffé.
+const INK := Color("0d0a0c")
+
 static var _cache := {}
-static var _shader: Shader
+static var _shader: Shader = preload("res://shaders/toon_object.gdshader")
 
 
 static func apply(root: Node) -> void:
-	if _shader == null:
-		_shader = load("res://shaders/toon_object.gdshader")
 	# find_children ne renvoie que les descendants : la racine peut elle-même être un maillage.
 	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
@@ -45,6 +46,25 @@ static func to_toon(src: Material) -> Material:
 		if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			m.set_shader_parameter("alpha_cut", maxf(b.alpha_scissor_threshold, 0.5))
 	_cache[src] = m
+	return m
+
+
+## Contour de dessin animé, comme celui du Fishobus : pour les personnages et ce qu'on peut toucher.
+static func outline(root: Node, width := 4.0) -> void:
+	for child in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := child as MeshInstance3D
+		for s in mi.mesh.get_surface_count() if mi.mesh else 0:
+			var m := mi.get_active_material(s) as ShaderMaterial
+			if m and m.shader == _shader and m.next_pass == null:
+				m.next_pass = line(width)
+
+
+static func line(width := 4.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/line.gdshader")
+	m.set_shader_parameter("ink", Vector3(INK.r, INK.g, INK.b))
+	m.set_shader_parameter("width", width)
+	m.set_shader_parameter("sink", 0.12)
 	return m
 
 

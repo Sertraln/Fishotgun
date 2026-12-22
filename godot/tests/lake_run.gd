@@ -12,6 +12,25 @@ func key(action: String) -> void:
 	ev.pressed = false
 	root.push_input(ev)
 
+## Un assert raté n'arrête que sa fonction : chaque partie signe ici en arrivant au bout.
+var signed := 0
+
+func until(done: Callable, limit: float) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000.0)
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "trop long")
+		await process_frame
+
+## Fait défiler les répliques jusqu'à ce que « done » soit vrai.
+func talk_through(_w, done: Callable) -> void:
+	var dialog = root.get_node("Dialogue")
+	var end := Time.get_ticks_msec() + 25000
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "dialogue bloqué")
+		if dialog.active:
+			key("interact")
+		await create_timer(0.1).timeout
+
 ## Une barrière arrête la marche, un saut passe par-dessus, et rien d'autre ne bloque derrière.
 func fences(w) -> void:
 	assert(w.get_node("Fences").placed > 400)
@@ -52,7 +71,165 @@ func fences(w) -> void:
 			assert(side > 0.3 if leap else side < 0.0, "barrière %s, saut %s, %.2f m" % [mid, leap, side])
 		tried += 1
 	assert(tried >= 5)
+	signed += 1
 	print("Barrières : %d essais, bloquent la marche et se sautent" % tried)
+
+
+## On pêche partout, sans point fixe : chaque berge a son banc de poissons, dans le bon lac.
+func shores(w, game) -> void:
+	assert(w.banks.size() == 20)
+	var spot = w.fishing_spot
+	for bank in w.banks:
+		w.player.arrive(bank.global_position, bank.global_position + Vector3.FORWARD)
+		for frame in 15:
+			await physics_frame
+		spot.seek(w.player.global_position)
+		assert(spot.player_inside() and spot.lake == bank.lake and w.player.is_on_floor(), str(bank.global_position))
+		var bed = w.ground_height(spot._goal.x, spot._goal.z)
+		assert(bed == null or bed < spot._goal.y)
+		assert(spot.prompt.ends_with(game.lake_name(bank.lake)))
+	spot.seek(w.SHOP_POS)
+	assert(not spot.player_inside())
+	signed += 1
+	print("Pêche ouverte sur les 20 berges, pas devant la boutique")
+
+
+## Le lac du volcan est perché, et la montée s'y rend à pied depuis la plaine.
+func volcano(w) -> void:
+	assert(is_equal_approx(w.water_level(112, 88), Volcano.LEVEL) and is_equal_approx(w.water_level(17, 18), w.WATER_LEVEL))
+	var before := -INF
+	var steepest := 0.0
+	for i in Volcano.RAMP.size() - 1:
+		var a: Vector2 = Volcano.RAMP[i]
+		var b: Vector2 = Volcano.RAMP[i + 1]
+		for step in int(a.distance_to(b)):
+			var p := a.move_toward(b, step)
+			var h: float = w.ground_height(p.x, p.y)
+			assert(h > w.water_level(p.x, p.y))
+			if before > -INF:
+				steepest = maxf(steepest, absf(h - before))
+			before = h
+	assert(before > Volcano.HEIGHT - 1.5 and steepest < 0.8, "%.2f %.2f" % [before, steepest])
+	signed += 1
+	print("Montée du volcan : arrive à %.1f m, pente max %.2f" % [before, steepest])
+
+
+## Le fusil à pompe reste la meilleure arme, et même au maximum un gros poisson se défend.
+func arsenal(game, db) -> void:
+	# Chargé ici : les autoloads n'existent pas encore quand ce script est compilé.
+	var guns = load("res://scripts/weapons.gd")
+	for level in range(1, guns.MAX_LEVEL + 1):
+		var power := {}
+		for id in guns.LIST:
+			var s: Dictionary = guns.stats(id, level)
+			power[id] = s.dmg / s.delay
+			if level > 1:
+				var before: Dictionary = guns.stats(id, level - 1)
+				assert(s != before and s.dmg / s.delay >= before.dmg / before.delay, id)
+			assert(s.delay > 0.05 and s.save < 0.9)
+		assert(power.values().max() == power.fusil)
+		# Secondes de tir pour chaque rareté, tout en coups critiques et sans une faute : le mieux possible.
+		var times := range(3).map(func(r): return db.RARITY_STATS[r].hp / power.fusil / 1.5)
+		print("Fusil niv. %d : %.1f / %.1f / %.1f s" % [level, times[0], times[1], times[2]])
+		assert(times[2] > 7.0 and times[0] < 5.0)
+	for id in guns.LIST:
+		assert(guns.LIST[id].ups.size() == guns.MAX_LEVEL - 1 and guns.skin(id, 6) == 0 and guns.skin(id, 7) > 0)
+	# Tailles : chaque palier est environ huit fois plus rare que le précédent. Mutations : 8, 3 et 0,8 %.
+	seed(7)
+	var over := [0, 0, 0]
+	var muts := [0, 0, 0, 0]
+	for i in 200000:
+		var size: float = db.roll_size()
+		for step in 3:
+			over[step] += int(size >= step + 1.5)
+		muts[db.roll_mutation()] += 1
+	print("Tailles >= x1,5 / x2,5 / x3,5 : ", over, "   mutations : ", muts)
+	for step in 2:
+		assert(over[step] > over[step + 1] * 5 and over[step] < over[step + 1] * 12)
+	assert(absi(muts[1] - 16000) < 900 and absi(muts[2] - 6000) < 600 and absi(muts[3] - 1600) < 300)
+	# Une prise vaut davantage selon sa taille et sa mutation.
+	assert(game.price({"id": "sardine", "cm": 35, "mut": 0}) == 70 and game.price({"id": "sardine", "cm": 70, "mut": 3}) == 594)
+	signed += 1
+	print("Armes, tailles et mutations OK")
+
+
+## Trois places, extensibles ; le poisson tenu reste le bon quand on vend ou relâche les autres.
+func satchel(game) -> void:
+	assert(game.bag_slots == 3 and game.bag.is_empty() and game.weapon == "lance" and game.arms == {"lance": 1})
+	for i in 3:
+		game.add_fish(i, 0, 40 + i, i)
+	assert(game.bag_full() and game.unlocked.count(true) == 3)
+	game.hold(2)
+	game.release(0)
+	assert(game.held == 1 and game.bag[1].cm == 42)
+	var before: int = game.scales
+	var due: int = game.price(game.bag[0])
+	game.sell(0)
+	assert(game.scales == before + due and game.held == 0 and game.bag.size() == 1)
+	game.scales = 200
+	game.buy("bag")
+	assert(game.bag_slots == 4 and game.scales == 0)
+	game.buy("bag")
+	game.upgrade("pistolet")
+	assert(game.bag_slots == 4 and not game.arms.has("pistolet"))
+	game.scales = 300 + 250
+	game.upgrade("pistolet")
+	assert(game.weapon == "pistolet")
+	game.upgrade("pistolet")
+	assert(game.arms.pistolet == 2 and game.scales == 0)
+	game.load_profile()
+	assert(game.bag_slots == 4 and game.bag == [{"id": game.bag[0].id, "cm": 42, "mut": 2}] and game.arms == {"lance": 1, "pistolet": 2} and game.weapon == "pistolet")
+	signed += 1
+	print("Sac et armes OK")
+
+
+## Une sauvegarde d'avant garde son fusil, son Fishodex, ses trois plus belles prises, et le reste est payé.
+func old_save(game) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("bag", "sardine", 4)
+	cfg.set_value("bag", "crabe", 1)
+	cfg.set_value("game", "scales", 1000)
+	cfg.set_value("game", "level", 10)
+	cfg.set_value("village", "sizes", {"sardine": [100, 100, 100, 100], "crabe": [100]})
+	cfg.set_value("village", "best", {"sardine": 120, "crabe": 100})
+	cfg.set_value("village", "stops", {"boutique": true})
+	var usual: String = game.profile
+	game.profile = usual + ".vieux"
+	cfg.save(game.profile)
+	game.load_profile()
+	assert(game.arms == {"lance": 1, "fusil": 7} and game.weapon == "fusil")
+	assert(game.bag.size() == 3 and game.bag[0].id == "crabe" and game.scales == 1000 + 2 * 70 and game.notice != "")
+	assert(game.best.sardine == 42 and game.unlocked.count(true) == 2 and game.discovered.has(7))
+	# Une fois enregistrée, elle ne se convertit pas une seconde fois.
+	game.save()
+	game.load_profile()
+	assert(game.scales == 1140 and game.best.sardine == 42 and game.arms.fusil == 7)
+	for suffix in ["", ".bak"]:
+		DirAccess.remove_absolute(game.profile + suffix)
+	game.profile = usual
+	game.notice = ""
+	game.load_profile()
+	signed += 1
+	print("Ancienne sauvegarde OK")
+
+
+## ??? puis nom, enregistré, et couleurs acquises à l'ouverture de la carte.
+func discovery(w, game) -> void:
+	var stops: Dictionary = game.stops
+	game.stops = {}
+	assert(game.lake_name(8) == "???" and game.discover(8) and not game.discover(8))
+	assert(game.lake_name(8) == "Lune Crochue" and w.hud.fresh_lake() == 8)
+	game.load_profile()
+	assert(game.discovered == {8: false})
+	game.stops = stops
+	key("map")
+	await process_frame
+	assert(game.discovered == {8: true} and w.hud.fresh_lake() == -1)
+	key("map")
+	await process_frame
+	assert(not paused)
+	signed += 1
+	print("Découverte des lacs OK")
 
 
 func run() -> void:
@@ -60,6 +237,9 @@ func run() -> void:
 	await process_frame
 	game.profile = "user://test_lake_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
+	arsenal(game, root.get_node("FishDB"))
+	old_save(game)
+	satchel(game)
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	for i in 16:
 		await physics_frame
@@ -71,24 +251,21 @@ func run() -> void:
 	assert(paused)
 	key("pause")
 	assert(not paused)
-	for page in ["map","fishodex"]:
+	for page in ["map","fishodex","bag"]:
 		key(page)
 		await process_frame
 		assert(paused)
 		key(page)
 		await process_frame
 		assert(not paused)
-	assert(w.spots.size() == 20)
-	for spot in w.spots:
-		assert(spot.swimmers.size() == 3)
-		var waterbed = w.ground_height(spot.global_position.x,spot.global_position.z)
-		assert(waterbed == null or waterbed < w.WATER_LEVEL)
-		assert(spot.signpost.global_position.distance_to(spot.bank) > 1.8, str(spot.bank))
-		w.player.arrive(spot.bank,spot.global_position)
-		for frame in 15:
-			await physics_frame
-		assert(spot.player_inside() and w.player.is_on_floor(), str(spot.bank))
-	print("20 berges accessibles")
+	# Les arrêts sont connus d'avance : sinon le Fishobus viendrait pendant les autres essais.
+	assert(game.stops.is_empty())
+	for stop in w.bus_stops.slice(0, 5):
+		game.stops[stop.id] = true
+	await discovery(w, game)
+	volcano(w)
+	game.stops.volcan = true
+	await shores(w, game)
 	await fences(w)
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 1.5
@@ -109,49 +286,68 @@ func run() -> void:
 	key("pause")
 	await process_frame
 	assert(not paused)
-	game.records = {"4":3}
+	game.sell()
+	game.arms.fusil = 3
+	game.weapon = "fusil"
+	key("weapon")
+	assert(game.weapon == "lance")
+	game.weapon = "fusil"
 	game.specials = 2
-	game.gun_level = 3
+	game.catches = 0
+	game.records = {}
 	game.scales = 3500
 	game.save()
-	await w.start_fishing(w.spots[10])
+	await w.start_fishing(4)
 	var fish = w._fishing_screen
-	var boss = fish._fish_layer.get_child(0)
-	assert(boss.boss)
+	var prey = fish._fish_layer.get_child(0)
+	prey.size = 2.0
+	prey.mut = 2
 	key("special")
 	assert(fish._special)
-	fish._shoot(boss.position)
-	assert(game.specials == 1 and fish.target == boss)
+	fish._shoot(prey.position)
+	assert(game.specials == 1 and fish.target == prey and prey.max_hp - prey.hp >= minf(prey.max_hp, 66.0))
 	for i in 160:
 		if fish.caught_index >= 0:
 			break
 		fish.pressure = 1.0
 		fish._cooldown = 0.0
-		fish._shoot(boss.position)
+		fish._shoot(prey.position)
 	assert(game.ammo < 30)
+	var prey_index: int = fish.caught_index
 	assert(not game.pending.is_empty() and game.catches == 0)
 	game.load_profile()
 	assert(game.pending_index() >= 0 and game.scales == 3500)
-	await create_timer(2.2).timeout
-	assert(not w.fishing and paused and w.hud.book.collect.visible)
+	await until(func(): return not w.fishing and paused and w.hud.book.collect.visible, 6.0)
 	await w.hud.book._take()
 	await process_frame
-	assert(not paused and game.trophies.has("4") and game.scales == 4000)
+	assert(not paused and game.scales == 3500 and game.lake_count(4) == 1)
 	game.collect()
-	assert(game.catches == 1)
+	assert(game.catches == 1 and game.bag.size() == 1 and game.bag[0].mut == 2)
+	assert(game.bag[0].cm == 2 * root.get_node("FishDB").get_fish(prey_index).cm)
+	# Le lapin porte la prise, à la taille annoncée, et la range.
+	game.hold(0)
+	await process_frame
+	assert(w.player._load != null)
+	game.hold(0)
+	await process_frame
+	# Sac plein : on ne pêche plus, on vend ou on relâche d'abord.
+	while not game.bag_full():
+		game.add_fish(0, -1, 70)
+	await w.start_fishing(4)
+	assert(not w.fishing)
+	game.claimed = 0
 	game.claim()
 	game.sell()
-	game.upgrade()
+	game.upgrade("fusil")
 	var balance: int = game.scales
 	game.scales = 0
 	game.load_profile()
-	assert(game.scales == balance and game.gun_level == 4 and game.claimed == 1)
-	assert(game.pending.is_empty() and game.unlocked.count(true) == 1)
+	assert(game.scales == balance and game.arms.fusil == 4 and game.claimed == 1)
+	assert(game.pending.is_empty() and game.bag.is_empty())
 	for i in [0,4,22]:
-		game.reserve(i,7,false)
+		game.reserve(i,7,1.0,0)
 		w.hud.present_catch()
-		await create_timer(1.34).timeout
-		assert(w.hud.book.collect.visible)
+		await until(func(): return w.hud.book.collect.visible, 4.0)
 		await w.hud.book._take()
 		await process_frame
 	var here: Vector3 = w.player.global_position
@@ -196,14 +392,30 @@ func run() -> void:
 	for i in 18:
 		await physics_frame
 	assert(w._current_interactable()==w.bus_stops[0])
+	game.stops.erase("sud")
+	game.stops.erase("volcan")
 	key("interact")
-	await create_timer(2.8).timeout
-	var dialog = root.get_node("Dialogue")
-	assert(dialog.active)
-	dialog._choose(0)
-	await create_timer(4.5).timeout
-	assert(not w.travelling and w.player.global_position.distance_to(w.bus_stops[1].arrival_point())<1.)
+	await create_timer(3.4).timeout
+	var bus = w.get_child(-1)
+	assert(bus.position.y < 1.6 and bus._speed < 0.5) # venu par le sol, à l'arrêt
+	await talk_through(w, func(): return bus.get_child(-1) is CanvasLayer)
+	var page = bus.get_child(-1).get_child(0)
+	assert(page.page == "bus" and page.bus_here == w.bus_stops[0])
+	# Quatre arrêts connus, dont celui où l'on est : trois boutons sur la carte et trois dans la liste.
+	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 3 * 2)
+	page._board(w.bus_stops[2])
+	await until(func(): return not w.travelling, 16.0)
+	assert(w.player.global_position.distance_to(w.bus_stops[2].arrival_point())<1.)
 	print("Trajet FishoBus OK")
+	game.discovered.erase(3)
+	# Approcher d'un arrêt inconnu suffit à faire venir le bus, qui raconte les environs.
+	w.player.arrive(w.bus_stops[1].arrival_point(), w.bus_stops[1].global_position)
+	await until(func(): return w.travelling, 2.0)
+	assert(game.stops.has("sud"))
+	await talk_through(w, func(): return not w.travelling)
+	assert(w.player.camera.current and w.hud.visible)
+	assert(game.lake_name(3) == "Dent de lait")
+	print("Découverte d'un arrêt et de son lac OK")
 	var orchard = load("res://scripts/orchard.gd").new()
 	w.add_child(orchard)
 	balance = game.scales
@@ -229,8 +441,14 @@ func run() -> void:
 	game.scales = 1000
 	game.ammo = 0
 	game.specials = 0
-	await w.start_fishing(w.spots[0])
+	game.sell()
+	game.scales = 1000
+	game.weapon = "fusil"
+	await w.start_fishing(0)
 	assert(not w.fishing)
+	# La lance, elle, n'est jamais à court.
+	game.weapon = "lance"
+	assert(game.armed())
 	game.buy("ammo")
 	game.buy("special")
 	game.buy("luck")
@@ -246,5 +464,6 @@ func run() -> void:
 				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
+	assert(signed == 7)
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()

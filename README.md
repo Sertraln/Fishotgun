@@ -14,19 +14,22 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 
 | Action | Touche (AZERTY) | Manette |
 | --- | --- | --- |
-| Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) | Stick gauche ou croix |
-| Courir | Maj | LB, gâchette gauche ou clic du stick gauche |
+| Avancer, reculer, gauche, droite | Z, S, Q, D (ou flèches) | Stick gauche |
+| Courir | Maj | Gâchette droite |
 | Sauter (maintenir pour enchaîner) | Espace | A |
 | Interagir, s'asseoir | E | X |
-| Fishodex, inventaire et primes | F | Y |
-| Carte et guidage à pied | C | Vue |
+| Sac, armes et poissons | I ou Tab | Clic du stick gauche |
+| Porter ou ranger un poisson du sac | 1 à 9 | Croix bas (poisson suivant) |
+| Changer d'arme | X | LB |
+| Fishodex et primes | F | Croix haut ou Y |
+| Carte et guidage à pied (molette : zoom, glisser : déplacer) | M (ou C) | Vue ou croix gauche |
 | Pause et réglages | Échap | Menu |
 | Retour dans les menus | Échap | B |
 | Naviguer dans les menus | Souris | Croix ou stick gauche, A pour valider |
 | Caméra fixe ou libre | Échap pour choisir, souris en mode libre, molette pour zoomer | Stick droit en mode libre |
 | Avancer d’une heure en temps de jeu | N | |
 | Pêche : tirer | Clic gauche | Croix pour choisir le poisson, A pour tirer, puis QTE (A, B, X ou Y à temps) |
-| Charger ou retirer une cartouche spéciale | R | RB ou gâchette droite |
+| Charger ou retirer une cartouche spéciale | R | RB |
 | Abandonner la pêche | Échap | Menu |
 | Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée | A |
 
@@ -36,16 +39,22 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 
 ## Une partie
 
-Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans son dos quand tu joues.
+Le menu montre le lac en 3D. Le lapin tient son arme devant lui et la remet dans son dos quand tu joues.
 
-- Repère les bancs de poissons et les panneaux en bois sur les berges. Sur la minicarte, la tête de lapin indique ta position et la flèche jaune suit la caméra. Sur la carte, choisis un lac pour le rejoindre à pied.
-- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la pression. À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
+- On pêche partout le long des rives : approche-toi de l'eau, un banc de poissons vient nager devant toi.
+- Au départ, les lacs s'appellent `???` et leurs environs sont gris sur la carte. Trouve un arrêt de FishoBus : la présentation des environs révèle les lacs voisins. Ouvre ensuite la carte (M) : la zone reprend ses couleurs.
+- Sur la minicarte, la tête de lapin indique ta position ; avec la caméra libre, une flèche jaune montre où elle regarde. Sur la carte, choisis un lac pour le rejoindre à pied.
+- La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine, et sa cascade tombe dans le Lac Carotte.
+- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la pression. À 80 %, les tirs deviennent critiques. À zéro, le poisson s'échappe.
+- Le premier tir révèle ce que cache l'ombre : rien pour un poisson normal, des éclats blancs pour un *Shiny* (valeur x1,5), des étoiles dorées pour un *Golden* (x2), des éclats violets et des orbites pour un *Celestial* (x3).
+- La taille n'a pas de plafond, mais chaque multiple de plus est huit fois plus rare. Les gros valent davantage et résistent mieux.
+- La lance ne coûte rien et n'a pas besoin de munitions. Le marchand vend le pistolet, le harpon et le fusil à pompe, le meilleur des quatre. Chaque arme a ses propres améliorations, et une peau spéciale au niveau 7.
+- Le sac a trois places au départ, neuf au plus. Quand il est plein, vends ou relâche une prise pour continuer. Un poisson choisi dans le sac est porté au-dessus de la tête, à sa vraie taille.
 - Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
-- Après trois prises dans ce lac, cherche la couronne. Chaque roi rapporte une fois 500 écailles.
-- Consulte les fiches des 24 espèces et récupère les primes de collection avec F. Le marchand rachète les prises et améliore le fusil jusqu'au niveau 10. Les fiches restent débloquées après la vente.
-- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la pression en cas de touche.
-- Rejoins un des cinq arrêts signalés par un B et appelle le FishoBus avec E. Choisis une destination dans sa bulle. Le trajet est gratuit.
-- Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton inventaire.
+- Consulte les fiches des 24 espèces et récupère les primes de collection avec F. Les fiches restent débloquées après la vente.
+- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour tripler les dégâts et regagner toute la pression en cas de touche.
+- Il y a six arrêts de FishoBus. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
+- Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.
 - Une journée dure 24 minutes. La pause permet de suivre l’heure de l’ordinateur. La météo, les coquillages et les arbres se renouvellent à minuit.
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
 - Le Fishodex complet lance la scène de fin la première fois ; ensuite elle reste disponible dans le menu pause.
@@ -65,7 +74,13 @@ Chaque tour a une chance sur deux de rapporter un bénéfice, quelle que soit la
 
 ## Projet Godot
 
-Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les positions des 20 bancs de poissons et des arrêts sur la rive sont en coordonnées monde dans `assets/data/pdpeche.csv`. Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png`.
+Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les 20 berges où mènent les sentiers et le guidage sont en coordonnées monde dans `assets/data/pdpeche.csv` ; les arrêts de bus et leur présentation sont dans `BUS_STOPS` (`scripts/world.gd`). Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png` et `assets/ui/areas.png` (à quel lac appartient chaque coin de la carte). Le même outil dessine le reste de l'île dans `assets/ui/atlas_far.png` ; ajouter `-- far` pour ne refaire que cette image.
+
+Les armes (modèles, chiffres, prix et améliorations) sont dans `scripts/weapons.gd`, les espèces, tailles et mutations dans `scripts/autoload/fish_db.gd`. Les icônes en pixels de la boutique viennent de `tools/bake_icons.gd`.
+
+Le plateau du volcan (forme décrite dans `scripts/volcano.gd`) vient de `tools/bake_volcano.gd`. Si le relief change, relancer les outils dans cet ordre, en réimportant les images entre deux : `bake_volcano`, `bake_shore`, `bake_paths`, `bake_fences`, `bake_stones`, `bake_atlas`. `bake_paths` réécrit aussi `groves.csv` : garder l'ancien fichier pour ne pas replanter les bosquets.
+
+Le modèle du FishoBus est sculpté pixel par pixel dans `assets/textures/fish/fishobus.png` par `tools/bake_fishobus.gd` : si le dessin change, relancer l'outil.
 
 Les chemins et les bosquets sont calculés une fois pour toutes par `godot --headless --script res://tools/bake_paths.gd` (depuis `godot/`), qui écrit `assets/textures/terrain/paths.png` (usure de l'herbe et distance à la rive ; les motifs viennent de `mosaic_grass.png` et `mosaic_dirt.png`) et `assets/data/groves.csv` (sapins ajoutés). À relancer, puis réimporter, si le terrain, les arrêts ou les points de pêche bougent. Pour déplacer un sapin ajouté, modifier directement le CSV.
 
@@ -77,4 +92,4 @@ Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et text
 
 ## Vérification
 
-Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des berges, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.
+Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des armes, des tailles, des mutations, du sac, de la reprise des anciennes sauvegardes, des berges, du volcan, de la découverte des lacs et des arrêts, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.

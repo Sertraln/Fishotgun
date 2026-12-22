@@ -21,7 +21,8 @@ const HELP := """Commandes :
   meteo <pluie|beau>  lance une averse ou ramène le soleil
   vitesse             enlève ou remet la limite de vitesse du bhop
   fin                 lance la scène de fin
-  fusil <n>           niveau du fusil (1 à 10)
+  armes <n>           toutes les armes au niveau n (1 à 7)
+  poisson <mutation> <taille>  shiny, golden, celestial ou normal ; taille en multiple (3 = x3)
   aide                cette liste      •      Échap pour fermer"""
 
 var world: Node3D
@@ -29,7 +30,7 @@ var panel: PanelContainer
 var log_label: Label
 var field: LineEdit
 var hint: Label
-const COMMANDS := ["aide", "fishodex", "ecailles", "tirs", "speciales", "jour", "nuit", "heure", "modele", "trouvailles", "fusil", "vitesse", "meteo", "fin"]
+const COMMANDS := ["aide", "fishodex", "ecailles", "tirs", "speciales", "jour", "nuit", "heure", "modele", "trouvailles", "armes", "poisson", "vitesse", "meteo", "fin"]
 var _typed: Array[int] = []
 var _was_paused := false
 
@@ -223,10 +224,20 @@ func _run(text: String) -> void:
 				Game.curios[entry.id] = true
 			Game.save()
 			_print("Toutes les trouvailles sont dans le carnet.")
-		"fusil":
-			Game.gun_level = clampi(int(arg) if arg.is_valid_int() else 10, 1, 10)
+		"armes":
+			var n := clampi(int(arg) if arg.is_valid_int() else Weapons.MAX_LEVEL, 1, Weapons.MAX_LEVEL)
+			for id in Weapons.LIST:
+				Game.arms[id] = n
 			Game.save()
-			_print("Fusil niveau %d." % Game.gun_level)
+			_print("Quatre armes au niveau %d." % n)
+		"poisson":
+			if Game.bag_full():
+				_print("Le sac est plein.")
+				return
+			var i := randi() % FishDB.count()
+			var size := maxf(0.1, float(words[2])) if words.size() > 2 and words[2].is_valid_float() else FishDB.roll_size()
+			Game.add_fish(i, -1, maxi(1, roundi(FishDB.get_fish(i).cm * size)), maxi(0, ["normal", "shiny", "golden", "celestial"].find(arg)))
+			_print("%s, %d cm." % [FishDB.get_fish(i).name, Game.bag.back().cm])
 		"vitesse":
 			Game.speed_cap = not Game.speed_cap
 			_print("Limite de vitesse : %s." % ("remise (15,5 m/s)" if Game.speed_cap else "enlevée"))

@@ -92,7 +92,7 @@ func _dry_line(a: Vector3, b: Vector3) -> bool:
 	for i in steps:
 		var p := a.lerp(b, float(i) / steps)
 		var h: Variant = world.ground_height(p.x, p.z, 80.0)
-		if h == null or h < world.WATER_LEVEL + 0.2:
+		if h == null or h < world.water_level(p.x, p.z) + 0.2:
 			return false
 		# Le bus ne traverse ni la boutique ni le casino.
 		if i > 2 and (p.distance_to(world.SHOP_POS) < 9.0 or p.distance_to(world.CASINO_POS) < 11.0):
@@ -122,8 +122,6 @@ func _arrival() -> void:
 	cam.make_current()
 	world.player.hide()
 	# Plan large de côté : le bus arrive de derrière et s'arrête devant l'arrêt.
-	for b in bus.bubbles:
-		b.hide()
 	# Côté de la route le plus dégagé (loin de la boutique et du casino).
 	var side := Vector3(heading.z, 0, -heading.x)
 	var probe := start + side * 10.0
@@ -146,6 +144,7 @@ func _ride() -> void:
 		if c != bus.fin:
 			c.visible = false
 	bus.fin.visible = false
+	bus.bubbles.hide()
 	var inside := Node3D.new()
 	hull.add_child(inside)
 	var pink := Color("fbe0a6")
@@ -269,7 +268,6 @@ func _crash() -> void:
 
 func _drive(s: float) -> void:
 	_place_bus(s)
-	bus.hull.rotation.z = 0.02 * sin(s * 2.3)
 	if _cam_base != Vector3.ZERO:
 		# Légères vibrations du bus sur la route.
 		cam.position = _cam_base + Vector3(0, 0.006 * sin(s * 11.0) + 0.004 * sin(s * 27.0), 0)
