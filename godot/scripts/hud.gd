@@ -1,7 +1,11 @@
 extends CanvasLayer
 
+## Habillage de la minimap.
+const FRAME := "planches"
+
 var world: Node3D
 var chart: Control
+var board: Control
 var wallet: Label
 var mission: Label
 var guide: Label
@@ -20,16 +24,18 @@ var _ready_for_input := false
 func setup() -> void:
 	world = get_parent()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var frame := Ink.panel(self, 0, 0, 238, 238, Ink.NAVY, Ink.PAPER)
-	frame.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	frame.position = Vector2(get_viewport().get_visible_rect().size.x - 262, 24)
-	chart = preload("res://scripts/lake_map.gd").new()
-	chart.mini = true
-	frame.add_child(chart)
-	Ink.place(chart, 6, 6, 226, 226)
-	var legend := Ink.panel(frame, 3, 244, 232, 34, Ink.DARK)
-	map_key = Ink.label(legend,"",17,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.place(map_key,0,5,232,22)
+	# Cadre et étiquette en pixel art (101 et 87 texels de large), la carte dans le trou du cadre.
+	board = Control.new()
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(board)
+	board.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	board.position = Vector2(get_viewport().get_visible_rect().size.x - 315, 9)
+	chart = preload("res://scripts/lake_map.gd").tiny(board, 39, 39, 75)
+	var legend := _wood("etiquette", 21, 285)
+	_wood("cadre", 0, 0)
+	map_key = Ink.label(legend, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.stroke(map_key)
+	Ink.place(map_key, 0, 28, 261, 24)
 	legend.clip_contents = true
 	# Reflet qui balaie l'étiquette tant qu'un lac découvert attend sur la carte.
 	_shine = ColorRect.new()
@@ -75,6 +81,16 @@ func setup() -> void:
 	if Game.notice:
 		toast(Game.notice)
 		Game.notice = ""
+
+func _wood(piece: String, x: float, y: float) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = load("res://assets/ui/minimap/%s_%s.png" % [piece, FRAME])
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_child(rect)
+	Ink.place(rect, x, y, rect.texture.get_width() * 3.0, rect.texture.get_height() * 3.0)
+	return rect
 
 func refresh() -> void:
 	map_key.text = Ink.key("map", "Carte")
@@ -189,20 +205,20 @@ func fresh_lake() -> int:
 func _beckon(delta: float) -> void:
 	var on := fresh_lake() >= 0
 	_shine.visible = on
-	var legend: Panel = map_key.get_parent()
+	var legend: Control = map_key.get_parent()
 	if not on:
 		legend.self_modulate = Color.WHITE
 		map_key.modulate = Color.WHITE
 		return
 	_glow += delta
 	var beat := 0.5 + 0.5 * sin(_glow * 5.0)
-	legend.self_modulate = Color.WHITE.lerp(Color(3.6, 2.7, 1.5), beat)
+	legend.self_modulate = Color.WHITE.lerp(Color(1.45, 1.3, 1.0), beat)
 	map_key.modulate = Color(1.0, lerpf(0.95, 0.8, beat), lerpf(0.8, 0.35, beat))
-	_shine.position.x = -60 + fmod(_glow, 1.5) * 260.0
+	_shine.position.x = -60 + fmod(_glow, 1.5) * 290.0
 
 
 func set_overlay_visible(on: bool) -> void:
-	chart.get_parent().visible = on
+	board.visible = on
 	wallet.get_parent().visible = on
 	guide.visible = on
 	bag_bar.visible = on

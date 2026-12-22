@@ -5,6 +5,15 @@ const ATLAS := preload("res://assets/ui/atlas.png")
 const BEYOND := preload("res://assets/ui/atlas_far.png")
 const BEYOND_SPAN := 1200.0
 const SHOP := Vector2(-28, -10)
+## La minimap est dessinée en tout petit puis agrandie sans lissage : 1 texel = 3 pixels d'interface,
+## comme les jauges et le carnet.
+const TEXEL := 3
+## Un texel couvre 1,5 m, soit exactement 3 pixels de l'atlas : le terrain ne scintille pas en marchant.
+const MINI_SCALE := 2.0 / TEXEL
+const BUNNY := preload("res://assets/ui/minimap/repere_lapin.png")
+const HUT := preload("res://assets/ui/minimap/repere_boutique.png")
+const STOP := preload("res://assets/ui/minimap/repere_arret.png")
+const GOAL := preload("res://assets/ui/minimap/repere_cible.png")
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
 var pin: Node3D
@@ -21,10 +30,29 @@ var show_stops := true
 ## Le terrain seul, sans aucun repère.
 var bare := false
 
+## Minimap de « side » texels de côté, posée dans « parent ».
+static func tiny(parent: Node, x: float, y: float, side: int) -> Control:
+	var screen := SubViewportContainer.new()
+	screen.stretch = true
+	screen.stretch_shrink = TEXEL
+	screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(screen)
+	Ink.place(screen, x, y, side * TEXEL, side * TEXEL)
+	var view := SubViewport.new()
+	view.disable_3d = true
+	view.handle_input_locally = false
+	screen.add_child(view)
+	var chart: Control = load("res://scripts/lake_map.gd").new()
+	chart.mini = true
+	chart.size = Vector2.ONE * side
+	view.add_child(chart)
+	return chart
+
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if mini else CanvasItem.TEXTURE_FILTER_LINEAR
 	land = Control.new()
 	land.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	land.show_behind_parent = true
@@ -32,7 +60,8 @@ func _ready() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/atlas.gdshader")
 	paint.set_shader_parameter("areas", Trails.AREAS)
-	paint.set_shader_parameter("blocks", 170.0 if mini else 114.0)
+	paint.set_shader_parameter("blocks", Trails.SPAN * MINI_SCALE if mini else 114.0)
+	paint.set_shader_parameter("crisp", mini)
 	paint.set_shader_parameter("wide", BEYOND_SPAN / Trails.SPAN)
 	var hearts := PackedVector2Array()
 	for lake in FishDB.LAKES:
@@ -81,7 +110,7 @@ func follow(player: CharacterBody3D, destination: Node3D) -> void:
 	player_pos = flat(player.global_position)
 	facing = flat(-player.pivot.global_basis.z).normalized()
 	spin = 0.0
-	var cam := get_viewport().get_camera_3d()
+	var cam := player.get_viewport().get_camera_3d()
 	if mini and cam:
 		var ahead := flat(-cam.global_basis.z)
 		if ahead.length() > 0.01:
@@ -99,15 +128,14 @@ func plot(p: Vector2) -> Vector2:
 func caption(copy: String, p: Vector2, px: int, color: Color) -> void:
 	var font := get_theme_default_font()
 	var half := font.get_string_size(copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2
-	if mini:
-		p.x = clampf(p.x, half + 5, size.x - half - 5)
 	var pos := p - Vector2(half, -px * 0.33)
 	draw_string_outline(font, pos, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Ink.DARK)
 	draw_string(font, pos, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 func frame() -> void:
-	center = player_pos if mini else focus
-	scale_m = 2.15 if mini else size.x / Trails.SPAN * zoom
+	scale_m = MINI_SCALE if mini else size.x / Trails.SPAN * zoom
+	# La minimap avance d'un pixel entier à la fois.
+	center = (player_pos * scale_m).round() / scale_m if mini else focus
 
 func _draw_land() -> void:
 	frame()
@@ -134,8 +162,7 @@ func _draw() -> void:
 			var is_bus := site is BusStop
 			if mini:
 				if is_bus and site.known():
-					draw_circle(loc, 5, Ink.DARK)
-					draw_circle(loc, 3.5, Ink.MINT)
+					_stamp(STOP, loc)
 				continue
 			draw_circle(loc,9,Ink.DARK)
 			var known: bool = not is_bus or site.known()
@@ -143,12 +170,14 @@ func _draw() -> void:
 			caption("?" if not known else "B" if is_bus else "C",loc,12,Ink.PAPER)
 	for i in FishDB.LAKES.size() if close and not mini else 0:
 		caption(Game.lake_name(i) if seen[i] > 0.6 else "???", plot(FishDB.LAKES[i][2]), 14, Ink.PAPER)
+	if mini:
+		_mini_marks()
+		return
 	var shop := plot(SHOP)
 	draw_rect(Rect2(shop-Vector2(7,6), Vector2(14,13)), Ink.DARK)
 	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)
 	draw_colored_polygon(PackedVector2Array([shop+Vector2(-10,-3), shop+Vector2(0,-12), shop+Vector2(10,-3)]), Ink.RED)
-	if not mini:
-		caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
+	caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
 	if is_instance_valid(pin):
 		var marker := plot(flat(pin.global_position))
 		var inset := Vector2(13,13)
@@ -156,6 +185,24 @@ func _draw() -> void:
 		draw_circle(marker,10,Ink.DARK,false,5,true)
 		draw_circle(marker,10,Ink.GOLD,false,3,true)
 	_bunny(plot(player_pos).clamp(Vector2(14, 20), size - Vector2(14, 14)))
+
+## Image centrée sur un pixel entier.
+func _stamp(image: Texture2D, p: Vector2) -> void:
+	draw_texture(image, (p - image.get_size() / 2.0).round())
+
+func _mini_marks() -> void:
+	_stamp(HUT, plot(SHOP))
+	if is_instance_valid(pin):
+		var inset := GOAL.get_size() / 2.0 + Vector2.ONE
+		_stamp(GOAL, plot(flat(pin.global_position)).clamp(inset, size - inset))
+	var middle := size / 2.0
+	# Caméra fixe : on regarde toujours le nord, la flèche ne dirait rien.
+	if Game.free_camera:
+		var heading := facing.rotated(spin)
+		var tip := (middle + heading * 12.0).floor()
+		draw_rect(Rect2(tip - Vector2.ONE * 2, Vector2.ONE * 5), Ink.DARK)
+		draw_rect(Rect2(tip - Vector2.ONE, Vector2.ONE * 3), Ink.GOLD)
+	_stamp(BUNNY, middle - Vector2(0, 1))
 
 func _bunny(p: Vector2) -> void:
 	var heading := facing.rotated(spin)
