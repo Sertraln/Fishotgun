@@ -27,16 +27,16 @@ func _ready() -> void:
 	disc.size = Vector2(7.5, 7.5)
 	disc.subdivide_width = 5
 	disc.subdivide_depth = 5
-	_layer(disc, "campfire_glow", Vector3(0, 0.07, 0), 0.0, {"strength": 0.8})
+	_layer(disc, "campfire_glow", Vector3(0, 0.07, 0), 0.0, {"strength": 1.05, "soak": 0.6})
 	var aura := QuadMesh.new()
 	aura.size = Vector2(3.4, 3.4)
-	_layer(aura, "campfire_glow", Vector3(0, 0.85, 0), 0.0, {"strength": 0.42, "day_part": 0.25, "billboard": true})
+	_layer(aura, "campfire_glow", Vector3(0, 0.85, 0), 0.0, {"strength": 0.5, "day_part": 0.25, "billboard": true})
 	var flame := QuadMesh.new()
 	flame.size = Vector2(1.75, 1.7)
 	flame.center_offset = Vector3(0, 0.85, 0)
 	_layer(flame, "campfire_flame", Vector3(0, 0.16, 0), 1.0)
 	_layer(_sparks_mesh(), "campfire_sparks", Vector3.ZERO, 2.0)
-	_light = Props.lamp(self, Vector3(0, 1.1, 0), Color("ff9a3c"), 9.0, 4.5)
+	_light = Props.lamp(self, Vector3(0, 1.1, 0), Color("ff7f38"), 9.0, 4.5)
 	_sound = AudioStreamPlayer3D.new()
 	_sound.stream = _crackle_sound()
 	_sound.bus = "Effects"
