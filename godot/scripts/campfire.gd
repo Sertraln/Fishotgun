@@ -22,8 +22,12 @@ var _sound: AudioStreamPlayer3D
 
 func _ready() -> void:
 	add_child(preload("res://assets/models/campfire.glb").instantiate())
+	# Aussi haut que les flammes : on ne se tient pas debout dans le feu.
+	Props.pillar(self, Vector3.ZERO, 0.95, 1.6)
 	if fish:
-		add_child(preload("res://assets/models/campfire_fish.glb").instantiate())
+		var spits: Node3D = preload("res://assets/models/campfire_fish.glb").instantiate()
+		add_child(spits)
+		Props.hull(self, spits)
 	Toon.apply(self)
 	var shadow := Toon.blob_shadow(2.5)
 	shadow.position.y = 0.03
