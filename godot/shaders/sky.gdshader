@@ -42,13 +42,15 @@ uniform vec3 meteor_from = vec3(0.0, 1.0, 0.0);
 uniform vec3 meteor_way = vec3(1.0, 0.0, 0.0);
 uniform float meteor = 0.0;
 
-const int CLOUDS = 20;
+const int CLOUDS = 27;
 // Les derniers nuages de la liste ne viennent qu'avec la pluie.
 const int FAIR_CLOUDS = 13;
 // Image de chaque nuage dans sky_clouds : 0 à 3 poissons, 4 à 7 facettes, 8 à 11 nuages ordinaires.
-const int KINDS[20] = int[](8, 1, 10, 4, 9, 0, 11, 9, 2, 8, 6, 3, 10, 8, 4, 9, 6, 10, 5, 8);
+const int KINDS[27] = int[](8, 1, 10, 4, 9, 0, 11, 9, 2, 8, 6, 3, 10, 8, 4, 9, 6, 10, 5, 8, 10, 9, 4, 8, 6, 10, 9);
 // Côté d'un pixel du ciel, en radians (environ un tiers de degré).
 const float PIXEL = 0.0061;
+// Côté d'un pixel de nuage, plus gros que ceux des astres.
+const float CLOUD_PIXEL = 0.0096;
 // Hauteur d'un palier de couleur (1 = de l'horizon au zénith).
 const float BAND = 0.045;
 
@@ -181,7 +183,7 @@ void sky() {
 					continue;
 				}
 				float r = hash(vec2(fi, 2.0));
-				float size = (storm ? 1.2 : 0.8) + 0.4 * hash(vec2(fi, 3.0));
+				float size = (storm ? 1.25 : 0.9) + 0.2 * hash(vec2(fi, 3.0));
 				// Beau temps : deux rondes régulières, une basse de sept nuages et une haute de six,
 				// pour que les poissons ne se chevauchent pas. Averse : semis serré par-dessus.
 				float cel = 0.17 + 0.08 * r;
@@ -195,12 +197,12 @@ void sky() {
 				}
 				float dx = u - caz;
 				dx = (dx - round(dx)) * TAU * cos(cel);
-				vec2 q = floor(vec2(dx, el - cel) / (PIXEL * size)) + vec2(64.0, 32.0);
-				if (q.x < 0.0 || q.x > 127.0 || q.y < 0.0 || q.y > 63.0) {
+				vec2 q = floor(vec2(dx, el - cel) / (CLOUD_PIXEL * size)) + vec2(24.0, 12.0);
+				if (q.x < 0.0 || q.x > 47.0 || q.y < 0.0 || q.y > 23.0) {
 					continue;
 				}
 				int kind = KINDS[i];
-				vec4 t = texelFetch(cloud_tex, ivec2(int(q.x) + (kind % 4) * 128, 63 - int(q.y) + (kind / 4) * 64), 0);
+				vec4 t = texelFetch(cloud_tex, ivec2(int(q.x) + (kind % 4) * 48, 23 - int(q.y) + (kind / 4) * 24), 0);
 				c = mix(c, mix(cloud_dark, cloud_lit, t.r), t.a * share);
 			}
 		}
