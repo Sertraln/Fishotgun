@@ -254,6 +254,24 @@ func play_file(path: String, db := 0.0, pitch := 1.0, loop := false, from := 0.0
 	return voice
 
 
+## Joue un son depuis un objet du décor : il le suit et s'entend du bon côté.
+func play_at(stream: AudioStream, source: Node3D, height := 1.0, db := 0.0, pitch := 1.0) -> void:
+	if _closing:
+		return
+	var voice := AudioStreamPlayer3D.new()
+	voice.stream = stream
+	voice.bus = "Effects"
+	voice.pitch_scale = pitch
+	# Un son de face perd 3 dB en étant partagé entre les deux oreilles : on les rend.
+	voice.volume_db = db + 3.0
+	voice.max_db = db + 3.0
+	voice.unit_size = 6.0
+	voice.position.y = height
+	source.add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+
+
 ## Coupe net la musique (et l'ambiance), sans fondu.
 func cut() -> void:
 	mode = Mode.NONE
@@ -278,6 +296,9 @@ func quit_game() -> void:
 	for player: AudioStreamPlayer in get_tree().root.find_children("*","AudioStreamPlayer",true,false):
 		player.stop()
 		player.stream = null
+	for player: AudioStreamPlayer3D in get_tree().root.find_children("*","AudioStreamPlayer3D",true,false):
+		player.stop()
+		player.stream = null
 	tones.clear()
 	# Laisse le mixeur libérer les flux avant la destruction des bus.
 	await get_tree().create_timer(0.24, true).timeout
@@ -295,7 +316,8 @@ const SOUNDS := {
 	"knock":[170,110,.09,.5,.75], "slam":[110,55,.32,.72,.7]
 }
 
-func sfx(id: String) -> void:
+## Avec une source, le son vient de cet endroit du décor (voir play_at).
+func sfx(id: String, source: Node3D = null, height := 1.0) -> void:
 	if _closing:
 		return
 	if not tones.has(id):
@@ -326,6 +348,9 @@ func sfx(id: String) -> void:
 			bytes.encode_s16(i*2,int(26000*clampf(sample,-1,1)))
 		clip.data = bytes
 		tones[id] = clip
+	if source:
+		play_at(tones[id], source, height, 0.0, randf_range(.96,1.04))
+		return
 	var voice := AudioStreamPlayer.new()
 	voice.stream = tones[id]
 	voice.bus = "Effects"

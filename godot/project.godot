@@ -26,6 +26,10 @@ Dialogue="*res://scripts/autoload/dialogue.gd"
 DSScreen="*res://scripts/autoload/ds_screen.gd"
 Pad="*res://scripts/autoload/pad.gd"
 
+[audio]
+
+general/3d_panning_strength=0.8
+
 [display]
 
 window/size/viewport_width=1280
