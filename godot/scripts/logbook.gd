@@ -169,19 +169,8 @@ func _pencil(from: Vector2, length: float, thick: float) -> void:
 	for i in 3:
 		sheet.draw_rect(Rect2(from + Vector2(i * step, -i * TEXEL), Vector2(step, thick)), MARGIN)
 
-## Texture neuf cases teintée. Les bords se répètent au lieu de s'étirer : les pixels restent carrés.
 func _worn(texture: Texture2D, tint: Color, margin: int) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = texture
-	s.modulate_color = tint
-	s.set_texture_margin_all(margin * TEXEL)
-	s.set_content_margin_all(2)
-	# L'ombre de la texture déborde du bouton, à droite et en bas.
-	s.expand_margin_right = 2 * TEXEL
-	s.expand_margin_bottom = 2 * TEXEL
-	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	return s
+	return Ink.worn(texture, tint, margin)
 
 enum Look { STICKER, PRINT }
 

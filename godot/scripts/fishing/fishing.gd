@@ -3,8 +3,8 @@ extends CanvasLayer
 ## À la manette, la visée est remplacée par des QTE : on choisit un poisson avec la croix,
 ## A pour tirer, puis il faut appuyer à temps sur le bouton affiché (A, B, X ou Y).
 ## Déroulé : 4 ombres nagent, le premier tir qui touche choisit le poisson (les autres fuient),
-## puis il faut garder le viseur près de lui pour maintenir la pression et tirer jusqu'à
-## vider ses PV. Si la pression tombe à zéro, il s'échappe. Échap abandonne.
+## puis il faut garder le viseur près de lui pour maintenir la précision et tirer jusqu'à
+## vider ses PV. Si la précision tombe à zéro, il s'échappe. Échap abandonne.
 
 ## Émis à la fin du combat : index du poisson attrapé, ou -1.
 signal finished(caught_index: int)
@@ -13,13 +13,13 @@ enum State { CHOOSING, FIGHTING, RESULT }
 
 const POOL_SIZE := 4
 const FIRE_COOLDOWN := 0.3
-## Pression au début du combat, puis gain / perte par seconde.
+## Précision (« pressure » dans le code) au début du combat, puis gain / perte par seconde.
 const PRESSURE_START := 0.5
 const PRESSURE_GAIN := 0.4
 const PRESSURE_LOSS := 0.6
 ## Au-dessus de ce seuil, les dégâts sont doublés (règle de la version Ursina).
 const PRESSURE_CRIT := 0.8
-## Distance (pixels) au corps du poisson sous laquelle la pression monte.
+## Distance (pixels) au corps du poisson sous laquelle la précision monte.
 const PRESSURE_RANGE := 70.0
 const RESULT_TIME := 3.0
 
@@ -47,10 +47,8 @@ var _ammo_label: Label
 var _special_label: Label
 var _leave_label: Label
 var _hud_bottom: Array = []
-var _hp_bar: ProgressBar
-var _hp_fill: StyleBoxFlat
-var _pressure_bar: ProgressBar
-var _pressure_fill: StyleBoxFlat
+var _hp_bar: Gauge
+var _pressure_bar: Gauge
 var _fight_box: VBoxContainer
 var _banner: Control
 var _result_time := 0.0
@@ -66,8 +64,7 @@ var _qte_window := 1.0
 var _qte_pause := 0.0
 var _qte_box: Control
 var _qte_letter: Label
-var _qte_bar: ProgressBar
-var _qte_fill: StyleBoxFlat
+var _qte_bar: Gauge
 var _qte_disc := StyleBoxFlat.new()
 
 const QTE_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]
@@ -104,7 +101,7 @@ func _ready() -> void:
 
 
 func _arena() -> Rect2:
-	# On laisse le haut de l'écran aux barres de vie et de pression.
+	# On laisse le haut de l'écran aux barres de vie et de précision.
 	var r := get_viewport().get_visible_rect()
 	return Rect2(r.position + Vector2(134, 180), r.size - Vector2(268, 292))
 
@@ -169,9 +166,9 @@ func _build_hud() -> void:
 	stock.add_theme_constant_override("separation", 14)
 	stock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(stock)
-	_ammo_label = _make_plate()
+	_ammo_label = _paper_tag("", 110)
 	stock.add_child(_ammo_label)
-	_special_label = _make_plate()
+	_special_label = _paper_tag("", 150)
 	stock.add_child(_special_label)
 	_leave_label = _make_label(18)
 	_leave_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -184,30 +181,15 @@ func _build_hud() -> void:
 
 	_fight_box = VBoxContainer.new()
 	_fight_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_fight_box.position = Vector2(-220, 62)
-	_fight_box.custom_minimum_size = Vector2(440, 0)
-	_fight_box.add_theme_constant_override("separation", 6)
+	_fight_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_fight_box.offset_top = 66
+	_fight_box.add_theme_constant_override("separation", 9)
 	_fight_box.visible = false
 	root.add_child(_fight_box)
-
-	_fight_box.add_child(_make_label(18, "Vie"))
-	_hp_fill = StyleBoxFlat.new()
-	_hp_bar = _make_bar(_hp_fill)
-	_fight_box.add_child(_hp_bar)
-	_fight_box.add_child(_make_label(18, "Pression"))
-	_pressure_fill = StyleBoxFlat.new()
-	_pressure_bar = _make_bar(_pressure_fill)
-	_fight_box.add_child(_pressure_bar)
-	# Repère du seuil des dégâts doublés.
-	var mark := ColorRect.new()
-	mark.color = Ink.PAPER
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.anchor_left = PRESSURE_CRIT
-	mark.anchor_right = PRESSURE_CRIT
-	mark.anchor_bottom = 1.0
-	mark.offset_left = -2
-	mark.offset_right = 2
-	_pressure_bar.add_child(mark)
+	_hp_bar = _gauge_row("Vie")
+	_pressure_bar = _gauge_row("Précision")
+	_pressure_bar.mark = PRESSURE_CRIT
+	_pressure_bar.tones = Gauge.TEAL
 
 	var sight := Sprite2D.new()
 	sight.texture = preload("res://assets/textures/crosshair.png")
@@ -239,33 +221,34 @@ func _build_qte(root: Control) -> void:
 	_qte_box.add_child(_qte_letter)
 	_qte_letter.position = Vector2.ZERO
 	_qte_letter.size = Vector2(84, 84)
-	_qte_fill = StyleBoxFlat.new()
-	_qte_bar = _make_bar(_qte_fill)
-	_qte_bar.custom_minimum_size = Vector2(84, 12)
-	_qte_bar.size = Vector2(84, 12)
+	_qte_bar = Gauge.new(84, 15)
 	_qte_bar.position = Vector2(0, 90)
 	_qte_box.add_child(_qte_bar)
 
 
-## Munitions en bas au centre : celle qui partira au prochain tir est encadrée.
+## Munitions en bas au centre : celle qui partira au prochain tir est dorée, comme un onglet choisi.
 func _update_hint() -> void:
 	_ammo_label.text = "%d \ue001" % Game.ammo
 	_special_label.text = "[%s]   %d \ue002" % [Game.key_name("special"), Game.specials]
 	for pair in [[_ammo_label, not _special], [_special_label, _special]]:
-		var plate := (pair[0] as Label).get_theme_stylebox("normal") as StyleBoxFlat
-		plate.border_color = Ink.GOLD if pair[1] else Ink.DARK
+		(pair[0] as Label).add_theme_stylebox_override("normal", Ink.worn(PAPER_TAG, Ink.GOLD if pair[1] else PAPER_TINT, 5))
 	_leave_label.text = Ink.key("pause" if pad_mode else "back", "Quitter")
 
 
-func _make_plate() -> Label:
-	var l := _make_label(22)
-	var plate := Ink.box(Ink.NAVY, Ink.DARK, 2, 2)
-	plate.set_border_width_all(3)
-	plate.border_blend = false
-	plate.set_content_margin_all(9)
-	plate.content_margin_left = 20
-	plate.content_margin_right = 20
-	l.add_theme_stylebox_override("normal", plate)
+const PAPER_TAG := preload("res://assets/ui/carnet/label.png")
+const PAPER_TINT := Color("fbf3dc")
+
+## Étiquette de papier du carnet : compteurs de munitions et noms des jauges.
+func _paper_tag(text: String, wide: float) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(wide, 42)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", Ink.DARK)
+	l.add_theme_stylebox_override("normal", Ink.worn(PAPER_TAG, PAPER_TINT, 5))
 	return l
 
 
@@ -282,22 +265,16 @@ func _make_label(font_size: int, text := "") -> Label:
 	return l
 
 
-func _make_bar(fill: StyleBoxFlat) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(440, 22)
-	bar.max_value = 1.0
-	bar.step = 0.0
-	bar.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Ink.NAVY
-	bg.set_corner_radius_all(6)
-	bg.set_border_width_all(2)
-	bg.border_color = Ink.DARK
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
-	return bar
+## Une étiquette de papier, comme dans le carnet, puis sa jauge.
+func _gauge_row(title: String) -> Gauge:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fight_box.add_child(row)
+	row.add_child(_paper_tag(title, 132))
+	var gauge := Gauge.new()
+	row.add_child(gauge)
+	return gauge
 
 
 func _build_fx() -> void:
@@ -456,9 +433,8 @@ func _start_fight(fish: FishingFish) -> void:
 	for f in _fish_layer.get_children():
 		if f != fish:
 			(f as FishingFish).flee()
-	var st := FishDB.stats(fish.index)
-	_title.text = "Roi du lac" if fish.boss else st.label
-	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.PAPER)
+	_title.text = "Roi du lac" if fish.boss else FishDB.rarity_title(fish.index)
+	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.RARITY[FishDB.get_fish(fish.index).rarity])
 	_update_hint()
 	_fight_box.visible = true
 	_update_bars()
@@ -474,13 +450,13 @@ func _update_bars() -> void:
 	var ratio := target.hp / target.max_hp
 	_hp_bar.value = ratio
 	if ratio > 0.5:
-		_hp_fill.bg_color = Color(0.3, 0.85, 0.3)
+		_hp_bar.tones = Gauge.GREEN
 	elif ratio > 0.25:
-		_hp_fill.bg_color = Color(1.0, 0.6, 0.1)
+		_hp_bar.tones = Gauge.ORANGE
 	else:
-		_hp_fill.bg_color = Color(0.9, 0.2, 0.2)
+		_hp_bar.tones = Gauge.RED
 	_pressure_bar.value = pressure
-	_pressure_fill.bg_color = Color(1.0, 0.85, 0.2) if pressure >= PRESSURE_CRIT else Color(0.35, 0.7, 1.0)
+	_pressure_bar.tones = Gauge.GOLD if pressure >= PRESSURE_CRIT else Gauge.TEAL
 
 
 func _end_fight(caught: bool, abandoned := false) -> void:
@@ -552,7 +528,7 @@ func _pad_process(delta: float) -> void:
 			if not is_instance_valid(target):
 				return
 			_aim = _aim.lerp(target.position, minf(delta * 14.0, 1.0))
-			# Sans QTE réussi, la pression retombe doucement.
+			# Sans QTE réussi, la précision retombe doucement.
 			pressure = maxf(0.0, pressure - 0.05 * delta)
 			if _qte_button < 0:
 				_qte_pause -= delta
@@ -561,7 +537,7 @@ func _pad_process(delta: float) -> void:
 			else:
 				_qte_left -= delta
 				_qte_bar.value = _qte_left / _qte_window
-				_qte_fill.bg_color = QTE_COLORS[QTE_BUTTONS.find(_qte_button)]
+				_qte_bar.tones = Gauge.shades(QTE_COLORS[QTE_BUTTONS.find(_qte_button)])
 				var r := get_viewport().get_visible_rect()
 				_qte_box.position = (target.position + Vector2(-42, -150)).clamp(r.position + Vector2(10, 150), r.end - Vector2(94, 110))
 				if _qte_left <= 0.0:

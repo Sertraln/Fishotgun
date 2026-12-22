@@ -39,11 +39,11 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans son dos quand tu joues.
 
 - Repère les bancs de poissons et les panneaux en bois sur les berges. Sur la minicarte, la tête de lapin indique ta position et la flèche jaune suit la caméra. Sur la carte, choisis un lac pour le rejoindre à pied.
-- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la pression. À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
+- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
 - Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
 - Après trois prises dans ce lac, cherche la couronne. Chaque roi rapporte une fois 500 écailles.
 - Consulte les fiches des 24 espèces et récupère les primes de collection avec F. Le marchand rachète les prises et améliore le fusil jusqu'au niveau 10. Les fiches restent débloquées après la vente.
-- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Dans la boutique, chaque produit est une carte (icône, nom, quantité, prix) : un clic achète, ou vend un exemplaire de la prise. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la pression en cas de touche.
+- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Dans la boutique, chaque produit est une carte (icône, nom, quantité, prix) : un clic achète, ou vend un exemplaire de la prise. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour quadrupler les dégâts et regagner toute la précision en cas de touche.
 - Rejoins un des cinq arrêts signalés par un B et appelle le FishoBus avec E. Choisis une destination dans sa bulle. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton inventaire.
 - Une journée dure 24 minutes. Les réglages permettent de suivre l’heure de l’ordinateur et de choisir la caméra. La météo, les coquillages et les arbres se renouvellent à minuit.
