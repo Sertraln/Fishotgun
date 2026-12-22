@@ -3,6 +3,9 @@ extends RefCounted
 ## Convertit les matériaux importés (.glb) vers le matériau "toon" du jeu
 ## (ombrage doux et monde en rouleau). Un même matériau d'origine n'est converti qu'une fois.
 
+## Couche de rendu des personnages, pour que le feu de camp les éclaire à part.
+const CHARACTERS := 1 << 1
+
 static var _cache := {}
 static var _shader: Shader
 
@@ -64,12 +67,14 @@ static func blob_shadow(diameter: float) -> MeshInstance3D:
 
 
 ## Personnages : leurs textures gardent leur taille d'origine en rendu DS
-## (la réduction à 64 px abîme leurs visages, dessinés finement sur l'UV map).
+## (la réduction à 64 px abîme leurs visages, dessinés finement sur l'UV map),
+## et ils passent sur leur propre couche de lumière.
 static func keep_textures(root: Node) -> void:
 	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := child as MeshInstance3D
 		if mi.mesh == null:
 			continue
+		mi.layers = CHARACTERS
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_surface_override_material(s) as ShaderMaterial
 			if m:

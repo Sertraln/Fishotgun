@@ -24,6 +24,8 @@ const SUNSET := 20.0
 @export var clock_label: Label
 
 var sky := SkyDome.new()
+## Part de nuit (0 = plein jour, 1 = nuit).
+var night := 0.0
 
 
 func _ready() -> void:
@@ -56,7 +58,7 @@ func apply(hour: float) -> void:
 	var t: float = 0.0 if b.h == a.h else (hour - a.h) / (b.h - a.h)
 	t = smoothstep(0.0, 1.0, t)
 	var tint: Color = a.tint.lerp(b.tint, t)
-	var night: float = lerp(a.night, b.night, t)
+	night = lerpf(a.night, b.night, t)
 	var sun_energy: float = lerp(a.sun_e, b.sun_e, t)
 	sky.apply(hour, Game.day)
 	# Averse : lumière plus grise et plus faible, au rythme du ciel qui se couvre.
