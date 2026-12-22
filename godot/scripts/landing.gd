@@ -45,7 +45,7 @@ func open() -> void:
 	Ink.place(nameplate,0,363,820,62)
 	Ink.stroke(nameplate,10)
 	var length := int(Game.pending.get("length",100))
-	var where := "%s   •   %d cm   •   %d écailles" % [FishDB.LAKES[lake][0],length,Game.price(index,length)]
+	var where := "%s   •   %d cm   •   %d \ue000" % [FishDB.LAKES[lake][0],length,Game.price(index,length)]
 	var sub := Ink.label(stage,where,22,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(sub,0,433,820,40)
 	Ink.stroke(sub)

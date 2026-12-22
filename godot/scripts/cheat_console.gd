@@ -11,7 +11,7 @@ const SKINS := {
 }
 const HELP := """Commandes :
   fishodex            complète le Fishodex
-  ecailles <n>        donne n écailles (10000 par défaut)
+  ecailles <n>        donne n \ue000 (10000 par défaut)
   tirs <n>            donne n cartouches (100 par défaut)
   speciales <n>       donne n cartouches spéciales
   jour / nuit         midi ou 22 h
@@ -180,7 +180,7 @@ func _run(text: String) -> void:
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
 			Game.save()
-			_print("+%d écailles (total %d)." % [n, Game.scales])
+			_print("+%d \ue000 (total %d)." % [n, Game.scales])
 		"tirs":
 			Game.ammo += int(arg) if arg.is_valid_int() else 100
 			Game.save()

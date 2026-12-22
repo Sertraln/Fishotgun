@@ -48,7 +48,7 @@ func open(world: Node3D) -> void:
 		Game.tutorial_done = true
 		Game.save()
 	elif Game.total_value() > 0:
-		line = "Ça sent la marée ! Ton panier vaut %d écailles. On fait affaire ?" % Game.total_value()
+		line = "Ça sent la marée ! Ton panier vaut %d \ue000. On fait affaire ?" % Game.total_value()
 	elif Game.scales >= Game.upgrade_cost() and Game.gun_level < 10:
 		line = "Hé, l'oreillard ! Tu as de quoi améliorer ton fusil. Je sors mes outils ?"
 	elif Game.catches > 0:

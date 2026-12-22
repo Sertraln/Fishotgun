@@ -10,6 +10,9 @@ var free_camera := false
 
 
 func _ready() -> void:
+	# L'icône d'écaille s'écrit "\ue000" dans n'importe quel texte du jeu.
+	# Godot garde sa propre copie de la police du projet : il faut passer par ThemeDB.
+	ThemeDB.fallback_font.fallbacks = [load("res://assets/font/Icones.ttf")]
 	_setup_input_map()
 	# Brancher ou débrancher une manette met à jour les commandes affichées.
 	Input.joy_connection_changed.connect(func(_device, _on): changed.emit())

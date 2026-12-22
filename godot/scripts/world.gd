@@ -800,7 +800,7 @@ func _thrown_out() -> void:
 	slide.tween_property(player, "global_position", landing + out * 1.2 + Vector3.UP * 0.05, 0.35).set_ease(Tween.EASE_OUT)
 	slide.parallel().tween_property(player.pivot, "global_position", landing + out * 1.2 + player._pivot_offset, 0.35).set_ease(Tween.EASE_OUT)
 	await slide.finished
-	hud.toast("Derrière la porte : « Et ne reviens pas sans écailles ! »")
+	hud.toast("Derrière la porte : « Et ne reviens pas sans \ue000 ! »")
 	await get_tree().create_timer(0.7).timeout
 	# Il se relève péniblement : deux tentatives, puis debout.
 	var rise := create_tween()
@@ -814,7 +814,7 @@ func _thrown_out() -> void:
 	await rise.finished
 	player.set_physics_process(true)
 	player.set_controls_enabled(true)
-	hud.toast("Tu n'as plus une écaille. Va pêcher !")
+	hud.toast("Tu n'as plus une \ue000. Va pêcher !")
 
 
 func _leave_casino() -> void:

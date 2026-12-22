@@ -85,7 +85,7 @@ func _show(which: String) -> void:
 	Ink.place(Ink.button(sheet, "Fermer   [%s]" % Game.key_name("back"), _close, Ink.PAPER, 17), 797, 20, 193, 49)
 	if page != "settings" and page != "finds":
 		var tabs := page == "dex" and not trading
-		Ink.label(sheet, "%d écailles   •   %d prises" % [Game.scales, Game.catches], 16 if tabs else 18, Ink.MINT).position = Vector2(510 if tabs else 452, 36 if tabs else 34)
+		Ink.label(sheet, "%d \ue000   •   %d prises" % [Game.scales, Game.catches], 16 if tabs else 18, Ink.MINT).position = Vector2(510 if tabs else 452, 36 if tabs else 34)
 	match page:
 		"settings": _settings()
 		"map": _map()
@@ -312,7 +312,7 @@ func _dex() -> void:
 	var rarity := FishDB.stats(selected)
 	var value := Game.next_price(selected)
 	Ink.place(Ink.label(paper, FishDB.LAKES[[4, 0, 1, 7][data.category]][0], 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
-	Ink.place(Ink.label(paper, "%s   /   %d écailles" % [rarity.label, value], 17, RARITY_TINTS[data.rarity][2], HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
+	Ink.place(Ink.label(paper, "%s   /   %d \ue000" % [rarity.label, value], 17, RARITY_TINTS[data.rarity][2], HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
 	if trading:
 		Ink.place(Ink.button(sheet, "Retour à la boutique", _show.bind("shop"), Ink.MINT, 19), 32, 507, 300, 49)
 		var sell := Ink.button(sheet, "Vendre une prise", _trade.bind("single"), Ink.GOLD, 20)
@@ -501,8 +501,8 @@ func _reward() -> void:
 	if n == Game.GOALS.size():
 		Ink.label(sheet, "Collection complète ! Le lac n’a plus de secrets pour toi.", 21, Ink.GOLD).position = Vector2(35, 523)
 		return
-	Ink.label(sheet, "Contrat   /   Découvre %d espèce%s" % [Game.GOALS[n], "s" if n > 0 else ""], 21).position = Vector2(34, 522)
-	var prize := Ink.button(sheet, "Prime   +%d écailles   +2 tirs" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 18)
+	Ink.label(sheet, "Objectif :  %d / %d espèce%s" % [Game.unlocked.count(true), Game.GOALS[n], "s" if n > 0 else ""], 21).position = Vector2(34, 522)
+	var prize := Ink.button(sheet, "Prime :  %d \ue000  +  2 spéciaux" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
 	prize.disabled = Game.unlocked.count(true) < Game.GOALS[n]
 	Ink.place(prize, 629, 509, 358, 49)
 
@@ -512,10 +512,10 @@ func _trade(action: String) -> void:
 			Game.buy(action)
 			message = "Achat effectué !"
 		"single":
-			message = "Vendu !  +%d écailles" % Game.next_price(selected)
+			message = "Vendu !  +%d \ue000" % Game.next_price(selected)
 			Game.sell(selected)
 		"all":
-			message = "Vente du panier   +%d écailles" % Game.total_value()
+			message = "Vente du panier   +%d \ue000" % Game.total_value()
 			Game.sell()
 		"upgrade":
 			message = "Nouveau canon installé !"
@@ -545,11 +545,11 @@ func _shop() -> void:
 		0:
 			var catch_id := maxi(0, Game.unlocked.find(true))
 			Ink.sticker(card, FishDB.image_path(catch_id), 26, 14, 78)
-			Ink.label(card, "Ton panier vaut %d écailles" % Game.total_value(), 30, Ink.DARK).position = Vector2(116, 30)
+			Ink.label(card, "Ton panier vaut %d \ue000" % Game.total_value(), 30, Ink.DARK).position = Vector2(116, 30)
 			var shell := _model_icon(_icon_shell, 56, Vector3(0.3, 1.4, 0.8))
 			card.add_child(shell)
 			shell.position = Vector2(40, 92)
-			Ink.label(card, "%d coquillages (25 écailles pièce)" % Game.shells, 19, Ink.BLUE).position = Vector2(116, 106)
+			Ink.label(card, "%d coquillages (25 \ue000 pièce)" % Game.shells, 19, Ink.BLUE).position = Vector2(116, 106)
 			Ink.place(Ink.button(card, "Choisir une prise", _show.bind("dex"), Ink.MINT), 36, 200, 380, 56)
 			var sell := Ink.button(card, "Tout vendre", _trade.bind("all"), Ink.GOLD)
 			sell.disabled = Game.total_value() == 0
@@ -559,7 +559,7 @@ func _shop() -> void:
 			for i in 10:
 				Ink.panel(card, 36 + i * 52, 100, 44, 28, Ink.RED if i < Game.gun_level else Ink.MUTED)
 			var full := Game.gun_level == 10
-			var upgrade := Ink.button(card, "Canon au maximum" if full else "Améliorer (+5 dégâts)   •   %d écailles" % Game.upgrade_cost(), _trade.bind("upgrade"), Ink.GOLD, 21)
+			var upgrade := Ink.button(card, "Canon au maximum" if full else "Améliorer (+5 dégâts)   •   %d \ue000" % Game.upgrade_cost(), _trade.bind("upgrade"), Ink.GOLD, 21)
 			upgrade.disabled = full or Game.scales < Game.upgrade_cost()
 			Ink.place(upgrade, 36, 170, 600, 56)
 			var gun := _model_icon(_icon_shotgun, 190, Vector3(0.05, 0.2, 1.0))
@@ -573,7 +573,7 @@ func _shop() -> void:
 				var icon := _model_icon(looks[i], 96, Vector3(0.3, 1.1, 1.0) if i == 2 else Vector3(0.9, 0.6, 1.3))
 				card.add_child(icon)
 				icon.position = Vector2(36 + i * 275 + 82, 88)
-				var text: String = ["20 tirs   •   50", "5 spéciaux   •   150", "Chance +1   •   %d" % prices[2]][i]
+				var text: String = ["20 tirs  •  50 \ue000", "5 spéciaux  •  150 \ue000", "Chance +1  •  %d \ue000" % prices[2]][i]
 				var b := Ink.button(card, text, _trade.bind(["ammo", "special", "luck"][i]), Ink.MINT, 18)
 				Ink.place(b, 36 + i * 275, 200, 260, 56)
 				b.disabled = Game.scales < prices[i] or (i == 2 and Game.luck >= 5)

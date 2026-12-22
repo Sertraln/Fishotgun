@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 				Game.scales += 10
 				Music.sfx("coins")
 				Game.save()
-				world.hud.toast("+10 écailles")
+				world.hud.toast("+10 \ue000")
 		if drops.is_empty():
 			queue_free()
 		return
