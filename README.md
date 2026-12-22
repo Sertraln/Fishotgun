@@ -33,7 +33,9 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Abandonner la pêche | Échap | Menu |
 | Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée | A |
 
-Rendu façon DS (réglages, jauge « Rendu DS » de 0 à 4, 1 par défaut) : image 3D en gros pixels lus au plus proche voisin, chacun ramené à la couleur la plus proche de la palette du jeu (`assets/textures/ds_palette.png`, calculée par `tools/palette.py`). Un tramage entre deux couleurs de la palette simule les nuances. La taille des gros pixels suit celle de la fenêtre. 0 désactive l'effet. Les textures des objets sont toujours affichées pixel par pixel, sans lissage.
+Rendu façon DS (réglages, onglet « Graphismes », jauge « Rendu DS » de 0 à 4, 1 par défaut) : image 3D en gros pixels lus au plus proche voisin, chacun ramené à la couleur la plus proche de la palette du jeu (`assets/textures/ds_palette.png`, calculée par `tools/palette.py`). Un tramage entre deux couleurs de la palette simule les nuances. La taille des gros pixels suit celle de la fenêtre. 0 désactive l'effet. Les textures des objets sont toujours affichées pixel par pixel, sans lissage.
+
+Les options graphiques sont réunies dans l'onglet « Graphismes » des réglages : rendu DS, contours noirs, plein écran et animations. « Contours noirs : non » masque le trait des personnages, des objets et du Fishobus (paramètre global `outlines`, lu par `shaders/line.gdshader`).
 
 Les touches sont déclarées par position physique : sur un clavier QWERTY, ce sont W, S, A, D.
 
@@ -79,6 +81,8 @@ Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressou
 Les armes (modèles, chiffres, prix et améliorations) sont dans `scripts/weapons.gd`, les espèces, tailles et mutations dans `scripts/autoload/fish_db.gd`. Les icônes en pixels de la boutique viennent de `tools/bake_icons.gd`.
 
 Le plateau du volcan (forme décrite dans `scripts/volcano.gd`) vient de `tools/bake_volcano.gd`. Si le relief change, relancer les outils dans cet ordre, en réimportant les images entre deux : `bake_volcano`, `bake_shore`, `bake_paths`, `bake_fences`, `bake_stones`, `bake_atlas`. `bake_paths` réécrit aussi `groves.csv` : garder l'ancien fichier pour ne pas replanter les bosquets.
+
+Les accents, la cédille et les signes (`…`, `•`, flèches) de la police `assets/font/FishoFont.ttf` sont posés sur ses lettres par `python3 tools/accents.py assets/font/FishoFont.ttf` (depuis `godot/`, avec `fonttools`). À relancer si une lettre est redessinée.
 
 Le modèle du FishoBus est sculpté pixel par pixel dans `assets/textures/fish/fishobus.png` par `tools/bake_fishobus.gd` : si le dessin change, relancer l'outil.
 

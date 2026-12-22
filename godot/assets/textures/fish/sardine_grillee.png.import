@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdsn3p0mlojj4"
-path="res://.godot/imported/shell.png-172224fbcd3ea2eb26831004d3a7a8cc.ctex"
+uid="uid://nx6tojaxtag3"
+path="res://.godot/imported/sardine_grillee.png-15b332517ef7f4bbd8fa41c681392983.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/shell.png"
-dest_files=["res://.godot/imported/shell.png-172224fbcd3ea2eb26831004d3a7a8cc.ctex"]
+source_file="res://assets/textures/fish/sardine_grillee.png"
+dest_files=["res://.godot/imported/sardine_grillee.png-15b332517ef7f4bbd8fa41c681392983.ctex"]
 
 [params]
 
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -22,7 +22,8 @@ static func apply(root: Node) -> void:
 		var mi := child as MeshInstance3D
 		if mi.mesh == null:
 			continue
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Les morceaux d'un modèle se font de l'ombre entre eux (le sol, lui, n'en reçoit pas).
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		# La courbure déplace les sommets : on élargit la zone de visibilité pour éviter les disparitions.
 		mi.extra_cull_margin = 4.0
 		for s in mi.mesh.get_surface_count():
@@ -84,6 +85,16 @@ static func blob_shadow(diameter: float) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 4.0
 	return mi
+
+
+## Rien ne fait d'ombre sur ce modèle : son visage reste lisible sous un toit.
+static func uncover(root: Node) -> void:
+	for child in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := child as MeshInstance3D
+		for s in mi.mesh.get_surface_count() if mi.mesh else 0:
+			var m := mi.get_active_material(s) as ShaderMaterial
+			if m and m.shader == _shader:
+				m.set_shader_parameter("covered", false)
 
 
 ## Personnages : ils passent sur leur propre couche de lumière.

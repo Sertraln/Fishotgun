@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djvy6jssapec5"
-path="res://.godot/imported/campfire_fish_feu.png-f65b49857332800d60fd73ccdb435c73.ctex"
+uid="uid://b46py7foy0v3c"
+path="res://.godot/imported/campfire_spits_feu.png-3355f4b78fef87bc783777ef6cffeec1.ctex"
 metadata={
 "vram_texture": false
 }
@@ -13,8 +13,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/models/campfire_fish_feu.png"
-dest_files=["res://.godot/imported/campfire_fish_feu.png-f65b49857332800d60fd73ccdb435c73.ctex"]
+source_file="res://assets/models/campfire_spits_feu.png"
+dest_files=["res://.godot/imported/campfire_spits_feu.png-3355f4b78fef87bc783777ef6cffeec1.ctex"]
 
 [params]
 

@@ -5,6 +5,32 @@ from pathlib import Path
 import struct
 
 MODELS = Path(__file__).resolve().parents[1] / "assets/models"
+# Cosine of the angle beyond which an edge stays sharp (60 degrees).
+SHARP = 0.5
+SOFT = ("head", "body", "legs", "arms", "ears")
+
+
+def soften(doc, data, prim):
+    """Give corners that share a place the same normal, unless they form a sharp angle.
+
+    Flat facets would cut the edge of the shadow (and the outline) into staircases.
+    """
+    def cursors(semantic):
+        acc = doc["accessors"][prim["attributes"][semantic]]
+        view = doc["bufferViews"][acc["bufferView"]]
+        offset = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        return [offset + i * view.get("byteStride", 12) for i in range(acc["count"])]
+    places = [tuple(round(x, 4) for x in struct.unpack_from("<3f", data, c)) for c in cursors("POSITION")]
+    at = cursors("NORMAL")
+    normals = [struct.unpack_from("<3f", data, c) for c in at]
+    corners = {}
+    for place, normal in zip(places, normals):
+        corners.setdefault(place, set()).add(tuple(round(x, 3) for x in normal))
+    for place, normal, cursor in zip(places, normals, at):
+        near = [n for n in corners[place] if sum(a * b for a, b in zip(n, normal)) > SHARP]
+        total = [sum(axis) for axis in zip(*near)] or normal
+        norm = math.hypot(*total) or 1
+        struct.pack_into("<3f", data, cursor, *(x / norm for x in total))
 
 
 def rebuild(name):
@@ -58,6 +84,10 @@ def rebuild(name):
                     acc["min"] = list(map(min, zip(*coords)))
                     acc["max"] = list(map(max, zip(*coords)))
     assert done
+    for node in doc["nodes"]:
+        if node["name"] in SOFT and "mesh" in node:
+            for prim in doc["meshes"][node["mesh"]]["primitives"]:
+                soften(doc, data, prim)
     for image in doc["images"]:
         path = MODELS / (name + "_" + image["name"] + ".png")
         assert path.exists()
