@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djvy6jssapec5"
-path="res://.godot/imported/campfire_fish_feu.png-f65b49857332800d60fd73ccdb435c73.ctex"
+uid="uid://b5y1vuf556mup"
+path="res://.godot/imported/bar_commun_grille.png-68a6d2b5f0796615894561c2c90cef39.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "cf9830400542a2ffb224859f311c16e2"
 }
 
 [deps]
 
-source_file="res://assets/models/campfire_fish_feu.png"
-dest_files=["res://.godot/imported/campfire_fish_feu.png-f65b49857332800d60fd73ccdb435c73.ctex"]
+source_file="res://assets/textures/fish/bar_commun_grille.png"
+dest_files=["res://.godot/imported/bar_commun_grille.png-68a6d2b5f0796615894561c2c90cef39.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
