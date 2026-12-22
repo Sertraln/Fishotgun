@@ -1,4 +1,4 @@
-"""Palette du rendu DS : un millier de couleurs (jour, soir, nuit, casino) tirées de photos du jeu (tools/palette_shots.gd).
+"""Palette du rendu DS : près de 3000 couleurs (jour, soir, nuit, casino) tirées de photos du jeu (tools/palette_shots.gd).
 
 python3 tools/palette.py /tmp/photos      (depuis le dossier godot, avec numpy, scipy et pillow)
 
@@ -13,7 +13,8 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 
-COLORS = 1024
+# Nombre demandé : il en reste près de 3000, car sur 5 bits par canal plusieurs deviennent identiques.
+COLORS = 4096
 SIDE = 64
 OUT = "assets/textures/ds_palette.png"
 
