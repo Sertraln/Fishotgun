@@ -575,7 +575,7 @@ func _shop() -> void:
 				icon.position = Vector2(36 + i * 275 + 82, 100)
 				var title := Ink.label(card, ["Munitions", "Munitions spéciales", "Chance"][i], 19, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
 				Ink.place(title, 36 + i * 275, 76, 260, 26)
-				var text: String = ["20 \ue001  •  50 \ue000", "5 \ue002  •  150 \ue000", "Chance +1  •  %d \ue000" % prices[2]][i]
+				var text: String = ["20 tirs  •  50 \ue000", "5 spéciaux  •  150 \ue000", "Chance +1  •  %d \ue000" % prices[2]][i]
 				var b := Ink.button(card, text, _trade.bind(["ammo", "special", "luck"][i]), Ink.MINT, 18)
 				Ink.place(b, 36 + i * 275, 200, 260, 56)
 				b.disabled = Game.scales < prices[i] or (i == 2 and Game.luck >= 5)
