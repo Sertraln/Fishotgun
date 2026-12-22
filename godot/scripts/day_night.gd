@@ -4,16 +4,16 @@ extends Node
 ## L'heure est gardée dans Game.time_of_day pour ne pas repartir de zéro après la pêche.
 
 ## Moments clés de la journée (heure, lumière du soleil, ambiance, teinte du ciel et de l'eau, part de nuit).
-## Entre deux moments, tout est interpolé.
+## Entre deux moments, tout est interpolé. L'écart entre soleil et ambiance fait la force des ombres sur les modèles.
 const KEYS := [
-	{"h": 0.0, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.18, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.45, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
-	{"h": 5.0, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.18, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.45, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
-	{"h": 6.5, "sun": Color(1.0, 0.75, 0.55), "sun_e": 0.38, "amb": Color(0.85, 0.72, 0.68), "amb_e": 0.5, "tint": Color(1.0, 0.72, 0.6), "night": 0.25},
-	{"h": 8.0, "sun": Color(1.0, 0.96, 0.88), "sun_e": 0.45, "amb": Color(0.8, 0.78, 0.75), "amb_e": 0.6, "tint": Color(1, 1, 1), "night": 0.0},
-	{"h": 17.0, "sun": Color(1.0, 0.96, 0.88), "sun_e": 0.45, "amb": Color(0.8, 0.78, 0.75), "amb_e": 0.6, "tint": Color(1, 1, 1), "night": 0.0},
-	{"h": 19.0, "sun": Color(1.0, 0.68, 0.45), "sun_e": 0.38, "amb": Color(0.88, 0.7, 0.62), "amb_e": 0.5, "tint": Color(1.0, 0.65, 0.5), "night": 0.15},
-	{"h": 20.5, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.18, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.45, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
-	{"h": 24.0, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.18, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.45, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
+	{"h": 0.0, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.25, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.37, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
+	{"h": 5.0, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.25, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.37, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
+	{"h": 6.5, "sun": Color(1.0, 0.75, 0.55), "sun_e": 0.51, "amb": Color(0.85, 0.72, 0.68), "amb_e": 0.38, "tint": Color(1.0, 0.72, 0.6), "night": 0.25},
+	{"h": 8.0, "sun": Color(1.0, 0.96, 0.88), "sun_e": 0.6, "amb": Color(0.8, 0.78, 0.75), "amb_e": 0.47, "tint": Color(1, 1, 1), "night": 0.0},
+	{"h": 17.0, "sun": Color(1.0, 0.96, 0.88), "sun_e": 0.6, "amb": Color(0.8, 0.78, 0.75), "amb_e": 0.47, "tint": Color(1, 1, 1), "night": 0.0},
+	{"h": 19.0, "sun": Color(1.0, 0.68, 0.45), "sun_e": 0.51, "amb": Color(0.88, 0.7, 0.62), "amb_e": 0.38, "tint": Color(1.0, 0.65, 0.5), "night": 0.15},
+	{"h": 20.5, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.25, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.37, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
+	{"h": 24.0, "sun": Color(0.55, 0.65, 1.0), "sun_e": 0.25, "amb": Color(0.35, 0.42, 0.75), "amb_e": 0.37, "tint": Color(0.38, 0.45, 0.75), "night": 1.0},
 ]
 ## Heures de lever et de coucher du soleil (la lune prend le relais entre les deux).
 const SUNRISE := 6.0
@@ -81,7 +81,8 @@ func apply(hour: float) -> void:
 
 
 ## Le soleil se lève à l'est (+x), passe au sud et se couche à l'ouest ; la nuit, la lune fait le même trajet.
-## On garde au moins 15° de hauteur pour éviter des ombres interminables.
+## On garde entre 15° et 42° de hauteur : assez bas pour que toits et têtes dessinent une ombre
+## bien visible sur les façades et les corps, assez haut pour qu'elle ne soit pas interminable.
 func _light_basis(hour: float) -> Basis:
 	var p: float
 	if hour >= SUNRISE and hour <= SUNSET:
@@ -89,8 +90,11 @@ func _light_basis(hour: float) -> Basis:
 	else:
 		var night_len := 24.0 - SUNSET + SUNRISE
 		p = fmod(hour - SUNSET + 24.0, 24.0) / night_len
-	var elevation := deg_to_rad(15.0 + 55.0 * sin(p * PI))
-	var azimuth: float = lerp(deg_to_rad(90.0), deg_to_rad(-90.0), p)
+	var elevation := deg_to_rad(15.0 + 27.0 * sin(p * PI))
+	# La caméra regarde vers le nord : un soleil plein sud éclairerait tout de face, sans ombre visible.
+	# Il reste donc de côté (au moins 48°) et change de côté en une heure environ, au milieu de sa course.
+	var side := 1.0 - 2.0 * smoothstep(0.46, 0.54, p)
+	var azimuth := deg_to_rad(48.0 + 42.0 * absf(1.0 - 2.0 * p)) * side
 	# Direction vers laquelle la lumière éclaire (du ciel vers le sol).
 	var to_ground := -Vector3(sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation))
 	return Basis.looking_at(to_ground, Vector3.UP)

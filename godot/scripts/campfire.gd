@@ -7,6 +7,14 @@ extends Node3D
 const CRACKLE_RANGE := 22.0
 ## Force de la lueur du feu sur les personnages.
 const WARMTH := 2.6
+## Poissons sur les piques : dessin, longueur, centre, demi-tour (ventres vers le feu) et angle
+## autour de la pique, pour qu'on en voie toujours au moins un.
+const GRILLED := [
+	["bar_commun_grille", 1.0, Vector3(-0.947, 1.17, -0.02), 0.0, 0.35],
+	["sardine_grillee", 0.94, Vector3(0.947, 1.17, -0.02), PI, 0.35],
+]
+## Inclinaison des piques.
+const SPIT_TILT := deg_to_rad(75.0)
 
 static var _crackle: AudioStreamWAV
 
@@ -25,10 +33,16 @@ func _ready() -> void:
 	# Aussi haut que les flammes : on ne se tient pas debout dans le feu.
 	Props.pillar(self, Vector3.ZERO, 0.95, 1.6)
 	if fish:
-		var spits: Node3D = preload("res://assets/models/campfire_fish.glb").instantiate()
+		var spits: Node3D = preload("res://assets/models/campfire_spits.glb").instantiate()
 		add_child(spits)
 		Props.hull(self, spits)
 	Toon.apply(self)
+	if fish:
+		for f: Array in GRILLED:
+			var body := FishSprite.make(f[0], f[1], 0, 0.1)
+			body.basis = Basis(Vector3.UP, f[3]) * Basis(Vector3.BACK, SPIT_TILT) * Basis(Vector3.RIGHT, f[4]) * Basis.from_scale(body.scale)
+			body.position = f[2]
+			add_child(body)
 	var shadow := Toon.blob_shadow(2.5)
 	shadow.position.y = 0.03
 	add_child(shadow)

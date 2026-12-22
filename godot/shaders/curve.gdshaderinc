@@ -18,5 +18,9 @@ vec3 curve_world(vec3 wp, mat4 inv_view) {
 
 vec4 curved_position(vec3 local, mat4 model, mat4 view, mat4 inv_view, mat4 proj) {
 	vec3 wp = (model * vec4(local, 1.0)).xyz;
+	if (IN_SHADOW_PASS) {
+		// Vu du soleil, le monde reste plat : c'est aussi à plat que les ombres sont relues.
+		return proj * view * vec4(wp, 1.0);
+	}
 	return proj * view * vec4(curve_world(wp, inv_view), 1.0);
 }

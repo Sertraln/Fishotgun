@@ -113,6 +113,7 @@ func _ready() -> void:
 	Toon.apply($Shopkeeper)
 	Toon.as_character($Shopkeeper)
 	Toon.outline($Shopkeeper)
+	Toon.uncover($Shopkeeper)
 	day_night.set_process(not preview)
 	_follow_curve(self)
 	if preview:
@@ -770,6 +771,8 @@ func _enter_casino() -> void:
 	hud.hide()
 	await Transition.play(func():
 		interior = preload("res://scripts/casino/lounge.gd").new()
+		# Pas d'ombre du soleil dans la salle : ses murs assombriraient la moitié du sol.
+		$Sun.shadow_enabled = false
 		add_child(interior)
 		interior.open(self)
 		Music.play_casino())
@@ -881,6 +884,7 @@ func _leave_casino() -> void:
 		return
 	player.set_controls_enabled(false)
 	await Transition.play(func():
+		$Sun.shadow_enabled = true
 		player.camera.make_current()
 		player.set_process_unhandled_input(true)
 		player.arrive(_outside,CASINO_POS)
