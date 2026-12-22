@@ -11,9 +11,9 @@ const CROWN := preload("res://shaders/splash_crown.gdshader")
 const FOAM_LIFE := 1.1
 const CROWN_LIFE := 0.8
 ## Largeur de l'écume, en mètres, pour un plongeon ordinaire.
-const FOAM_WIDTH := 5.0
+const FOAM_WIDTH := 3.75
 ## Taille de la gerbe : images de 96 x 80 pixels, l'impact est à 62 pixels du haut.
-const CROWN_PIXEL := 0.045
+const CROWN_PIXEL := 0.034
 const CROWN_CELL := Vector2(96, 80)
 const CROWN_FOOT := 62.0
 ## Au-dessus de l'eau, pour que l'écume ne se mélange pas avec elle.
