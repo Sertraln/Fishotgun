@@ -8,6 +8,7 @@ render_mode cull_disabled, unshaded;
 
 #include "res://shaders/curve.gdshaderinc"
 #include "res://shaders/ds_tex.gdshaderinc"
+#include "res://shaders/swell.gdshaderinc"
 
 global uniform vec4 day_tint;
 global uniform float night_amount;
@@ -242,11 +243,14 @@ void fragment() {
 	grass = mix(vec3(dot(grass, vec3(0.299, 0.587, 0.114))), grass, 1.05);
 	grass = clamp((grass - 0.5) * 1.12 + 0.485, 0.0, 1.0);
 	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),ds_texture(sand_tex,p/tex_size).r);
-	// Sable mouillé contre l'eau : des plaques plus sombres qui rapetissent en montant.
+	// Sable mouillé : des plaques plus sombres qui rapetissent en montant. Foncées quand la vague
+	// vient de les quitter, elles s'éclaircissent d'un rien, une à une, jusqu'à la suivante.
 	vec4 damp = texelFetch(dirt_mosaic, ivec2(mod(floor(world_pos.xz / MOSAIC * TEXELS), TEXELS)), 0);
-	float dry = smoothstep(0.02, 0.17, world_pos.y - water_level + (fract(damp.g * 7.1) - 0.5) * 0.05);
+	float dry = smoothstep(SWELL, SWELL + 0.13, world_pos.y - water_level + (fract(damp.g * 7.1) - 0.5) * 0.05);
 	if (damp.r * 12.75 > 0.5 + 7.0 * dry || dry < 0.1) {
-		sand *= vec3(0.80, 0.79, 0.82);
+		float age = since_wave(world_pos.xz, world_pos.y - water_level);
+		age = clamp(floor(age * 8.0 + fract(damp.g * 5.3)) / 8.0, 0.0, 1.0);
+		sand *= mix(vec3(0.74, 0.73, 0.77), vec3(0.86, 0.85, 0.87), age);
 	}
 	float shore = 1.-smoothstep(sand_height-.13,sand_height+.008,world_pos.y);
 	vec3 col = mix(grass,sand,shore);
