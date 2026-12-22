@@ -10,7 +10,7 @@ var free_camera := false
 
 
 func _ready() -> void:
-	# L'icône d'écaille s'écrit "\ue000" dans n'importe quel texte du jeu.
+	# Icônes à écrire dans n'importe quel texte du jeu : "\ue000" écaille, "\ue001" munition, "\ue002" munition spéciale.
 	# Godot garde sa propre copie de la police du projet : il faut passer par ThemeDB.
 	ThemeDB.fallback_font.fallbacks = [load("res://assets/font/Icones.ttf")]
 	_setup_input_map()

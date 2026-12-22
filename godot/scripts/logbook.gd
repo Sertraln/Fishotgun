@@ -268,7 +268,7 @@ func _keys() -> void:
 	Ink.label(sheet,how,18,Ink.PAPER).position = Vector2(75,175)
 	for i in 5:
 		var action: String = ["interact","special","fishodex","map","curios"][i]
-		var copy := "%s  [%s]" % [["Parler","Spécial","Fishodex","Carte","Clins d'œil"][i],Game.key_name(action)]
+		var copy := "%s  [%s]" % [["Parler","Charger \ue002","Fishodex","Carte","Clins d'œil"][i],Game.key_name(action)]
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
 		Ink.place(b,75+176*i,230,166,48)
 	var moves := "Stick G   Bouger   •   RT   Courir   •   A   Sauter   •   Stick D   Caméra   •   Croix   Carnets" if Pad.showing() else "Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter"
@@ -502,7 +502,7 @@ func _reward() -> void:
 		Ink.label(sheet, "Collection complète ! Le lac n’a plus de secrets pour toi.", 21, Ink.GOLD).position = Vector2(35, 523)
 		return
 	Ink.label(sheet, "Objectif :  %d / %d espèce%s" % [Game.unlocked.count(true), Game.GOALS[n], "s" if n > 0 else ""], 21).position = Vector2(34, 522)
-	var prize := Ink.button(sheet, "Prime :  %d \ue000  +  2 spéciaux" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
+	var prize := Ink.button(sheet, "Prime :  %d \ue000  +  2 \ue002" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
 	prize.disabled = Game.unlocked.count(true) < Game.GOALS[n]
 	Ink.place(prize, 629, 509, 358, 49)
 
@@ -566,14 +566,16 @@ func _shop() -> void:
 			card.add_child(gun)
 			gun.position = Vector2(665, 70)
 		2:
-			Ink.label(card, "%d tirs   •   %d spéciaux   •   chance %d/5" % [Game.ammo, Game.specials, Game.luck], 26, Ink.DARK).position = Vector2(36, 30)
+			Ink.label(card, "%d \ue001   •   %d \ue002   •   chance %d/5" % [Game.ammo, Game.specials, Game.luck], 26, Ink.DARK).position = Vector2(36, 30)
 			var prices := [50, 150, (Game.luck + 1) * 500]
 			var looks: Array[Callable] = [_icon_cartridge.bind(Color("d8433b"), 3), _icon_cartridge.bind(Color("59efd4"), 1), _icon_clover]
 			for i in 3:
 				var icon := _model_icon(looks[i], 96, Vector3(0.3, 1.1, 1.0) if i == 2 else Vector3(0.9, 0.6, 1.3))
 				card.add_child(icon)
-				icon.position = Vector2(36 + i * 275 + 82, 88)
-				var text: String = ["20 tirs  •  50 \ue000", "5 spéciaux  •  150 \ue000", "Chance +1  •  %d \ue000" % prices[2]][i]
+				icon.position = Vector2(36 + i * 275 + 82, 100)
+				var title := Ink.label(card, ["Munitions", "Munitions spéciales", "Chance"][i], 19, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
+				Ink.place(title, 36 + i * 275, 76, 260, 26)
+				var text: String = ["20 \ue001  •  50 \ue000", "5 \ue002  •  150 \ue000", "Chance +1  •  %d \ue000" % prices[2]][i]
 				var b := Ink.button(card, text, _trade.bind(["ammo", "special", "luck"][i]), Ink.MINT, 18)
 				Ink.place(b, 36 + i * 275, 200, 260, 56)
 				b.disabled = Game.scales < prices[i] or (i == 2 and Game.luck >= 5)

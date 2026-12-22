@@ -337,7 +337,7 @@ func _shop_gift_zone(at: Vector3) -> void:
 		Game.changed.emit()
 		Game.save()
 		Music.sfx("coins")
-		hud.toast("Première visite : le marchand t'offre %d cartouches !" % SHOP_GIFT)
+		hud.toast("Première visite : le marchand t'offre %d \ue001 !" % SHOP_GIFT)
 		zone.queue_free())
 
 
@@ -449,7 +449,7 @@ func start_fishing(spot: FishingSpot) -> void:
 	if fishing or Transition.busy:
 		return
 	if Game.ammo + Game.specials == 0:
-		hud.toast("Plus de cartouches ! Passe à la boutique.")
+		hud.toast("Plus de munitions ! Passe à la boutique.")
 		return
 	fishing = true
 	player.set_controls_enabled(false)

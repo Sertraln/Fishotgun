@@ -44,7 +44,7 @@ func open(world: Node3D) -> void:
 	add_child(voice)
 	line = "Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"
 	if not Game.tutorial_done:
-		line = "Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) ! Je rachète tes prises et je vends des cartouches. Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact")
+		line = "Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) ! Je rachète tes prises et je vends des munitions. Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact")
 		Game.tutorial_done = true
 		Game.save()
 	elif Game.total_value() > 0:

@@ -114,7 +114,7 @@ func refresh() -> void:
 		if Game.unlocked[i]:
 			species += 1
 	var h := Game.time_of_day
-	_info.text = "Jour %d  •  %02d:%02d\n%d \ue000  •  %d tirs\nFishodex %d/%d" % [
+	_info.text = "Jour %d  •  %02d:%02d\n%d \ue000  •  %d \ue001\nFishodex %d/%d" % [
 		Game.day, int(h), int(fmod(h, 1.0) * 60.0), Game.scales, Game.ammo, species, FishDB.count()]
 	_clock_btn.text = "Heure : réelle" if Game.use_real_clock else "Heure : du jeu"
 	_cam_btn.text = "Caméra : libre" if Game.free_camera else "Caméra : fixe"

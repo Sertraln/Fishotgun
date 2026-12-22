@@ -221,13 +221,13 @@ func _build_qte(root: Control) -> void:
 
 func _update_hint() -> void:
 	if pad_mode:
-		var special := "RB   Spécial chargé" if _special else "RB   Spécial"
+		var special := "RB   \ue002 chargée" if _special else "RB   \ue002"
 		var pad_tip := "Croix   Choisir   •   A   Tirer" if state == State.CHOOSING else "Appuie à temps sur le bouton affiché"
-		_hint.text = "%s   •   %d tirs   •   %s ×%d   •   Menu   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
+		_hint.text = "%s   •   %d \ue001   •   %s ×%d   •   Menu   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
 		return
 	var tip := "%s   Tirer" % Game.key_name("shoot") if state == State.CHOOSING else "Garde la cible en joue"
-	var ammo := "Spécial chargé" if _special else "Spécial"
-	_hint.text = "%s   •   %d tirs   •   %s   %s ×%d   •   %s   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials,Game.key_name("back")]
+	var ammo := "\ue002 chargée" if _special else "\ue002"
+	_hint.text = "%s   •   %d \ue001   •   %s   %s ×%d   •   %s   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials,Game.key_name("back")]
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -328,7 +328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Music.cue(320, 2.1)
 			_update_hint()
 		else:
-			_hint.text = "Prochain tir spécial dans %d prise(s)   /   %s   Tirer" % [3 - Game.catches % 3, Game.key_name("shoot")]
+			_hint.text = "Prochaine munition spéciale dans %d prise(s)   /   %s   Tirer" % [3 - Game.catches % 3, Game.key_name("shoot")]
 	elif event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		if state == State.RESULT:
@@ -474,8 +474,8 @@ func _show_escape() -> void:
 	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
-	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "À court de cartouches !"))
-	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la pression." if Game.ammo + Game.specials else "Le marchand vend des recharges de 20 tirs."))
+	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "À court de munitions !"))
+	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la pression." if Game.ammo + Game.specials else "Le marchand vend des recharges de 20 \ue001."))
 	_banner.scale = Vector2(0.6, 0.6)
 	_banner.pivot_offset = _banner.size / 2.0
 	var tw := create_tween()
