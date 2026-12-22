@@ -59,9 +59,9 @@ func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
 		occupied.append(q)
 	var scale := rng.randf_range(0.62,1.02)
 	var pose := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3(scale,scale*rng.randf_range(0.76,1.11),scale))
-	# Rien ne pousse sur les chemins ni au pied des nouveaux sapins. Vérifié en dernier
+	# Rien ne pousse sur les chemins, sur les pavés ni au pied des nouveaux sapins. Vérifié en dernier
 	# pour que le reste de la végétation garde exactement sa place.
-	if Trails.worn(x, z) > (0.35 if kind == 2 else 0.12) or _in_grove(q, 1.0 if kind == 2 else 1.9):
+	if Trails.on_paving(x, z, 0.5) or Trails.worn(x, z) > (0.35 if kind == 2 else 0.12) or _in_grove(q, 1.0 if kind == 2 else 1.9):
 		return
 	batches[kind].append(Transform3D(pose,Vector3(x,h-0.045,z)))
 
@@ -82,7 +82,7 @@ func _line_paths(world: Node3D) -> void:
 			var turn := dice.randf() * TAU
 			var size := dice.randf_range(0.7, 1.25)
 			var wear := Trails.worn(x, z)
-			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.3:
+			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.3 or Trails.on_paving(x, z):
 				continue
 			var h: Variant = world.ground_height(x, z)
 			if h == null or h < world.WATER_LEVEL + 0.25:

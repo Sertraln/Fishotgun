@@ -136,9 +136,14 @@ func _build_terrain() -> void:
 	mi.scale = Vector3(Game.WORLD_SCALE, Game.WORLD_SCALE * HEIGHT_SQUASH, Game.WORLD_SCALE)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
-	mat.set_shader_parameter("rock_tex", load("res://assets/textures/terrain/rock.png"))
 	mat.set_shader_parameter("sand_tex", load("res://assets/textures/terrain/sand.png"))
 	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.30)
+	mat.set_shader_parameter("water_level", WATER_LEVEL)
+	mat.set_shader_parameter("shore_map", Trails.SHORE)
+	mat.set_shader_parameter("paving_mosaic", Trails.PAVING_MOSAIC)
+	mat.set_shader_parameter("paved", PackedVector4Array(Trails.PAVED))
+	mat.set_shader_parameter("stones", Trails.STONES)
+	mat.set_shader_parameter("stone_cells", Trails.STONE_CELLS)
 	mat.set_shader_parameter("path_mask", Trails.MASK)
 	mat.set_shader_parameter("path_span", Trails.SPAN)
 	mat.set_shader_parameter("grass_mosaic", Trails.GRASS_MOSAIC)
@@ -174,6 +179,9 @@ func _build_water() -> void:
 	water.extra_cull_margin = 50.0
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water.gdshader")
+	mat.set_shader_parameter("shore_map", Trails.SHORE)
+	mat.set_shader_parameter("shore_span", Trails.SPAN)
+	mat.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
 	water.material_override = mat
 	water.position.y = WATER_LEVEL
 	add_child(water)

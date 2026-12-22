@@ -1,5 +1,5 @@
 // Terrain : herbe sur le plat, roche sur les pentes, sable au bord de l'eau.
-// Reprend l'idée du matériau Blender d'Aurélien (mélange selon la normale),
+// Reprend l'idée du matériau Blender d'Aurélien (mélange selon la pente),
 // sans avoir besoin d'une texture "bakée".
 shader_type spatial;
 // Le maillage d'origine a des normales incohérentes (environ un quart pointent vers le bas) :
@@ -12,18 +12,24 @@ render_mode cull_disabled, unshaded;
 global uniform vec4 day_tint;
 global uniform float night_amount;
 uniform vec2 marquee = vec2(-12.,-23.);
-uniform sampler2D rock_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap, repeat_enable;
 // Mètres couverts par une répétition de texture.
 uniform float tex_size = 5.0;
-// Pente (0 = plat, 1 = vertical) à partir de laquelle la roche apparaît.
-uniform float rock_slope = 0.45;
 // Usure de l'herbe et distance à la rive (tools/bake_paths.gd), sur path_span mètres centrés sur l'origine.
 uniform sampler2D path_mask : filter_linear, repeat_disable;
 uniform float path_span = 341.0;
 // Mosaïques de polygones : distance au bord, tirage, position du centre.
 uniform sampler2D grass_mosaic : filter_nearest, repeat_enable;
 uniform sampler2D dirt_mosaic : filter_nearest, repeat_enable;
+// Distance à la rive et pente adoucie du sol (tools/bake_shore.gd), même cadrage que path_mask.
+uniform sampler2D shore_map : filter_linear, repeat_disable;
+// Pierres de la roche et cases où les trouver (tools/bake_stones.gd).
+uniform highp sampler2D stones : filter_nearest, repeat_disable;
+uniform highp sampler2D stone_cells : filter_nearest, repeat_disable;
+// Pavés, et surfaces à paver (centre et demi-côtés, en mètres).
+uniform sampler2D paving_mosaic : filter_nearest, repeat_enable;
+uniform vec4 paved[4];
+uniform float water_level = -0.333;
 // Hauteur (en mètres) sous laquelle on met du sable.
 uniform float sand_height = 0.4;
 
@@ -34,20 +40,109 @@ void vertex() {
 	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
-vec3 triplanar(sampler2D tex, vec3 p, vec3 n) {
-	vec3 w = pow(abs(n), vec3(4.0));
-	w /= (w.x + w.y + w.z);
-	vec3 x = ds_texture(tex, p.zy / tex_size).rgb;
-	vec3 y = ds_texture(tex, p.xz / tex_size).rgb;
-	vec3 z = ds_texture(tex, p.xy / tex_size).rgb;
-	return x * w.x + y * w.y + z * w.z;
-}
-
 const float MOSAIC = 5.0;    // mètres couverts par une mosaïque
 const float TEXELS = 128.0;  // pixels d'une mosaïque
 
 vec2 trail_at(vec2 px) {
 	return texture(path_mask, px * MOSAIC / TEXELS / path_span + 0.5).rg;
+}
+
+// Pente du sol autour d'un point. Hors de la carte, celle de la facette.
+float steep_at(vec2 px, float slope) {
+	vec2 uv = px * MOSAIC / TEXELS / path_span + 0.5;
+	vec2 side = abs(uv - 0.5);
+	return max(side.x, side.y) > 0.495 ? slope : texture(shore_map, uv).a * 0.5;
+}
+
+const float ROCK_DENSITY = 18.0; // pixels par mètre : des blocs de 0,5 à 4 m
+const vec3 ROCK_GREY = vec3(0.515, 0.505, 0.555);
+const vec3 ROCK_FAWN = vec3(0.585, 0.545, 0.525);
+
+// Couches de pierre larges et ondulées : gris violet, puis beige.
+vec3 rock_layer(vec3 p) {
+	return sin(p.y * 0.9 + 1.3 * sin(p.x * 0.11) + 1.1 * cos(p.z * 0.13)) < 0.0 ? ROCK_GREY : ROCK_FAWN;
+}
+
+// Roche : gros et petits blocs irréguliers semés sur un fond proche, à peine plus sombre.
+// Chacun est posé à plat sur la paroi (tools/bake_stones.gd) : il n'y a pas de texture à projeter,
+// donc pas de couture entre deux faces.
+vec3 rock_color(vec3 p) {
+	ivec2 spot = ivec2(floor(p.xz)) + textureSize(stone_cells, 0) / 2;
+	vec4 near = texelFetch(stone_cells, spot, 0);
+	for (int i = 0; i < 4; i++) {
+		int id = int(near[i] + 0.5) - 1;
+		if (id < 0) {
+			break;
+		}
+		int row = textureSize(stones, 0).x / 5;
+		ivec2 at = ivec2(id % row * 5, id / row);
+		vec4 heart = texelFetch(stones, at, 0);
+		vec3 n = texelFetch(stones, at + ivec2(1, 0), 0).xyz;
+		vec3 off = p - heart.xyz;
+		if (dot(off, off) > 12.0 || abs(dot(off, n)) > 1.0) {
+			continue;
+		}
+		// Position sur le bloc, en gros pixels alignés sur l'horizontale.
+		vec3 u = abs(n.y) > 0.9999 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(n.z, 0.0, -n.x));
+		vec2 q = (floor(vec2(dot(off, u), dot(off, cross(n, u))) * ROCK_DENSITY) + 0.5) / ROCK_DENSITY;
+		// Distance au côté le plus proche, et sens de ce côté.
+		float edge = 9.0;
+		float rise = 0.0;
+		for (int k = 2; k < 5; k++) {
+			vec4 feet = texelFetch(stones, at + ivec2(k, 0), 0);
+			vec2 a = normalize(feet.xy);
+			vec2 b = normalize(feet.zw);
+			float da = length(feet.xy) - dot(q, a);
+			float db = length(feet.zw) - dot(q, b);
+			if (da < edge) { edge = da; rise = a.y; }
+			if (db < edge) { edge = db; rise = b.y; }
+		}
+		if (edge < 0.0) {
+			continue;
+		}
+		// La teinte se lit au centre : un bloc n'est jamais coupé par une couche.
+		vec3 col = rock_layer(heart.xyz);
+		col *= heart.w < 0.3 ? 1.05 : heart.w < 0.6 ? 1.09 : heart.w < 0.85 ? 1.14 : 1.21;
+		if (edge < 0.09) {
+			col *= rise > 0.25 ? 1.07 : rise < -0.25 ? 0.93 : 1.0;
+		}
+		return col;
+	}
+	return rock_layer(p);
+}
+
+// Distance au bord de la surface pavée la plus proche, en mètres (positive à l'intérieur).
+float paved_at(vec2 at) {
+	float best = -99.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 d = abs(at - paved[i].xy) - paved[i].zw + 0.8;
+		best = max(best, 0.8 - length(max(d, 0.0)) - min(max(d.x, d.y), 0.0));
+	}
+	return best;
+}
+
+// Sols pavés sous les bâtiments : pierres serrées en aplats gris bleuté, faites de polygones
+// emboîtés de plus en plus foncés. Au bord, les pavés s'espacent, rapetissent, puis laissent le sol.
+vec3 paving(vec2 ground, vec3 under) {
+	if (paved_at(ground) < -1.5) {
+		return under;
+	}
+	vec2 px = floor(ground / MOSAIC * TEXELS);
+	vec4 m = texelFetch(paving_mosaic, ivec2(mod(px, 256.0)), 0);
+	float edge = m.r * 25.5;
+	int mark = int(m.g * 255.0 + 0.5);
+	float pick = float(mark / 16) / 16.0;
+	vec2 center = px + 0.5 + (m.ba * 255.0 - 128.0) / 2.0;
+	float inside = paved_at(center * MOSAIC / TEXELS) + (pick - 0.5) * 1.1;
+	float gap = 0.05 + 5.0 * (1.0 - smoothstep(-0.1, 0.6, inside));
+	if (inside < -0.1 || edge < gap) {
+		return inside > 0.45 ? vec3(0.415, 0.440, 0.500) : under;
+	}
+	// Du bord (0) au centre (1) du pavé.
+	float depth = edge / float(mark % 16);
+	float rim = 0.34 + 0.12 * fract(pick * 5.1);
+	vec3 col = depth < rim ? vec3(0.590, 0.615, 0.670) : depth < rim + 0.30 ? vec3(0.530, 0.555, 0.615) : vec3(0.475, 0.500, 0.565);
+	return col * (0.97 + 0.06 * fract(pick * 3.3));
 }
 
 // Terre battue : petites plaques polygonales disjointes sur un fond uni.
@@ -82,7 +177,7 @@ vec3 dirt_color(vec2 px, float worn) {
 
 // Herbe : polygones simples et espacés, à peine plus clairs que le fond. En s'approchant d'un chemin ou du sable, chaque polygone
 // rétrécit d'un bloc, le sol apparaît dans les joints, puis il ne reste que des éclats isolés.
-vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
+vec3 ground_mosaic(vec2 ground, vec3 tint, vec3 rock, float slope, float dist) {
 	vec2 px = floor(ground / MOSAIC * TEXELS);
 	vec4 m = texelFetch(grass_mosaic, ivec2(mod(px, TEXELS)), 0);
 	float edge = m.r * 12.75;
@@ -100,13 +195,18 @@ vec3 ground_mosaic(vec2 ground, vec3 tint, float slope, float dist) {
 	}
 	float path_gap = 8.0 * smoothstep(0.14, 0.76, path_wear);
 	float beach = 1.0 - clamp((heart.g * 8.0 + luck * 0.8 - 0.5) / 1.9, 0.0, 1.0);
-	float gap = 0.05 + max(path_gap, 6.5 * beach) + 5.0 * smoothstep(0.12, 0.32, slope);
+	// Sur les pentes, l'herbe se défait de la même façon et découvre la roche.
+	float steep = steep_at(center, slope) + luck * 0.10;
+	float rock_gap = 9.0 * smoothstep(0.17, 0.36, steep);
+	float gap = 0.05 + max(max(path_gap, 6.5 * beach), rock_gap);
 
 	float show = 1.0 - 0.7 * smoothstep(26.0, 64.0, dist);
 	vec3 joint = tint * mix(vec3(1.0), vec3(0.93, 0.965, 0.95), show);
 	// Sous l'herbe usée : la terre, ou le sable près de l'eau.
 	vec3 under = joint;
-	if (here.r + luck * 0.16 > 0.16) {
+	if (steep_at(px + 0.5, slope) + luck * 0.05 > 0.20) {
+		under = rock;
+	} else if (here.r + luck * 0.16 > 0.16) {
 		under = dirt_color(px, here.r);
 	} else if (beach > 0.12) {
 		under = mix(joint, vec3(0.93, 0.80, 0.55), 0.85);
@@ -131,15 +231,26 @@ void fragment() {
 	vec2 p = ds_snap(world_pos.xz / tex_size) * tex_size;
 	float meadow = sin(p.x*.43) + cos(p.y*.54+sin(p.x*.58)) + sin(p.y*.92+p.x*.78)*.42;
 	vec3 grass = mix(vec3(.21,.55,.41),vec3(.52,.72,.40),.52+.10*meadow);
-	grass = ground_mosaic(world_pos.xz, grass, slope, length(VERTEX));
+	// Les pierres : seulement là où la pente peut en montrer.
+	vec3 rock = ROCK_GREY;
+	if (max(steep_at(world_pos.xz / MOSAIC * TEXELS, slope), slope) > 0.10) {
+		rock = rock_color(world_pos);
+	}
+	grass = ground_mosaic(world_pos.xz, grass, rock, slope, length(VERTEX));
+	grass = paving(world_pos.xz, grass);
 	// Terre et herbe : couleurs plus franches, ombres un peu plus profondes.
 	grass = mix(vec3(dot(grass, vec3(0.299, 0.587, 0.114))), grass, 1.05);
 	grass = clamp((grass - 0.5) * 1.12 + 0.485, 0.0, 1.0);
-	vec3 rock = mix(vec3(.38,.39,.45), vec3(.73,.67,.59), triplanar(rock_tex,world_pos,n).r);
 	vec3 sand = mix(vec3(.89,.71,.46),vec3(1.,.92,.68),ds_texture(sand_tex,p/tex_size).r);
+	// Sable mouillé contre l'eau : des plaques plus sombres qui rapetissent en montant.
+	vec4 damp = texelFetch(dirt_mosaic, ivec2(mod(floor(world_pos.xz / MOSAIC * TEXELS), TEXELS)), 0);
+	float dry = smoothstep(0.02, 0.17, world_pos.y - water_level + (fract(damp.g * 7.1) - 0.5) * 0.05);
+	if (damp.r * 12.75 > 0.5 + 7.0 * dry || dry < 0.1) {
+		sand *= vec3(0.80, 0.79, 0.82);
+	}
 	float shore = 1.-smoothstep(sand_height-.13,sand_height+.008,world_pos.y);
 	vec3 col = mix(grass,sand,shore);
-	col=mix(col,rock,smoothstep(rock_slope-.18,rock_slope+.06,slope));
+	col = mix(col, rock, step(0.36, steep_at(world_pos.xz / MOSAIC * TEXELS, slope)) * shore);
 	float light = .8+.22*max(0.,dot(n,normalize(vec3(.56,1.,.25))));
 	// Reflets roses et turquoise sur le parvis du casino.
 	vec2 porch = p-marquee;

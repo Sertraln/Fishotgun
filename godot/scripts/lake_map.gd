@@ -47,7 +47,7 @@ func caption(copy: String, p: Vector2, px: int, color: Color) -> void:
 func _draw() -> void:
 	center = player_pos if mini else Vector2.ZERO
 	scale_m = 2.15 if mini else size.x / 341.0
-	draw_rect(Rect2(Vector2.ZERO, size), Color("507768"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("4f9862"))
 	if spin != 0.0:
 		draw_set_transform_matrix(Transform2D(spin, size * 0.5) * Transform2D(0.0, -size * 0.5))
 	draw_texture_rect(ATLAS, Rect2((Vector2(-170.5,-170.5) - center) * scale_m + size * 0.5, Vector2.ONE * 341 * scale_m), false)

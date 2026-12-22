@@ -117,12 +117,10 @@ func _build_water() -> void:
 	_bed = mat
 	mat.set_shader_parameter("zone", zone)
 	mat.set_shader_parameter("seed", float(lake))
+	mat.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
 	water.material = mat
 	water.z_index = -5
 	add_child(water)
-	var pads := preload("res://scripts/fishing/lilies.gd").new()
-	pads.z_index = -3
-	add_child(pads)
 
 
 func _build_surface() -> void:
@@ -132,6 +130,8 @@ func _build_surface() -> void:
 	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_surface = ShaderMaterial.new()
 	_surface.shader = preload("res://shaders/surface.gdshader")
+	_surface.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
+	_surface.set_shader_parameter("seed", float(lake))
 	surface.material = _surface
 	get_viewport().size_changed.connect(_resize)
 	_resize()
