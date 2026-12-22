@@ -1,11 +1,7 @@
 extends Node3D
 ## Petits décors du village : tables de pique-nique, feux de camp, cabanes de
 ## toilettes et nuages de lucioles qui n'apparaissent que la nuit.
-## Tout est fait de formes simples (Props), donc soumis au monde en rouleau.
-
-const WOOD := Color("a86b3c")
-const WOOD_DARK := Color("7a4a2a")
-const STONE := Color("8d8a86")
+## Tables, toilettes et feux sont des modèles Blender passés au matériau du jeu (Toon).
 
 ## Emplacements choisis à la main, recalés ensuite sur la terre ferme.
 const TABLES := [Vector3(-19, 0, -14), Vector3(-38, 0, 6), Vector3(14, 0, 92), Vector3(60, 0, 8), Vector3(-112, 0, 44)]
@@ -13,7 +9,11 @@ const FIRES := [Vector3(-22, 0, 4), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
 const TOILETS := [Vector3(-33, 0, -18), Vector3(26, 0, 104)]
 const FIREFLIES := [Vector3(-40, 0, -4), Vector3(-10, 0, 14), Vector3(8, 0, 70), Vector3(40, 0, 20), Vector3(-90, 0, 30), Vector3(-130, 0, -10), Vector3(75, 0, -20), Vector3(-60, 0, 60), Vector3(30, 0, -40), Vector3(-20, 0, 40)]
 
+## Modèle des toilettes : « wc_cabane » ou « wc_tonneau ».
+static var cabin := "wc_cabane"
+
 var world: Node3D
+var _tables: Array[Vector3] = []
 var _swarms: Array = []
 var _clock := 0.0
 
@@ -23,14 +23,16 @@ func plant(w: Node3D) -> void:
 	name = "Decor"
 	w.add_child(self)
 	for p in TABLES:
-		_table(_spot(p), randf() * TAU)
+		var at := _clear_spot(p)
+		_tables.append(at)
+		_table(at, randf() * TAU)
 	# Avec ou sans poissons sur piques, au hasard ; il y a toujours au moins un feu de chaque sorte.
 	var grills := [true, false]
 	while grills.size() < FIRES.size():
 		grills.append(randf() < 0.5)
 	grills.shuffle()
 	for i in FIRES.size():
-		_campfire(_fire_spot(FIRES[i]), grills[i])
+		_campfire(_clear_spot(FIRES[i]), grills[i])
 	for i in TOILETS.size():
 		# Celles d'à côté de la boutique sont fermées ; dans l'autre, il y a quelqu'un.
 		_toilet(_spot(TOILETS[i]), randf_range(-0.6, 0.6), i == 1)
@@ -42,16 +44,15 @@ func _spot(p: Vector3) -> Vector3:
 	return world._nearest_land(p)
 
 
-## Endroit dégagé le plus proche pour un feu et ses souches : sol plat et sec tout autour,
-## sans arbre, buisson, rocher, table ni arrêt de bus.
-func _fire_spot(p: Vector3) -> Vector3:
+## Endroit dégagé le plus proche pour une table, ou un feu et ses souches : sol plat et sec
+## tout autour, sans arbre, buisson, rocher, table, arrêt de bus ni sol pavé des bâtiments.
+func _clear_spot(p: Vector3) -> Vector3:
 	var taken: Array[Vector3] = []
 	for t: Node3D in world.get_node("Trees").get_children():
 		taken.append(t.global_position)
 	for stop: Node3D in world.bus_stops:
 		taken.append(stop.global_position)
-	for table in TABLES:
-		taken.append(_spot(table))
+	taken.append_array(_tables)
 	for lot in ["Buissons", "Galets"]:
 		var batch: MultiMesh = (world.get_node(lot) as MultiMeshInstance3D).multimesh
 		for i in batch.instance_count:
@@ -67,6 +68,8 @@ func _fire_spot(p: Vector3) -> Vector3:
 
 
 func _is_clear(at: Vector3, taken: Array[Vector3]) -> bool:
+	if Trails.on_paving(at.x, at.z, 1.5):
+		return false
 	for other in taken:
 		if Vector2(other.x - at.x, other.z - at.z).length() < 4.0:
 			return false
@@ -90,21 +93,18 @@ func _place(at: Vector3, yaw := 0.0) -> Node3D:
 	return n
 
 
+## Modèle Blender du dossier models, passé au matériau du jeu.
+func _model(parent: Node3D, file: String) -> Node3D:
+	var made: Node3D = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
+	parent.add_child(made)
+	Toon.apply(made)
+	return made
+
+
 func _table(at: Vector3, yaw: float) -> void:
 	var t := _place(at, yaw)
 	Props.solid(t, Vector3(0, 0.45, 0), Vector3(2.2, 0.9, 1.9))
-	for i in 4:
-		Props.part(t, "box", Vector3(0, 0.82, -0.33 + i * 0.22), Vector3(2.2, 0.07, 0.2), WOOD)
-	for side in [-1, 1]:
-		Props.part(t, "box", Vector3(0, 0.46, side * 0.82), Vector3(2.1, 0.07, 0.3), WOOD)
-		for x in [-0.85, 0.85]:
-			Props.part(t, "box", Vector3(x, 0.4, side * 0.38), Vector3(0.09, 0.95, 0.09), WOOD_DARK).rotation.x = side * 0.45
-	# Nappe à carreaux et panier.
-	for i in 4:
-		for k in 3:
-			Props.part(t, "box", Vector3(-0.45 + i * 0.3, 0.865, -0.3 + k * 0.3), Vector3(0.3, 0.01, 0.3), Color("e8433f") if (i + k) % 2 == 0 else Color("fff4e6"))
-	Props.part(t, "box", Vector3(0.55, 0.98, 0.05), Vector3(0.4, 0.24, 0.3), Color("c79a5b"))
-	Props.part(t, "ball", Vector3(0.48, 1.12, 0.0), Vector3(0.16, 0.16, 0.16), Color("e0473f"))
+	_model(t, "table_pique_nique")
 	var shadow := Toon.blob_shadow(2.8)
 	shadow.position.y = 0.04
 	t.add_child(shadow)
@@ -134,39 +134,19 @@ func _campfire(at: Vector3, fish: bool) -> void:
 
 func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	var c := _place(at, yaw)
-	Props.solid(c, Vector3(0, 1.2, 0), Vector3(1.4, 2.4, 1.4))
-	# Cabine creuse : on voit l'intérieur quand la porte s'ouvre.
-	var plank := Color("8c5a33")
-	Props.part(c, "box", Vector3(0, 1.15, -0.62), Vector3(1.3, 2.3, 0.06), plank)
-	for x in [-0.62, 0.62]:
-		Props.part(c, "box", Vector3(x, 1.15, 0), Vector3(0.06, 2.3, 1.3), plank)
-		Props.part(c, "box", Vector3(x * 0.85, 1.15, 0.62), Vector3(0.25, 2.3, 0.06), plank)
-		Props.part(c, "box", Vector3(x * 0.85, 1.15, 0.66), Vector3(0.03, 2.2, 0.02), WOOD_DARK)
-	Props.part(c, "box", Vector3(0, 2.15, 0.62), Vector3(0.8, 0.3, 0.06), plank)
-	Props.part(c, "box", Vector3(0, 2.27, 0), Vector3(1.3, 0.06, 1.3), plank)
-	Props.part(c, "box", Vector3(0, 0.04, 0), Vector3(1.24, 0.08, 1.24), Color("5e3d24"))
-	var roof := Props.part(c, "box", Vector3(0, 2.42, 0), Vector3(1.6, 0.14, 1.7), Color("5b6e4a"))
-	roof.rotation.x = -0.18
-	# Le siège au fond.
-	Props.part(c, "box", Vector3(0, 0.25, -0.38), Vector3(0.5, 0.42, 0.42), Color("ececec"))
-	Props.part(c, "drum", Vector3(0, 0.48, -0.32), Vector3(0.44, 0.05, 0.4), Color("f7f7f7"))
-	# Porte sur charnière, avec la lune découpée.
+	Props.solid(c, Vector3(0, 1.2, 0), Vector3(1.5, 2.4, 1.5))
+	_model(c, cabin)
 	var hinge := Node3D.new()
 	hinge.name = "Hinge"
 	c.add_child(hinge)
-	hinge.position = Vector3(-0.4, 0, 0.67)
-	Props.part(hinge, "box", Vector3(0.4, 1.05, 0), Vector3(0.8, 1.9, 0.04), Color("a8713f"))
-	Props.part(hinge, "ball", Vector3(0.4, 1.7, 0.02), Vector3(0.24, 0.24, 0.02), Color("2a1d17"))
-	Props.part(hinge, "ball", Vector3(0.47, 1.73, 0.03), Vector3(0.2, 0.2, 0.02), Color("a8713f"))
-	Props.part(hinge, "ball", Vector3(0.7, 1.05, 0.04), Vector3(0.06, 0.06, 0.04), Color("d6b04a"))
-	Props.part(c, "box", Vector3(0.45, 0.25, 0.9), Vector3(0.3, 0.5, 0.25), Color("ececec"))
-	Props.part(c, "drum", Vector3(0.45, 0.55, 0.9), Vector3(0.18, 0.12, 0.18), Color("f7f7f7"))
-	var shadow := Toon.blob_shadow(2.0)
+	hinge.position = Vector3(-0.4, 0.13, 0.67) if cabin == "wc_cabane" else Vector3(-0.378, 0.0, 0.682)
+	_model(hinge, cabin + "_porte")
+	var shadow := Toon.blob_shadow(2.6)
 	shadow.position.y = 0.04
 	c.add_child(shadow)
 	if not occupied:
 		return
-	_ogre(c)
+	_model(c, "wc_ogre").position.z = -0.34 if cabin == "wc_cabane" else -0.28
 	# On peut frapper à la porte. Trois coups d'affilée et l'occupant ouvre.
 	var knock := Interactable.new()
 	knock.prompt = "[E]   Frapper à la porte"
@@ -174,43 +154,6 @@ func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	c.add_child(knock)
 	knock.position = Vector3(0, 0.8, 1.4)
 	knock.interacted.connect(func(_by): _knock(c, hinge))
-
-
-## Un grand ogre vert assis sur le trône, journal en main (clin d'œil à Shrek).
-func _ogre(c: Node3D) -> void:
-	var o := Node3D.new()
-	o.name = "Ogre"
-	c.add_child(o)
-	o.position = Vector3(0, 0, -0.3)
-	var green := Color("8fb13c")
-	var shirt := Color("e6dcc0")
-	var vest := Color("5c4127")
-	var pants := Color("7b6142")
-	Props.part(o, "ball", Vector3(0, 0.92, 0), Vector3(0.66, 0.72, 0.5), shirt)
-	Props.part(o, "box", Vector3(-0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
-	Props.part(o, "box", Vector3(0.2, 0.95, 0.12), Vector3(0.2, 0.55, 0.3), vest)
-	Props.part(o, "box", Vector3(0, 0.7, 0.08), Vector3(0.62, 0.08, 0.42), Color("3b2a1b"))
-	# Tête ronde, oreilles en trompette, petits yeux.
-	Props.part(o, "ball", Vector3(0, 1.45, 0.04), Vector3(0.46, 0.44, 0.42), green)
-	Props.part(o, "ball", Vector3(0, 1.36, 0.2), Vector3(0.3, 0.16, 0.16), green)
-	for side in [-1, 1]:
-		var ear := Props.part(o, "drum", Vector3(0.25 * side, 1.56, 0.02), Vector3(0.07, 0.16, 0.07), green)
-		ear.rotation.z = -1.1 * side
-		Props.part(o, "drum", Vector3(0.33 * side, 1.6, 0.02), Vector3(0.11, 0.03, 0.11), green).rotation.z = -1.1 * side
-		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.23), Vector3(0.07, 0.07, 0.03), Color("fff8e8"))
-		Props.part(o, "ball", Vector3(0.09 * side, 1.5, 0.245), Vector3(0.035, 0.035, 0.02), Color("4a3a20"))
-		Props.part(o, "box", Vector3(0.09 * side, 1.57, 0.22), Vector3(0.1, 0.025, 0.02), Color("4d5a20")).rotation.z = 0.25 * side
-		# Jambes repliées sur le siège, bottes sombres.
-		Props.part(o, "box", Vector3(0.15 * side, 0.6, 0.22), Vector3(0.22, 0.2, 0.46), pants)
-		Props.part(o, "box", Vector3(0.15 * side, 0.32, 0.42), Vector3(0.2, 0.42, 0.2), pants)
-		Props.part(o, "box", Vector3(0.15 * side, 0.08, 0.47), Vector3(0.22, 0.12, 0.3), Color("3a2a1e"))
-		# Bras qui tiennent le journal.
-		var arm := Props.part(o, "box", Vector3(0.33 * side, 0.92, 0.2), Vector3(0.15, 0.15, 0.45), green)
-		arm.rotation.y = -0.35 * side
-	var paper := Props.part(o, "box", Vector3(0, 0.98, 0.45), Vector3(0.5, 0.36, 0.02), Color("f2efe4"))
-	paper.rotation.x = -0.3
-	for i in 3:
-		Props.part(paper, "box", Vector3(0, 0.1 - i * 0.08, 0.6), Vector3(0.8, 0.06, 0.2), Color("9a968a"))
 
 
 var _knocking := false
@@ -259,7 +202,7 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 	# Troisième fois : la porte s'ouvre sur l'occupant, qui la referme aussitôt.
 	_knocks = 0
 	var open := create_tween()
-	open.tween_property(hinge, "rotation:y", -1.75, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	open.tween_property(hinge, "rotation:y", -2.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await open.finished
 	_voice(0.7, 5.0)
 	world.hud.toast("QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!")
