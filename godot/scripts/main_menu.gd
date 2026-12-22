@@ -73,9 +73,12 @@ func _build_front() -> void:
 	front.add_child(logo)
 	logo.anchor_left = 0.5
 	logo.anchor_right = 0.5
-	logo.offset_left = -270
-	logo.offset_right = 270
-	logo.size.y = 320
+	# Un pixel du dessin = 3 pixels d'interface, comme les jauges.
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var art := logo.texture.get_size() * 3.0
+	logo.offset_left = -art.x * 0.5
+	logo.offset_right = art.x * 0.5
+	logo.size.y = art.y
 	logo.position.y = _logo_top()
 	Ink.pop(logo)
 
