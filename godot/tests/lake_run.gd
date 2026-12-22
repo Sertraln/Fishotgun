@@ -234,21 +234,22 @@ func shores(w, game) -> void:
 ## Le lac du volcan est perché, et la montée s'y rend à pied depuis la plaine.
 func volcano(w) -> void:
 	assert(is_equal_approx(w.water_level(112, 88), Volcano.LEVEL) and is_equal_approx(w.water_level(17, 18), w.WATER_LEVEL))
-	var before := -INF
-	var steepest := 0.0
-	for i in Volcano.RAMP.size() - 1:
-		var a: Vector2 = Volcano.RAMP[i]
-		var b: Vector2 = Volcano.RAMP[i + 1]
-		for step in int(a.distance_to(b)):
-			var p := a.move_toward(b, step)
-			var h: float = w.ground_height(p.x, p.y)
-			assert(h > w.water_level(p.x, p.y))
-			if before > -INF:
-				steepest = maxf(steepest, absf(h - before))
-			before = h
-	assert(before > Volcano.HEIGHT - 1.5 and steepest < 0.8, "%.2f %.2f" % [before, steepest])
+	for path: PackedVector2Array in [Volcano.RAMP, Volcano.NORTH_RAMP]:
+		var before := -INF
+		var steepest := 0.0
+		for i in path.size() - 1:
+			var a: Vector2 = path[i]
+			var b: Vector2 = path[i + 1]
+			for step in int(a.distance_to(b)):
+				var p := a.move_toward(b, step)
+				var h: float = w.ground_height(p.x, p.y)
+				assert(h > w.water_level(p.x, p.y))
+				if before > -INF:
+					steepest = maxf(steepest, absf(h - before))
+				before = h
+		assert(before > Volcano.HEIGHT - 1.5 and steepest < 0.8, "%.2f %.2f" % [before, steepest])
+		print("Montée du volcan : arrive à %.1f m, pente max %.2f" % [before, steepest])
 	signed += 1
-	print("Montée du volcan : arrive à %.1f m, pente max %.2f" % [before, steepest])
 
 
 ## Le fusil à pompe reste la meilleure arme, et même au maximum un gros poisson se défend.

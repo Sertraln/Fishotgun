@@ -153,6 +153,9 @@ func _trace_all() -> void:
 	_trace(stops[3], stops[4], true)
 	# La montée du volcan.
 	_trace(stops[1], stops[5], true)
+	# Le tour par le pont : montée du nord, puis d'une berge à l'autre.
+	_trace(stops[2], Bridge.NORTH, true)
+	_trace(Bridge.SOUTH, stops[5], true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
 	for bank in world.banks:
@@ -163,7 +166,6 @@ func _trace_all() -> void:
 	for f in world.get_node("Decor").get_children():
 		if f is Campfire:
 			ends.append(flat(f.global_position))
-	ends.append(Bridge.SOUTH)
 	ends.sort_custom(func(a, b): return a.distance_to(shop) < b.distance_to(shop))
 	for e in ends:
 		_trace(_closest_used(e), e, false)

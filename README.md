@@ -46,7 +46,7 @@ Le menu montre le lac en 3D. Le lapin tient son arme devant lui et la remet dans
 - On pêche partout le long des rives : approche-toi de l'eau, un banc de poissons vient nager devant toi.
 - Au départ, les lacs s'appellent `???` et leurs environs sont gris sur la carte. Trouve un arrêt de FishoBus : la présentation des environs révèle les lacs voisins. Ouvre ensuite la carte (M) : la zone reprend ses couleurs.
 - Sur la minicarte, la tête de lapin indique ta position ; avec la caméra libre, une flèche jaune montre où elle regarde. Sur la carte, choisis un lac pour le rejoindre à pied.
-- La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine, et sa cascade tombe dans le Lac Carotte. Un pont en bois relie ses deux berges juste au-dessus de la cascade ; on peut aussi y pêcher.
+- La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine ou par le nord, depuis l'arrêt « Grand lac », et sa cascade tombe dans le Lac Carotte. Un pont en bois relie ses deux berges juste au-dessus de la cascade ; on peut aussi y pêcher.
 - Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. En bas, la tête du lapin est calme, joyeuse (tir réussi) ou apeurée (précision basse, plus de munitions). À 80 %, les tirs deviennent critiques. À zéro, le poisson s'échappe.
 - Le premier tir révèle ce que cache l'ombre : rien pour un poisson normal, des éclats blancs pour un *Shiny* (valeur x1,5), des étoiles dorées pour un *Golden* (x2), des éclats violets et des orbites pour un *Celestial* (x3).
 - La taille n'a pas de plafond, mais chaque multiple de plus est huit fois plus rare. Les gros valent davantage et résistent mieux.
