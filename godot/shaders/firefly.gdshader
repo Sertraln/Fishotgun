@@ -1,4 +1,5 @@
-// Lucioles : on ne voit que leur lumière, un point clair entouré d'un halo doux.
+// Lucioles : on ne voit que leur lumière, un point clair entouré d'un halo,
+// dessinés en gros pixels et en paliers de lumière, comme un sprite.
 // La lumière s'ajoute au décor et n'en masque qu'une petite part, pour rester verte au-dessus de l'eau bleue.
 // Une instance = une luciole.
 shader_type spatial;
@@ -10,6 +11,10 @@ uniform vec4 halo_tint : source_color = vec4(0.62, 0.95, 0.26, 1.0);
 // Rayon du halo, en mètres.
 uniform float radius = 0.55;
 uniform float halo_strength = 0.5;
+// Nombre de gros pixels sur la largeur du halo (impair, pour garder un pixel au centre).
+uniform float grain = 15.0;
+// Nombre de paliers de lumière du halo.
+uniform float levels = 6.0;
 varying float glow;
 
 void vertex() {
@@ -26,11 +31,14 @@ void vertex() {
 }
 
 void fragment() {
-	float r = length(UV - 0.5) * 2.0;
+	vec2 cell = floor(UV * grain) - floor(grain * 0.5);
+	float r = length(cell) / (grain * 0.5);
 	float edge = max(0.0, 1.0 - r);
-	float halo = edge * edge * halo_strength;
-	// Coeur fondu dans le halo, sans contour.
-	float core = exp(-r * r * 70.0);
-	ALBEDO = (halo_tint.rgb * halo + core_tint.rgb * core * 0.7) * glow;
-	ALPHA = clamp(halo * 0.9 + core * 0.3, 0.0, 1.0) * glow;
+	// Paliers calculés après le clignotement : les anneaux s'élargissent et se resserrent.
+	float halo = round(edge * edge * glow * levels) / levels * halo_strength;
+	// Coeur : un pixel clair, et une croix plus douce autour.
+	float off = abs(cell.x) + abs(cell.y);
+	float core = (off < 0.5 ? 1.0 : off < 1.5 ? 0.35 : 0.0) * glow;
+	ALBEDO = halo_tint.rgb * halo + core_tint.rgb * core * 0.7;
+	ALPHA = clamp(halo * 0.9 + core * 0.3, 0.0, 1.0);
 }
