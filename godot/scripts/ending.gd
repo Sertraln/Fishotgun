@@ -174,7 +174,7 @@ func _ride() -> void:
 	if gun:
 		gun.hide()
 	Toon.apply(rabbit)
-	Toon.keep_textures(rabbit)
+	Toon.as_character(rabbit)
 	# Assis face à la route, la tête un peu tournée vers la vitre.
 	rabbit.rotation.y = -PI / 2.0 + 0.35
 	SitPose.freeze(rabbit, true)

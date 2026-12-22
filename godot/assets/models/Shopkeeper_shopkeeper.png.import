@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckaq8y506upfq"
-path.s3tc="res://.godot/imported/Shopkeeper_shopkeeper.png-d98f7db534267443272e8a4492533391.s3tc.ctex"
+path="res://.godot/imported/Shopkeeper_shopkeeper.png-d98f7db534267443272e8a4492533391.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "bf66678bfc39ea85a77b5fd08b03a509"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/Shopkeeper_shopkeeper.png"
-dest_files=["res://.godot/imported/Shopkeeper_shopkeeper.png-d98f7db534267443272e8a4492533391.s3tc.ctex"]
+dest_files=["res://.godot/imported/Shopkeeper_shopkeeper.png-d98f7db534267443272e8a4492533391.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

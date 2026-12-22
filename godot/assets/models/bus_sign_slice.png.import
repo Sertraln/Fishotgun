@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1khcmbmisxf1"
-path.s3tc="res://.godot/imported/bus_sign_slice.png-58c1915f981778849d80b5e972094d70.s3tc.ctex"
+path="res://.godot/imported/bus_sign_slice.png-58c1915f981778849d80b5e972094d70.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "dbb94a432c9fbadacbab94d7d9bac630"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bus_sign_slice.png"
-dest_files=["res://.godot/imported/bus_sign_slice.png-58c1915f981778849d80b5e972094d70.s3tc.ctex"]
+dest_files=["res://.godot/imported/bus_sign_slice.png-58c1915f981778849d80b5e972094d70.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

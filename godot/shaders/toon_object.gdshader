@@ -9,7 +9,7 @@ render_mode cull_disabled, specular_disabled;
 #include "res://shaders/dither.gdshaderinc"
 #include "res://shaders/skins.gdshaderinc"
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform vec4 albedo_col : source_color = vec4(1.0);
 uniform bool use_tex = false;
 uniform bool use_vertex_color = false;
@@ -18,8 +18,6 @@ uniform vec3 uv_scale = vec3(1.0);
 uniform vec3 uv_offset = vec3(0.0);
 // Luminosité de la face à l'ombre (0 = noir, 1 = aucune ombre).
 uniform float shade = 0.55;
-// Textures des personnages : gardées à leur taille d'origine même en rendu DS.
-uniform bool ds_keep = false;
 
 // Peau spéciale (mutation d'un poisson, arme au niveau 7), et gros pixels par unité du modèle.
 uniform int skin = 0;
@@ -51,7 +49,7 @@ void vertex() {
 void fragment() {
 	vec4 c = albedo_col;
 	if (use_tex) {
-		c *= ds_keep ? texture(albedo_tex, UV) : ds_texture(albedo_tex, UV);
+		c *= crisp(albedo_tex, UV);
 	}
 	if (use_vertex_color) {
 		c *= COLOR;

@@ -74,7 +74,6 @@ static func dress(gun: MeshInstance3D, id: String, skin := 0) -> void:
 	for s in gun.mesh.get_surface_count():
 		var m := (Toon.to_toon(gun.mesh.surface_get_material(s)) as ShaderMaterial).duplicate() as ShaderMaterial
 		m.set_shader_parameter("skin", skin)
-		m.set_shader_parameter("ds_keep", true)
 		m.next_pass = Toon.line(3.0)
 		gun.set_surface_override_material(s, m)
 	gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
