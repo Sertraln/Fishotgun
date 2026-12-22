@@ -136,7 +136,7 @@ func _toilet(at: Vector3, yaw: float, occupied: bool) -> void:
 	var hinge := Node3D.new()
 	hinge.name = "Hinge"
 	c.add_child(hinge)
-	hinge.position = Vector3(-0.44, 0.115, 0.68)
+	hinge.position = Vector3(-0.44, 0.115, 0.642)
 	_model(hinge, "wc_cabane_porte")
 	var shadow := Toon.blob_shadow(2.6)
 	shadow.position.y = 0.04
