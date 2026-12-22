@@ -1,11 +1,14 @@
 extends SceneTree
 ## Régénère le fond de carte du carnet depuis le maillage de collision du village, à 2 pixels par mètre.
 ## Mêmes couleurs et mêmes polygones que le monde, en plus gros.
-## À lancer après bake_shore.gd et bake_paths.gd, dont il lit les images.
+## À lancer après bake_shore.gd, bake_paths.gd et bake_stones.gd, dont il lit les images.
 ## godot --headless --script res://tools/bake_atlas.gd
 var trails: Image
 var blades: Image
 var soil: Image
+var stones: Image
+var cells: Image
+var slabs: Image
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -24,7 +27,9 @@ func run() -> void:
 	trails = Trails.MASK.get_image()
 	blades = Trails.GRASS_MOSAIC.get_image()
 	soil = Trails.DIRT_MOSAIC.get_image()
-	var stones: Image = Trails.ROCK_MOSAIC.get_image()
+	stones = Trails.STONES.get_image()
+	cells = Trails.STONE_CELLS.get_image()
+	slabs = Trails.PAVING_MOSAIC.get_image()
 	var sheets: Image = Trails.WATER_MOSAIC.get_image()
 	var side := shore.get_width()
 	var img := Image.create(side, side, false, Image.FORMAT_RGB8)
@@ -39,7 +44,9 @@ func run() -> void:
 			elif _near_water(shore, x, z):
 				c = Color(0.91, 0.79, 0.55)
 			elif rocky > 0.27:
-				c = _rock(stones.get_pixel(x * 2 % 256, z * 2 % 256))
+				c = _rock(Vector3((x + 0.5) / 2.0 - 170.5, h, (z + 0.5) / 2.0 - 170.5))
+			elif Trails.on_paving((x + 0.5) / 2.0 - 170.5, (z + 0.5) / 2.0 - 170.5):
+				c = _paving(slabs.get_pixel(x * 6 % 256, z * 6 % 256))
 			else:
 				c = _ground(x, z, h)
 			img.set_pixel(x, z, c)
@@ -90,5 +97,36 @@ func _ground(x: int, z: int, h: float) -> Color:
 	return green * (1.05 + 0.05 * absf(luck) * 2.0) if on_blade else green
 
 
-func _rock(m: Color) -> Color:
-	return Color(0.52, 0.545, 0.60) * (0.98 + 0.14 * m.g) if m.r > 0.004 else Color(0.462, 0.487, 0.542)
+## Les mêmes blocs que dans le monde, vus de dessus (tools/bake_stones.gd).
+func _rock(p: Vector3) -> Color:
+	var near := cells.get_pixel(floori(p.x) + cells.get_width() / 2, floori(p.z) + cells.get_height() / 2)
+	var row := stones.get_width() / 5
+	for i in 4:
+		var id := roundi(near[i]) - 1
+		if id < 0:
+			break
+		var at := Vector2i(id % row * 5, id / row)
+		var heart := stones.get_pixelv(at)
+		var sense := stones.get_pixelv(at + Vector2i(1, 0))
+		var n := Vector3(sense.r, sense.g, sense.b)
+		var off := p - Vector3(heart.r, heart.g, heart.b)
+		var u := Vector3.UP.cross(n)
+		u = u.normalized() if u.length() > 0.01 else Vector3.RIGHT
+		var q := Vector2(off.dot(u), off.dot(n.cross(u)))
+		var inside := absf(off.dot(n)) < 1.0
+		for k in 3:
+			var feet := stones.get_pixelv(at + Vector2i(2 + k, 0))
+			for foot: Vector2 in [Vector2(feet.r, feet.g), Vector2(feet.b, feet.a)]:
+				inside = inside and q.dot(foot) < foot.length_squared()
+		if inside:
+			return _layer(Vector3(heart.r, heart.g, heart.b)) * (1.05 + 0.16 * heart.a)
+	return _layer(p)
+
+
+## Couches beiges et gris violet, comme rock_layer dans terrain.gdshader.
+func _layer(p: Vector3) -> Color:
+	return Color(0.515, 0.505, 0.555) if sin(p.y * 0.9 + 1.3 * sin(p.x * 0.11) + 1.1 * cos(p.z * 0.13)) < 0.0 else Color(0.585, 0.545, 0.525)
+
+
+func _paving(m: Color) -> Color:
+	return Color(0.555, 0.580, 0.640) if m.r > 0.004 else Color(0.440, 0.465, 0.525)

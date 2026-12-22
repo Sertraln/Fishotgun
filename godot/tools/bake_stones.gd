@@ -1,5 +1,5 @@
 extends SceneTree
-## Sème les pierres de la roche sur les pentes du terrain, puis enregistre
+## Sème les blocs de la roche sur les pentes du terrain, puis enregistre
 ## assets/textures/terrain/stones.res (la liste) et stone_cells.res (où les trouver).
 ## Chaque pierre est un polygone convexe tiré au hasard, posé là où il reste de la place :
 ## les pierres ne s'emboîtent pas et leurs écarts sont inégaux, avec des groupes et des vides.
@@ -15,9 +15,9 @@ const SPAN := 600 # mètres couverts, centrés sur l'origine (les montagnes du l
 const ROW := 128 # pierres par ligne de la liste
 const SIDES := 6
 const TRIES := 200000
-const SMALL := 0.34
-const LARGE := 1.0
-const MIN_GAP := 0.12
+const SMALL := 0.24
+const LARGE := 2.0
+const MIN_GAP := 0.07
 
 var world: Node3D
 var rng := RandomNumberGenerator.new()
@@ -96,7 +96,7 @@ func _scatter() -> void:
 ## Écart à garder avec les voisines : de presque rien à plus d'un mètre selon l'endroit.
 func _gap_at(p: Vector3) -> float:
 	var loose := clampf(0.42 + 1.1 * clump.get_noise_3dv(p), 0.0, 1.0)
-	return MIN_GAP + 0.62 * loose * loose * rng.randf_range(0.3, 1.4)
+	return MIN_GAP + 0.45 * loose * loose * rng.randf_range(0.3, 1.4)
 
 
 func _try_stone(p: Vector3, n: Vector3, size: float) -> void:
@@ -133,13 +133,13 @@ func _try_stone(p: Vector3, n: Vector3, size: float) -> void:
 	var wide := Geometry2D.offset_polygon(shape, _gap_at(p), Geometry2D.JOIN_ROUND)[0]
 	var seen := {}
 	var home := Vector2i(floori(p.x), floori(p.z)) + Vector2i.ONE * (SPAN / 2)
-	for z in range(maxi(home.y - 3, 0), mini(home.y + 4, SPAN)):
-		for x in range(maxi(home.x - 3, 0), mini(home.x + 4, SPAN)):
+	for z in range(maxi(home.y - 5, 0), mini(home.y + 6, SPAN)):
+		for x in range(maxi(home.x - 5, 0), mini(home.x + 6, SPAN)):
 			for id in cells[z * SPAN + x]:
 				if seen.has(id):
 					continue
 				seen[id] = true
-				if stones[id].p.distance_to(p) > 4.5:
+				if stones[id].p.distance_to(p) > 7.5:
 					continue
 				var other := PackedVector2Array()
 				for c: Vector3 in stones[id].corners:
@@ -155,8 +155,8 @@ func _try_stone(p: Vector3, n: Vector3, size: float) -> void:
 	if hull.is_empty():
 		return
 	var under := PackedInt32Array()
-	for z in range(maxi(home.y - 2, 0), mini(home.y + 3, SPAN)):
-		for x in range(maxi(home.x - 2, 0), mini(home.x + 3, SPAN)):
+	for z in range(maxi(home.y - 4, 0), mini(home.y + 5, SPAN)):
+		for x in range(maxi(home.x - 4, 0), mini(home.x + 5, SPAN)):
 			var square := PackedVector2Array([Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)])
 			if Geometry2D.intersect_polygons(hull[0], square).is_empty():
 				continue

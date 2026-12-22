@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eim6mmiq138j"
-path="res://.godot/imported/mosaic_rock.png-a76108a7e53a847bf28e5d917a4726ae.ctex"
+uid="uid://7itn7407prxm"
+path="res://.godot/imported/mosaic_paving.png-c5c7b2a75b4b8b189409d29b3d87e386.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/terrain/mosaic_rock.png"
-dest_files=["res://.godot/imported/mosaic_rock.png-a76108a7e53a847bf28e5d917a4726ae.ctex"]
+source_file="res://assets/textures/terrain/mosaic_paving.png"
+dest_files=["res://.godot/imported/mosaic_paving.png-c5c7b2a75b4b8b189409d29b3d87e386.ctex"]
 
 [params]
 

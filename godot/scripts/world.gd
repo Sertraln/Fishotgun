@@ -140,6 +140,8 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.30)
 	mat.set_shader_parameter("water_level", WATER_LEVEL)
 	mat.set_shader_parameter("shore_map", Trails.SHORE)
+	mat.set_shader_parameter("paving_mosaic", Trails.PAVING_MOSAIC)
+	mat.set_shader_parameter("paved", PackedVector4Array(Trails.PAVED))
 	mat.set_shader_parameter("stones", Trails.STONES)
 	mat.set_shader_parameter("stone_cells", Trails.STONE_CELLS)
 	mat.set_shader_parameter("path_mask", Trails.MASK)
