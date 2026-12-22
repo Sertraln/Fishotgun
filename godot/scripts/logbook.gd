@@ -497,7 +497,7 @@ func _counter() -> void:
 		b.tooltip_text = "Vendre"
 	Ink.label(card, "Ton sac" if Game.bag else "Ton sac est vide. Le lac, lui, est plein.", 20, Ink.DARK).position = Vector2(26, 16)
 	var drawer := _scrap(40, 430, 560, 100)
-	_pixel_icon(drawer, "shell", 22, 16, 66)
+	Ink.cutout(Ink.sticker(drawer, "res://assets/ui/icones/coquillage.png", 22, 16, 66), 66, Ink.Look.STICKER, 1.16)
 	Ink.label(drawer, "%d trouvaille%s de plage" % [Game.shells, "s" if Game.shells > 1 else ""], 20, Ink.DARK).position = Vector2(106, 20)
 	Ink.label(drawer, "25 \ue000 pièce", 16, Ink.BLUE).position = Vector2(106, 52)
 	var all := Ink.button(sheet, "Tout vendre\n+%d \ue000" % Game.total_value(), _trade.bind("all"), Ink.GOLD, 20)
@@ -660,6 +660,9 @@ func _bag() -> void:
 			bag_pick = i
 			Music.cue(430)
 			_show("bag"))
+	# La dixième place de la grille n'est jamais une case : les coquillages s'y comptent.
+	if Game.shells > 0:
+		BagBar.shells(sheet, 106, true).position = Vector2(514, 212)
 	# Armes possédées, à prendre en main d'un clic.
 	Ink.label(sheet, "Armes", 17, Color("8f4015")).position = Vector2(42, 336)
 	var x := 40
@@ -679,7 +682,7 @@ func _bag() -> void:
 	var card := _scrap(640, 95, 346, 460)
 	card.draw.connect(func(): card.draw_texture(TAPE, Vector2(122, -21)))
 	if bag_pick < 0:
-		Ink.place(Ink.label(card, "Rien pour l'instant.\nVa taquiner le lac !", 20, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 180, 334, 60)
+		Ink.place(Ink.label(card, "Pas encore de poisson.\nVa taquiner le lac !", 20, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 180, 334, 60)
 		return
 	var fish: Dictionary = Game.bag[bag_pick]
 	var info := FishDB.get_fish(FishDB.index_of(fish.id))
