@@ -183,7 +183,21 @@ func _ogre(c: Node3D) -> void:
 	c.add_child(o)
 	o.position = Vector3(0, 0, -0.34)
 	Toon.apply(o)
+	_gaze(c, 2)
 
+
+## Regard de l'occupant : 0 = droit devant, 1 = à mi-chemin, 2 = baissé sur le journal.
+func _gaze(cabin: Node3D, step: int) -> void:
+	for mesh: MeshInstance3D in cabin.get_node("Ogre").find_children("*", "MeshInstance3D", true, false):
+		(mesh.get_active_material(0) as ShaderMaterial).set_shader_parameter("albedo_tex", OGRE_GAZE[step])
+
+
+## Même texture à chaque fois, seules les pupilles changent de place.
+const OGRE_GAZE: Array[Texture2D] = [
+	preload("res://assets/models/curios/shrek_shrek.png"),
+	preload("res://assets/models/curios/shrek_regard_1.png"),
+	preload("res://assets/models/curios/shrek_regard_2.png"),
+]
 
 var _knocking := false
 var _knocks := 0
@@ -233,12 +247,18 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 	var open := create_tween()
 	open.tween_property(hinge, "rotation:y", -1.75, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await open.finished
+	# Il finit sa ligne, puis lève les yeux vers le joueur.
+	await get_tree().create_timer(0.8).timeout
+	for step in [1, 0]:
+		_gaze(cabin, step)
+		await get_tree().create_timer(0.12).timeout
 	_voice(0.7, 5.0)
 	world.hud.toast("QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!")
 	await get_tree().create_timer(2.4).timeout
 	var slam := create_tween()
 	slam.tween_property(hinge, "rotation:y", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await slam.finished
+	_gaze(cabin, 2)
 	Music.sfx("knock")
 	var home := cabin.position
 	var shake := create_tween()
