@@ -180,6 +180,32 @@ func shores(w, game) -> void:
 	print("Pêche ouverte sur les 20 berges, pas devant la boutique")
 
 
+## Un saut dans le lac éclabousse une seule fois, puis le lapin revient entier sur la rive.
+func splashes(w) -> void:
+	var p = w.player
+	var seen: Array[float] = []
+	var count := func(_at, force): seen.append(force)
+	p.splashed.connect(count)
+	var bank: Vector3 = w.banks[0].global_position
+	var goal := bank + Vector3(-0.924, 0, -0.383) * 4.5
+	var stand: float = p.model.position.y
+	p.arrive(bank, goal)
+	for frame in 15:
+		await physics_frame
+	var level: float = w.water_level(goal.x, goal.z)
+	p.global_position = Vector3(goal.x, level + 1.5, goal.z)
+	p.velocity = Vector3(0, -4, 0)
+	await until(func(): return p._in_water, 3.0)
+	assert(w.has_node("Splash") and seen.size() == 1 and seen[0] > 0.6)
+	await until(func(): return not p._in_water and p.controls_enabled, 5.0)
+	assert(seen.size() == 1 and p.global_position.y > level and is_equal_approx(p.model.position.y, stand))
+	await create_timer(0.8).timeout
+	assert(not w.has_node("Splash"))
+	p.splashed.disconnect(count)
+	signed += 1
+	print("Éclaboussure et retour sur la rive OK")
+
+
 ## Le lac du volcan est perché, et la montée s'y rend à pied depuis la plaine.
 func volcano(w) -> void:
 	assert(is_equal_approx(w.water_level(112, 88), Volcano.LEVEL) and is_equal_approx(w.water_level(17, 18), w.WATER_LEVEL))
@@ -367,6 +393,7 @@ func run() -> void:
 	volcano(w)
 	game.stops.volcan = true
 	await shores(w, game)
+	await splashes(w)
 	await fences(w)
 	await obstacles(w)
 	var capture := AudioEffectCapture.new()
@@ -566,6 +593,6 @@ func run() -> void:
 				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
-	assert(signed == 8)
+	assert(signed == 9)
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()
