@@ -73,9 +73,8 @@ func _build_front() -> void:
 	front.add_child(logo)
 	logo.anchor_left = 0.5
 	logo.anchor_right = 0.5
-	# Un pixel du dessin = 3 pixels d'interface, comme les jauges.
-	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var art := logo.texture.get_size() * 3.0
+	# Tracé lisse, dessiné à la taille d'un écran 1080p.
+	var art := logo.texture.get_size() * (642.0 / logo.texture.get_width())
 	logo.offset_left = -art.x * 0.5
 	logo.offset_right = art.x * 0.5
 	logo.size.y = art.y

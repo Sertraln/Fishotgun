@@ -399,8 +399,7 @@ func _build_ui() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.anchor_left = 0.5
 	logo.anchor_right = 0.5
-	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var art := logo.texture.get_size() * 2.0
+	var art := logo.texture.get_size() * (428.0 / logo.texture.get_width())
 	logo.offset_left = -art.x * 0.5
 	logo.offset_right = art.x * 0.5
 	logo.offset_top = 48
