@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // Image découpée posée sur le papier du carnet.
-// look 0 : autocollant (bord blanc, liseré et ombre) ; 1 : ombre portée ; 2 : silhouette imprimée à l'encre.
+// look 0 : autocollant (bord blanc, liseré et ombre) ; 1 : silhouette imprimée à l'encre.
 uniform int look = 0;
 uniform float side = 100.0; // côté affiché, en pixels d'interface
 uniform float pad = 1.0;    // marge ajoutée autour de l'image pour que le bord ne soit pas coupé
@@ -24,13 +24,10 @@ void fragment() {
 	vec4 image = textureLod(TEXTURE, uv, 0.0);
 	float here = step(0.4, image.a) * inside(uv);
 	vec4 result = vec4(0.0);
-	if (look == 2) {
+	if (look == 1) {
 		result = vec4(print_ink.rgb, print_ink.a * here);
 	} else if (here > 0.5) {
 		result = vec4(image.rgb, 1.0);
-	} else if (look == 1) {
-		uv = spot(px - vec2(4.0, 5.0));
-		result = vec4(shadow.rgb, shadow.a * step(0.4, textureLod(TEXTURE, uv, 0.0).a) * inside(uv));
 	} else {
 		// Silhouette élargie : on cherche l'image tout autour du pixel, à trois distances.
 		vec3 found = vec3(0.0);
