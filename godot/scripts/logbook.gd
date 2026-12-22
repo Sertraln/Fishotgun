@@ -307,7 +307,6 @@ func _dex() -> void:
 		_reward()
 
 static var dex_look := 0
-static var finds_look := 0
 
 func _fish_board() -> void:
 	for row in 4:
@@ -388,7 +387,7 @@ func _finds() -> void:
 		var card := _scrap(73 + (slot % 2) * 465, 114 + (slot / 2) * 145, 445, 138, CARD if found else CARD_HIDDEN)
 		if found:
 			var icon := _curio_icon(entry.id)
-			_cutout(icon, 100, Look.STICKER if finds_look == 0 else Look.SHADOW)
+			_cutout(icon, 100, Look.STICKER)
 			card.add_child(icon)
 			icon.position = Vector2(10, 14)
 		else:
