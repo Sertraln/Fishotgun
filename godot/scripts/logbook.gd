@@ -29,8 +29,14 @@ func open(which: String) -> void:
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	selected = maxi(0, Game.unlocked.find(true))
 	Game.save_failed.connect(_error)
+	get_viewport().size_changed.connect(_resized)
 	_show(which)
 	Ink.pop(sheet)
+
+## La jauge « Rendu DS » a plus de niveaux dans une grande fenêtre.
+func _resized() -> void:
+	if page == "settings" and settings_tab == 1:
+		_show("settings")
 
 func _error() -> void:
 	message = "Échec de la sauvegarde"
@@ -213,10 +219,7 @@ func _settings() -> void:
 			])
 			_switches(400, [["free_camera", "Caméra", "libre", "fixe"], ["use_real_clock", "Heure", "réelle", "du jeu"]])
 		1:
-			_gauges([["Rendu DS", 0, 4, Game.ds_level, func(v: float):
-				Game.ds_level = int(v)
-				Game.ds_chosen = true
-				DSScreen.apply()]])
+			_gauges([["Rendu DS", 0, DSScreen.coarsest(), DSScreen.current(), func(v: float): DSScreen.choose(int(v))]])
 			_switches(238, [
 				["outlines", "Contours noirs", "oui", "non"], ["fullscreen", "Plein écran", "oui", "non"],
 				["motion", "Animations", "oui", "non"],

@@ -368,6 +368,8 @@ func old_save(game) -> void:
 	cfg.set_value("village", "sizes", {"sardine": [100, 100, 100, 100], "crabe": [100]})
 	cfg.set_value("village", "best", {"sardine": 120, "crabe": 100})
 	cfg.set_value("village", "stops", {"boutique": true})
+	cfg.set_value("village", "ds_chosen", true)
+	cfg.set_value("village", "ds_level", 3)
 	var usual: String = game.profile
 	game.profile = usual + ".vieux"
 	cfg.save(game.profile)
@@ -375,10 +377,16 @@ func old_save(game) -> void:
 	assert(game.arms == {"lance": 1, "fusil": 7} and game.weapon == "fusil")
 	assert(game.bag.size() == 3 and game.bag[0].id == "crabe" and game.scales == 1000 + 2 * 70 and game.notice != "")
 	assert(game.best.sardine == 42 and game.unlocked.count(true) == 2 and game.discovered.has(7))
+	# L'ancien niveau 3 faisait des pixels de 4 ; tous les niveaux de la jauge se retrouvent.
+	var ds = root.get_node("DSScreen")
+	assert(is_equal_approx(game.ds_size, 4.0))
+	for level in range(ds.coarsest(), -1, -1):
+		ds.choose(level)
+		assert(ds.current() == level)
 	# Une fois enregistrée, elle ne se convertit pas une seconde fois.
 	game.save()
 	game.load_profile()
-	assert(game.scales == 1140 and game.best.sardine == 42 and game.arms.fusil == 7)
+	assert(game.scales == 1140 and game.best.sardine == 42 and game.arms.fusil == 7 and game.ds_size == 0.0)
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
 	game.profile = usual

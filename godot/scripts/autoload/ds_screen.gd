@@ -1,13 +1,14 @@
 extends CanvasLayer
 ## Rendu façon Nintendo DS (consignes, section 8). Un filtre plein écran placé sous
 ## toutes les interfaces pixelise l'image 3D au plus proche voisin et ramène chaque pixel
-## à la couleur la plus proche de la palette du jeu (un millier de couleurs, tools/palette.py).
+## à la couleur la plus proche de la palette du jeu (près de 3000 couleurs, tools/palette.py).
 ## Un tramage entre deux couleurs de la palette garde les nuances des dégradés.
 ## Le sol est dessiné sur une grille de 64 pixels par tuile (paramètre global « ds_texels »).
 ## Applique aussi le réglage des contours noirs (paramètre global « outlines », shaders/line.gdshader).
-## Game.ds_level : 0 = désactivé, puis 1 (par défaut) à 4 de plus en plus pixelisé.
+## Game.ds_size : côté d'un gros pixel dans une fenêtre de 720 lignes (0 = désactivé).
 
-const BLOCKS := [1, 2, 3, 4, 5]
+## Les plus gros pixels proposés, dans une fenêtre de 720 lignes.
+const COARSEST := 5.0
 const TEXELS := 64.0
 
 var _rect: ColorRect
@@ -31,12 +32,31 @@ func _ready() -> void:
 	apply()
 
 
+## Niveau de la jauge : côté d'un gros pixel en pixels d'écran, de 1 (le plus fin) à coarsest().
+## Il est toujours entier pour que tous les gros pixels soient identiques.
+func current() -> int:
+	return clampi(roundi(Game.ds_size * _scale()), 1, coarsest()) if Game.ds_size > 0.0 else 0
+
+
+## Dernier niveau de la jauge : une grande fenêtre en a plus qu'une petite.
+func coarsest() -> int:
+	return maxi(1, roundi(COARSEST * _scale()))
+
+
+func choose(level: int) -> void:
+	# Gardé par rapport à la fenêtre : le rendu reste le même en passant en plein écran.
+	Game.ds_size = level / _scale()
+	apply()
+
+
+func _scale() -> float:
+	return maxf(get_window().size.y, 1.0) / 720.0
+
+
 func apply() -> void:
-	var level := clampi(Game.ds_level, 0, BLOCKS.size() - 1)
+	var level := current()
 	_rect.visible = level > 0 and DisplayServer.get_name() != "headless"
-	# La taille des gros pixels suit la hauteur réelle de la fenêtre (réglée pour 720 lignes).
-	# Elle reste entière pour que tous les gros pixels soient identiques.
-	var block := maxi(1, roundi(BLOCKS[level] * get_window().size.y / 720.0))
+	var block := maxi(1, level)
 	_mat.set_shader_parameter("block", block)
 	RenderingServer.global_shader_parameter_set("ds_block", float(block))
 	RenderingServer.global_shader_parameter_set("ds_texels", TEXELS if level > 0 else 0.0)
