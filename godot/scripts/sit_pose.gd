@@ -1,11 +1,14 @@
 class_name SitPose
 ## Pose assise pour les modèles lapin et marchand (même squelette pour les jambes).
-## Les cuisses passent à l'horizontale vers l'avant et les tibias retombent.
+## Le modèle regarde vers -Z : les cuisses partent vers l'avant, genoux pliés à 90 degrés,
+## tibias pendants. Mesures à l'échelle 1, pieds du modèle à y = 0.
 
-const HIP := 1.45
-const KNEE := -1.45
-## Hauteur dont le modèle descend quand il est assis (à l'échelle 1).
-const DROP := 0.27
+const HIP := -1.42
+const KNEE := 1.38
+## Les hanches descendent et avancent sous le ventre rond, sinon il cache les cuisses.
+const HIP_SHIFT := Vector3(0.0, -0.07, -0.13)
+## Hauteur du dessous du corps, qui se pose sur l'assise.
+const BASE := 0.34
 
 
 static func apply(model: Node, on: bool) -> void:
@@ -14,14 +17,18 @@ static func apply(model: Node, on: bool) -> void:
 		for b in s.get_bone_count():
 			var bone := s.get_bone_name(b)
 			var turn := 0.0
+			var shift := Vector3.ZERO
 			if bone.begins_with("Os.003"):
 				turn = HIP
+				shift = HIP_SHIFT
 			elif bone.begins_with("Os.004"):
 				turn = KNEE
 			else:
 				continue
-			var rest := s.get_bone_rest(b).basis.get_rotation_quaternion()
-			s.set_bone_pose_rotation(b, rest * Quaternion(Vector3.RIGHT, turn) if on else rest)
+			var rest := s.get_bone_rest(b)
+			var turned := rest.basis.get_rotation_quaternion()
+			s.set_bone_pose_rotation(b, turned * Quaternion(Vector3.RIGHT, turn) if on else turned)
+			s.set_bone_pose_position(b, rest.origin + shift if on else rest.origin)
 
 
 static func freeze(model: Node, on: bool) -> void:

@@ -180,8 +180,8 @@ func _ride() -> void:
 	rabbit.rotation.y = -PI / 2.0 + 0.35
 	SitPose.freeze(rabbit, true)
 	SitPose.apply(rabbit, true)
-	# Les hanches juste au-dessus de l'assise (dessus à -0,17).
-	rabbit.position = Vector3(0.74, -0.17 + 0.04 - 0.491 * 0.6, -0.38)
+	# Le dessous du corps posé sur l'assise (dessus à -0,17), genoux au bord de la banquette.
+	rabbit.position = Vector3(0.86, -0.17 - (SitPose.BASE + 0.015) * 0.6, -0.38)
 	# Gros plan sur le buste, de face, depuis l'avant du bus ; la vitre occupe le tiers droit.
 	cam.reparent(inside, false)
 	cam.fov = 50

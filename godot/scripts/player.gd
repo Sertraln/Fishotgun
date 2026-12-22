@@ -429,7 +429,8 @@ func sit_on(seat_top: Vector3, facing: Vector3) -> void:
 	SitPose.apply(model, true)
 	model.scale = Vector3.ONE
 	model.rotation = Vector3(0.0, atan2(facing.x, facing.z) + deg_to_rad(model_yaw_offset), 0.0)
-	global_position = seat_top + Vector3.UP * (0.06 - _hip_height())
+	# Le dessous du corps se pose sur l'assise, très légèrement enfoncé.
+	global_position = seat_top - Vector3.UP * (model.position.y + SitPose.BASE + 0.015)
 
 
 func stand_up() -> void:
@@ -444,16 +445,6 @@ func stand_up() -> void:
 	if _anim:
 		_anim.play("reste")
 		_current_anim = "reste"
-
-
-## Hauteur des hanches au-dessus de l'origine du corps (os de la cuisse).
-func _hip_height() -> float:
-	for node in model.find_children("*", "Skeleton3D", true, false):
-		var skel := node as Skeleton3D
-		var bone := skel.find_bone("Os.003.L")
-		if bone >= 0:
-			return (skel.global_transform * skel.get_bone_global_pose(bone).origin).y - global_position.y
-	return 0.3
 
 
 func set_controls_enabled(on: bool) -> void:
