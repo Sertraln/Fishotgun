@@ -66,7 +66,7 @@ vec3 rock_color(vec3 p, vec3 a) {
 	// Couches de pierre larges et ondulées, à peine marquées.
 	float high = p.y + (edge > 0.05 ? (m.a * 255.0 - 128.0) / -2.0 / ROCK_DENSITY : 0.0);
 	float layer = sin(high * 0.9 + 1.3 * sin(p.x * 0.11) + 1.1 * cos(p.z * 0.13));
-	vec3 col = mix(vec3(0.515, 0.505, 0.555), vec3(0.585, 0.545, 0.525), step(0.0, layer));
+	vec3 col = mix(vec3(0.540, 0.482, 0.450), vec3(0.592, 0.508, 0.420), step(0.0, layer));
 	if (edge > 0.05) {
 		col *= pick < 0.3 ? 1.05 : pick < 0.6 ? 1.09 : pick < 0.85 ? 1.14 : 1.21;
 		float above = (m.a * 255.0 - 128.0) / 2.0; // positif au-dessus du centre
