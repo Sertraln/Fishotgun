@@ -4,9 +4,6 @@ signal closed(trade: bool)
 
 const VOWELS := ["aàâ","eéèêë","iîïy","oô","uùû"]
 const FORMANTS := [Vector2(840,1430),Vector2(540,1980),Vector2(320,2490),Vector2(490,900),Vector2(340,1320)]
-## Durée d'un petit saut de parole, et du saut de bienvenue (secondes).
-const HOP_TIME := 0.34
-const HELLO_TIME := 0.5
 static var sounds: Array[AudioStreamWAV] = []
 
 var npc: Node3D
@@ -17,13 +14,8 @@ var voice: AudioStreamPlayer
 var talk_cam: Camera3D
 var normal_cam: Camera3D
 var rabbit: CharacterBody3D
-## Avancée du saut en cours, de 0 à 1 (1 : pattes au sol, prêt pour le suivant).
-var hop := 0.0
-var hop_time := HELLO_TIME
-var hop_height := 0.2
-var lean := 0.0
-var lean_goal := 0.0
-var breath: AnimationPlayer
+var clock := 0.0
+var gesture := 1.0
 var cadence := 0.0
 var beat := 0
 var done := false
@@ -33,9 +25,6 @@ func open(world: Node3D) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	npc = world.get_node("Shopkeeper")
 	rest = npc.transform
-	# Le jeu est en pause pendant le dialogue : sans cela, le marchand se fige.
-	breath = npc.find_children("*", "AnimationPlayer", true, false)[0]
-	breath.process_mode = Node.PROCESS_MODE_ALWAYS
 	normal_cam = world.player.camera
 	talk_cam = Camera3D.new()
 	world.add_child(talk_cam)
@@ -86,7 +75,9 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if done or not npc:
 		return
+	clock += delta
 	cadence -= delta
+	gesture = move_toward(gesture,0.0,delta*4.8)
 	if cadence <= 0.0 and speech.visible_characters < line.length():
 		var ch := line[speech.visible_characters].to_lower()
 		speech.visible_characters += 1
@@ -98,33 +89,15 @@ func _process(delta: float) -> void:
 				voice.play()
 				beat += 1
 				if beat%2 == 0:
-					_hop()
+					gesture = 1.0
 				break
 	if Game.motion:
-		_move(delta)
-
-## Un saut commencé va toujours au bout : les syllabes trop rapprochées n'en relancent pas.
-func _hop() -> void:
-	if hop < 1.0:
-		return
-	hop = 0.0
-	hop_time = HOP_TIME
-	hop_height = 0.075
-	lean_goal = 0.04 if beat%4 < 2 else -0.04
-
-## Élan (tassé), envol (étiré), réception (tassé), sans aucune rupture entre les trois.
-func _move(delta: float) -> void:
-	hop = minf(hop + delta/hop_time, 1.0)
-	if hop >= 1.0 and speech.visible_characters >= line.length():
-		lean_goal = 0.0
-	lean = lerpf(lean, lean_goal, 1.0 - exp(-delta*9.0))
-	var air := clampf((hop - 0.2)/0.6, 0.0, 1.0)
-	var ground := hop/0.2 if hop < 0.2 else (hop - 0.8)/0.2 if hop > 0.8 else 0.0
-	var amount := sin(air*PI)*0.045 - sin(ground*PI)*0.05
-	npc.transform = rest
-	npc.position.y += hop_height*sin(air*PI)
-	npc.scale *= Vector3(1.-amount*0.5,1.+amount,1.-amount*0.5)
-	npc.rotate_object_local(Vector3.FORWARD, lean)
+		var hop := sin(gesture*PI)
+		npc.transform = rest
+		npc.position.y += (0.25 if clock < 0.25 else 0.075)*hop
+		var amount := hop*0.075 - sin(gesture*TAU)*0.04
+		npc.scale *= Vector3(1.-amount*0.5,1.+amount,1.-amount*0.5)
+		npc.rotate_object_local(Vector3.FORWARD, 0.04*hop*(1 if beat%4 < 2 else -1))
 
 func _end(trade: bool) -> void:
 	if done:
@@ -132,7 +105,6 @@ func _end(trade: bool) -> void:
 	done = true
 	voice.stop()
 	npc.transform = rest
-	breath.process_mode = Node.PROCESS_MODE_INHERIT
 	normal_cam.make_current()
 	rabbit.show()
 	talk_cam.queue_free()
