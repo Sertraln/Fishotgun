@@ -201,8 +201,9 @@ var luck := 0
 var best := {}
 ## Trouvailles (easter eggs) déjà examinées, par identifiant.
 var curios := {}
-## Console de triche : enlève la limite de vitesse du bhop (non sauvegardé).
+## Console de triche, gardé d'une partie à l'autre : limite de vitesse du bhop et modèle du joueur (Player.SKINS).
 var speed_cap := true
+var skin := "rabbit"
 var totals := {}
 var picked_today := {}
 var ambience := 70
@@ -224,6 +225,7 @@ var ds_size := 2.0
 var outlines := true
 var bindings := {}
 var _elapsed := 0.0
+var _save_planned := false
 
 func _process(delta: float) -> void:
 	if not loaded or Music.mode == Music.Mode.MENU:
@@ -498,6 +500,8 @@ func load_profile() -> void:
 		old = clampi(int(cfg.get_value("village","ds_level",1)),0,4)
 	ds_size = clampf(float(cfg.get_value("village","ds_size",old + 1 if old > 0 else 0)),0.0,DSScreen.COARSEST)
 	outlines = cfg.get_value("village","outlines",true) == true
+	speed_cap = cfg.get_value("village","speed_cap",true) == true
+	skin = str(cfg.get_value("village","skin","rabbit"))
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
@@ -542,6 +546,16 @@ func _convert(cfg: ConfigFile) -> void:
 		bag.resize(bag_slots)
 
 
+## Enregistre dans une demi-seconde : une jauge qu'on fait glisser n'écrit le fichier qu'une fois.
+func save_soon() -> void:
+	if _save_planned:
+		return
+	_save_planned = true
+	await get_tree().create_timer(0.5, true).timeout
+	_save_planned = false
+	save()
+
+
 func save() -> void:
 	if not loaded:
 		return
@@ -549,7 +563,7 @@ func save() -> void:
 	for i in FishDB.count():
 		cfg.set_value("dex", FishDB.get_fish(i).id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_size","outlines","cat_gun","shop_gift","discovered","stops"]:
+	for key in ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_size","outlines","cat_gun","shop_gift","discovered","stops","speed_cap","skin"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "claimed", claimed)

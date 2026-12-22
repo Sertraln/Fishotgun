@@ -56,6 +56,7 @@ func _input(event: InputEvent) -> void:
 				message = "Touche déjà utilisée"
 			else:
 				Game.rebind(waiting_key,key)
+				Game.save_soon()
 		waiting_key = ""
 		_show("settings")
 		return
@@ -246,7 +247,8 @@ func _gauges(rows: Array) -> void:
 		bar.value_changed.connect(func(v: float):
 			value.text = str(int(v))
 			row[4].call(v)
-			Music.apply_volume())
+			Music.apply_volume()
+			Game.save_soon())
 
 ## Boutons à deux états, deux par ligne : variable de Game, nom, texte si oui, texte si non.
 func _switches(top: float, rows: Array) -> void:
@@ -274,6 +276,7 @@ func _wait(action: String) -> void:
 
 func _toggle(key: String) -> void:
 	Game.set(key,not Game.get(key))
+	Game.save_soon()
 	keep_focus = "Switch_" + key
 	if key == "outlines":
 		DSScreen.apply()
