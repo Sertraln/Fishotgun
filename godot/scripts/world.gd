@@ -340,13 +340,7 @@ func _spawn_shop() -> void:
 	keeper.rotation_degrees.y = 180
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0) + 0.04, SHOPKEEPER_POS.z)
-	var anims := keeper.find_children("*", "AnimationPlayer", true, false)
-	if anims.size() > 0:
-		var ap := anims[0] as AnimationPlayer
-		if ap.has_animation("reste"):
-			# L'export s'arrête à mi-respiration (1 s, contre 2 pour le lapin) : on la rejoue à l'envers.
-			ap.get_animation("reste").loop_mode = Animation.LOOP_PINGPONG
-			ap.play("reste")
+	KeeperIdle.setup(keeper)
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"

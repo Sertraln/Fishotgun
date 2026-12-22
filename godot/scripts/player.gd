@@ -282,6 +282,7 @@ func _physics_process(delta: float) -> void:
 			stand_up()
 		else:
 			_update_camera(delta)
+			_update_shadow()
 			return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
