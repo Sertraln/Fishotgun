@@ -1,28 +1,37 @@
 shader_type canvas_item;
 // Rendu façon Nintendo DS, appliqué à l'image 3D seulement (l'interface est dessinée par-dessus) :
-// basse résolution agrandie sans lissage, couleurs sur 5 bits par canal avec un léger tramage.
+// gros pixels au plus proche voisin, chacun ramené à une couleur de la palette du jeu.
+// Entre deux couleurs de la palette, un tramage (petits motifs réguliers) simule la nuance.
+
+#include "res://shaders/dither.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
-// Taille d'un « gros pixel » en pixels d'écran (1 = pleine résolution).
-uniform float block = 3.0;
-// Force du tramage, en fraction d'un pas de couleur 5 bits.
-uniform float dither = 0.75;
+// Couleur de la palette pour chaque couleur d'écran (tools/palette.py) : 8 x 8 cases de bleu,
+// rouge en largeur et vert en hauteur dans chaque case.
+uniform sampler2D palette : filter_nearest, repeat_disable;
+// Côté d'un gros pixel en pixels d'écran : toujours entier, sinon ils n'ont pas tous la même taille.
+uniform int block = 2;
 
-const float LEVELS = 31.0;
+// En dessous de cette part de la seconde couleur, l'aplat reste uni : pas de points isolés.
+const float PLAIN = 0.12;
 
-float bayer4(vec2 p) {
-	int x = int(mod(p.x, 4.0));
-	int y = int(mod(p.y, 4.0));
-	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-	return (float(m[y * 4 + x]) + 0.5) / 16.0 - 0.5;
+vec3 nearest(vec3 c) {
+	ivec3 level = ivec3(clamp(c, 0.0, 1.0) * 63.0 + 0.5);
+	ivec2 cell = ivec2(level.b % 8, level.b / 8) * 64 + level.rg;
+	return texelFetch(palette, cell, 0).rgb;
 }
 
 void fragment() {
-	vec2 screen = 1.0 / SCREEN_PIXEL_SIZE;
-	vec2 cell = floor(FRAGCOORD.xy / block);
-	vec2 uv = (cell + 0.5) * block / screen;
-	vec3 c = textureLod(screen_tex, uv, 0.0).rgb;
-	c += bayer4(cell) * dither / LEVELS;
-	c = floor(clamp(c, 0.0, 1.0) * LEVELS + 0.5) / LEVELS;
-	COLOR = vec4(c, 1.0);
+	// On lit un seul pixel, sans filtre. Lire au milieu d'un gros pixel tomberait entre quatre
+	// pixels d'écran, et la carte graphique renverrait leur moyenne.
+	ivec2 big = ivec2(FRAGCOORD.xy) / block;
+	ivec2 at = big * block + block / 2;
+	vec3 c = texelFetch(screen_tex, min(at, textureSize(screen_tex, 0) - 1), 0).rgb;
+	vec3 first = nearest(c);
+	// Seconde couleur : celle de l'autre côté de la vraie teinte. Sa part dans le motif dépend
+	// de l'écart entre la vraie teinte et la première couleur.
+	vec3 way = nearest(c + (c - first) * 2.0) - first;
+	float part = dot(c - first, way) / max(dot(way, way), 0.00001);
+	bool second = part > PLAIN && dither_at(big) < part;
+	COLOR = vec4(second ? first + way : first, 1.0);
 }

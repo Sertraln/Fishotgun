@@ -95,7 +95,7 @@ func _ready() -> void:
 	pivot.top_level = true
 	pivot.global_position = global_position + _pivot_offset
 	Toon.apply(model)
-	Toon.keep_textures(model)
+	Toon.as_character(model)
 	Toon.outline(model)
 	_give_arms()
 	_raise_gun()
@@ -188,7 +188,7 @@ func set_skin(path: String) -> void:
 	_pivot_offset = Vector3(0, pivot.position.y, 0)
 	snap_camera()
 	Toon.apply(model)
-	Toon.keep_textures(model)
+	Toon.as_character(model)
 	Toon.outline(model)
 	_give_arms()
 	_raise_gun()
