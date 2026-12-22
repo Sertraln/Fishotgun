@@ -1,4 +1,4 @@
-// Ciel de Fishotgun : grandes plaques polygonales de couleur franche, comme les mosaïques du sol,
+// Ciel de Fishotgun : paliers de couleur horizontaux aux bords taillés en facettes basses et larges,
 // nuages en poissons d'écailles, soleil, lune à phases, étoiles pixelisées et étoiles filantes.
 // Couleurs, astres et météo sont réglés par scripts/sky_dome.gd.
 // use_painted = true remet la skybox peinte d'origine (skybox.png).
@@ -49,6 +49,8 @@ const int FAIR_CLOUDS = 13;
 const int KINDS[20] = int[](8, 1, 10, 4, 9, 0, 11, 9, 2, 8, 6, 3, 10, 8, 4, 9, 6, 10, 5, 8);
 // Côté d'un pixel du ciel, en radians (environ un tiers de degré).
 const float PIXEL = 0.0061;
+// Hauteur d'un palier de couleur (1 = de l'horizon au zénith).
+const float BAND = 0.045;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -119,11 +121,13 @@ void sky() {
 	} else {
 		// Fond : chaque plaque prend une seule couleur, celle de son centre.
 		vec3 plate = textureLod(facet_tex, vec2(u, 0.5 - h * 0.5), 0.0).rgb;
-		float ph = plate.r * 2.0 - 1.0 + (plate.b - 0.5) * 0.07;
+		// La hauteur avance par paliers : les plaques d'un même palier forment une bande horizontale.
+		float ph = plate.r * 2.0 - 1.0 + (plate.b - 0.5) * 0.02;
+		ph = (floor(ph / BAND) + 0.5) * BAND;
 		vec3 c = gradient(max(ph, 0.0));
 		float side = cos((plate.g - 0.5) * TAU - atan(sun_dir.x, -sun_dir.z));
 		c = mix(c, glow_col, glow * smoothstep(-0.1, 1.0, side) * (1.0 - smoothstep(0.02, 0.36, ph)));
-		c *= 1.0 + (plate.b - 0.5) * 0.05;
+		c *= 1.0 + (plate.b - 0.5) * 0.035;
 
 		vec3 bare = c;
 

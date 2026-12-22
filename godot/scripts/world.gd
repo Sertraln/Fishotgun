@@ -360,7 +360,7 @@ func _spawn_player() -> void:
 	player.water_level = WATER_LEVEL
 	player.fell_in_water.connect(_on_player_fell_in_water)
 	player.snap_camera()
-	player.pivot.rotation_degrees = Vector3(player.fixed_pitch,0,0)
+	player.set_view(Vector3(player.fixed_pitch,0,0))
 
 
 # --- Interactions, HUD et pause ---------------------------------------------
@@ -764,7 +764,7 @@ func _thrown_out() -> void:
 		player.model.rotation.y = atan2(out.x, out.z) + PI
 		if Game.free_camera:
 			# Caméra libre : on la place face au lapin, dos au village, pour voir l'éjection.
-			player.pivot.rotation = Vector3(-0.32, atan2(out.x, out.z), 0)
+			player.set_view(Vector3(-18.3, rad_to_deg(atan2(out.x, out.z)), 0))
 		interior.queue_free()
 		interior = null
 		hud.show()

@@ -81,7 +81,7 @@ func open(w: Node3D) -> void:
 	env.fog_enabled = false
 	cam.environment = env
 	cam.make_current()
-	world.player.pivot.rotation = Vector3(-.6,0,0)
+	world.player.set_view(Vector3(-34.4,0,0))
 	world.player.set_process_unhandled_input(false)
 	Props.lamp(self,Vector3(0,5,1),Color("ffe3bc"),15,1.5)
 
