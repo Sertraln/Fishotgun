@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://t25hlm6kahh1"
-path="res://.godot/imported/campfire_fish_poissons.png-83c6ba7cc33d3d4be17fefb8bb506f60.ctex"
+uid="uid://b46py7foy0v3c"
+path="res://.godot/imported/campfire_spits_feu.png-3355f4b78fef87bc783777ef6cffeec1.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "01323fa121e78969d872d8d34b53c32e"
+"md5": "cf9830400542a2ffb224859f311c16e2"
 }
 
 [deps]
 
-source_file="res://assets/models/campfire_fish_poissons.png"
-dest_files=["res://.godot/imported/campfire_fish_poissons.png-83c6ba7cc33d3d4be17fefb8bb506f60.ctex"]
+source_file="res://assets/models/campfire_spits_feu.png"
+dest_files=["res://.godot/imported/campfire_spits_feu.png-3355f4b78fef87bc783777ef6cffeec1.ctex"]
 
 [params]
 

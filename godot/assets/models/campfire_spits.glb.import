@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://clruo5kbe0q6s"
-path="res://.godot/imported/campfire_fish.glb-1c7482a694891f32166105b2565a35c4.scn"
+path="res://.godot/imported/campfire_spits.glb-c54fe18b4b378bde57963e9cef2044c6.scn"
 
 [deps]
 
-source_file="res://assets/models/campfire_fish.glb"
-dest_files=["res://.godot/imported/campfire_fish.glb-1c7482a694891f32166105b2565a35c4.scn"]
+source_file="res://assets/models/campfire_spits.glb"
+dest_files=["res://.godot/imported/campfire_spits.glb-c54fe18b4b378bde57963e9cef2044c6.scn"]
 
 [params]
 
