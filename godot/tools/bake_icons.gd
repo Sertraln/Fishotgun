@@ -10,7 +10,6 @@ const BRASS: Array[Color] = [Color("8a5a1d"), Color("c08a2c"), Color("eec04f"), 
 const CYAN: Array[Color] = [Color("1d6f83"), Color("2fa8a9"), Color("62e2cf"), Color("d2fff0")]
 const LEAF: Array[Color] = [Color("1f6b3a"), Color("34964a"), Color("63c258"), Color("b9ec84")]
 const HIDE: Array[Color] = [Color("5d3522"), Color("8a5230"), Color("b67843"), Color("dda968")]
-const PINK: Array[Color] = [Color("a8485a"), Color("e07a80"), Color("ffab9e"), Color("ffe0cf")]
 const BLUE: Array[Color] = [Color("2a5a82"), Color("3f86ad"), Color("74bfd6"), Color("c9f0f2")]
 
 var img: Image
@@ -22,7 +21,6 @@ func _initialize() -> void:
 	_icon("special", 32, _special)
 	_icon("luck", 32, _luck)
 	_icon("bag", 32, _bag)
-	_icon("shell", 32, _shell)
 	_icon("round", 11, _round)
 	quit()
 
@@ -152,18 +150,6 @@ func _bag() -> void:
 	_fill(BRASS, func(p: Vector2) -> float:
 		var q := (p - Vector2(15.5, 21.5)).abs()
 		return -1.0 if q.x > 2.6 or q.y > 3.0 else 0.05 if q.x < 1.0 and q.y < 1.4 else 0.7)
-
-
-func _shell() -> void:
-	_fill(PINK, func(p: Vector2) -> float:
-		var q := p - Vector2(15.5, 26.0)
-		var a := atan2(q.x, -q.y)
-		var r := q.length()
-		var edge := 19.0 + 2.0 * absf(cos(a * 5.2))
-		if absf(a) > 0.80 or r > edge:
-			return 0.35 if absf(q.x) < 5.5 and q.y > -3.0 and q.y < 1.2 else -1.0
-		var rib := absf(cos(a * 5.2))
-		return clampf((0.16 if rib < 0.22 else 0.5 + 0.3 * rib) - a * 0.16 + (r / edge - 0.6) * 0.4, 0.0, 0.99))
 
 
 func _round() -> void:

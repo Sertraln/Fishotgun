@@ -245,6 +245,17 @@ func satchel(game) -> void:
 	for i in 3:
 		game.add_fish(i, 0, 40 + i, i)
 	assert(game.bag_full() and game.unlocked.count(true) == 3)
+	# Les coquillages s'affichent à côté des cases, sans en occuper.
+	var bar = load("res://scripts/bag_bar.gd").new()
+	root.add_child(bar)
+	assert(bar._slots.size() == 3 and bar._shells == null)
+	game.shells = 4
+	game.changed.emit()
+	assert(bar._slots.size() == 3 and bar._shells != null and game.bag.size() == 3)
+	game.shells = 0
+	game.changed.emit()
+	assert(bar._shells == null)
+	bar.free()
 	game.hold(2)
 	game.release(0)
 	assert(game.held == 1 and game.bag[1].cm == 42)

@@ -202,45 +202,56 @@ func _settings_tab(i: int) -> void:
 	_show("settings")
 
 func _settings() -> void:
-	_tabs(["Son et jeu", "Touches"], settings_tab, _settings_tab)
-	if settings_tab == 1:
-		_keys()
-		return
-	for i in 5:
-		var y := 160 + i * 54
-		Ink.label(sheet, ["Musique", "Effets", "Sensibilité souris", "Ambiance", "Rendu DS"][i], 24).position = Vector2(75, y)
+	_tabs(["Son et jeu", "Graphismes", "Touches"], settings_tab, _settings_tab)
+	match settings_tab:
+		0:
+			_gauges([
+				["Musique", 0, 100, Game.music, func(v: float): Game.music = int(v)],
+				["Effets", 0, 100, Game.effects, func(v: float): Game.effects = int(v)],
+				["Ambiance", 0, 100, Game.ambience, func(v: float): Game.ambience = int(v)],
+				["Sensibilité souris", 4, 40, Game.mouse_sensitivity * 100, func(v: float): Game.mouse_sensitivity = v / 100.0],
+			])
+			_switches(400, [["free_camera", "Caméra", "libre", "fixe"], ["use_real_clock", "Heure", "réelle", "du jeu"]])
+		1:
+			_gauges([["Rendu DS", 0, 4, Game.ds_level, func(v: float):
+				Game.ds_level = int(v)
+				Game.ds_chosen = true
+				DSScreen.apply()]])
+			_switches(238, [
+				["outlines", "Contours noirs", "oui", "non"], ["fullscreen", "Plein écran", "oui", "non"],
+				["motion", "Animations", "oui", "non"],
+			])
+		2: _keys()
+
+## Une jauge par ligne : nom, minimum, maximum, valeur, puis ce qu'elle règle.
+func _gauges(rows: Array) -> void:
+	for i in rows.size():
+		var row: Array = rows[i]
+		var y := 172 + i * 54
+		Ink.label(sheet, row[0], 24).position = Vector2(75, y)
 		var bar := HSlider.new()
-		bar.min_value = 4 if i == 2 else 0
-		bar.max_value = 40 if i == 2 else 4 if i == 4 else 100
+		bar.min_value = row[1]
+		bar.max_value = row[2]
 		bar.step = 1
-		bar.value = [Game.music, Game.effects, Game.mouse_sensitivity * 100, Game.ambience, Game.ds_level][i]
+		bar.value = row[3]
 		sheet.add_child(bar)
 		Ink.place(bar, 380, y, 435, 34)
 		bar.add_theme_stylebox_override("slider", Ink.box(Ink.BLUE, Ink.DARK, 2, 0))
 		bar.add_theme_stylebox_override("grabber_area", Ink.box(Ink.GOLD, Ink.DARK, 2, 0))
 		var value := Ink.label(sheet, str(int(bar.value)), 24, Ink.GOLD)
 		value.position = Vector2(840, y)
-		bar.value_changed.connect(func(v):
+		bar.value_changed.connect(func(v: float):
 			value.text = str(int(v))
-			match i:
-				0: Game.music = int(v)
-				1: Game.effects = int(v)
-				2: Game.mouse_sensitivity = v / 100.0
-				3: Game.ambience = int(v)
-				4:
-					Game.ds_level = int(v)
-					Game.ds_chosen = true
-					DSScreen.apply()
+			row[4].call(v)
 			Music.apply_volume())
-	var switches := [
-		["motion", "Animations", "oui", "non"], ["fullscreen", "Plein écran", "oui", "non"],
-		["free_camera", "Caméra", "libre", "fixe"], ["use_real_clock", "Heure", "réelle", "du jeu"],
-	]
-	for i in switches.size():
-		var s: Array = switches[i]
+
+## Boutons à deux états, deux par ligne : variable de Game, nom, texte si oui, texte si non.
+func _switches(top: float, rows: Array) -> void:
+	for i in rows.size():
+		var s: Array = rows[i]
 		var b := Ink.button(sheet, "%s : %s" % [s[1], s[2] if Game.get(s[0]) else s[3]], _toggle.bind(s[0]), Ink.MINT, 19)
 		b.name = "Switch_" + s[0]
-		Ink.place(b, 75 + (i % 2) * 435, 436 + (i / 2) * 60, 400, 49)
+		Ink.place(b, 75 + (i % 2) * 435, top + (i / 2) * 60, 400, 49)
 
 
 func _keys() -> void:
@@ -261,6 +272,8 @@ func _wait(action: String) -> void:
 func _toggle(key: String) -> void:
 	Game.set(key,not Game.get(key))
 	keep_focus = "Switch_" + key
+	if key == "outlines":
+		DSScreen.apply()
 	if key == "fullscreen":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Game.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 	_show("settings")
@@ -484,7 +497,7 @@ func _counter() -> void:
 		b.tooltip_text = "Vendre"
 	Ink.label(card, "Ton sac" if Game.bag else "Ton sac est vide. Le lac, lui, est plein.", 20, Ink.DARK).position = Vector2(26, 16)
 	var drawer := _scrap(40, 430, 560, 100)
-	_pixel_icon(drawer, "shell", 22, 16, 66)
+	Ink.cutout(Ink.sticker(drawer, "res://assets/ui/icones/coquillage.png", 22, 16, 66), 66, Ink.Look.STICKER, 1.16)
 	Ink.label(drawer, "%d trouvaille%s de plage" % [Game.shells, "s" if Game.shells > 1 else ""], 20, Ink.DARK).position = Vector2(106, 20)
 	Ink.label(drawer, "25 \ue000 pièce", 16, Ink.BLUE).position = Vector2(106, 52)
 	var all := Ink.button(sheet, "Tout vendre\n+%d \ue000" % Game.total_value(), _trade.bind("all"), Ink.GOLD, 20)
@@ -647,6 +660,9 @@ func _bag() -> void:
 			bag_pick = i
 			Music.cue(430)
 			_show("bag"))
+	# La dixième place de la grille n'est jamais une case : les coquillages s'y comptent.
+	if Game.shells > 0:
+		BagBar.shells(sheet, 106, true).position = Vector2(514, 212)
 	# Armes possédées, à prendre en main d'un clic.
 	Ink.label(sheet, "Armes", 17, Color("8f4015")).position = Vector2(42, 336)
 	var x := 40
@@ -666,7 +682,7 @@ func _bag() -> void:
 	var card := _scrap(640, 95, 346, 460)
 	card.draw.connect(func(): card.draw_texture(TAPE, Vector2(122, -21)))
 	if bag_pick < 0:
-		Ink.place(Ink.label(card, "Rien pour l'instant.\nVa taquiner le lac !", 20, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 180, 334, 60)
+		Ink.place(Ink.label(card, "Pas encore de poisson.\nVa taquiner le lac !", 20, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 180, 334, 60)
 		return
 	var fish: Dictionary = Game.bag[bag_pick]
 	var info := FishDB.get_fish(FishDB.index_of(fish.id))
