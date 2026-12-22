@@ -317,11 +317,22 @@ func next_price(index: int) -> int:
 	return price(index, lengths.back() if lengths else 100)
 
 func total_value() -> int:
-	var total := 25 * shells
+	var total := SHELL_PRICE * shells
 	for i in inventory.size():
 		for length in sizes.get(FishDB.get_fish(i).id,[]):
 			total += price(i,length)
 	return total
+
+const SHELL_PRICE := 25
+
+## Vend un coquillage.
+func sell_shells() -> void:
+	if shells < 1:
+		return
+	shells -= 1
+	scales += SHELL_PRICE
+	Music.sfx("coins")
+	save()
 
 func sell(index := -1) -> void:
 	if index == -1:

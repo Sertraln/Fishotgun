@@ -43,7 +43,10 @@ var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
 var _sight: ShaderMaterial
 var _title: Label
-var _hint: Label
+var _ammo_label: Label
+var _special_label: Label
+var _leave_label: Label
+var _hud_bottom: Array = []
 var _hp_bar: ProgressBar
 var _hp_fill: StyleBoxFlat
 var _pressure_bar: ProgressBar
@@ -158,11 +161,26 @@ func _build_hud() -> void:
 	_title.add_theme_color_override("font_color", Ink.GOLD)
 	root.add_child(_title)
 
-	_hint = _make_label(18)
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position.y -= 40
+	var stock := HBoxContainer.new()
+	stock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	stock.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	stock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	stock.offset_bottom = -22
+	stock.add_theme_constant_override("separation", 14)
+	stock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stock)
+	_ammo_label = _make_plate()
+	stock.add_child(_ammo_label)
+	_special_label = _make_plate()
+	stock.add_child(_special_label)
+	_leave_label = _make_label(18)
+	_leave_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_leave_label.grow_horizontal = Control.GROW_DIRECTION_END
+	_leave_label.offset_left = 28
+	_leave_label.offset_top = -58
+	root.add_child(_leave_label)
+	_hud_bottom = [stock, _leave_label]
 	_update_hint()
-	root.add_child(_hint)
 
 	_fight_box = VBoxContainer.new()
 	_fight_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -172,14 +190,24 @@ func _build_hud() -> void:
 	_fight_box.visible = false
 	root.add_child(_fight_box)
 
-	_fight_box.add_child(_make_label(16, "Vie du poisson"))
+	_fight_box.add_child(_make_label(18, "Vie"))
 	_hp_fill = StyleBoxFlat.new()
 	_hp_bar = _make_bar(_hp_fill)
 	_fight_box.add_child(_hp_bar)
-	_fight_box.add_child(_make_label(16, "Pression   /   80 % = dégâts x2"))
+	_fight_box.add_child(_make_label(18, "Pression"))
 	_pressure_fill = StyleBoxFlat.new()
 	_pressure_bar = _make_bar(_pressure_fill)
 	_fight_box.add_child(_pressure_bar)
+	# Repère du seuil des dégâts doublés.
+	var mark := ColorRect.new()
+	mark.color = Ink.PAPER
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.anchor_left = PRESSURE_CRIT
+	mark.anchor_right = PRESSURE_CRIT
+	mark.anchor_bottom = 1.0
+	mark.offset_left = -2
+	mark.offset_right = 2
+	_pressure_bar.add_child(mark)
 
 	var sight := Sprite2D.new()
 	sight.texture = preload("res://assets/textures/crosshair.png")
@@ -219,15 +247,26 @@ func _build_qte(root: Control) -> void:
 	_qte_box.add_child(_qte_bar)
 
 
+## Munitions en bas au centre : celle qui partira au prochain tir est encadrée.
 func _update_hint() -> void:
-	if pad_mode:
-		var special := "RB   \ue002 chargée" if _special else "RB   \ue002"
-		var pad_tip := "Croix   Choisir   •   A   Tirer" if state == State.CHOOSING else "Appuie à temps sur le bouton affiché"
-		_hint.text = "%s   •   %d \ue001   •   %s ×%d   •   Menu   Abandonner" % [pad_tip, Game.ammo, special, Game.specials]
-		return
-	var tip := "%s   Tirer" % Game.key_name("shoot") if state == State.CHOOSING else "Garde la cible en joue"
-	var ammo := "\ue002 chargée" if _special else "\ue002"
-	_hint.text = "%s   •   %d \ue001   •   %s   %s ×%d   •   %s   Abandonner" % [tip,Game.ammo,Game.key_name("special"),ammo,Game.specials,Game.key_name("back")]
+	_ammo_label.text = "%d \ue001" % Game.ammo
+	_special_label.text = "[%s]   %d \ue002" % [Game.key_name("special"), Game.specials]
+	for pair in [[_ammo_label, not _special], [_special_label, _special]]:
+		var plate := (pair[0] as Label).get_theme_stylebox("normal") as StyleBoxFlat
+		plate.border_color = Ink.GOLD if pair[1] else Ink.DARK
+	_leave_label.text = Ink.key("pause" if pad_mode else "back", "Quitter")
+
+
+func _make_plate() -> Label:
+	var l := _make_label(22)
+	var plate := Ink.box(Ink.NAVY, Ink.DARK, 2, 2)
+	plate.set_border_width_all(3)
+	plate.border_blend = false
+	plate.set_content_margin_all(9)
+	plate.content_margin_left = 20
+	plate.content_margin_right = 20
+	l.add_theme_stylebox_override("normal", plate)
+	return l
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -328,7 +367,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Music.cue(320, 2.1)
 			_update_hint()
 		else:
-			_hint.text = "Prochaine munition spéciale dans %d prise(s)   /   %s   Tirer" % [3 - Game.catches % 3, Game.key_name("shoot")]
+			Music.cue(240, 0.3)
 	elif event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		if state == State.RESULT:
@@ -418,7 +457,7 @@ func _start_fight(fish: FishingFish) -> void:
 		if f != fish:
 			(f as FishingFish).flee()
 	var st := FishDB.stats(fish.index)
-	_title.text = "ROI DU LAC" if fish.boss else "%s   /   %s" % [FishDB.LAKES[lake][0], st.label]
+	_title.text = "Roi du lac" if fish.boss else st.label
 	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.PAPER)
 	_update_hint()
 	_fight_box.visible = true
@@ -449,7 +488,8 @@ func _end_fight(caught: bool, abandoned := false) -> void:
 	_qte_box.visible = false
 	_qte_button = -1
 	_fight_box.visible = false
-	_hint.visible = false
+	for part in _hud_bottom:
+		part.visible = false
 	_title.visible = false
 	if caught:
 		caught_index = target.index
@@ -474,8 +514,7 @@ func _show_escape() -> void:
 	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
-	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "À court de munitions !"))
-	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la pression." if Game.ammo + Game.specials else "Le marchand vend des recharges de 20 \ue001."))
+	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "Plus de munitions !"))
 	_banner.scale = Vector2(0.6, 0.6)
 	_banner.pivot_offset = _banner.size / 2.0
 	var tw := create_tween()

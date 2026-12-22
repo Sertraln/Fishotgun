@@ -70,6 +70,28 @@ static func button(parent: Node, copy: String, cb: Callable, color := PAPER, px 
 	parent.add_child(b)
 	return b
 
+## Quantité possédée : « 26 [icône] », partout dans le jeu.
+static func stock() -> String:
+	return "%d \ue000    %d \ue001    %d \ue002" % [Game.scales, Game.ammo, Game.specials]
+
+## Commande : « [R]   Action », partout dans le jeu.
+static func key(action: String, copy: String) -> String:
+	return "[%s]   %s" % [Game.key_name(action), copy]
+
+## Bulle de dialogue et étiquette du nom, les mêmes pour tous les personnages.
+static func bubble() -> StyleBoxFlat:
+	var s := box(PAPER, Color("d9a969"), 2, 5)
+	s.set_corner_radius_all(51)
+	s.corner_radius_top_left = 25
+	return s
+
+static func name_tag(parent: Node) -> Label:
+	var tag := panel(parent, 31, -25, 192, 47, GOLD)
+	tag.rotation_degrees = -4
+	var l := label(tag, "", 21, DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	place(l, 0, 9, 192, 28)
+	return l
+
 static func place(c: Control, x: float, y: float, w: float, h: float) -> void:
 	c.position = Vector2(x, y)
 	c.size = Vector2(w, h)

@@ -52,31 +52,24 @@ func _build() -> void:
 	_panel.offset_right = 380
 	_panel.offset_top = -200
 	_panel.offset_bottom = -30
-	var box := StyleBoxFlat.new()
-	box.bg_color = BUBBLE_COL
-	box.set_corner_radius_all(55)
-	box.corner_radius_top_left = 22
-	box.border_color = Color("ffc779")
-	box.border_width_bottom = 5
+	var box := Ink.bubble()
 	box.set_content_margin_all(26)
 	box.content_margin_left = 44
 	box.content_margin_right = 44
-	box.shadow_color = Color(0, 0, 0, 0.25)
-	box.shadow_size = 6
 	_panel.add_theme_stylebox_override("panel", box)
 	add_child(_panel)
 
 	var v := VBoxContainer.new()
 	_panel.add_child(v)
-	_name = Label.new()
-	_name.add_theme_font_size_override("font_size", 24)
-	_name.add_theme_color_override("font_color", NAME_COL)
-	v.add_child(_name)
+	# Un Node2D entre les deux : le conteneur ne déplace pas l'étiquette du nom.
+	var corner := Node2D.new()
+	_panel.add_child(corner)
+	_name = Ink.name_tag(corner)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size = Vector2(670, 70)
-	_text.add_theme_font_size_override("font_size", 26)
-	_text.add_theme_color_override("font_color", TEXT_COL)
+	_text.add_theme_font_size_override("font_size", 22)
+	_text.add_theme_color_override("font_color", Ink.DARK)
 	v.add_child(_text)
 	_arrow = Label.new()
 	_arrow.text = "…"
@@ -135,23 +128,8 @@ func ask(speaker: String, question: String, options: PackedStringArray, pitch :=
 	for i in options.size():
 		var b := Button.new()
 		b.text = options[i]
-		b.add_theme_font_size_override("font_size", 22)
-		var st := StyleBoxFlat.new()
-		st.bg_color = BUBBLE_COL
-		st.set_corner_radius_all(18)
-		st.set_content_margin_all(10)
-		var hover := st.duplicate() as StyleBoxFlat
-		hover.bg_color = NAME_COL.lightened(0.4)
-		b.add_theme_stylebox_override("normal", st)
-		b.add_theme_stylebox_override("hover", hover)
-		var chosen := hover.duplicate() as StyleBoxFlat
-		chosen.border_color = Color("ffe14d")
-		chosen.set_border_width_all(4)
-		b.add_theme_stylebox_override("focus", chosen)
-		b.add_theme_stylebox_override("pressed", hover)
-		b.add_theme_color_override("font_color", TEXT_COL)
-		b.add_theme_color_override("font_hover_color", TEXT_COL)
-		b.add_theme_color_override("font_focus_color", TEXT_COL)
+		b.custom_minimum_size.y = 46
+		Ink.style(b, Ink.PAPER, 21)
 		b.pressed.connect(func(): _choose(i))
 		_choices.add_child(b)
 		_choice_buttons.append(b)

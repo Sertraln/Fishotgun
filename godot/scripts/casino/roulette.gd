@@ -19,7 +19,7 @@ var _number_label: Label
 
 func _ready() -> void:
 	super._ready()
-	header("Roulette des Magouilles", "Mise ce que tu veux  •  Chances simples ×2  •  Numéro plein ×36")
+	header("Roulette", "Chance simple  x2   •   Numéro  x36")
 	wheel = Control.new()
 	wheel.custom_minimum_size = Vector2(290, 290)
 	wheel.draw.connect(_draw_wheel)
@@ -48,12 +48,11 @@ func _ready() -> void:
 	var plus := _button(">", Ink.MINT, 50)
 	plus.pressed.connect(func(): _set_number(number + 1))
 	pick.add_child(plus)
-	var on_number := play_button("Miser sur ce numéro", 260)
+	var on_number := play_button("Numéro", 260)
 	on_number.pressed.connect(func(): spin("numéro"))
 	pick.add_child(on_number)
 	_set_number(number)
 	footer()
-	info.text = "Choisis ta mise, puis une couleur, une parité ou un numéro."
 
 
 func _set_number(n: int) -> void:

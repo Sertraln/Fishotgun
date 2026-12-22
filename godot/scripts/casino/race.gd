@@ -18,7 +18,7 @@ var _race_time := 0.0
 
 func _ready() -> void:
 	super._ready()
-	header("Course de poissons", "Parie sur le gagnant  •  Gain ×3,6")
+	header("Course de poissons", "Gagnant  x3,6")
 	var track := PanelContainer.new()
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color("2f7fa4")
@@ -33,10 +33,10 @@ func _ready() -> void:
 	track.add_child(rows)
 	for i in RUNNERS.size():
 		var lane := Control.new()
-		lane.custom_minimum_size = Vector2(TRACK + 150, 78)
+		lane.custom_minimum_size = Vector2(TRACK + 150, 76)
 		lane.draw.connect(func():
-			lane.draw_line(Vector2(0, 77), Vector2(TRACK + 150, 77), Color(1, 1, 1, 0.25), 2.0)
-			lane.draw_line(Vector2(TRACK + 125, 0), Vector2(TRACK + 125, 78), Color.WHITE, 4.0))
+			lane.draw_line(Vector2(0, 75), Vector2(TRACK + 150, 75), Color(1, 1, 1, 0.25), 2.0)
+			lane.draw_line(Vector2(TRACK + 125, 0), Vector2(TRACK + 125, 76), Color.WHITE, 4.0))
 		rows.add_child(lane)
 		var fish := TextureRect.new()
 		fish.texture = load("res://assets/textures/fish/%s.png" % RUNNERS[i].id)
@@ -58,7 +58,6 @@ func _ready() -> void:
 		b.pressed.connect(func(): race(i))
 		row.add_child(b)
 	footer()
-	info.text = "Choisis ta mise, puis ton poisson."
 
 
 func race(pick: int) -> void:

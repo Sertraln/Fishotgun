@@ -306,7 +306,7 @@ func _spawn_shop() -> void:
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
-	talk.prompt = "[E]   Vendre et améliorer le fusil"
+	talk.prompt = "[E]   Parler"
 	talk.radius = 4.5
 	add_child(talk)
 	talk.global_position = keeper.global_position + Vector3(0, 1, 0)
