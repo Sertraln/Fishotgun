@@ -10,6 +10,8 @@ uniform vec2 heart[10];
 uniform float blocks = 114.0;
 // La même chose pour les alentours, dessinés à travers une image « wide » fois plus large.
 uniform float wide = 3.52;
+// Minimap : chaque gros pixel prend une vraie couleur du terrain, sans mélange.
+uniform bool crisp = false;
 varying float span;
 
 void vertex() {
@@ -18,6 +20,24 @@ void vertex() {
 }
 
 void fragment() {
+	if (crisp && span < 1.5) {
+		// Parmi les 4 pixels de l'atlas sous ce gros pixel, celui qui ressemble le plus à leur moyenne.
+		ivec2 size = textureSize(TEXTURE, 0);
+		ivec2 at = ivec2(floor(UV * vec2(size) + 0.01));
+		vec3 found[4];
+		vec3 mean = vec3(0.0);
+		for (int i = 0; i < 4; i++) {
+			found[i] = texelFetch(TEXTURE, clamp(at + ivec2(i % 2 - 1, i / 2 - 1), ivec2(0), size - 1), 0).rgb;
+			mean += found[i] / 4.0;
+		}
+		vec3 best = found[0];
+		for (int i = 0; i < 4; i++) {
+			if (distance(found[i], mean) < distance(best, mean)) {
+				best = found[i];
+			}
+		}
+		COLOR.rgb = best;
+	}
 	vec2 cell = floor(((UV - 0.5) * span + 0.5) * blocks);
 	vec2 mid = (cell + 0.5) / blocks;
 	int id = clamp(int(texture(areas, clamp(mid, 0.001, 0.999)).r * 255.0 / 25.0 + 0.5), 0, 9);

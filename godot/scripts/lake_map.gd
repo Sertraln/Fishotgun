@@ -5,8 +5,14 @@ const ATLAS := preload("res://assets/ui/atlas.png")
 const BEYOND := preload("res://assets/ui/atlas_far.png")
 const BEYOND_SPAN := 1200.0
 const SHOP := Vector2(-28, -10)
-## La minimap se dessine à 2 pixels par mètre, comme l'atlas : un pixel de carte = un pixel d'interface.
-const MINI_SCALE := 2.0
+## Taille d'un gros pixel de la minimap, en pixels d'interface.
+const TEXEL := 2.0
+## Un gros pixel couvre 1 m, soit exactement 2 pixels de l'atlas : le terrain ne scintille pas en marchant.
+const MINI_SCALE := 1.0
+const BUNNY := preload("res://assets/ui/minimap/repere_lapin.png")
+const HUT := preload("res://assets/ui/minimap/repere_boutique.png")
+const STOP := preload("res://assets/ui/minimap/repere_arret.png")
+const GOAL := preload("res://assets/ui/minimap/repere_cible.png")
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
 var pin: Node3D
@@ -23,11 +29,9 @@ var show_stops := true
 ## Le terrain seul, sans aucun repère.
 var bare := false
 
-## Minimap de « side » pixels de côté, posée dans « parent ». Elle passe par une petite image agrandie
-## sans lissage : terrain et repères gardent les mêmes pixels nets, quelle que soit la fenêtre.
-static func tiny(parent: Node, x: float, y: float, side: int) -> Control:
+## Minimap de « side » pixels d'interface, posée dans « parent » : une petite image agrandie sans lissage.
+static func tiny(parent: Control, x: float, y: float, side: float) -> Control:
 	var view := SubViewport.new()
-	view.size = Vector2i.ONE * side
 	view.disable_3d = true
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	var screen := TextureRect.new()
@@ -37,11 +41,22 @@ static func tiny(parent: Node, x: float, y: float, side: int) -> Control:
 	screen.add_child(view)
 	parent.add_child(screen)
 	screen.texture = view.get_texture()
-	Ink.place(screen, x, y, side, side)
 	var chart: Control = load("res://scripts/lake_map.gd").new()
 	chart.mini = true
-	chart.size = Vector2.ONE * side
 	view.add_child(chart)
+	# Un gros pixel occupe toujours un nombre entier de pixels d'écran, sinon ils sont inégaux.
+	# La carte dépasse au besoin d'un rien, sous le cadre.
+	var fit := func():
+		var ratio := parent.get_viewport().get_screen_transform().get_scale().x
+		var texel := maxf(roundf(TEXEL * ratio), 1.0) / ratio
+		var cells := ceili(side / texel)
+		view.size = Vector2i.ONE * cells
+		chart.size = Vector2.ONE * cells
+		Ink.place(screen, x, y, cells * texel, cells * texel)
+		chart.queue_redraw()
+	fit.call()
+	parent.get_viewport().size_changed.connect(fit)
+	screen.tree_exiting.connect(func(): parent.get_viewport().size_changed.disconnect(fit))
 	return chart
 
 func _ready() -> void:
@@ -56,6 +71,7 @@ func _ready() -> void:
 	paint.shader = preload("res://shaders/atlas.gdshader")
 	paint.set_shader_parameter("areas", Trails.AREAS)
 	paint.set_shader_parameter("blocks", 170.0 if mini else 114.0)
+	paint.set_shader_parameter("crisp", mini)
 	paint.set_shader_parameter("wide", BEYOND_SPAN / Trails.SPAN)
 	var hearts := PackedVector2Array()
 	for lake in FishDB.LAKES:
@@ -156,8 +172,7 @@ func _draw() -> void:
 			var is_bus := site is BusStop
 			if mini:
 				if is_bus and site.known():
-					draw_circle(loc, 5, Ink.DARK)
-					draw_circle(loc, 3.5, Ink.MINT)
+					_stamp(STOP, loc)
 				continue
 			draw_circle(loc,9,Ink.DARK)
 			var known: bool = not is_bus or site.known()
@@ -165,21 +180,39 @@ func _draw() -> void:
 			caption("?" if not known else "B" if is_bus else "C",loc,12,Ink.PAPER)
 	for i in FishDB.LAKES.size() if close and not mini else 0:
 		caption(Game.lake_name(i) if seen[i] > 0.6 else "???", plot(FishDB.LAKES[i][2]), 14, Ink.PAPER)
-	var shop := plot(SHOP)
 	if mini:
-		shop = shop.round()
+		_mini_marks()
+		return
+	var shop := plot(SHOP)
 	draw_rect(Rect2(shop-Vector2(7,6), Vector2(14,13)), Ink.DARK)
 	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)
 	draw_colored_polygon(PackedVector2Array([shop+Vector2(-10,-3), shop+Vector2(0,-12), shop+Vector2(10,-3)]), Ink.RED)
-	if not mini:
-		caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
+	caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
 	if is_instance_valid(pin):
 		var marker := plot(flat(pin.global_position))
 		var inset := Vector2(13,13)
 		marker = marker.clamp(inset, size-inset)
-		draw_circle(marker,10,Ink.DARK,false,5,not mini)
-		draw_circle(marker,10,Ink.GOLD,false,3,not mini)
+		draw_circle(marker,10,Ink.DARK,false,5,true)
+		draw_circle(marker,10,Ink.GOLD,false,3,true)
 	_bunny(plot(player_pos).clamp(Vector2(14, 20), size - Vector2(14, 14)))
+
+## Image centrée sur un pixel entier.
+func _stamp(image: Texture2D, p: Vector2) -> void:
+	draw_texture(image, (p - image.get_size() / 2.0).round())
+
+func _mini_marks() -> void:
+	_stamp(HUT, plot(SHOP))
+	if is_instance_valid(pin):
+		var inset := GOAL.get_size() / 2.0 + Vector2.ONE
+		_stamp(GOAL, plot(flat(pin.global_position)).clamp(inset, size - inset))
+	var middle := size / 2.0
+	# Caméra fixe : on regarde toujours le nord, la flèche ne dirait rien.
+	if Game.free_camera:
+		var heading := facing.rotated(spin)
+		var tip := (middle + heading * 12.0).floor()
+		draw_rect(Rect2(tip - Vector2.ONE * 2, Vector2.ONE * 5), Ink.DARK)
+		draw_rect(Rect2(tip - Vector2.ONE, Vector2.ONE * 3), Ink.GOLD)
+	_stamp(BUNNY, middle - Vector2(0, 1))
 
 func _bunny(p: Vector2) -> void:
 	var heading := facing.rotated(spin)
@@ -189,17 +222,17 @@ func _bunny(p: Vector2) -> void:
 		var base := p + heading * 16
 		var side := heading.orthogonal() * 6
 		draw_colored_polygon(PackedVector2Array([nose,base-side,base+side]), Ink.GOLD)
-		draw_polyline(PackedVector2Array([base-side,nose,base+side,base-side]), Ink.DARK, 2, not mini)
+		draw_polyline(PackedVector2Array([base-side,nose,base+side,base-side]), Ink.DARK, 2, true)
 	for sign_x in [-1,1]:
 		var start := p + Vector2(sign_x * 3,-4)
 		var end := p + Vector2(sign_x * 6,-15)
 		for j in 3:
 			var width: float = [10.0,6.0,2.4][j]
 			var color: Color = [Ink.DARK, Color.WHITE, Ink.RED][j]
-			draw_line(start,end,color,width,not mini)
-			draw_circle(end,width/2,color,true,-1,not mini)
-	draw_circle(p,11,Ink.DARK,true,-1,not mini)
-	draw_circle(p,8.5,Color.WHITE,true,-1,not mini)
+			draw_line(start,end,color,width,true)
+			draw_circle(end,width/2,color,true,-1,true)
+	draw_circle(p,11,Ink.DARK,true,-1,true)
+	draw_circle(p,8.5,Color.WHITE,true,-1,true)
 	for x in [-4,4]:
-		draw_circle(p+Vector2(x,-1),1.6,Ink.DARK,true,-1,not mini)
+		draw_circle(p+Vector2(x,-1),1.6,Ink.DARK,true,-1,true)
 	draw_circle(p+Vector2(0,2),1.5,Ink.RED)
