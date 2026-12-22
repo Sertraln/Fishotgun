@@ -2,11 +2,12 @@ class_name FishingBar
 extends Control
 ## Barre du bas pendant la pêche, à la Doom : munitions, vie du poisson, tête du
 ## lapin, précision, munitions spéciales. Le lapin a trois émotions (calme, joie,
-## peur) et suit le viseur des yeux tant qu'il est calme.
+## peur) et suit le viseur des yeux tant qu'il est calme. Les visages sont des rendus
+## de face de la tête du modèle 3D, avec sa texture redessinée par émotion.
 
 const TEXEL := 3.0
 const HEIGHT := 102.0
-const FACE := 150.0
+const FACE := 192.0
 const SHELLS := 228.0
 const FACES := {
 	"calme": preload("res://assets/ui/peche/lapin_calme.png"),
@@ -15,6 +16,7 @@ const FACES := {
 	"joie": preload("res://assets/ui/peche/lapin_joie.png"),
 	"peur": preload("res://assets/ui/peche/lapin_peur.png"),
 }
+const PLANKS := preload("res://assets/ui/peche/bois.png")
 const PAPER := preload("res://assets/ui/carnet/label.png")
 const PLAIN := Color("fbf3dc")
 
@@ -33,6 +35,7 @@ var _glee := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	offset_top = -HEIGHT
 	_ammo_cell = _cell()
@@ -50,9 +53,9 @@ func _ready() -> void:
 	precision = _gauge("precision")
 	_face = TextureRect.new()
 	_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_face.size = Vector2(48, 56) * TEXEL
+	_face.texture = FACES.calme
+	_face.size = _face.texture.get_size()
 	add_child(_face)
 	resized.connect(_arrange)
 	_arrange()
@@ -89,7 +92,7 @@ func _arrange() -> void:
 	for pair in [[life, SHELLS + 84.0], [precision, middle + FACE * 0.5 + 87.0]]:
 		var g: Gauge = pair[0]
 		Ink.place(g, pair[1], 30, wide, 42)
-	_face.position = Vector2(middle - _face.size.x * 0.5, HEIGHT - _face.size.y - 6)
+	_face.position = Vector2(middle - _face.size.x * 0.5, HEIGHT - _face.size.y + 3)
 	queue_redraw()
 
 
@@ -97,29 +100,14 @@ func _px(x: float, y: float, w: float, h: float, c: Color) -> void:
 	draw_rect(Rect2(x, y, w, h), c)
 
 
-## Longue planche de bois, avec une niche sombre derrière la tête du lapin.
+## Planches de bois, avec une niche sombre derrière la tête du lapin.
 func _draw() -> void:
-	var w := size.x
-	_px(0, 0, w, HEIGHT, Gauge.EDGE)
-	_px(0, 3, w, HEIGHT - 3, Gauge.WOOD[1])
-	_px(0, 3, w, 3, Gauge.WOOD[0])
-	for y in [36.0, 69.0]:
-		_px(0, y, w, 3, Gauge.WOOD[2])
-	for i in int(w / 51.0) + 1:
-		var x := i * 51.0
-		for r in 3:
-			var shift := fmod(i * 27.0 + r * 21.0, 48.0)
-			_px(x + shift, 15 + r * 33.0, 24, 3, Gauge.WOOD[2])
-			_px(x + shift + 9, 21 + r * 33.0, 12, 3, Gauge.WOOD[0])
-	var left := snappedf(w * 0.5, TEXEL) - FACE * 0.5
-	_px(left - 3, 0, FACE + 6, HEIGHT, Gauge.EDGE)
-	_px(left, 3, FACE, HEIGHT - 3, Color("3e7167"))
-	_px(left, 3, FACE, 6, Color("2c5650"))
-	_px(left, 9, 6, HEIGHT - 9, Color("2c5650"))
-	# Clous aux coins des planches.
-	for x in [6.0, SHELLS + 3.0, left - 12.0, left + FACE + 6.0, w - SHELLS - 6.0, w - 9.0]:
-		_px(x, 9, 3, 3, Gauge.EDGE)
-		_px(x, HEIGHT - 12, 3, 3, Gauge.EDGE)
+	var tile := PLANKS.get_size() * TEXEL
+	for i in ceili(size.x / tile.x):
+		draw_texture_rect(PLANKS, Rect2(i * tile.x, 0, tile.x, tile.y), false)
+	var left := snappedf(size.x * 0.5, TEXEL) - FACE * 0.5
+	_px(left - 9, 0, FACE + 18, HEIGHT, Gauge.EDGE)
+	_px(left, 9, FACE, HEIGHT - 9, Color("3e7167"))
 
 
 ## La munition qui partira au prochain tir est dorée.
@@ -152,4 +140,4 @@ func update_face(delta: float, aim: Vector2, worried: bool, happy: bool) -> void
 	_hop = move_toward(_hop, 0.0, delta * 5.0)
 	var lift := sin(_hop * PI) * 9.0 if Game.motion else 0.0
 	var shake := (roundf(sin(Time.get_ticks_msec() * 0.045)) * TEXEL) if mood == "peur" and Game.motion else 0.0
-	_face.position = Vector2(snappedf(size.x * 0.5, TEXEL) - _face.size.x * 0.5 + shake, HEIGHT - _face.size.y - 6 - snappedf(lift, TEXEL))
+	_face.position = Vector2(snappedf(size.x * 0.5, TEXEL) - _face.size.x * 0.5 + shake, HEIGHT - _face.size.y + 3 - snappedf(lift, TEXEL))

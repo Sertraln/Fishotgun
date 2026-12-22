@@ -44,6 +44,7 @@ var _shot_player: AudioStreamPlayer
 var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
 var _bar: FishingBar
+var _title: Label
 var _banner: Control
 var _result_time := 0.0
 var _done := false
@@ -152,6 +153,12 @@ func _build_hud() -> void:
 	_bar.precision.mark = PRESSURE_CRIT
 	_bar.precision.tones = Gauge.TEAL
 	_update_hint()
+	_title = _make_label(34)
+	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_title.position.y = 18
+	_title.visible = false
+	root.add_child(_title)
 	_build_qte(root)
 
 
@@ -363,6 +370,9 @@ func _start_fight(fish: FishingFish) -> void:
 	for f in _fish_layer.get_children():
 		if f != fish:
 			(f as FishingFish).flee()
+	_title.text = "Roi du lac" if fish.boss else FishDB.rarity_title(fish.index)
+	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.RARITY[clampi(int(FishDB.get_fish(fish.index).rarity), 0, 2)])
+	_title.visible = true
 	_update_hint()
 	_update_bars()
 	if pad_mode:
@@ -388,6 +398,7 @@ func _update_bars() -> void:
 
 func _end_fight(caught: bool, abandoned := false) -> void:
 	state = State.RESULT
+	_title.visible = false
 	_qte_box.visible = false
 	_qte_button = -1
 	if caught:
