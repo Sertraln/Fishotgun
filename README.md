@@ -39,7 +39,7 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 Le menu montre le lac en 3D. Le lapin tient le fusil devant lui et le remet dans son dos quand tu joues.
 
 - Repère les bancs de poissons et les panneaux en bois sur les berges. Sur la minicarte, la tête de lapin indique ta position et la flèche jaune suit la caméra. Sur la carte, choisis un lac pour le rejoindre à pied.
-- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
+- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. En bas, la tête du lapin est calme, joyeuse (tir réussi, dégâts doublés) ou apeurée (précision basse, plus de munitions). À 80 %, les dégâts doublent. À zéro, le poisson s'échappe.
 - Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
 - Après trois prises dans ce lac, cherche la couronne. Chaque roi rapporte une fois 500 écailles.
 - Consulte les fiches des 24 espèces et récupère les primes de collection avec F. Le marchand rachète les prises et améliore le fusil jusqu'au niveau 10. Les fiches restent débloquées après la vente.

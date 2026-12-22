@@ -19,6 +19,8 @@ const PRESSURE_GAIN := 0.4
 const PRESSURE_LOSS := 0.6
 ## Au-dessus de ce seuil, les dégâts sont doublés (règle de la version Ursina).
 const PRESSURE_CRIT := 0.8
+## En dessous, le lapin prend peur.
+const PRESSURE_LOW := 0.3
 ## Distance (pixels) au corps du poisson sous laquelle la précision monte.
 const PRESSURE_RANGE := 70.0
 const RESULT_TIME := 3.0
@@ -32,7 +34,7 @@ var caught_index := -1
 
 var _fish_layer: Node2D
 var _fx_layer: Node2D
-var _crosshair: Node2D
+var _crosshair: Crosshair
 var _surface: ShaderMaterial
 var _age := 10.0
 var _special := false
@@ -41,15 +43,7 @@ var _cooldown := 0.0
 var _shot_player: AudioStreamPlayer
 var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
-var _sight: ShaderMaterial
-var _title: Label
-var _ammo_label: Label
-var _special_label: Label
-var _leave_label: Label
-var _hud_bottom: Array = []
-var _hp_bar: Gauge
-var _pressure_bar: Gauge
-var _fight_box: VBoxContainer
+var _bar: FishingBar
 var _banner: Control
 var _result_time := 0.0
 var _done := false
@@ -101,9 +95,9 @@ func _ready() -> void:
 
 
 func _arena() -> Rect2:
-	# On laisse le haut de l'écran aux barres de vie et de précision.
+	# On laisse le bas de l'écran à la barre et à la tête du lapin.
 	var r := get_viewport().get_visible_rect()
-	return Rect2(r.position + Vector2(134, 180), r.size - Vector2(268, 292))
+	return Rect2(r.position + Vector2(134, 90), r.size - Vector2(268, 292))
 
 
 # --- Construction de l'écran -------------------------------------------------
@@ -151,53 +145,13 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	_title = _make_label(32)
-	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_title.position.y = 18
-	_title.text = FishDB.LAKES[lake][0]
-	_title.add_theme_color_override("font_color", Ink.GOLD)
-	root.add_child(_title)
-
-	var stock := HBoxContainer.new()
-	stock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	stock.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	stock.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	stock.offset_bottom = -22
-	stock.add_theme_constant_override("separation", 14)
-	stock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(stock)
-	_ammo_label = _paper_tag("", 110)
-	stock.add_child(_ammo_label)
-	_special_label = _paper_tag("", 150)
-	stock.add_child(_special_label)
-	_leave_label = _make_label(18)
-	_leave_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_leave_label.grow_horizontal = Control.GROW_DIRECTION_END
-	_leave_label.offset_left = 28
-	_leave_label.offset_top = -58
-	root.add_child(_leave_label)
-	_hud_bottom = [stock, _leave_label]
+	_crosshair = Crosshair.new()
+	add_child(_crosshair)
+	_bar = FishingBar.new()
+	root.add_child(_bar)
+	_bar.precision.mark = PRESSURE_CRIT
+	_bar.precision.tones = Gauge.TEAL
 	_update_hint()
-
-	_fight_box = VBoxContainer.new()
-	_fight_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_fight_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_fight_box.offset_top = 66
-	_fight_box.add_theme_constant_override("separation", 9)
-	_fight_box.visible = false
-	root.add_child(_fight_box)
-	_hp_bar = _gauge_row("Vie")
-	_pressure_bar = _gauge_row("Précision")
-	_pressure_bar.mark = PRESSURE_CRIT
-	_pressure_bar.tones = Gauge.TEAL
-
-	var sight := Sprite2D.new()
-	sight.texture = preload("res://assets/textures/crosshair.png")
-	_sight = ShaderMaterial.new()
-	_sight.shader = preload("res://shaders/reticle.gdshader")
-	sight.material = _sight
-	_crosshair = sight
-	add_child(sight)
 	_build_qte(root)
 
 
@@ -226,30 +180,8 @@ func _build_qte(root: Control) -> void:
 	_qte_box.add_child(_qte_bar)
 
 
-## Munitions en bas au centre : celle qui partira au prochain tir est dorée, comme un onglet choisi.
 func _update_hint() -> void:
-	_ammo_label.text = "%d \ue001" % Game.ammo
-	_special_label.text = "[%s]   %d \ue002" % [Game.key_name("special"), Game.specials]
-	for pair in [[_ammo_label, not _special], [_special_label, _special]]:
-		(pair[0] as Label).add_theme_stylebox_override("normal", Ink.worn(PAPER_TAG, Ink.GOLD if pair[1] else PAPER_TINT, 5))
-	_leave_label.text = Ink.key("pause" if pad_mode else "back", "Quitter")
-
-
-const PAPER_TAG := preload("res://assets/ui/carnet/label.png")
-const PAPER_TINT := Color("fbf3dc")
-
-## Étiquette de papier du carnet : compteurs de munitions et noms des jauges.
-func _paper_tag(text: String, wide: float) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(wide, 42)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", Ink.DARK)
-	l.add_theme_stylebox_override("normal", Ink.worn(PAPER_TAG, PAPER_TINT, 5))
-	return l
+	_bar.show_stock(_special)
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -263,18 +195,6 @@ func _make_label(font_size: int, text := "") -> Label:
 	l.add_theme_constant_override("outline_size", 8)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
-
-
-## Une étiquette de papier, comme dans le carnet, puis sa jauge.
-func _gauge_row(title: String) -> Gauge:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fight_box.add_child(row)
-	row.add_child(_paper_tag(title, 132))
-	var gauge := Gauge.new()
-	row.add_child(gauge)
-	return gauge
 
 
 func _build_fx() -> void:
@@ -299,7 +219,6 @@ func _process(delta: float) -> void:
 		_pad_process(delta)
 		mouse = _aim
 	_crosshair.position = mouse
-	_sight.set_shader_parameter("shot", smoothstep(.02,.19,_cooldown))
 	_age += delta
 	_bed.set_shader_parameter("age", _age)
 	_surface.set_shader_parameter("age", _age)
@@ -310,6 +229,7 @@ func _process(delta: float) -> void:
 		_crosshair.position.y -= _recoil
 	_cooldown = max(_cooldown - delta, 0.0)
 
+	_update_mood(delta, mouse)
 	match state:
 		State.FIGHTING:
 			if not is_instance_valid(target):
@@ -330,6 +250,17 @@ func _process(delta: float) -> void:
 			_result_time -= delta
 			if _result_time <= 0.0:
 				_finish()
+
+
+## Tête du lapin et couleur du viseur, selon la précision et ce qu'il reste à tirer.
+func _update_mood(delta: float, aim: Vector2) -> void:
+	var fighting := state == State.FIGHTING
+	var crit := fighting and pressure >= PRESSURE_CRIT
+	var lost := state == State.RESULT and caught_index < 0
+	var worried := lost or (fighting and pressure < PRESSURE_LOW) or Game.ammo + Game.specials <= 3
+	_bar.update_face(delta, aim, worried, crit)
+	_crosshair.focus = pressure if fighting else 0.0
+	_crosshair.tint = Crosshair.CHARGED if _special else Crosshair.CRIT if crit else Crosshair.CALM
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -369,7 +300,6 @@ func _shoot(at: Vector2) -> void:
 	_age = 0.0
 	for mat in [_surface,_bed]:
 		mat.set_shader_parameter("impact",at/get_viewport().get_visible_rect().size)
-	_sight.set_shader_parameter("shot",1.)
 	var charged := (_special and Game.specials > 0) or Game.ammo == 0
 	if charged:
 		Game.specials -= 1
@@ -384,10 +314,8 @@ func _shoot(at: Vector2) -> void:
 	if Game.cat_gun:
 		_cat_player.pitch_scale = randf_range(0.85, 1.2)
 		_cat_player.play()
-	_splash(at,charged)
-	var tw := create_tween()
-	tw.tween_property(_crosshair, "scale", Vector2(1.3, 1.3), 0.05)
-	tw.tween_property(_crosshair, "scale", Vector2(0.9, 0.9), 0.15)
+	var spray := _splash(at, charged)
+	_crosshair.fire(charged)
 
 	var hit: FishingFish = null
 	if state == State.CHOOSING:
@@ -411,6 +339,8 @@ func _shoot(at: Vector2) -> void:
 		pressure = 1.0
 	Music.cue(890 if crit else 470, 0.6)
 	hit.take_damage(dmg)
+	spray.hit = true
+	_bar.cheer()
 	_damage_text(at, dmg, crit or charged)
 	if crit or charged:
 		Music.sfx("crit")
@@ -433,10 +363,7 @@ func _start_fight(fish: FishingFish) -> void:
 	for f in _fish_layer.get_children():
 		if f != fish:
 			(f as FishingFish).flee()
-	_title.text = "Roi du lac" if fish.boss else FishDB.rarity_title(fish.index)
-	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.RARITY[FishDB.get_fish(fish.index).rarity])
 	_update_hint()
-	_fight_box.visible = true
 	_update_bars()
 	if pad_mode:
 		var rarity := int(FishDB.get_fish(fish.index).rarity)
@@ -448,25 +375,21 @@ func _update_bars() -> void:
 	if not is_instance_valid(target):
 		return
 	var ratio := target.hp / target.max_hp
-	_hp_bar.value = ratio
+	_bar.life.value = ratio
 	if ratio > 0.5:
-		_hp_bar.tones = Gauge.GREEN
+		_bar.life.tones = Gauge.GREEN
 	elif ratio > 0.25:
-		_hp_bar.tones = Gauge.ORANGE
+		_bar.life.tones = Gauge.ORANGE
 	else:
-		_hp_bar.tones = Gauge.RED
-	_pressure_bar.value = pressure
-	_pressure_bar.tones = Gauge.GOLD if pressure >= PRESSURE_CRIT else Gauge.TEAL
+		_bar.life.tones = Gauge.RED
+	_bar.precision.value = pressure
+	_bar.precision.tones = Gauge.GOLD if pressure >= PRESSURE_CRIT else Gauge.TEAL
 
 
 func _end_fight(caught: bool, abandoned := false) -> void:
 	state = State.RESULT
 	_qte_box.visible = false
 	_qte_button = -1
-	_fight_box.visible = false
-	for part in _hud_bottom:
-		part.visible = false
-	_title.visible = false
 	if caught:
 		caught_index = target.index
 		Game.reserve(caught_index, lake, target.boss)
@@ -609,12 +532,13 @@ func _pad_input(event: InputEvent) -> bool:
 
 # --- Effets ------------------------------------------------------------------
 
-func _splash(at: Vector2, charged: bool) -> void:
+func _splash(at: Vector2, charged: bool) -> Node2D:
 	Music.sfx("water")
 	var spray := preload("res://scripts/fishing/spray.gd").new()
 	spray.position = at
-	spray.scale = Vector2.ONE*(1.38 if charged else 1.)
+	spray.charged = charged
 	_fx_layer.add_child(spray)
+	return spray
 
 
 func _damage_text(at: Vector2, dmg: float, crit: bool) -> void:
