@@ -67,7 +67,8 @@ func seek(from: Vector3) -> void:
 		for i in 16:
 			var q := from + Vector3.RIGHT.rotated(Vector3.UP, i*TAU/16.0)*r
 			var deep := Trails.depth(q.x, q.z)
-			if deep <= 0.1 or absf(from.y - world.water_level(q.x, q.z)) > 1.6:
+			# Sous le pont, on ne verrait pas les poissons.
+			if deep <= 0.1 or Bridge.gap(q.x, q.z) < Bridge.HALF_WIDTH + 1.1 or absf(from.y - world.water_level(q.x, q.z)) > 1.6:
 				continue
 			if r <= REACH:
 				_open = true

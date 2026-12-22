@@ -108,6 +108,7 @@ func _ready() -> void:
 	preload("res://scripts/fireflies.gd").new().plant(self)
 	preload("res://scripts/curios.gd").new().plant(self)
 	preload("res://scripts/fences.gd").new().plant(self)
+	preload("res://scripts/bridge.gd").new().plant(self)
 	_setup_day_night()
 	_spawn_player()
 	Toon.apply($Shop)

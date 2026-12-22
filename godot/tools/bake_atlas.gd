@@ -41,7 +41,9 @@ func run() -> void:
 			var rocky := shore.get_pixel(x, z).a * 0.5
 			var at := Vector2((x + 0.5) / 2.0 - 170.5, (z + 0.5) / 2.0 - 170.5)
 			var burnt := Volcano.shape(at.x, at.y, 0.0) if at.x > Volcano.FROM.x and at.y > Volcano.FROM.y else Vector3.ZERO
-			if h < world.water_level(at.x, at.y):
+			if Bridge.over(at.x, at.y):
+				c = _planks(at)
+			elif h < world.water_level(at.x, at.y):
 				c = _water(shore.get_pixel(x, z).r * 12.0, sheets.get_pixel(x * 2 % 256, z * 2 % 256))
 				if Volcano.high(at.x, at.y):
 					c = c.lerp(Color(0.62, 0.93, 0.94), 0.5)
@@ -257,6 +259,14 @@ func _rock(p: Vector3) -> Color:
 ## Couches beiges et gris violet, comme rock_layer dans terrain.gdshader.
 func _layer(p: Vector3) -> Color:
 	return Color(0.515, 0.505, 0.555) if sin(p.y * 0.9 + 1.3 * sin(p.x * 0.11) + 1.1 * cos(p.z * 0.13)) < 0.0 else Color(0.585, 0.545, 0.525)
+
+
+## Le pont vu de dessus : garde-corps sombres, planches claires et foncées en alternance.
+func _planks(at: Vector2) -> Color:
+	if Bridge.gap(at.x, at.y) > Bridge.HALF_WIDTH - 0.2:
+		return Color(0.40, 0.27, 0.22)
+	var along := (at - Bridge.SOUTH).dot((Bridge.NORTH - Bridge.SOUTH).normalized())
+	return Color(0.76, 0.58, 0.41) if fposmod(along, 2.0) < 1.0 else Color(0.66, 0.48, 0.32)
 
 
 func _paving(m: Color) -> Color:

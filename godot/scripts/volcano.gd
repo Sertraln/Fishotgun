@@ -19,8 +19,10 @@ const EDGE: PackedVector2Array = [
 	Vector2(40, 108), Vector2(47, 100), Vector2(53, 92), Vector2(54, 83), Vector2(54, 74), Vector2(56, 66), Vector2(58, 61), Vector2(60.5, 57)]
 ## Largeur de la falaise, vue de dessus.
 const CLIFF := 3.2
-## La montée : seul passage à pied, du carrefour au plateau.
+## La montée du sud, du carrefour au plateau.
 const RAMP: PackedVector2Array = [Vector2(24, 100), Vector2(31, 95), Vector2(38, 88.5), Vector2(46, 84.5), Vector2(54, 83)]
+## Celle du nord, de l'arrêt « Grand lac » au pont (scripts/bridge.gd).
+const NORTH_RAMP: PackedVector2Array = [Vector2(66, 9), Vector2(72, 14), Vector2(77, 20), Vector2(79, 27), Vector2(77.5, 34)]
 const RAMP_HALF := 3.4
 ## Le volcan : centre, demi-axes de l'île, hauteur du bord du cratère au-dessus du plateau.
 const PEAK := Vector2(153, 119)
@@ -69,23 +71,24 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 		rise = 1.0 - smoothstep(ledge, ledge + CLIFF, gap)
 	var h := lerpf(base, HEIGHT + minf(base, 0.4), rise)
 	var ash := smoothstep(0.0, 0.1, rise)
-	# La montée.
-	var length := 0.0
-	var walked := 0.0
-	var aside := INF
-	for i in RAMP.size() - 1:
-		var on := Geometry2D.get_closest_point_to_segment(p, RAMP[i], RAMP[i + 1])
-		if p.distance_to(on) < aside:
-			aside = p.distance_to(on)
-			walked = length + RAMP[i].distance_to(on)
-		length += RAMP[i].distance_to(RAMP[i + 1])
-	var climb := walked / length
-	var slope := HEIGHT * lerpf(climb, smoothstep(0.0, 1.0, climb), 0.35) - 1.15 * maxf(aside - RAMP_HALF - 0.8 * _noise(p * 2.0), 0.0)
-	if slope > base + 0.02 and slope > h:
-		h = slope
-		ash = maxf(ash, smoothstep(0.35, 1.0, climb + 0.2 * _noise(p * 1.7)))
-		# Ses flancs sont de basalte.
-		ash = maxf(ash, smoothstep(RAMP_HALF + 0.5, RAMP_HALF + 1.4, aside))
+	# Les montées.
+	for path: PackedVector2Array in [RAMP, NORTH_RAMP]:
+		var length := 0.0
+		var walked := 0.0
+		var aside := INF
+		for i in path.size() - 1:
+			var on := Geometry2D.get_closest_point_to_segment(p, path[i], path[i + 1])
+			if p.distance_to(on) < aside:
+				aside = p.distance_to(on)
+				walked = length + path[i].distance_to(on)
+			length += path[i].distance_to(path[i + 1])
+		var climb := walked / length
+		var slope := HEIGHT * lerpf(climb, smoothstep(0.0, 1.0, climb), 0.35) - 1.15 * maxf(aside - RAMP_HALF - 0.8 * _noise(p * 2.0), 0.0)
+		if slope > base + 0.02 and slope > h:
+			h = slope
+			ash = maxf(ash, smoothstep(0.35, 1.0, climb + 0.2 * _noise(p * 1.7)))
+			# Ses flancs sont de basalte.
+			ash = maxf(ash, smoothstep(RAMP_HALF + 0.5, RAMP_HALF + 1.4, aside))
 	# Les collines d'origine dépassent du plateau : un rien de cendre par-dessus.
 	h = maxf(h, base + 0.35 * ash)
 	# Bourrelet au bord du monde, pour que le lac ne se vide pas dans le vide.
@@ -286,6 +289,9 @@ func _char_trees(world: Node3D) -> void:
 		if (trunks + rocks).any(func(t): return t.origin.distance_to(at) < 3.0):
 			continue
 		var pose := Basis(Vector3.UP, dice.randf() * TAU)
+		# Rien devant les entrées du pont.
+		if Bridge.gap(p.x, p.y) < 3.0:
+			continue
 		if trunks.size() < 26 and turn % 2:
 			trunks.append(Transform3D(pose.rotated(Vector3.RIGHT, dice.randf_range(-0.12, 0.12)).scaled(Vector3.ONE * dice.randf_range(0.8, 1.3)), at - Vector3.UP * 0.1))
 			Props.pillar(self, at, 0.4, 5.0)

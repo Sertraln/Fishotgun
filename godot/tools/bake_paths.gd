@@ -153,6 +153,9 @@ func _trace_all() -> void:
 	_trace(stops[3], stops[4], true)
 	# La montée du volcan.
 	_trace(stops[1], stops[5], true)
+	# Le tour par le pont : montée du nord, puis d'une berge à l'autre.
+	_trace(stops[2], Bridge.NORTH, true)
+	_trace(Bridge.SOUTH, stops[5], true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
 	for bank in world.banks:
@@ -173,6 +176,8 @@ func _trace_all() -> void:
 		_stamp(s, 2.6, 1.0)
 	for bank in world.banks:
 		_stamp(flat(bank.global_position), 1.7, 0.85)
+	for p: Vector2 in [Bridge.SOUTH, Bridge.NORTH]:
+		_stamp(p, 1.9, 0.85)
 
 
 func _closest_used(at: Vector2) -> Vector2:
