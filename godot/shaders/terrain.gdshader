@@ -56,9 +56,10 @@ float steep_at(vec2 px, float slope) {
 }
 
 const float ROCK_TEXELS = 256.0;
-const float ROCK_DENSITY = 18.0; // pixels par mètre : des pavés de 0,7 à 1,5 m
+const float ROCK_DENSITY = 25.6; // pixels par mètre, comme l'herbe et la terre
 
-// Roche : pavés arrondis, gris légèrement bleutés, à joints doux.
+// Roche : pavés polygonaux en aplats, gris légèrement bleutés, sans ombre ni reflet.
+// Chaque pierre emboîte deux ou trois polygones, de plus en plus foncés vers son centre.
 // Ils sont posés à plat sur chaque paroi, dans le sens donné par cliff_map et arrondi à huit
 // directions, pour que les pierres ne changent pas de sens sur chaque bosse.
 vec3 rock_color(vec3 p, vec3 n, float flatness) {
@@ -68,19 +69,19 @@ vec3 rock_color(vec3 p, vec3 n, float flatness) {
 	float turn = floor(atan(fall.y, fall.x) / (PI / 4.0) + 0.5);
 	vec2 down = vec2(cos(turn * PI / 4.0), sin(turn * PI / 4.0));
 	// Sur les replats, la hauteur ne varie plus : on suit la descente à plat.
-	float along = flatness > 0.80 ? dot(p.xz, down) : -p.y;
+	float along = flatness > 0.71 ? dot(p.xz, down) : -p.y;
 	vec2 px = floor(vec2(dot(p.xz, vec2(-down.y, down.x)), along) * ROCK_DENSITY);
 	vec4 m = texelFetch(rock_mosaic, ivec2(mod(px, ROCK_TEXELS)), 0);
 	float edge = m.r * 25.5;
 	float pick = m.g;
-	vec3 col = vec3(0.462, 0.487, 0.542);
+	vec3 col = vec3(0.415, 0.440, 0.500);
 	if (edge > 0.05) {
-		col = pick < 0.3 ? vec3(0.505, 0.530, 0.585) : pick < 0.6 ? vec3(0.535, 0.560, 0.610) : pick < 0.85 ? vec3(0.565, 0.585, 0.630) : vec3(0.610, 0.625, 0.655);
-		// Dessus de la pierre éclairé, dessous dans l'ombre.
-		float above = (m.a * 255.0 - 128.0) / 2.0;
-		if (edge < 2.3) {
-			col *= above > 2.5 ? 1.09 : above < -2.5 ? 0.91 : 1.0;
-		}
+		// Du bord (0) au centre (1) de la pierre.
+		float depth = edge / (m.b * 25.5);
+		float rim = 0.34 + 0.12 * fract(pick * 5.1);
+		bool plain = m.b * 25.5 < 5.0 || fract(pick * 9.7) < 0.25;
+		col = depth < rim ? vec3(0.590, 0.615, 0.670) : depth < rim + 0.30 || plain ? vec3(0.530, 0.555, 0.615) : vec3(0.475, 0.500, 0.565);
+		col *= 0.97 + 0.06 * fract(pick * 3.3);
 	}
 	return col;
 }
