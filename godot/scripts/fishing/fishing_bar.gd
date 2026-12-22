@@ -7,7 +7,6 @@ extends Control
 
 const TEXEL := 3.0
 const HEIGHT := 102.0
-const FACE := 192.0
 const SHELLS := 228.0
 const FACES := {
 	"calme": preload("res://assets/ui/peche/lapin_calme.png"),
@@ -16,6 +15,8 @@ const FACES := {
 	"joie": preload("res://assets/ui/peche/lapin_joie.png"),
 	"peur": preload("res://assets/ui/peche/lapin_peur.png"),
 }
+## Largeur de la niche du lapin.
+const NICHE := 84.0
 const PLANKS := preload("res://assets/ui/peche/bois.png")
 const PAPER := preload("res://assets/ui/carnet/label.png")
 const PLAIN := Color("fbf3dc")
@@ -56,6 +57,7 @@ func _ready() -> void:
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.texture = FACES.calme
 	_face.size = _face.texture.get_size()
+	_face.pivot_offset = _face.size * 0.5
 	add_child(_face)
 	resized.connect(_arrange)
 	_arrange()
@@ -88,11 +90,11 @@ func _arrange() -> void:
 	Ink.place(_ammo_cell, 15, 15, SHELLS - 18, 72)
 	Ink.place(_special_cell, size.x - SHELLS + 3, 15, SHELLS - 18, 72)
 	var middle := snappedf(size.x * 0.5, TEXEL)
-	var wide := snappedf(middle - FACE * 0.5 - SHELLS - 102.0, TEXEL)
-	for pair in [[life, SHELLS + 84.0], [precision, middle + FACE * 0.5 + 87.0]]:
+	var wide := snappedf(middle - NICHE * 0.5 - SHELLS - 102.0, TEXEL)
+	for pair in [[life, SHELLS + 84.0], [precision, middle + NICHE * 0.5 + 87.0]]:
 		var g: Gauge = pair[0]
 		Ink.place(g, pair[1], 30, wide, 42)
-	_face.position = Vector2(middle - _face.size.x * 0.5, HEIGHT - _face.size.y + 3)
+	_face.position = _rest()
 	queue_redraw()
 
 
@@ -105,9 +107,9 @@ func _draw() -> void:
 	var tile := PLANKS.get_size() * TEXEL
 	for i in ceili(size.x / tile.x):
 		draw_texture_rect(PLANKS, Rect2(i * tile.x, 0, tile.x, tile.y), false)
-	var left := snappedf(size.x * 0.5, TEXEL) - FACE * 0.5
-	_px(left - 9, 0, FACE + 18, HEIGHT, Gauge.EDGE)
-	_px(left, 9, FACE, HEIGHT - 9, Color("3e7167"))
+	var left := snappedf(size.x * 0.5, TEXEL) - NICHE * 0.5
+	_px(left - 6, 0, NICHE + 12, HEIGHT, Gauge.EDGE)
+	_px(left, 6, NICHE, HEIGHT - 6, Color("3e7167"))
 
 
 ## La munition qui partira au prochain tir est dorée.
@@ -138,6 +140,13 @@ func update_face(delta: float, aim: Vector2, worried: bool, happy: bool) -> void
 		_mood = mood
 		_face.texture = FACES[mood]
 	_hop = move_toward(_hop, 0.0, delta * 5.0)
-	var lift := sin(_hop * PI) * 9.0 if Game.motion else 0.0
-	var shake := (roundf(sin(Time.get_ticks_msec() * 0.045)) * TEXEL) if mood == "peur" and Game.motion else 0.0
-	_face.position = Vector2(snappedf(size.x * 0.5, TEXEL) - _face.size.x * 0.5 + shake, HEIGHT - _face.size.y + 3 - snappedf(lift, TEXEL))
+	var lift := sin(_hop * PI) * 6.0 if Game.motion else 0.0
+	# La peur fait trembler un peu la tête.
+	var shiver := sin(Time.get_ticks_msec() * 0.06) if mood == "peur" and Game.motion else 0.0
+	_face.rotation = shiver * 0.025
+	_face.position = _rest() + Vector2(shiver * 1.5, -lift)
+
+
+## Place de la tête, au milieu de sa niche.
+func _rest() -> Vector2:
+	return Vector2(snappedf(size.x * 0.5, TEXEL) - _face.size.x * 0.5, 6 + (HEIGHT - 6 - _face.size.y) * 0.5).round()
