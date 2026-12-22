@@ -10,8 +10,8 @@ const WARMTH := 2.6
 ## Poissons sur les piques : dessin, longueur, centre, demi-tour (ventres vers le feu) et angle
 ## autour de la pique, pour qu'on en voie toujours au moins un.
 const GRILLED := [
-	["bar_commun", 1.0, Vector3(-0.947, 1.17, -0.02), 0.0, 0.35],
-	["sardine", 0.94, Vector3(0.947, 1.17, -0.02), PI, 0.35],
+	["bar_commun_grille", 1.0, Vector3(-0.947, 1.17, -0.02), 0.0, 0.35],
+	["sardine_grillee", 0.94, Vector3(0.947, 1.17, -0.02), PI, 0.35],
 ]
 ## Inclinaison des piques.
 const SPIT_TILT := deg_to_rad(75.0)
