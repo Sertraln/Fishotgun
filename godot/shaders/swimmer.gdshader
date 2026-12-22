@@ -22,5 +22,11 @@ void fragment() {
 	vec3 sun = king ? vec3(1.,0.74,0.13) : vec3(0.24,0.68,0.66);
 	body = mix(body,sun,1.0-smoothstep(.14,.83,high));
 	body = mix(body,vec3(1.,0.78,0.47),flash);
-	COLOR = shadow ? vec4(0.005,0.06,0.14,a*0.42*visibility) : vec4(body,a*0.94*visibility);
+	// Lueur autour du corps : il se détache aussi sur le bleu profond, même la nuit.
+	float halo = 0.;
+	for (int i = 0; i < 8; i++) {
+		halo = max(halo, texture(TEXTURE, uv + .022 * vec2(cos(float(i) * .785), sin(float(i) * .785))).a);
+	}
+	vec4 fish = vec4(mix(king ? sun : vec3(.42,.76,.86), body, a), max(a * 0.94, halo * .40) * visibility);
+	COLOR = shadow ? vec4(0.005,0.06,0.14,a*0.42*visibility) : fish;
 }

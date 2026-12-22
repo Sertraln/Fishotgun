@@ -32,6 +32,10 @@ func populate(world: Node3D) -> void:
 		var family := FishDB.Category.REQUIN if zone == FishDB.Category.REQUIN and i == 0 else FishDB.Category.COMMUN
 		paint.set_shader_parameter("shape", load(FishDB.CATEGORY_SHADOWS[family]))
 		paint.set_shader_parameter("phase", clock+i*1.9)
+		paint.set_shader_parameter("shore_map", Trails.SHORE)
+		paint.set_shader_parameter("shore_span", Trails.SPAN)
+		paint.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
+		paint.set_shader_parameter("water_level", world.WATER_LEVEL)
 		shadow.material_override = paint
 		shadow.visibility_range_end = 72.0
 		add_child(shadow)
