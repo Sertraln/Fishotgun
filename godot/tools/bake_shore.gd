@@ -4,6 +4,8 @@ extends SceneTree
 ## - rouge = distance à la rive, côté eau (0 sur la terre, 12 m et plus = 255) ;
 ## - vert et bleu = sens et force du courant (128 = immobile) ;
 ## - alpha = pente adoucie du sol (1 - normale.y, doublée).
+## Et cliffs.png (1 pixel par mètre) : vers où descend la pente, très adouci (rouge = x, vert = z).
+## Les strates de la roche s'en servent pour rester verticales sur chaque paroi.
 ## À relancer si le terrain change, puis réimporter :
 ## godot --headless --path godot --script res://tools/bake_shore.gd
 ##
@@ -45,6 +47,8 @@ func run() -> void:
 	_measure_slope()
 	_solve_flow()
 	var err := _save()
+	if err == OK:
+		err = _save_cliffs()
 	world.queue_free()
 	await process_frame
 	quit(err)
@@ -230,3 +234,29 @@ func _save() -> Error:
 			var f := _flow_at(x, z)
 			img.set_pixel(x, z, Color(far, 0.5 + f.x * 0.498, 0.5 + f.y * 0.498, minf(slope[i] * 2.0, 1.0)))
 	return img.save_png("res://assets/textures/terrain/shore.png")
+
+
+## Sens de la descente autour de chaque mètre, moyenné sur 9 m : une paroi garde un seul sens
+## malgré ses bosses. Les pentes fortes comptent plus que l'herbe voisine.
+func _save_cliffs() -> Error:
+	var side := FINE / 2
+	var fall := PackedVector2Array()
+	fall.resize(side * side)
+	for z in range(1, side - 1):
+		for x in range(1, side - 1):
+			var i := z * 2 * FINE + x * 2
+			var g := Vector2(heights[i - 2] - heights[i + 2], heights[i - 2 * FINE] - heights[i + 2 * FINE])
+			if absf(g.x) < 50.0 and absf(g.y) < 50.0:
+				fall[z * side + x] = g
+	# Deux moyennes de 5 m à la suite, lignes puis colonnes.
+	for turn in 2:
+		for step: int in [1, side]:
+			var before := fall.duplicate()
+			for i in range(2 * side, side * side - 2 * side):
+				fall[i] = (before[i - 2 * step] + before[i - step] + before[i] + before[i + step] + before[i + 2 * step]) / 5.0
+	var img := Image.create(side, side, false, Image.FORMAT_RGB8)
+	for z in side:
+		for x in side:
+			var d := fall[z * side + x].normalized()
+			img.set_pixel(x, z, Color(0.5 + d.x * 0.498, 0.5 + d.y * 0.498, 0.0))
+	return img.save_png("res://assets/textures/terrain/cliffs.png")

@@ -23,19 +23,21 @@ uniform sampler2D grass_mosaic : filter_nearest, repeat_enable;
 uniform sampler2D dirt_mosaic : filter_nearest, repeat_enable;
 // Distance à la rive et pente adoucie du sol (tools/bake_shore.gd), même cadrage que path_mask.
 uniform sampler2D shore_map : filter_linear, repeat_disable;
+// Sens de la descente (rouge = x, vert = z), même cadrage.
+uniform sampler2D cliff_map : filter_linear, repeat_disable;
 uniform sampler2D rock_mosaic : filter_nearest, repeat_enable;
 uniform float water_level = -0.333;
 // Hauteur (en mètres) sous laquelle on met du sable.
 uniform float sand_height = 0.4;
 
 varying vec3 world_pos;
-// Face de projection de la roche, la même pour tout le triangle : pas de scintillement entre deux axes.
+// Replat ou paroi, pareil pour tout le triangle : pas de scintillement entre les deux.
 // Le sens des normales d'origine est incohérent, mais pas leur direction.
-varying flat vec3 rock_side;
+varying flat float ledge;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	rock_side = abs(normalize(transpose(inverse(mat3(MODEL_MATRIX))) * NORMAL));
+	ledge = abs(normalize(transpose(inverse(mat3(MODEL_MATRIX))) * NORMAL).y);
 	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 
@@ -54,24 +56,31 @@ float steep_at(vec2 px, float slope) {
 }
 
 const float ROCK_TEXELS = 256.0;
-const float ROCK_DENSITY = 18.0; // pixels par mètre : des blocs de 0,5 à 4 m
+const float ROCK_DENSITY = 18.0; // pixels par mètre : des strates de 0,3 à 1,5 m
 
-// Roche : blocs irréguliers posés sur un fond proche, arête du haut éclairée, dessous dans l'ombre.
-vec3 rock_color(vec3 p, vec3 a) {
-	vec2 face = a.y > 0.80 ? p.xz : a.x > a.z ? vec2(p.z, -p.y) : vec2(p.x, -p.y);
-	vec2 px = floor(face * ROCK_DENSITY);
+// Roche : strates verticales de largeurs inégales, cassées en biais.
+// Elles descendent la paroi : on les compte le long de la falaise, dans le sens donné par cliff_map
+// et arrondi à seize directions pour que les bandes restent droites sur les bosses.
+vec3 rock_color(vec3 p, vec3 n, float flatness) {
+	vec2 uv = p.xz / path_span + 0.5;
+	vec2 side = abs(uv - 0.5);
+	vec2 fall = max(side.x, side.y) > 0.495 ? n.xz : texture(cliff_map, uv).rg - 0.502;
+	float turn = floor(atan(fall.y, fall.x) / (PI / 8.0) + 0.5);
+	vec2 down = vec2(cos(turn * PI / 8.0), sin(turn * PI / 8.0));
+	// Sur les replats, la hauteur ne varie plus : on suit la descente à plat.
+	float along = flatness > 0.80 ? dot(p.xz, down) : -p.y;
+	vec2 px = floor(vec2(dot(p.xz, vec2(-down.y, down.x)) + turn * 5.3, along) * ROCK_DENSITY);
 	vec4 m = texelFetch(rock_mosaic, ivec2(mod(px, ROCK_TEXELS)), 0);
 	float edge = m.r * 25.5;
 	float pick = m.g;
-	// Couches de pierre larges et ondulées, à peine marquées.
-	float high = p.y + (edge > 0.05 ? (m.a * 255.0 - 128.0) / -2.0 / ROCK_DENSITY : 0.0);
-	float layer = sin(high * 0.9 + 1.3 * sin(p.x * 0.11) + 1.1 * cos(p.z * 0.13));
-	vec3 col = mix(vec3(0.540, 0.482, 0.450), vec3(0.592, 0.508, 0.420), step(0.0, layer));
+	vec3 col = vec3(0.550, 0.482, 0.432);
 	if (edge > 0.05) {
-		col *= pick < 0.3 ? 1.05 : pick < 0.6 ? 1.09 : pick < 0.85 ? 1.14 : 1.21;
-		float above = (m.a * 255.0 - 128.0) / 2.0; // positif au-dessus du centre
+		// Deux bruns grisés, tirés au sort par strate.
+		col = fract(pick * 6.7) < 0.45 ? vec3(0.560, 0.500, 0.466) : vec3(0.600, 0.515, 0.426);
+		col *= pick < 0.3 ? 1.04 : pick < 0.6 ? 1.09 : pick < 0.85 ? 1.14 : 1.21;
+		float left = (m.b * 255.0 - 128.0) / 2.0; // positif à gauche du centre
 		if (edge < 1.7) {
-			col *= above > 2.0 ? 1.07 : above < -2.0 ? 0.93 : 1.0;
+			col *= left > 1.5 ? 1.07 : left < -1.5 ? 0.92 : 1.0;
 		}
 	}
 	return col;
@@ -163,7 +172,7 @@ void fragment() {
 	vec2 p = ds_snap(world_pos.xz / tex_size) * tex_size;
 	float meadow = sin(p.x*.43) + cos(p.y*.54+sin(p.x*.58)) + sin(p.y*.92+p.x*.78)*.42;
 	vec3 grass = mix(vec3(.21,.55,.41),vec3(.52,.72,.40),.52+.10*meadow);
-	vec3 rock = rock_color(world_pos, rock_side);
+	vec3 rock = rock_color(world_pos, n, ledge);
 	grass = ground_mosaic(world_pos.xz, grass, rock, slope, length(VERTEX));
 	// Terre et herbe : couleurs plus franches, ombres un peu plus profondes.
 	grass = mix(vec3(dot(grass, vec3(0.299, 0.587, 0.114))), grass, 1.05);

@@ -11,6 +11,7 @@ const ROCK_MOSAIC := preload("res://assets/textures/terrain/mosaic_rock.png")
 const WATER_MOSAIC := preload("res://assets/textures/terrain/mosaic_water.png")
 ## Distance à la rive, courant et pente du sol (tools/bake_shore.gd), même cadrage que MASK.
 const SHORE := preload("res://assets/textures/terrain/shore.png")
+const CLIFFS := preload("res://assets/textures/terrain/cliffs.png")
 ## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
 const SPAN := 341.0
 
