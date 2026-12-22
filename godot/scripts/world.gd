@@ -72,6 +72,7 @@ func _ready() -> void:
 	_spawn_casino()
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	preload("res://scripts/decor.gd").new().plant(self)
+	preload("res://scripts/fireflies.gd").new().plant(self)
 	preload("res://scripts/curios.gd").new().plant(self)
 	preload("res://scripts/fences.gd").new().plant(self)
 	_setup_day_night()
