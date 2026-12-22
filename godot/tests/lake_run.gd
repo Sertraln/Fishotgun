@@ -593,6 +593,6 @@ func run() -> void:
 				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
-	assert(signed == 8)
+	assert(signed == 9)
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()
