@@ -4,13 +4,16 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 global uniform vec4 day_tint;
 global uniform float night_amount;
 #include "res://shaders/water_shapes.gdshaderinc"
+#include "res://shaders/swell.gdshaderinc"
 uniform float water_level = -0.333;
 varying vec3 world_pos;
 uniform sampler2D shape : filter_linear_mipmap,repeat_disable;
 uniform float phase = 0.0;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+	// Les poissons suivent la houle.
+	world_pos.y += swell_at(world_pos.xz);
+	POSITION = curved_position((inverse(MODEL_MATRIX) * vec4(world_pos, 1.0)).xyz, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 void fragment() {
 	vec2 uv = UV;
@@ -40,7 +43,7 @@ void fragment() {
 	ALBEDO=mix(col,vec3(.74,1.,.91),foam)*day_tint.rgb;
 	// Le poisson nage sous la surface : là où l'eau porte un éclat, on la laisse voir.
 	vec3 ray = world_pos - INV_VIEW_MATRIX[3].xyz;
-	vec2 top = world_pos.xz - ray.xz / ray.y * (world_pos.y - water_level);
+	vec2 top = world_pos.xz - ray.xz / ray.y * (world_pos.y - water_level - swell_at(world_pos.xz));
 	vec2 p = (floor(top * DENSITY) + .5) / DENSITY;
 	vec2 flow = (texture(shore_map, p / shore_span + .5).gb - .502) * 2.;
 	float under = glints(p, flow) > 0. ? 0. : 1.;

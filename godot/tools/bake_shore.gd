@@ -4,6 +4,8 @@ extends SceneTree
 ## - rouge = distance à la rive, côté eau (0 sur la terre, 12 m et plus = 255) ;
 ## - vert et bleu = sens et force du courant (128 = immobile) ;
 ## - alpha = pente adoucie du sol (1 - normale.y, doublée).
+## Et tide.png : rouge = distance signée à la rive (-3 m à terre, +3 m dans l'eau),
+## vert = pente de la plage à cet endroit (hauteur / longueur). La houle fait avancer l'eau avec.
 ## À relancer si le terrain change, puis réimporter et relancer bake_stones.gd :
 ## godot --headless --path godot --script res://tools/bake_shore.gd
 ##
@@ -45,6 +47,8 @@ func run() -> void:
 	_measure_slope()
 	_solve_flow()
 	var err := _save()
+	if err == OK:
+		err = _save_tide()
 	world.queue_free()
 	await process_frame
 	quit(err)
@@ -230,3 +234,37 @@ func _save() -> Error:
 			var f := _flow_at(x, z)
 			img.set_pixel(x, z, Color(far, 0.5 + f.x * 0.498, 0.5 + f.y * 0.498, minf(slope[i] * 2.0, 1.0)))
 	return img.save_png("res://assets/textures/terrain/shore.png")
+
+
+func _save_tide() -> Error:
+	var near := PackedFloat32Array()
+	var steep := PackedFloat32Array()
+	var weight := PackedFloat32Array()
+	near.resize(FINE * FINE)
+	near.fill(3.0)
+	steep.resize(FINE * FINE)
+	weight.resize(FINE * FINE)
+	for z in range(1, FINE - 1):
+		for x in range(1, FINE - 1):
+			var i := z * FINE + x
+			for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				var other := heights[i + d.y * FINE + d.x]
+				if (heights[i] < level) == (other < level) or minf(heights[i], other) < -50.0:
+					continue
+				# La rive passe entre ces deux pixels.
+				var at := Vector2(x, z) + Vector2(d) * (level - heights[i]) / (other - heights[i])
+				var fall := Vector2(heights[i + 1] - heights[i - 1], heights[i + FINE] - heights[i - FINE]) / (2.0 * STEP)
+				var tilt := clampf(fall.length(), 0.0, 1.0)
+				for b in range(maxi(0, z - 6), mini(FINE, z + 8)):
+					for a in range(maxi(0, x - 6), mini(FINE, x + 8)):
+						var j := b * FINE + a
+						var gap := at.distance_to(Vector2(a, b)) * STEP
+						near[j] = minf(near[j], gap)
+						var pull := 1.0 / (0.3 + gap * gap)
+						steep[j] += tilt * pull
+						weight[j] += pull
+	var img := Image.create(FINE, FINE, false, Image.FORMAT_RGB8)
+	for i in FINE * FINE:
+		var away := near[i] if heights[i] < level else -near[i]
+		img.set_pixel(i % FINE, i / FINE, Color(away / 6.0 + 0.5, steep[i] / weight[i] if weight[i] > 0.0 else 1.0, 0.0))
+	return img.save_png("res://assets/textures/terrain/tide.png")

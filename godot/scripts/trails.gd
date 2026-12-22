@@ -11,6 +11,8 @@ const PAVING_MOSAIC := preload("res://assets/textures/terrain/mosaic_paving.png"
 const WATER_MOSAIC := preload("res://assets/textures/terrain/mosaic_water.png")
 ## Distance à la rive, courant et pente du sol (tools/bake_shore.gd), même cadrage que MASK.
 const SHORE := preload("res://assets/textures/terrain/shore.png")
+## Bord de l'eau, des deux côtés de la rive (même outil, même cadrage) : la houle s'en sert.
+const TIDE := preload("res://assets/textures/terrain/tide.png")
 ## Pierres semées sur les pentes (tools/bake_stones.gd).
 const STONES := preload("res://assets/textures/terrain/stones.res")
 const STONE_CELLS := preload("res://assets/textures/terrain/stone_cells.res")
