@@ -25,6 +25,7 @@ func _ready() -> void:
 	for side in [-1,1]:
 		var x: float = side*4.35
 		Props.part(self,"drum",Vector3(x,2.4,-.54),Vector3(2.,4.8,2.),VELVET)
+		Props.pillar(self,Vector3(x,0,-.54),1.,4.8)
 		for y in [.32,3.8,4.22,4.66]:
 			Props.part(self,"drum",Vector3(x,y,-.54),Vector3(2.16,.13,2.16),GOLD,true)
 		for j in 3:
@@ -50,6 +51,7 @@ func _ready() -> void:
 	for side in [-1,1]:
 		for i in 4:
 			var foot := Vector3(side*1.91,.02,.65+i*.93)
+			Props.pillar(self,foot,.16,1.)
 			Props.part(self,"drum",foot+Vector3.UP*.43,Vector3(.09,.86,.09),GOLD)
 			Props.part(self,"drum",foot+Vector3.UP*.055,Vector3(.36,.11,.36),VELVET)
 			bulbs.append(Props.part(self,"ball",foot+Vector3.UP*.88,Vector3.ONE*.28,GOLD,true))
