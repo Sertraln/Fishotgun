@@ -708,9 +708,3 @@ run;x;z;post;panel;flip
 20;-3.20;-32.40;poteau_b;droite;1
 20;-3.15;-29.93;poteau_b;droite;1
 20;-3.80;-27.44;poteau_fin;;1
-21;-42.05;-4.00;poteau_fin;droite;1
-21;-42.60;-1.00;poteau_a;droite;1
-21;-42.70;2.00;poteau_a;voutee;0
-21;-42.80;5.00;poteau_a;droite;0
-21;-44.20;7.75;poteau_b;droite;0
-21;-45.60;10.50;poteau_fin;;1

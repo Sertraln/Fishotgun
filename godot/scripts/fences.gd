@@ -1,7 +1,7 @@
 class_name Fences
 extends Node3D
 ## Barrières en bois : le tour du village, le long de la côte et au pied des collines,
-## et quelques clôtures derrière la boutique, le casino et près de l'étang.
+## et quelques clôtures derrière la boutique et le casino.
 ## Le tracé est calculé par tools/bake_fences.gd (assets/data/fences.csv) : un poteau par ligne.
 ## Les pièces viennent de Blender (assets/models/barrieres.glb) : poteaux et panneaux séparés.
 ## Pas de mur invisible : c'est un vrai obstacle, mais un saut (1,4 m) permet de passer
