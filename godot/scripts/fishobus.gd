@@ -1,138 +1,505 @@
 extends Node3D
-## Le même véhicule embarque le joueur et traverse la carte au-dessus des arbres.
-## Modèle d'après les rendus de face et de profil de l'équipe (Assets/Fishobus) :
-## un bus jaune posé sur un poisson, tête et queue crème, châssis brun, trois
-## roues de chaque côté et une rangée de fenêtres en arche.
-## Couleurs reprises du pixel art du Fishobus (assets/textures/fish/fishobus.png).
-const YELLOW := Color("e3a03f")
-const YELLOW_LIGHT := Color("f8bf4e")
-const YELLOW_DARK := Color("be772b")
-const FISH := Color("f1d3a8")
-const FISH_DARK := Color("d9b18a")
-const WOOD := Color("b87630")
-const GLASS := Color("a2efd2")
-const TYRE := Color("2b2530")
-const BASE := -1.0
+## Le Fishobus : modèle sculpté dans son propre pixel art (tools/bake_fishobus.gd).
+## Il arrive en roulant, bondit, puis suit une route de bulles qui se pose devant lui en arc-en-ciel.
+## Ses roues, son inclinaison et ses bulles viennent de son vrai déplacement, quel que soit le script
+## qui le conduit (voyage, découverte d'un arrêt, scène de fin).
+
+const HULL := preload("res://assets/models/fishobus_hull.res")
+const TAIL := preload("res://assets/models/fishobus_tail.res")
+const WHEEL := preload("res://assets/models/fishobus_wheel.res")
+## Hauteur du centre du bus au-dessus du bas des roues.
+const RIDE := 1.18
+const WHEEL_RADIUS := 0.19
+const DOOR := Vector3(0.82, -0.75, 0.95)
+const BUBBLES := 56
+const RAINBOW := [Color("ff8d8d"), Color("ffb870"), Color("ffe680"), Color("a4eb95"), Color("8ae6e6"), Color("8fb4ff"), Color("cf9cff")]
+## Écart entre deux rangées de bulles, et marge laissée sous les roues.
+const ROAD_STEP := 0.62
+const ROAD_DROP := 1.45
+const RUN_UP := 15.0 # mètres roulés avant l'arrêt, hors champ au départ
+
 var hull: Node3D
 var fin: Node3D
+var bubbles: MultiMeshInstance3D
 var cam: Camera3D
-var clock := 0.0
-var bubbles: Array[Node3D] = []
-var flight := 0.0
-var start: Vector3
-var end: Vector3
+var world: Node3D
 var passenger: CharacterBody3D
+## 1 = tassé sur ses roues, négatif = étiré par le saut.
+var squash := 0.0
+var clock := 0.0
+var _wheels: Array[MeshInstance3D] = []
+var _beads: Array[Dictionary] = []
+var _was := Vector3.INF
+var _speed := 0.0
+var _lean := 0.0
+var _owed := 0.0
+var _look := Vector3.ZERO
+var _chasing := false
+var _road: MultiMeshInstance3D
+var _path := PackedVector3Array()
+var _run := PackedFloat32Array()
+var _slope := 0.0
+var _glide: Tween
+var _hurdles: Array[float] = []
+
 
 func _ready() -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/toon_object.gdshader")
+	paint.set_shader_parameter("use_vertex_color", true)
+	paint.set_shader_parameter("shade", 0.7)
+	var line := Toon.line(6.0)
+	line.set_shader_parameter("sink", 0.45)
 	hull = Node3D.new()
 	add_child(hull)
-	# Châssis brun aux coins arrondis.
-	Props.part(hull,"box",Vector3(-.12,BASE+.5,0),Vector3(3.5,.9,1.36),WOOD)
-	for x in [-1.86,1.62]:
-		Props.part(hull,"drum",Vector3(x,BASE+.5,0),Vector3(.42,1.36,.9),WOOD).rotation.x = PI/2
-	# Cabine jaune, plus large en haut, toit arrondi.
-	Props.part(hull,"box",Vector3(-.15,BASE+1.05,0),Vector3(3.84,.9,1.38),YELLOW)
-	Props.part(hull,"box",Vector3(-.15,BASE+1.72,0),Vector3(3.9,.62,1.52),YELLOW_LIGHT)
-	Props.part(hull,"ball",Vector3(-.15,BASE+2.02,0),Vector3(4.1,.42,1.56),YELLOW_LIGHT)
-	Props.part(hull,"box",Vector3(-.15,BASE+.6,0),Vector3(3.62,.08,1.46),YELLOW_DARK)
-	# Fenêtres en arche sur les deux flancs.
-	for side in [-1,1]:
-		for i in 5:
-			var p := Vector3(-1.55+i*.66,BASE+1.5,.77*side)
-			if side == 1 and i == 4:
-				continue
-			Props.part(hull,"box",p,Vector3(.46,.42,.05),GLASS)
-			Props.part(hull,"ball",p+Vector3(0,.2,0),Vector3(.46,.34,.05),GLASS)
-			Props.part(hull,"box",p+Vector3(-.12,.06,.02*side),Vector3(.06,.22,.02),Color.WHITE,true).rotation.z = -.5
-		# Trois roues noires.
-		for x in [-1.48,-.1,1.4]:
-			Props.part(hull,"drum",Vector3(x,BASE+.02,.62*side),Vector3(.4,.16,.4),TYRE).rotation.x = PI/2
-			Props.part(hull,"drum",Vector3(x,BASE+.02,.71*side),Vector3(.18,.03,.18),FISH_DARK).rotation.x = PI/2
-	# Porte côté trottoir, près de l'avant.
-	Props.part(hull,"box",Vector3(1.09,BASE+1.2,.77),Vector3(.5,1.15,.05),YELLOW_DARK)
-	Props.part(hull,"ball",Vector3(1.09,BASE+1.68,.79),Vector3(.26,.26,.04),GLASS)
-	# Pare-brise en deux arches, comme le rendu de face.
-	for z in [-.3,.3]:
-		Props.part(hull,"box",Vector3(1.79,BASE+1.45,z),Vector3(.05,.62,.46),GLASS)
-		Props.part(hull,"ball",Vector3(1.79,BASE+1.76,z),Vector3(.05,.4,.46),GLASS)
-	# Tête de poisson à l'avant, avec ses yeux.
-	Props.part(hull,"ball",Vector3(2.05,BASE+.45,0),Vector3(1.7,.92,1.34),FISH)
-	Props.part(hull,"ball",Vector3(1.75,BASE+.62,0),Vector3(.9,.55,1.42),FISH_DARK)
-	Props.part(hull,"ball",Vector3(2.85,BASE+.3,0),Vector3(.18,.1,.42),Color("c9604f"))
-	for side in [-1,1]:
-		Props.part(hull,"ball",Vector3(2.38,BASE+.58,.52*side),Vector3(.38,.3,.2),Color.WHITE,true)
-		Props.part(hull,"ball",Vector3(2.44,BASE+.58,.6*side),Vector3(.17,.17,.08),Color("352e47"))
-		Props.part(hull,"ball",Vector3(2.47,BASE+.63,.64*side),Vector3.ONE*.06,Color.WHITE,true)
-	# Queue en deux lobes à l'arrière, qui bat pendant le trajet.
+	_part(hull, HULL, Vector3.ZERO, paint, line)
 	fin = Node3D.new()
 	hull.add_child(fin)
-	fin.position = Vector3(-2.15,BASE+.45,0)
-	Props.part(fin,"ball",Vector3(-.55,.38,0),Vector3(1.15,.5,.22),FISH).rotation.z = -.55
-	Props.part(fin,"ball",Vector3(-.6,-.08,0),Vector3(1.2,.42,.22),FISH).rotation.z = .12
-	Props.label(hull,"FishoBus",Vector3(-.25,BASE+1.02,.8),.3,Color("fff4d8"))
-	var back := Props.label(hull,"FishoBus",Vector3(-.25,BASE+1.02,-.8),.3,Color("fff4d8"))
-	back.rotation.y = PI
-	for i in 25:
-		var bead := Props.part(self,"ball",Vector3.ZERO,Vector3.ONE*.2,Color("98fff572"),true)
-		Props.part(bead,"ball",Vector3(-.16,.22,.35),Vector3.ONE*.21,Color("ffffffdd"),true)
-		bubbles.append(bead)
-	cam = Camera3D.new()
-	cam.fov = 46
-	add_child(cam)
-	cam.make_current()
+	fin.position = Vector3(-2.145, -0.63, 0)
+	_part(fin, TAIL, Vector3.ZERO, paint, line)
+	for x: float in [-1.40, 0.03, 1.57]:
+		for side: int in [-1, 1]:
+			_wheels.append(_part(hull, WHEEL, Vector3(x, WHEEL_RADIUS - RIDE, 0.70 * side), paint, line))
+	bubbles = _bubble_batch(BUBBLES, 0)
+	bubbles.top_level = true
+	for i in BUBBLES:
+		_beads.append({"age": INF})
+		bubbles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+func _part(parent: Node3D, mesh: Mesh, at: Vector3, paint: Material, line: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = at
+	node.set_surface_override_material(0, paint)
+	node.set_surface_override_material(1, line)
+	node.extra_cull_margin = 6.0
+	parent.add_child(node)
+	return node
+
+
+func _bubble_batch(count: int, mode: int) -> MultiMeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	many.mesh = quad
+	many.instance_count = count
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = many
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.custom_aabb = AABB(Vector3.ONE * -400, Vector3.ONE * 800)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/bubble.gdshader")
+	paint.set_shader_parameter("mode", mode)
+	view.material_override = paint
+	add_child(view)
+	return view
+
+
+# --- Mouvement -------------------------------------------------------------------
 
 func _process(delta: float) -> void:
 	clock += delta
-	hull.position.y = .12*sin(clock*3.2)
-	fin.rotation.y = sin(clock*6.)*.73
-	for i in bubbles.size():
-		var t := fmod(i*.163 + clock*.57,1.0)
-		bubbles[i].position = Vector3(-2.42-t*2.7+sin(i*4.+t),t*3.-1.4+sin(i),cos(i*8.)*.85)
-		bubbles[i].scale = Vector3.ONE*(.08+.31*sin(PI*t))
-	cam.position = Vector3(3.5,2.35+flight*3.,9.4+flight*5.)
-	cam.look_at(global_position+Vector3(1.33,-.83,0))
+	if _was == Vector3.INF or global_position.distance_to(_was) > 20.0:
+		_was = global_position
+	var moved := (global_position - _was).dot(global_basis.x)
+	var pace := (global_position - _was).length() / maxf(delta, 0.001)
+	_was = global_position
+	for wheel in _wheels:
+		wheel.rotation.z -= moved / WHEEL_RADIUS
+	# Il pique du nez au freinage et se cabre en repartant.
+	var push := (pace - _speed) / maxf(delta, 0.001)
+	_speed = lerpf(_speed, pace, minf(delta * 12.0, 1.0))
+	_lean = lerpf(_lean, clampf(push * 0.006, -0.10, 0.12), minf(delta * 5.0, 1.0))
+	hull.rotation.z = _lean
+	hull.scale = Vector3(1.0 + 0.10 * squash, 1.0 - 0.26 * squash, 1.0 + 0.10 * squash)
+	# Le tassement part du bas des roues ; au repos, le moteur ronronne à peine.
+	hull.position.y = -RIDE * (1.0 - hull.scale.y) + 0.012 * sin(clock * 24.0) + 0.03 * sin(clock * 9.0) * minf(_speed / 8.0, 1.0)
+	fin.rotation.y = sin(clock * (2.2 + minf(_speed, 14.0) * 0.5)) * (0.16 + 0.03 * minf(_speed, 14.0))
+	_fizz(delta)
+	if _chasing:
+		_chase(delta)
 
-func trip(world: Node3D, stop: BusStop) -> void:
-	passenger = world.player
-	var here := stop.global_position + Vector3(-2.2,2.42,1.45)
-	position = here + Vector3(-10,3,0)
+
+## Bulles à l'arrière : d'autant plus nombreuses qu'il va vite. Chacune part avec un peu d'élan,
+## freine dans l'air, remonte en zigzag selon sa taille, puis éclate.
+func _fizz(delta: float) -> void:
+	if _speed > 0.6:
+		_owed += minf(_speed, 16.0) * 1.9 * delta * randf_range(0.2, 1.8)
+	for i in BUBBLES:
+		var b := _beads[i]
+		if b.age > b.get("life", 0.0):
+			if _owed < 1.0:
+				if b.age != INF:
+					b.age = INF
+					bubbles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+				continue
+			_owed -= 1.0
+			var size := lerpf(0.13, 0.52, pow(randf(), 2.2))
+			b.age = 0.0
+			b.life = randf_range(0.7, 1.3) + size * 1.6
+			b.size = size
+			b.at = hull.to_global(Vector3(randf_range(-2.7, -1.9), randf_range(-0.95, -0.2), randf_range(-0.55, 0.55)))
+			b.speed = global_basis.x * _speed * randf_range(0.05, 0.32) + Vector3(randf_range(-0.7, 0.7), randf_range(-0.1, 0.8), randf_range(-0.7, 0.7))
+			b.seed = randf() * TAU
+			bubbles.multimesh.set_instance_color(i, Color("a2efd2").lerp(Color("8fd0ff"), randf()))
+		b.age += delta
+		var up: float = 0.7 + b.size * 2.6
+		b.speed = b.speed.lerp(Vector3(sin(b.age * 5.0 + b.seed) * 0.5, up, cos(b.age * 4.2 + b.seed) * 0.5), 1.0 - exp(-2.6 * delta))
+		b.at += b.speed * delta
+		var left: float = b.life - b.age
+		var grown: float = b.size * (1.0 - exp(-b.age * 9.0)) * (1.0 + 0.6 * smoothstep(0.10, 0.0, left))
+		var tint := bubbles.multimesh.get_instance_color(i)
+		tint.a = smoothstep(0.0, 0.10, left)
+		bubbles.multimesh.set_instance_color(i, tint)
+		bubbles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * grown), b.at))
+
+
+## Le shader ne lit que le bus : la poussière part des roues et se pousse vers l'extérieur.
+func _dust(count: int, spread: float) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = quad
+	many.instance_count = count
+	for i in count:
+		var at := global_position + Vector3(randf_range(-1.9, 1.9), 0.25 - RIDE, randf_range(-0.9, 0.9))
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
+		many.set_instance_custom_data(i, Color(randf(), randf_range(0.7, 1.3), 0.0))
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = many
+	view.custom_aabb = AABB(Vector3.ONE * -400, Vector3.ONE * 800)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/puff.gdshader")
+	var pale := Color("f3e3c4")
+	paint.set_shader_parameter("young", Color(pale, 0.95))
+	paint.set_shader_parameter("old", Color(pale, 0.5))
+	paint.set_shader_parameter("rise", 0.8)
+	paint.set_shader_parameter("drift", spread)
+	paint.set_shader_parameter("sizes", Vector2(0.35, 1.25))
+	paint.set_shader_parameter("age", 0.0)
+	view.material_override = paint
+	world.add_child(view)
+	var tw := view.create_tween()
+	tw.tween_property(paint, "shader_parameter/age", 1.0, 0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(view.queue_free)
+
+
+# --- Conduite --------------------------------------------------------------------
+
+## Hauteur du centre du bus posé en (x, z). C'est un poisson : il roule aussi sur l'eau.
+func _road_y(x: float, z: float) -> float:
+	var h: Variant = world.ground_height(x, z)
+	var wet: float = world.water_level(x, z)
+	return RIDE + (wet if h == null else maxf(h, wet))
+
+
+func _roll(x: float, z: float) -> void:
+	position = Vector3(x, (_road_y(x - 1.4, z) + _road_y(x, z) + _road_y(x + 1.4, z)) / 3.0, z)
+	for gate in _hurdles:
+		position.y = maxf(position.y, _road_y(gate, z) + 1.6 * smoothstep(6.5, 3.2, absf(x - gate)))
+	_slope = lerpf(_slope, atan2(_road_y(x + 1.4, z) - _road_y(x - 1.4, z), 2.8), 0.2)
+	rotation = Vector3(0, 0, _slope)
+
+
+## Repère les barrières qui coupent la route autour de l'arrêt : il les saute d'un petit bond.
+func _scout(bay: Vector2) -> void:
+	_hurdles.clear()
+	var probe := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.5, 0.8, 1.8)
+	probe.shape = box
+	probe.collision_mask = ~128
+	probe.exclude = [passenger.get_rid(), world._terrain_body.get_rid()]
+	for i in range(-RUN_UP * 2, RUN_UP * 2):
+		var x := bay.x + i * 0.5
+		probe.transform.origin = Vector3(x, _road_y(x, bay.y) - RIDE + 1.0, bay.y)
+		if not world.get_world_3d().direct_space_state.intersect_shape(probe, 1).is_empty():
+			_hurdles.append(x)
+
+
+## Place du bus à l'arrêt.
+func _bay(stop: BusStop) -> Vector2:
+	return Vector2(stop.global_position.x - 0.3, stop.global_position.z + BusStop.LANE)
+
+
+func _view(stop: BusStop) -> Transform3D:
+	var at := stop.global_position
+	return Transform3D(Basis.IDENTITY, at + Vector3(4.4, 3.7, 8.6)).looking_at(at + Vector3(0.0, 1.0, -1.6))
+
+
+## Mène la caméra jusqu'à « pose » (une vue, ou une fonction qui la donne à chaque image).
+func _move_cam(pose: Variant, time: float) -> Tween:
+	if _glide:
+		_glide.kill()
+	var from := cam.global_transform
+	_glide = create_tween()
+	_glide.tween_method(func(t: float):
+		cam.global_transform = from.interpolate_with(pose.call() if pose is Callable else pose, t), 0.0, 1.0, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return _glide
+
+
+## Il entre par la gauche, au sol, et freine en douceur devant l'arrêt.
+func _arrive(w: Node3D, stop: BusStop) -> void:
+	world = w
+	passenger = w.player
+	cam = Camera3D.new()
+	add_child(cam)
 	cam.top_level = true
-	cam.global_position = here + Vector3(3.5,2.4,9.4)
-	cam.look_at(here)
-	cam.top_level = false
+	cam.fov = passenger.camera.fov
+	cam.global_transform = passenger.camera.global_transform
+	cam.make_current()
+	_move_cam(_view(stop), 1.3)
+	# Le lapin s'écarte de la route et se tourne vers le bus.
+	var from := passenger.global_position
+	var to := stop.arrival_point()
+	passenger.model.rotation.y = 0.0
+	passenger.set_physics_process(false)
+	var aside := create_tween()
+	aside.tween_method(func(t: float):
+		passenger.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 0.7, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+	aside.tween_callback(passenger.set_physics_process.bind(true))
+	var bay := _bay(stop)
+	_scout(bay)
+	_roll(bay.x - RUN_UP, bay.y)
+	_slope = 0.0
+	await get_tree().create_timer(0.45).timeout
 	Music.sfx("bus")
-	var tween := create_tween().set_parallel()
-	tween.tween_property(self,"position",here,.92).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(hull,"rotation:z",0.,.92).from(-.28)
-	await tween.finished
-	var routes: Array[BusStop] = []
-	var names := PackedStringArray()
-	for s in world.bus_stops:
-		if s != stop:
-			routes.append(s)
-			names.append(s.stop_name)
-	names.append("Je reste ici")
-	var choice := await Dialogue.ask("FishoBus","Bloup ! On va où, grandes oreilles ?",names,1.2)
-	if choice >= 0 and choice < routes.size():
-		var arrival := routes[choice]
-		start = here
-		end = arrival.global_position+Vector3(-2.2,2.42,1.45)
-		passenger.set_physics_process(false)
-		passenger.hide()
-		Music.sfx("bus")
-		var ride := create_tween()
-		ride.tween_method(_sail,0.,1.,3.3 if Game.motion else 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		await ride.finished
-		passenger.arrive(arrival.arrival_point(),arrival.global_position)
-		passenger.show()
-		passenger.set_physics_process(true)
-		world.hud.toast("Arrêt   •   " + arrival.stop_name)
-		Music.sfx("coins")
-	passenger.camera.make_current()
-	await create_tween().tween_property(self,"position",position+Vector3(11,5,0),.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).finished
+	var tw := create_tween()
+	tw.tween_method(_roll.bind(bay.y), bay.x - RUN_UP, bay.x, 2.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tw.finished
 
-func _sail(t: float) -> void:
-	flight = sin(t*PI)
-	position = start.lerp(end,t)+Vector3.UP*(flight*24.)
+
+## Il repart par la droite pendant que la caméra revient derrière le lapin.
+func _leave() -> void:
+	Music.sfx("bus")
+	_move_cam(func(): return passenger.camera.global_transform, 1.3)
+	var out := create_tween()
+	out.tween_method(_roll.bind(position.z), position.x, position.x + RUN_UP, 1.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await out.finished
+	passenger.camera.make_current()
+
+
+## Un bond du lapin entre l'arrêt et la porte.
+func _hop(from: Vector3, to: Vector3, small_at_end: bool) -> void:
+	Music.sfx("jump")
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		passenger.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 1.1
+		passenger.model.scale = Vector3.ONE * lerpf(1.0, 0.45, t if small_at_end else 1.0 - t), 0.0, 1.0, 0.42)
+	await tw.finished
+
+
+# --- Voyage ----------------------------------------------------------------------
+
+func trip(w: Node3D, stop: BusStop) -> void:
+	await _arrive(w, stop)
+	var open: Array = w.bus_stops.filter(func(s): return s != stop and s.known())
+	if open.is_empty():
+		await Dialogue.say("FishoBus", ["Bloup ! Tu ne connais aucun autre arrêt pour l'instant.", "Trouve-les à pied, et je t'y emmènerai quand tu veux !"], 1.2)
+		await _leave()
+		return
+	await Dialogue.say("FishoBus", ["Bloup ! On va où, grandes oreilles ?"], 1.2)
+	var goal: BusStop = await _pick(stop)
+	if goal:
+		await _ride(stop, goal)
+	await _leave()
+
+
+## La carte des arrêts. Renvoie null si le lapin préfère rester.
+func _pick(here: BusStop) -> BusStop:
+	var layer := CanvasLayer.new()
+	layer.layer = 55
+	add_child(layer)
+	var book := preload("res://scripts/logbook.gd").new()
+	layer.add_child(book)
+	book.explorer = passenger
+	book.bus_stops = world.bus_stops
+	book.bus_here = here
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	book.open("bus")
+	await book.closed
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var goal: BusStop = book.bus_goal
+	layer.queue_free()
+	return goal
+
+
+func _ride(from: BusStop, to: BusStop) -> void:
+	passenger.set_physics_process(false)
+	await _hop(passenger.global_position, to_global(DOOR), true)
+	passenger.hide()
+	await _spring()
+	_plan(to)
+	_scout(_bay(to))
+	_chasing = true
+	_look = global_position
+	var length := _run[-1]
+	var bay := _bay(to)
+	Music.sfx("bus")
+	# Il se tourne vers sa destination pendant que les premières bulles se posent.
+	var ready_road := create_tween()
+	ready_road.tween_method(func(lead: float): _road.material_override.set_shader_parameter("ahead", lead), -4.0, 13.0, 0.9)
+	var heading := basis
+	var aim := _heading(0.0)
+	var turn := create_tween()
+	turn.tween_method(func(t: float): basis = heading.slerp(aim, t), 0.0, 1.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await turn.finished
+	var fly := create_tween()
+	fly.tween_method(_follow, 0.0, length, clampf(length / 24.0, 3.6, 7.5) if Game.motion else 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await fly.finished
+	_chasing = false
+	_move_cam(_view(to), 1.0)
+	Music.sfx("slam")
+	_dust(16, 2.2)
+	_slope = 0.0
+	var land := create_tween()
+	land.tween_property(self, "squash", 0.8, 0.09)
+	land.tween_property(self, "squash", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_method(_roll.bind(bay.y), position.x, bay.x, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Les dernières bulles de la route éclatent derrière lui.
+	create_tween().tween_method(func(m: float): _road.material_override.set_shader_parameter("reached", m), length, length + 45.0, 1.1)
+	await land.finished
+	await get_tree().create_timer(0.5).timeout
+	passenger.show()
+	await _hop(to_global(DOOR), to.arrival_point(), false)
+	passenger.arrive(to.arrival_point(), to.global_position)
+	passenger.set_physics_process(true)
+	_road.queue_free()
+	world.hud.toast("Arrêt   •   " + to.stop_name)
+	Music.sfx("coins")
+
+
+## Il plie les roues, puis bondit dans un nuage de poussière.
+func _spring() -> void:
+	var crouch := create_tween()
+	crouch.tween_property(self, "squash", 1.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	crouch.tween_property(self, "squash", 0.86, 0.09)
+	crouch.tween_property(self, "squash", 1.0, 0.09)
+	_dust(6, 0.9)
+	await crouch.finished
+	Music.sfx("jump")
+	Music.sfx("splash")
+	_dust(22, 2.6)
+	var leap := create_tween().set_parallel()
+	leap.tween_property(self, "squash", -0.55, 0.12)
+	leap.tween_property(self, "squash", 0.0, 0.5).set_delay(0.14).set_trans(Tween.TRANS_SINE)
+	leap.tween_property(self, "position:y", position.y + 4.2, 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	leap.tween_property(self, "rotation:z", 0.42, 0.24).set_trans(Tween.TRANS_SINE)
+	leap.tween_property(self, "rotation:z", 0.08, 0.42).set_delay(0.28).set_trans(Tween.TRANS_SINE)
+	await leap.finished
+
+
+## Trace l'arche jusqu'à l'arrêt et y pose les rangées de bulles, invisibles jusqu'à son passage.
+func _plan(to: BusStop) -> void:
+	var bay := _bay(to)
+	var a := position
+	var b := Vector3(bay.x - 2.4, _road_y(bay.x - 2.4, bay.y), bay.y)
+	var high := clampf(a.distance_to(b) * 0.21, 13.0, 34.0)
+	_path.clear()
+	_run.clear()
+	var steps := 160
+	for i in steps + 1:
+		var t := float(i) / steps
+		_path.append(a.lerp(b, t) + Vector3.UP * 4.0 * high * t * (1.0 - t))
+		_run.append(0.0 if i == 0 else _run[-1] + _path[i].distance_to(_path[i - 1]))
+	var rows := int((_run[-1] - 3.0) / ROAD_STEP)
+	_road = _bubble_batch(rows * RAINBOW.size(), 1)
+	_road.top_level = true
+	_road.global_transform = Transform3D.IDENTITY
+	var across := (b - a).cross(Vector3.UP).normalized()
+	for r in rows:
+		var at := _at(r * ROAD_STEP)
+		for lane in RAINBOW.size():
+			var i := r * RAINBOW.size() + lane
+			var off := (lane - 3) * 0.56 + (0.28 if r % 2 else 0.0) - 0.14
+			var size := randf_range(0.5, 0.78)
+			_road.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), at + across * off + Vector3.DOWN * (ROAD_DROP + randf_range(0.0, 0.16))))
+			var tint: Color = RAINBOW[lane]
+			_road.multimesh.set_instance_color(i, tint.lightened(randf_range(0.0, 0.22)))
+			_road.multimesh.set_instance_custom_data(i, Color(r * ROAD_STEP, randf(), 0.0))
+
+
+func _at(m: float) -> Vector3:
+	var i := clampi(_run.bsearch(m), 1, _run.size() - 1)
+	return _path[i - 1].lerp(_path[i], clampf((m - _run[i - 1]) / (_run[i] - _run[i - 1]), 0.0, 1.0))
+
+
+func _heading(m: float) -> Basis:
+	var way := _at(m + 0.8) - _at(m - 0.8)
+	return Basis(Vector3.UP, atan2(-way.z, way.x)) * Basis(Vector3.BACK, atan2(way.y, Vector2(way.x, way.z).length()))
+
+
+func _follow(m: float) -> void:
+	position = _at(m)
+	# Sur la fin, il se remet dans le sens de la route pour se poser droit.
+	var settle := smoothstep(_run[-1] - 26.0, _run[-1] - 1.0, m)
+	basis = _heading(m).slerp(Basis.IDENTITY, settle) * Basis(Vector3.RIGHT, 0.07 * sin(m * 0.16))
 	passenger.global_position = position
-	hull.rotation.z = .15*sin(TAU*t)
+	_road.material_override.set_shader_parameter("reached", m)
+
+
+## Caméra de trois quarts arrière : on voit le bus et la route qui naît devant lui.
+func _chase(delta: float) -> void:
+	var way := _path[-1] - _path[0]
+	way.y = 0.0
+	way = way.normalized()
+	var side := way.cross(Vector3.UP)
+	# Toujours du côté sud, comme la caméra du jeu.
+	if side.z < 0.0:
+		side = -side
+	var spot := position - way * 8.5 + side * 7.0 + Vector3.UP * 4.2
+	spot.y = maxf(spot.y, _road_y(spot.x, spot.z) + 1.0)
+	var catch_up := 1.0 - exp(-3.4 * delta)
+	cam.global_position = cam.global_position.lerp(spot, catch_up)
+	_look = _look.lerp(position + way * 4.0, 1.0 - exp(-7.0 * delta))
+	cam.look_at(_look)
+
+
+# --- Découverte d'un arrêt ---------------------------------------------------------
+
+## Le bus vient saluer, puis montre les environs vus du ciel pendant qu'il raconte.
+func welcome(w: Node3D, stop: BusStop) -> void:
+	await _arrive(w, stop)
+	Music.sfx("catch")
+	var spin := create_tween()
+	spin.tween_property(self, "squash", 0.7, 0.14)
+	spin.tween_property(self, "squash", 0.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await Dialogue.say("FishoBus", ["Wow ! Tu as découvert l'arrêt « %s » !" % stop.stop_name], 1.2)
+	var layer := CanvasLayer.new()
+	layer.layer = 55
+	add_child(layer)
+	for shot: Array in stop.tour:
+		_fly_over(shot[0], shot[1])
+		# Un lac de plus sur la carte : son nom apparaît pendant qu'on le survole.
+		var card: LakeCard = null
+		if shot.size() > 3 and Game.discover(shot[3]):
+			card = LakeCard.new()
+			layer.add_child(card)
+			card.reveal(shot[3])
+		await Dialogue.say("FishoBus", [shot[2]], 1.2)
+		if card:
+			card.leave()
+	_move_cam(_view(stop), 1.4)
+	await Dialogue.say("FishoBus", ["Maintenant que tu connais le chemin, appelle-moi à n'importe quel arrêt pour revenir ici. Et regarde ta carte ! Bloup !"], 1.2)
+	await _leave()
+
+
+## Vole jusqu'au point de vue, puis tourne lentement autour de ce qu'on montre.
+func _fly_over(target: Vector3, back: Vector3) -> void:
+	if _glide:
+		_glide.kill()
+	var from := cam.global_transform
+	var way := clampf(from.origin.distance_to(target + back) / 45.0, 1.5, 2.8) if Game.motion else 0.01
+	_glide = create_tween()
+	_glide.tween_method(func(time: float):
+		var spot := target + back.rotated(Vector3.UP, 0.035 * time)
+		spot.y = maxf(spot.y, _road_y(spot.x, spot.z) + 3.0)
+		var pose := Transform3D(Basis.IDENTITY, spot).looking_at(target)
+		cam.global_transform = from.interpolate_with(pose, smoothstep(0.0, 1.0, time / way)), 0.0, 60.0, 60.0)

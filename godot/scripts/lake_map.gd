@@ -1,21 +1,81 @@
 extends Control
 ## Carte orientée au nord. L'atlas couvre 341 m, centrés sur l'origine du monde.
 const ATLAS := preload("res://assets/ui/atlas.png")
+## Les alentours, plus grossiers : le terrain continue bien après les lacs.
+const BEYOND := preload("res://assets/ui/atlas_far.png")
+const BEYOND_SPAN := 1200.0
 const SHOP := Vector2(-28, -10)
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
-var points: Array = []
 var pin: Node3D
 var mini := false
 var scale_m := 1.0
 var center := Vector2.ZERO
 ## Rotation de la minimap : la direction de la caméra pointe vers le haut.
 var spin := 0.0
+## Part découverte de chaque zone (les neuf lacs, puis le village), lue par le shader.
+var seen := PackedFloat32Array()
+var land: Control
+## Les arrêts sont dessinés par la page du bus, qui en fait des boutons.
+var show_stops := true
+## Le terrain seul, sans aucun repère.
+var bare := false
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	land = Control.new()
+	land.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	land.show_behind_parent = true
+	land.draw.connect(_draw_land)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/atlas.gdshader")
+	paint.set_shader_parameter("areas", Trails.AREAS)
+	paint.set_shader_parameter("blocks", 170.0 if mini else 114.0)
+	paint.set_shader_parameter("wide", BEYOND_SPAN / Trails.SPAN)
+	var hearts := PackedVector2Array()
+	for lake in FishDB.LAKES:
+		hearts.append(lake[2] / Trails.SPAN + Vector2.ONE * 0.5)
+	hearts.append(Vector2.ONE * 0.5)
+	paint.set_shader_parameter("heart", hearts)
+	land.material = paint
+	add_child(land)
+	_recall()
+
+## Un lac révélé reste gris tant que le joueur n'a pas ouvert la grande carte.
+func _recall() -> void:
+	seen.resize(FishDB.LAKES.size() + 1)
+	for i in FishDB.LAKES.size():
+		seen[i] = 1.0 if Game.discovered.get(i, false) else 0.0
+	seen[Trails.VILLAGE] = 1.0
+	land.material.set_shader_parameter("seen", seen)
+
+## Les couleurs gagnent les zones de ces lacs. Renvoie quand c'est fini.
+func uncover(lakes: Array) -> void:
+	var spread := create_tween()
+	spread.tween_method(func(t: float):
+		for i in lakes:
+			seen[i] = t
+		land.material.set_shader_parameter("seen", seen)
+		queue_redraw(), 0.0, 1.0, 3.0 if Game.motion else 0.01).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await spread.finished
+
+## Zoom et déplacement de la grande carte, à la molette et au glisser.
+var zoom := 1.0
+var focus := Vector2.ZERO
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom = clampf(zoom * (1.25 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), Trails.SPAN / BEYOND_SPAN, 4.0)
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		focus -= event.relative / scale_m
+	else:
+		return
+	accept_event()
+	var room := Vector2.ONE * maxf(BEYOND_SPAN - size.x / (size.x / Trails.SPAN * zoom), 0.0) / 2.0
+	focus = focus.clamp(-room, room)
+	queue_redraw()
 
 func follow(player: CharacterBody3D, destination: Node3D) -> void:
 	player_pos = flat(player.global_position)
@@ -27,6 +87,7 @@ func follow(player: CharacterBody3D, destination: Node3D) -> void:
 		if ahead.length() > 0.01:
 			spin = Vector2.UP.angle() - ahead.angle()
 	pin = destination
+	_recall()
 	queue_redraw()
 
 func flat(v: Vector3) -> Vector2:
@@ -44,38 +105,49 @@ func caption(copy: String, p: Vector2, px: int, color: Color) -> void:
 	draw_string_outline(font, pos, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Ink.DARK)
 	draw_string(font, pos, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
+func frame() -> void:
+	center = player_pos if mini else focus
+	scale_m = 2.15 if mini else size.x / Trails.SPAN * zoom
+
+func _draw_land() -> void:
+	frame()
+	land.draw_set_transform_matrix(Transform2D(spin, size * 0.5) * Transform2D(0.0, -size * 0.5))
+	# La transparence dit au shader quelle carte il colorie ; il la rend opaque.
+	land.draw_texture_rect(BEYOND, Rect2((Vector2.ONE * -0.5 * BEYOND_SPAN - center) * scale_m + size * 0.5, Vector2.ONE * BEYOND_SPAN * scale_m), false, Color(1, 1, 1, 0.5))
+	land.draw_texture_rect(ATLAS, Rect2((Vector2.ONE * -0.5 * Trails.SPAN - center) * scale_m + size * 0.5, Vector2.ONE * Trails.SPAN * scale_m), false)
+
 func _draw() -> void:
-	center = player_pos if mini else Vector2.ZERO
-	scale_m = 2.15 if mini else size.x / 341.0
-	draw_rect(Rect2(Vector2.ZERO, size), Color("4f9862"))
-	if spin != 0.0:
-		draw_set_transform_matrix(Transform2D(spin, size * 0.5) * Transform2D(0.0, -size * 0.5))
-	draw_texture_rect(ATLAS, Rect2((Vector2(-170.5,-170.5) - center) * scale_m + size * 0.5, Vector2.ONE * 341 * scale_m), false)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	for point in points:
-		var dot := plot(flat(point.global_position))
-		draw_circle(dot, 6, Ink.NAVY)
-		draw_circle(dot, 3.8, FishDB.TINTS[point.zone])
-	for i in FishDB.LAKES.size():
-		var lake: Array = FishDB.LAKES[i]
-		var at := plot(lake[2])
-		if mini and (at.distance_to(size/2) < 33 or not Rect2(Vector2.ZERO,size).grow(-12).has_point(at)):
-			continue
-		caption(lake[0], at, 13 if mini else 14, Ink.GOLD if Game.trophies.has(str(i)) else Ink.PAPER)
+	frame()
+	land.queue_redraw()
+	if bare:
+		return
+	# La minicarte s'en tient au terrain, au lapin, aux arrêts connus et à la destination.
+	# De très loin, les noms se marcheraient dessus : la carte ne garde que l'essentiel.
+	var close := mini or zoom > 0.7
 	for site in get_tree().get_nodes_in_group("interactable"):
-		if site is BusStop or site is CasinoBuilding:
+		if not close:
+			break
+		if (site is BusStop and show_stops) or site is CasinoBuilding:
 			var loc := plot(flat(site.global_position))
 			if not Rect2(Vector2.ZERO,size).has_point(loc):
 				continue
 			var is_bus := site is BusStop
+			if mini:
+				if is_bus and site.known():
+					draw_circle(loc, 5, Ink.DARK)
+					draw_circle(loc, 3.5, Ink.MINT)
+				continue
 			draw_circle(loc,9,Ink.DARK)
-			draw_circle(loc,7,Ink.MINT if is_bus else Ink.RED)
-			caption("B" if is_bus else "C",loc,12,Ink.PAPER)
+			var known: bool = not is_bus or site.known()
+			draw_circle(loc,7,Color("7d878d") if not known else Ink.MINT if is_bus else Ink.RED)
+			caption("?" if not known else "B" if is_bus else "C",loc,12,Ink.PAPER)
+	for i in FishDB.LAKES.size() if close and not mini else 0:
+		caption(Game.lake_name(i) if seen[i] > 0.6 else "???", plot(FishDB.LAKES[i][2]), 14, Ink.PAPER)
 	var shop := plot(SHOP)
 	draw_rect(Rect2(shop-Vector2(7,6), Vector2(14,13)), Ink.DARK)
 	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)
 	draw_colored_polygon(PackedVector2Array([shop+Vector2(-10,-3), shop+Vector2(0,-12), shop+Vector2(10,-3)]), Ink.RED)
-	if not mini or (shop.distance_to(size/2) > 42 and Rect2(Vector2.ZERO,size).has_point(shop)):
+	if not mini:
 		caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
 	if is_instance_valid(pin):
 		var marker := plot(flat(pin.global_position))
@@ -83,18 +155,17 @@ func _draw() -> void:
 		marker = marker.clamp(inset, size-inset)
 		draw_circle(marker,10,Ink.DARK,false,5,true)
 		draw_circle(marker,10,Ink.GOLD,false,3,true)
-	_bunny(plot(player_pos))
-	if mini:
-		var north := size * 0.5 + Vector2.UP.rotated(spin) * (minf(size.x, size.y) * 0.5 - 14)
-		caption("N", north, 16, Ink.PAPER)
+	_bunny(plot(player_pos).clamp(Vector2(14, 20), size - Vector2(14, 14)))
 
 func _bunny(p: Vector2) -> void:
 	var heading := facing.rotated(spin)
-	var nose := p + heading * 26
-	var base := p + heading * 16
-	var side := heading.orthogonal() * 6
-	draw_colored_polygon(PackedVector2Array([nose,base-side,base+side]), Ink.GOLD)
-	draw_polyline(PackedVector2Array([base-side,nose,base+side,base-side]), Ink.DARK, 2, true)
+	# Caméra fixe : on regarde toujours le nord, la flèche ne dirait rien.
+	if Game.free_camera:
+		var nose := p + heading * 26
+		var base := p + heading * 16
+		var side := heading.orthogonal() * 6
+		draw_colored_polygon(PackedVector2Array([nose,base-side,base+side]), Ink.GOLD)
+		draw_polyline(PackedVector2Array([base-side,nose,base+side,base-side]), Ink.DARK, 2, true)
 	for sign_x in [-1,1]:
 		var start := p + Vector2(sign_x * 3,-4)
 		var end := p + Vector2(sign_x * 6,-15)

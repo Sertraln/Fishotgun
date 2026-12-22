@@ -10,7 +10,8 @@ const PLAYER_SCENE := "res://scenes/player.tscn"
 const TREES_CSV := "res://assets/data/trees.csv"
 ## Sapins ajoutés (bosquets et bords de chemin), en coordonnées monde : tools/bake_paths.gd.
 const GROVES_CSV := "res://assets/data/groves.csv"
-const SPOTS_CSV := "res://assets/data/pdpeche.csv"
+## Berges où mènent les sentiers : le guidage s'en sert. On pêche partout ailleurs aussi.
+const BANKS_CSV := "res://assets/data/pdpeche.csv"
 const FISHING_SCENE := "res://scenes/fishing.tscn"
 
 ## Facteur de relief historique réservé au terrain et au niveau de l'eau.
@@ -33,20 +34,47 @@ var _casino_screen: Node
 var village_pause: PauseMenu
 const SHELL_COUNT := 25
 ## Arrêts du Fishobus : positions de la branche "bus" de la version Ursina (x inversé),
-## plus un arrêt devant la boutique. Chaque arrêt est recalé sur la terre ferme la plus proche.
+## plus un arrêt devant la boutique et un sur le volcan. Chaque arrêt est recalé sur la terre ferme
+## la plus proche. « tour » : ce que le Fishobus montre du ciel à la découverte de l'arrêt
+## (point visé, recul de la caméra, réplique, et le lac dont le nom est révélé).
 const BUS_STOPS := [
-	{"name": "Boutique", "pos": Vector3(-20, 0, -6)},
-	{"name": "Lac du sud", "pos": Vector3(20, 0, 100)},
-	{"name": "Grand lac", "pos": Vector3(67, 0, 0)},
-	{"name": "Forêt de l'ouest", "pos": Vector3(-120, 0, -25)},
-	{"name": "Prairie du sud-ouest", "pos": Vector3(-100, 0, 50)},
+	{"id": "boutique", "name": "Boutique", "pos": Vector3(-20, 0, -3), "tour": [
+		[Vector3(-28, 1, -8), Vector3(9, 11, 19), "Ici, c'est la place du village ! Le marchand rachète tes prises et vend de quoi en attraper de plus grosses."],
+		[Vector3(-12, 2, -23), Vector3(-10, 9, 18), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
+		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Et à deux sauts de lapin, un petit étang tranquille pour se faire la main.", 5],
+		[Vector3(-1, 0, -70), Vector3(16, 26, 38), "Au nord, un lac si lisse qu'on s'y voit double. La nuit, il s'y passe des choses magiques.", 7]]},
+	{"id": "sud", "name": "Lac du sud", "pos": Vector3(20, 0, 100), "tour": [
+		[Vector3(-14, 0, 111), Vector3(18, 24, 36), "Le sud, c'est le coin des dents pointues. Ce lac-là a l'air calme... l'air, seulement.", 3],
+		[Vector3(36, 4, 92), Vector3(-24, 14, 24), "Tu vois cette montée ? L'herbe y devient cendre. Suis-la si tu n'as pas froid aux pattes."],
+		[Vector3(26, 1, 104), Vector3(5, 6, 12), "Et ça, ce sont les toilettes. Frappe avant d'entrer. Vraiment."]]},
+	{"id": "est", "name": "Grand lac", "pos": Vector3(62, 0, 0), "tour": [
+		[Vector3(30, 0, 16), Vector3(-30, 26, 34), "Le plus grand lac de la plaine ! Les pinces y claquent toute la journée.", 0],
+		[Vector3(62, 4, 49), Vector3(-34, 13, -12), "Au fond, une cascade d'eau chaude tombe du volcan. Le bain est gratuit."],
+		[Vector3(101, 0, -34), Vector3(14, 28, 38), "À l'est, un lac long et fin comme une lame, coincé contre la montagne.", 2]]},
+	{"id": "ouest", "name": "Forêt de l'ouest", "pos": Vector3(-120, 0, -21), "tour": [
+		[Vector3(-69, 0, -38), Vector3(-18, 24, 34), "La forêt de l'ouest ! Son lac se tord comme une virgule entre les sapins.", 6],
+		[Vector3(-116, 1, -18), Vector3(8, 9, 15), "Un feu, deux souches : l'endroit parfait pour regarder les étoiles."],
+		[Vector3(-104, 0, -112), Vector3(30, 34, 42), "Et tout au nord, des eaux étranges où la lune se baigne. On y voit de drôles de lueurs.", 8]]},
+	{"id": "prairie", "name": "Prairie du sud-ouest", "pos": Vector3(-100, 0, 50), "tour": [
+		[Vector3(-58, 0, 57), Vector3(-26, 26, 36), "La grande prairie ! Du vent, des fleurs, et un lac rond rempli de poissons bien dodus.", 4],
+		[Vector3(-108, 1, 46), Vector3(12, 9, 16), "Pose ton panier ici : la meilleure table de pique-nique du coin."],
+		[Vector3(-138, 1, 20), Vector3(16, 15, 26), "Plus loin, plus personne ne va. Il paraît qu'on y a oublié quelque chose de pointu."]]},
+	{"id": "volcan", "name": "Volcan", "pos": Vector3(66, 0, 82), "tour": [
+		[Vector3(153, 24, 119), Vector3(-46, 26, 44), "Voilà le volcan ! Il fume, il grogne, mais il n'a mangé personne. Cette semaine."],
+		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. L'eau est claire, chaude, et ce qui y nage a le cuir épais.", 1],
+		[Vector3(62, 5, 49), Vector3(-26, 12, -22), "Le trop-plein se jette dans le lac d'en bas et refroidit en tombant. Pratique !"]]},
 ]
 var bus_stops: Array[BusStop] = []
 const CASINO_POS := Vector3(-12, 0, -23)
 const CASINO_SCENE := "res://scenes/casino.tscn"
 var casino: CasinoBuilding
+var volcano: Volcano
 
-var spots: Array[FishingSpot] = []
+class Bank extends Marker3D:
+	var lake := 0
+
+var banks: Array[Bank] = []
+var fishing_spot: FishingSpot
 var player: CharacterBody3D
 var _terrain_body: StaticBody3D
 var fishing := false
@@ -61,15 +89,18 @@ var _fishing_screen: Node = null
 func _ready() -> void:
 	_build_terrain()
 	_build_water()
+	volcano = Volcano.new()
+	volcano.build(self)
 	# Le moteur physique doit avoir enregistré le terrain avant les lancers de rayons.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_spawn_trees()
 	_spawn_groves()
 	await _spawn_shop()
-	_spawn_fishing_spots()
+	_spawn_banks()
 	_spawn_bus_stops()
 	_spawn_casino()
+	volcano.dress(self)
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	preload("res://scripts/decor.gd").new().plant(self)
 	preload("res://scripts/fireflies.gd").new().plant(self)
@@ -80,12 +111,12 @@ func _ready() -> void:
 	Toon.apply($Shop)
 	Toon.apply($Shopkeeper)
 	Toon.keep_textures($Shopkeeper)
+	Toon.outline($Shopkeeper)
 	day_night.set_process(not preview)
 	_follow_curve(self)
 	if preview:
 		hud.hide()
 		$BusStops.hide()
-		$FishingSpots.hide()
 		player.set_controls_enabled(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		built.emit()
@@ -106,9 +137,12 @@ func enter_game() -> void:
 		console.name = "CheatConsole"
 		add_child(console)
 	$BusStops.show()
-	$FishingSpots.show()
 	day_night.set_process(true)
 	_spawn_tree_interactions()
+	fishing_spot = FishingSpot.new()
+	fishing_spot.world = self
+	add_child(fishing_spot)
+	fishing_spot.interacted.connect(func(_by): start_fishing(fishing_spot.lake))
 	_spawn_shells()
 	Game.new_day_started.connect(_respawn_shells)
 	_spawn_rain()
@@ -189,6 +223,11 @@ func _build_water() -> void:
 	add_child(water)
 
 
+## Niveau de l'eau en (x, z) : le lac du volcan est perché sur son plateau.
+func water_level(x: float, z: float) -> float:
+	return Volcano.LEVEL if Volcano.high(x, z) else WATER_LEVEL
+
+
 ## Hauteur du sol sous (x, z), ou null si rien n'est touché.
 func ground_height(x: float, z: float, from_y := 400.0, include_props := false) -> Variant:
 	var space := get_world_3d().direct_space_state
@@ -220,6 +259,9 @@ func _spawn_trees() -> void:
 	for row in Game.read_csv(TREES_CSV):
 		var p := _csv_to_world(row)
 		var h: Variant = ground_height(p.x,p.z)
+		# Rien ne survit sur le plateau du volcan ni sur ses falaises.
+		if Volcano.shape(p.x, p.z, 0.0).x > 0.05:
+			continue
 		if h == null or h < WATER_LEVEL or p.distance_to(SHOP_POS) < 6.0 or p.distance_to(CASINO_POS) < 8.0:
 			continue
 		if absf(p.x-CASINO_POS.x)<4. and p.z>CASINO_POS.z and p.z<CASINO_POS.z+12.:
@@ -239,7 +281,7 @@ func _spawn_groves() -> void:
 		var x := float(row["x"])
 		var z := float(row["z"])
 		var h: Variant = ground_height(x, z)
-		if h != null:
+		if h != null and Volcano.shape(x, z, 0.0).x < 0.05:
 			_plant_pine(parent, Vector3(x, h, z), parent.get_child_count() * 2.4, float(row["size"]))
 
 
@@ -301,12 +343,13 @@ func _spawn_shop() -> void:
 	if anims.size() > 0:
 		var ap := anims[0] as AnimationPlayer
 		if ap.has_animation("reste"):
-			ap.get_animation("reste").loop_mode = Animation.LOOP_LINEAR
+			# L'export s'arrête à mi-respiration (1 s, contre 2 pour le lapin) : on la rejoue à l'envers.
+			ap.get_animation("reste").loop_mode = Animation.LOOP_PINGPONG
 			ap.play("reste")
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
-	talk.prompt = "[E]   Parler"
+	talk.prompt = "[E]   Parler au marchand"
 	talk.radius = 4.5
 	add_child(talk)
 	talk.global_position = keeper.global_position + Vector3(0, 1, 0)
@@ -341,23 +384,16 @@ func _shop_gift_zone(at: Vector3) -> void:
 		zone.queue_free())
 
 
-func _spawn_fishing_spots() -> void:
+func _spawn_banks() -> void:
 	var parent := Node3D.new()
-	parent.name = "FishingSpots"
+	parent.name = "Banks"
 	add_child(parent)
-	for row in Game.read_csv(SPOTS_CSV):
-		var spot := FishingSpot.new()
-		spot.lake = int(row.lake)
-		spot.zone = FishDB.LAKES[spot.lake][1]
-		var x := float(row.bank_x)
-		var z := float(row.bank_z)
-		var height: Variant = ground_height(x,z)
-		spot.bank = Vector3(x, float(height) + 0.35 if height != null else 0.4, z)
-		parent.add_child(spot)
-		spot.global_position = Vector3(float(row.x), WATER_LEVEL + 0.013, float(row.z))
-		spot.populate(self)
-		spot.interacted.connect(func(_by): start_fishing(spot))
-		spots.append(spot)
+	for row in Game.read_csv(BANKS_CSV):
+		var bank := Bank.new()
+		bank.lake = int(row.lake)
+		parent.add_child(bank)
+		_place_on_ground(bank, float(row.bank_x), float(row.bank_z), 0.35)
+		banks.append(bank)
 
 
 func _spawn_player() -> void:
@@ -367,7 +403,7 @@ func _spawn_player() -> void:
 	var spawn := Vector3(SPAWN_POS.x, (h if h != null else 0.0) + 0.5, SPAWN_POS.z)
 	player.global_position = spawn
 	player.spawn_point = spawn
-	player.water_level = WATER_LEVEL
+	player.water_level_at = water_level
 	player.fell_in_water.connect(_on_player_fell_in_water)
 	player.snap_camera()
 	player.set_view(Vector3(player.fixed_pitch,0,0))
@@ -388,6 +424,12 @@ func _process(_delta: float) -> void:
 		prompt_label.show()
 	else:
 		prompt_label.hide()
+	if fishing or swarm or player.seated or get_tree().paused or Transition.busy or Dialogue.active:
+		return
+	for stop in bus_stops:
+		if not stop.known() and stop.global_position.distance_to(player.global_position) < BusStop.NOTICE:
+			_take_bus(stop)
+			return
 
 
 func _current_interactable() -> Interactable:
@@ -445,18 +487,21 @@ func _on_player_fell_in_water() -> void:
 
 # --- Pêche -------------------------------------------------------------------
 
-func start_fishing(spot: FishingSpot) -> void:
+func start_fishing(lake: int) -> void:
 	if fishing or Transition.busy:
 		return
-	if Game.ammo + Game.specials == 0:
-		hud.toast("Plus de munitions ! Passe à la boutique.")
+	if Game.bag_full():
+		hud.toast("Ton sac est plein ! Vends tes prises, ou relâches-en une ([%s])." % Game.key_name("bag"))
+		return
+	if not Game.armed():
+		hud.toast("Plus de munitions ! Prends la lance ([%s]) ou passe à la boutique." % Game.key_name("weapon"))
 		return
 	fishing = true
 	player.set_controls_enabled(false)
 	await Transition.play(func():
 		_fishing_screen = (load(FISHING_SCENE) as PackedScene).instantiate()
-		_fishing_screen.lake = spot.lake
-		_fishing_screen.zone = spot.zone
+		_fishing_screen.lake = lake
+		_fishing_screen.zone = FishDB.LAKES[lake][1]
 		_fishing_screen.finished.connect(_on_fishing_finished)
 		add_child(_fishing_screen)
 		hud.visible = false)
@@ -658,7 +703,9 @@ func _spawn_bus_stops() -> void:
 	for info in BUS_STOPS:
 		var p: Vector3 = _nearest_land(info.pos)
 		var stop := BusStop.new()
+		stop.id = info.id
 		stop.stop_name = info.name
+		stop.tour = info.tour
 		parent.add_child(stop)
 		stop.global_position = p
 		stop.interacted.connect(func(_by): _take_bus(stop))
@@ -674,11 +721,13 @@ func _nearest_land(p: Vector3) -> Vector3:
 			var q: Vector3 = p + Vector3(cos(a), 0, sin(a)) * r
 			var h: Variant = ground_height(q.x, q.z, 60.0)
 			var arrival: Variant = ground_height(q.x,q.z+2.0,60.0)
-			if h != null and h > WATER_LEVEL + 0.3 and arrival != null and arrival > WATER_LEVEL + 0.3 and absf(h-arrival) < 0.35:
+			var dry := water_level(q.x, q.z) + 0.3
+			if h != null and h > dry and arrival != null and arrival > dry and absf(h-arrival) < 0.35:
 				return Vector3(q.x, h, q.z)
 	return p
 
 
+## Appelle le Fishobus. La première fois qu'on trouve un arrêt, il vient présenter les environs.
 func _take_bus(stop: BusStop) -> void:
 	if travelling or Transition.busy:
 		return
@@ -688,11 +737,19 @@ func _take_bus(stop: BusStop) -> void:
 	hud.hide()
 	var bus := preload("res://scripts/fishobus.gd").new()
 	add_child(bus)
-	await bus.trip(self,stop)
+	if stop.known():
+		await bus.trip(self, stop)
+	else:
+		Game.stops[stop.id] = true
+		Game.changed.emit()
+		Game.save()
+		await bus.welcome(self, stop)
 	bus.queue_free()
 	hud.show()
 	player.set_controls_enabled(true)
 	travelling = false
+	if hud.fresh_lake() >= 0:
+		hud.toast("Du nouveau sur ta carte !   [%s]" % Game.key_name("map"))
 
 
 func _spawn_casino() -> void:

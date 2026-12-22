@@ -19,6 +19,32 @@ uniform vec3 mid_col = vec3(0.090, 0.385, 0.600);
 uniform vec3 shallow_col = vec3(0.235, 0.610, 0.720);
 uniform vec3 glint_col = vec3(0.560, 0.800, 0.900);
 uniform vec3 foam_col = vec3(0.880, 0.955, 0.930);
+// Eau chaude du volcan : des bulles crèvent la surface (0 = eau calme).
+uniform float boil = 0.0;
+// Pied de la cascade (x, z des deux bouts) : l'eau y mousse. Nul = pas de cascade.
+uniform vec4 falls = vec4(0.0);
+
+// Ronds de bulles : chacune gonfle, crève et laisse un anneau. Une par case, ailleurs à chaque fois.
+float simmer(vec2 p) {
+	float ring = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 q = p / 1.7 + float(i) * 0.5;
+		vec2 cell = floor(q);
+		float luck = fract(sin(dot(cell, vec2(12.99, 78.23)) + float(i) * 4.7) * 437.58);
+		float turn = TIME * (0.35 + 0.3 * luck) + luck * 9.0;
+		float age = fract(turn);
+		vec2 spot = 0.3 + 0.4 * fract(sin(vec2(luck, luck + 0.37) * (floor(turn) + 3.0) * 91.7) * 43.3);
+		float reach = length(fract(q) - spot) * 1.7;
+		float size = 0.10 + 0.34 * luck;
+		if (age < 0.6) {
+			float r = size * age / 0.6;
+			ring = max(ring, reach < r ? (reach > r - 0.07 ? 0.9 : 0.35) : 0.0);
+		} else if (abs(reach - size * (0.6 + age)) < 0.05) {
+			ring = max(ring, 1.0 - (age - 0.6) / 0.4);
+		}
+	}
+	return ring;
+}
 
 varying vec3 world_pos;
 
@@ -80,6 +106,19 @@ void fragment() {
 	float reach = 0.50 + 0.40 * breath;
 	if (f.x > 0.05 + 9.0 * smoothstep(reach * 0.35, reach * 1.25, foam_shore) || dist < 0.13 + 0.09 * breath) {
 		col = mix(col, foam_col, fract(f.y * 4.7) < 0.45 ? 0.62 : 0.86);
+	}
+
+	if (boil > 0.0) {
+		col = mix(col, foam_col, boil * simmer(p) * (1.0 - 0.7 * far));
+	}
+	if (falls != vec4(0.0)) {
+		vec2 along = falls.zw - falls.xy;
+		vec2 off = p - falls.xy - along * clamp(dot(p - falls.xy, along) / dot(along, along), 0.0, 1.0);
+		vec4 churn = shape_at(FOAM, floor((p * 1.2 - normalize(off) * fract(TIME * 0.35) * 2.0) * DENSITY));
+		float near = length(off) + (fract(churn.y * 9.1) - 0.5) * 2.0;
+		if (churn.x > 0.05 + 9.0 * smoothstep(1.2, 6.5, near)) {
+			col = mix(col, foam_col, 0.85 - 0.1 * near);
+		}
 	}
 
 	// La nuit, la lune garde les éclats lisibles sans éclairer toute l'eau.

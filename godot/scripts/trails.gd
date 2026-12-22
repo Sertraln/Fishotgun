@@ -25,7 +25,32 @@ const PAVED: Array[Vector4] = [
 	Vector4(-33.0, -17.7, 2.1, 2.3), Vector4(26.0, 104.3, 2.1, 2.3),
 ]
 
+## À quel lac appartient chaque coin de la carte (tools/bake_atlas.gd) : numéro du lac x 25, 225 = village.
+const AREAS := preload("res://assets/ui/areas.png")
+const VILLAGE := 9
+
 static var _pixels: Image
+static var _shore: Image
+static var _areas: Image
+
+
+static func _pixel(img: Image, x: float, z: float) -> Color:
+	var at := Vector2i(((Vector2(x, z) / SPAN + Vector2.ONE * 0.5) * img.get_width()).floor())
+	return img.get_pixelv(at.clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE))
+
+
+## Distance à la rive en (x, z), côté eau (0 sur la terre, 12 m au plus).
+static func depth(x: float, z: float) -> float:
+	if _shore == null:
+		_shore = SHORE.get_image()
+	return _pixel(_shore, x, z).r * 12.0
+
+
+## Numéro du lac dont dépend (x, z), ou VILLAGE.
+static func lake_at(x: float, z: float) -> int:
+	if _areas == null:
+		_areas = AREAS.get_image()
+	return roundi(_pixel(_areas, x, z).r * 255.0 / 25.0)
 
 
 ## Usure du sol en (x, z) : 0 = herbe intacte, 1 = terre nue.

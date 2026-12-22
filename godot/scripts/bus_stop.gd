@@ -1,9 +1,20 @@
 class_name BusStop
 extends Interactable
-## Arrêt du Fishobus : permet de voyager d'un arrêt à l'autre
-## (dans la version Ursina, chaque arrêt menait seulement devant la boutique).
+## Arrêt du Fishobus : permet de voyager d'un arrêt à l'autre, une fois qu'on y est venu à pied.
 
+## À cette distance du panneau, on découvre l'arrêt.
+const NOTICE := 5.0
+## Le bus s'arrête derrière le panneau : le lapin et l'écriteau restent visibles devant lui.
+const LANE := -2.7
+
+var id := ""
 var stop_name := ""
+## Prises de vue et répliques de la découverte (voir World.BUS_STOPS).
+var tour: Array = []
+
+
+func known() -> bool:
+	return Game.stops.has(id)
 
 
 func _ready() -> void:
@@ -15,11 +26,13 @@ func _ready() -> void:
 	add_child(sign)
 	var top := _stretch_pole(sign)
 	Toon.apply(sign)
+	Toon.outline(sign)
 	var blob := Toon.blob_shadow(1.4)
 	blob.position.y = 0.04
 	add_child(blob)
 	var label := Label3D.new()
-	label.text = stop_name
+	label.text = stop_name if known() else "???"
+	Game.changed.connect(func(): label.text = stop_name if known() else "???")
 	label.font_size = 48
 	label.outline_size = 12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

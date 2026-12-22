@@ -1,0 +1,107 @@
+class_name BagBar
+extends Control
+## Le sac, en bas de l'écran : une case par prise, avec sa mutation en haut et sa taille en bas.
+## Les chiffres (ou la croix de la manette) mettent un poisson dans les bras du lapin.
+
+var _known := []
+var _held := -2
+var _slots: Array[Panel] = []
+var _note: Label
+var _fade: Tween
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	offset_top = -100
+	offset_bottom = -14
+	_note = Ink.label(self, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.stroke(_note, 7)
+	_note.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	_note.offset_top = -34
+	_note.offset_bottom = -8
+	_note.modulate.a = 0.0
+	Game.changed.connect(refresh)
+	resized.connect(_layout)
+	refresh()
+
+
+func _side() -> float:
+	return 80.0 if Game.bag_slots < 7 else 66.0
+
+
+func refresh() -> void:
+	# Le sac ne change pas à chaque écaille gagnée : on ne redessine que s'il a bougé.
+	var now := [Game.bag_slots, Game.bag.duplicate()]
+	var before: int = _known[1].size() if _known else Game.bag.size()
+	if now != _known:
+		_known = now
+		_build()
+		if Game.bag.size() > before:
+			Ink.pop(_slots[mini(Game.bag.size(), _slots.size()) - 1])
+	if Game.held != _held:
+		_held = Game.held
+		_layout()
+		if _held >= 0:
+			say(_describe(Game.bag[_held]))
+
+
+func _describe(fish: Dictionary) -> String:
+	var info := FishDB.get_fish(FishDB.index_of(fish.id))
+	var mutation: String = FishDB.MUTATIONS[fish.mut].name
+	return "%s%s   •   %s   •   %d \ue000" % [info.name, " " + mutation if mutation else "", size_text(fish.cm), Game.price(fish)]
+
+
+static func size_text(cm: int) -> String:
+	return "%d cm" % cm if cm < 1000 else ("%.1f m" % (cm / 100.0)).replace(".", ",")
+
+
+func say(copy: String) -> void:
+	_note.text = copy
+	if _fade:
+		_fade.kill()
+	_note.modulate.a = 1.0
+	_fade = create_tween()
+	_fade.tween_interval(3.2)
+	_fade.tween_property(_note, "modulate:a", 0.0, 0.4)
+
+
+func _build() -> void:
+	for s in _slots:
+		s.queue_free()
+	_slots.clear()
+	for i in maxi(Game.bag_slots, Game.bag.size()):
+		_slots.append(slot(self, i, _side()))
+	_layout()
+
+
+func _layout() -> void:
+	var side := _side()
+	var from := (size.x - _slots.size() * (side + 7.0) + 7.0) / 2.0
+	for i in _slots.size():
+		var on := i == Game.held
+		_slots[i].position = Vector2(from + i * (side + 7.0), size.y - side - (9.0 if on else 0.0))
+		var plate := Ink.box(Color(0.10, 0.13, 0.17, 0.88) if not on else Color(0.26, 0.24, 0.20, 0.95), Ink.GOLD if on else Color("0d0a0c"), 2, 3)
+		plate.set_corner_radius_all(12)
+		plate.border_blend = false
+		plate.set_border_width_all(3 if on else 2)
+		_slots[i].add_theme_stylebox_override("panel", plate)
+
+
+## Une case : icône, mutation en haut au centre, taille en bas au centre. Sert aussi à la boutique.
+static func slot(parent: Node, i: int, side: float) -> Panel:
+	var p := Ink.panel(parent, 0, 0, side, side)
+	if i >= Game.bag.size():
+		var number := Ink.label(p, str(i + 1), 17, Color(1, 0.96, 0.85, 0.28), HORIZONTAL_ALIGNMENT_CENTER)
+		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		Ink.place(number, 0, 0, side, side)
+		return p
+	var fish: Dictionary = Game.bag[i]
+	Ink.catch_icon(p, fish, side * 0.11, side * 0.11, side * 0.78)
+	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
+	for line: Array in [[mutation.name, 1.0, 12, mutation.color], [size_text(fish.cm), side - 19.0, 13, Ink.PAPER]]:
+		var l := Ink.label(p, line[0], line[2], line[3], HORIZONTAL_ALIGNMENT_CENTER)
+		Ink.place(l, 0, line[1], side, 17)
+		l.add_theme_color_override("font_outline_color", Color("0d0a0c"))
+		l.add_theme_constant_override("outline_size", 5)
+	return p

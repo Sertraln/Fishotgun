@@ -1,7 +1,9 @@
 shader_type canvas_item;
+#include "res://shaders/skins.gdshaderinc"
 // Image découpée posée sur le papier du carnet.
 // look 0 : autocollant (bord blanc, liseré et ombre) ; 1 : silhouette imprimée à l'encre.
 uniform int look = 0;
+uniform int skin = 0; // mutation du poisson
 uniform float side = 100.0; // côté affiché, en pixels d'interface
 uniform float pad = 1.0;    // marge ajoutée autour de l'image pour que le bord ne soit pas coupé
 uniform float border = 4.0;
@@ -27,7 +29,7 @@ void fragment() {
 	if (look == 1) {
 		result = vec4(print_ink.rgb, print_ink.a * here);
 	} else if (here > 0.5) {
-		result = vec4(image.rgb, 1.0);
+		result = vec4(reskin(image.rgb, skin, uv * 128.0, TIME), 1.0);
 	} else {
 		// Silhouette élargie : on cherche l'image tout autour du pixel, à trois distances.
 		vec3 found = vec3(0.0);

@@ -15,7 +15,14 @@ var max_hp := 1.0
 var hp := 1.0
 var arena := Rect2()
 var fleeing := false
-var boss := false
+## Multiple de la taille de l'espèce, et mutation : cachée tant que le poisson n'est pas choisi.
+var size := 1.0
+var mut := 0
+## Secondes de freinage restantes (harpon).
+var slowed := 0.0
+var _glints: Glints
+var _dash := 0.0
+var _next_dash := 2.0
 var family := 0
 var beat := 0.0
 var _speed_factor := 1.0
@@ -33,27 +40,28 @@ var _retarget_timer := 0.0
 
 func setup(fish_index: int, area: Rect2) -> void:
 	index = fish_index
+	size = FishDB.roll_size()
+	mut = FishDB.roll_mutation()
 	stats = FishDB.stats(index)
 	family = FishDB.get_fish(index).category
 	beat = randf() * TAU
 	_speed_factor = 0.9 + (index % 5) * 0.05
-	max_hp = roundf(stats.hp * (1.0 + (index % 3 - 1) * 0.08))
-	if boss:
-		max_hp = maxf(160.0, max_hp * 1.4)
+	# Les gros encaissent plus.
+	max_hp = roundf(stats.hp * (1.0 + (index % 3 - 1) * 0.08) * sqrt(size))
+	_next_dash = stats.dash * randf_range(0.6, 1.2)
 	hp = max_hp
 	arena = area
 	_sprite = Sprite2D.new()
 	var tex: Texture2D = load(FishDB.shadow_path(index))
 	_sprite.texture = tex
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var s: float = BASE_WIDTH * stats.size * (1.15 if boss else 1.0) / tex.get_width()
+	var s: float = BASE_WIDTH * stats.size * clampf(sqrt(size), 0.8, 2.0) / tex.get_width()
 	_sprite.scale = Vector2(s, s)
 	# Les calmars "magiques" ont la tête à gauche dans l'image : on les retourne.
 	if FishDB.get_fish(index).category == FishDB.Category.MAGIQUE:
 		_sprite.flip_h = true
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://shaders/swimmer.gdshader")
-	_paint.set_shader_parameter("king", boss)
 	_sprite.material = _paint
 	_shadow = _sprite.duplicate() as Sprite2D
 	_shadow.material = _paint.duplicate()
@@ -80,14 +88,37 @@ func current_speed() -> float:
 		FishDB.Category.MAGIQUE: v *= 0.85 + 0.28 * cos(beat * 4.0)
 	if hp < max_hp * 0.5:
 		v *= 1.5
+	if _dash > 0.0:
+		v *= 2.7
+	if slowed > 0.0:
+		v *= 0.35
 	if fleeing:
 		v *= 2.0
 	return v
 
 
+## Le premier tir révèle ce qu'il est : rien pour un poisson normal, une gerbe d'éclats sinon.
+func reveal() -> void:
+	if mut == 0:
+		return
+	_glints = Glints.over(self, mut, Vector2.ZERO, _half_size * 1.15 + Vector2(14, 14), 17.0, 10)
+	_glints.burst()
+	_paint.set_shader_parameter("sun", FishDB.MUTATIONS[mut].color)
+	_paint.set_shader_parameter("sunny", 1.0)
+
+
 func _process(delta: float) -> void:
 	beat += delta
 	_retarget_timer -= delta
+	slowed = maxf(slowed - delta, 0.0)
+	_dash = maxf(_dash - delta, 0.0)
+	_next_dash -= delta
+	if _next_dash <= 0.0 and not fleeing:
+		# Coup de queue : il change de cap d'un bond. C'est là qu'on perd la précision.
+		_next_dash = stats.dash * randf_range(0.7, 1.3)
+		_dash = 0.30
+		_pick_target()
+		_heading = lerp_angle(_heading, (_target - position).angle(), 0.75)
 	if not fleeing and (position.distance_to(_target) < 30.0 or _retarget_timer <= 0.0):
 		_pick_target()
 	# Rotation limitée : le poisson vire progressivement vers sa cible.
@@ -104,6 +135,8 @@ func _process(delta: float) -> void:
 		_target = arena.get_center() + Vector2(randf_range(-120,120), randf_range(-55,55))
 		_heading = (_target - position).angle()
 	rotation = _heading
+	if _glints:
+		_glints.rotation = -rotation
 	# Petit balancement de nage.
 	_sprite.rotation = sin(Time.get_ticks_msec() * 0.012 * stats.speed / 4.0) * 0.08
 	if _flash > 0.0:
@@ -127,17 +160,13 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var c := Ink.GOLD if boss else Color("adfff1a0")
-	for i in 3:
+	var c := Color("adfff1a0")
+	for i in 3 if _dash <= 0.0 else 6:
 		var phase := fmod(beat * 1.7 + float(i) / 3.0, 1.0)
 		var start := Vector2(-_half_size.x * 0.65 - phase * 54, sin(phase * TAU) * 5)
 		draw_arc(start, 5 + phase * 15, -1.15, 1.15, 12, Color(c, 0.75 * (1.0-phase)), 2.5, true)
-	if boss:
-		draw_set_transform(Vector2.ZERO, -rotation)
-		var crown := PackedVector2Array([Vector2(-17,-34),Vector2(-24,-56),Vector2(-9,-47),Vector2(0,-62),Vector2(9,-47),Vector2(24,-56),Vector2(17,-34),Vector2(-17,-34)])
-		draw_colored_polygon(crown, Ink.GOLD)
-		draw_polyline(crown, Ink.DARK, 3.0, true)
-		draw_arc(Vector2.ZERO, 71 + 4*sin(beat * 4), 0.0, TAU, 48, Ink.GOLD, 2, true)
+	if slowed > 0.0:
+		draw_arc(Vector2.ZERO, _half_size.x + 14, beat * 5.0, beat * 5.0 + 4.6, 32, Color("e6bf62"), 4.0)
 
 
 func _pick_target() -> void:

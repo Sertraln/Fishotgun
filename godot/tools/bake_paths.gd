@@ -75,9 +75,9 @@ func _survey() -> void:
 	grid.region = Rect2i(-HALF, -HALF, SIDE, SIDE)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	var low: float = world.WATER_LEVEL + 0.2
 	for z in range(-HALF, HALF + 1):
 		for x in range(-HALF, HALF + 1):
+			var low: float = world.water_level(x, z) + 0.2
 			var id := Vector2i(x, z)
 			var here := height(x, z)
 			var climb := 0.0
@@ -100,8 +100,6 @@ func _survey() -> void:
 	_block(Rect2(casino.x - 6, casino.y - 6, 12, 6.5))
 	for spot: Node3D in world.get_node("Decor").get_children():
 		_repel(flat(spot.global_position), 1.9, 3.0)
-	for spot in world.spots:
-		_repel(flat(spot.signpost.global_position), 0.9, 1.6)
 
 
 func _repel(at: Vector2, solid: float, wide: float) -> void:
@@ -153,10 +151,12 @@ func _trace_all() -> void:
 	_trace(shop, stops[3], true)
 	_trace(shop, stops[4], true)
 	_trace(stops[3], stops[4], true)
+	# La montée du volcan.
+	_trace(stops[1], stops[5], true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
-	for spot in world.spots:
-		ends.append(flat(spot.bank))
+	for bank in world.banks:
+		ends.append(flat(bank.global_position))
 	var decor: GDScript = load("res://scripts/decor.gd")
 	for p: Vector3 in decor.TABLES:
 		ends.append(flat(world._nearest_land(p)))
@@ -171,8 +171,8 @@ func _trace_all() -> void:
 	_stamp(casino, 3.0, 1.0)
 	for s in stops:
 		_stamp(s, 2.6, 1.0)
-	for spot in world.spots:
-		_stamp(flat(spot.bank), 1.7, 0.85)
+	for bank in world.banks:
+		_stamp(flat(bank.global_position), 1.7, 0.85)
 
 
 func _closest_used(at: Vector2) -> Vector2:
@@ -253,7 +253,7 @@ func _shore_distance(x: float, z: float) -> float:
 func _measure_shore() -> void:
 	shore.resize(SIDE * SIDE)
 	for i in shore.size():
-		shore[i] = 0.0 if heights[i] < world.WATER_LEVEL + 0.25 else 99.0
+		shore[i] = 0.0 if heights[i] < world.water_level(i % SIDE - HALF, i / SIDE - HALF) + 0.25 else 99.0
 	for back in 2:
 		for n in SIDE * SIDE:
 			var i := SIDE * SIDE - 1 - n if back else n
@@ -279,8 +279,8 @@ func _list_clearings() -> void:
 		# Le bus arrive par la gauche, sa caméra est au sud.
 		keep_clear.append(Vector3(p.x + 1.5, p.y + 9.0, 6.0))
 		keep_clear.append(Vector3(p.x - 8.0, p.y + 1.5, 4.0))
-	for spot in world.spots:
-		var bank := flat(spot.bank)
+	for marker in world.banks:
+		var bank := flat(marker.global_position)
 		keep_clear.append(Vector3(bank.x, bank.y, 5.5))
 		keep_clear.append(Vector3(bank.x, bank.y + 5.0, 3.5))
 	for d: Node3D in world.get_node("Decor").get_children():
@@ -315,7 +315,8 @@ func _fits(p: Vector2, gap: float) -> bool:
 			return false
 		low = minf(low, h)
 		high = maxf(high, h)
-	return low > world.WATER_LEVEL + 0.2 and high < 9.0 and high - low < 0.8
+	# Rien ne pousse sur le plateau du volcan.
+	return low > world.WATER_LEVEL + 0.2 and high < 8.0 and Volcano.shape(p.x, p.y, 0.0).x < 0.05 and high - low < 0.8
 
 
 func _add(p: Vector2, size: float) -> void:

@@ -9,6 +9,8 @@ uniform float water_level = -0.333;
 varying vec3 world_pos;
 uniform sampler2D shape : filter_linear_mipmap,repeat_disable;
 uniform float phase = 0.0;
+// 0 = plongé, 1 = en surface.
+uniform float shown = 1.0;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Les poissons suivent la houle.
@@ -47,5 +49,5 @@ void fragment() {
 	vec2 p = (floor(top * DENSITY) + .5) / DENSITY;
 	vec2 flow = (texture(shore_map, p / shore_span + .5).gb - .502) * 2.;
 	float under = glints(p, flow) > 0. ? 0. : 1.;
-	ALPHA=max(max(body,halo*.42),foam)*under;
+	ALPHA=max(max(body,halo*.42),foam)*under*shown;
 }

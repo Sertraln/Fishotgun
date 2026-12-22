@@ -1,7 +1,7 @@
 class_name FishingBar
 extends Control
-## Barre du bas pendant la pêche, à la Doom : munitions, vie du poisson, tête du
-## lapin, précision, munitions spéciales. Le lapin a trois émotions (calme, joie,
+## Barre du bas pendant la pêche, à la Doom : vie du poisson, tête du lapin, précision,
+## puis la place de la plaque des munitions (AmmoPanel). Le lapin a trois émotions (calme, joie,
 ## peur) et suit le viseur des yeux tant qu'il est calme. Les visages sont des rendus
 ## de face de la tête du modèle 3D, avec sa texture redessinée par émotion.
 
@@ -9,8 +9,9 @@ const TEXEL := 3.0
 const HEIGHT := 102.0
 ## Marge aux bords, espace entre les groupes, taille des étiquettes et des jauges.
 const MARGIN := 36.0
-const GAP := 48.0
-const CELL := Vector2(141, 48)
+const GAP := 30.0
+## Largeur laissée à droite pour l'arme et ses munitions.
+const ASIDE := AmmoPanel.WIDTH + 36.0
 const ICON := 64.0
 const THICK := 27.0
 const FACES := {
@@ -24,16 +25,9 @@ const FACES := {
 const NICHE := 84.0
 const DROP := preload("res://assets/ui/peche/goutte.png")
 const PLANKS := preload("res://assets/ui/peche/bois.png")
-const PAPER := preload("res://assets/ui/carnet/label.png")
-const PLAIN := Color("fbf3dc")
 
 var life: Gauge
 var precision: Gauge
-var _ammo: Label
-var _specials: Label
-var _key: Label
-var _ammo_cell: Panel
-var _special_cell: Panel
 var _face: TextureRect
 var _drop: TextureRect
 var _sweat := 0.0
@@ -47,17 +41,6 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	offset_top = -HEIGHT
-	_ammo_cell = _cell()
-	_ammo = _count(_ammo_cell, "munition")
-	_special_cell = _cell()
-	_specials = _count(_special_cell, "munition_speciale")
-	_key = Ink.label(_special_cell, "", 15, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	var cap := StyleBoxFlat.new()
-	cap.bg_color = Gauge.EDGE
-	cap.set_content_margin_all(2)
-	cap.content_margin_left = 7
-	cap.content_margin_right = 7
-	_key.add_theme_stylebox_override("normal", cap)
 	life = _gauge("vie")
 	precision = _gauge("precision")
 	_face = TextureRect.new()
@@ -79,21 +62,6 @@ func _ready() -> void:
 	_arrange()
 
 
-func _cell() -> Panel:
-	var p := Panel.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(p)
-	return p
-
-
-func _count(cell: Panel, icon: String) -> Label:
-	var l := Ink.label(cell, "", 31, Ink.DARK, HORIZONTAL_ALIGNMENT_RIGHT)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	Ink.place(l, 6, 0, 68, CELL.y)
-	Ink.sticker(cell, "res://assets/ui/icones/%s.png" % icon, CELL.x - ICON - 1, (CELL.y - ICON) * 0.5, ICON)
-	return l
-
-
 func _gauge(icon: String) -> Gauge:
 	var g := Gauge.new()
 	g.custom_minimum_size = Vector2.ZERO
@@ -103,18 +71,20 @@ func _gauge(icon: String) -> Gauge:
 
 
 func _arrange() -> void:
-	var middle := snappedf(size.x * 0.5, TEXEL)
+	var middle := _middle()
 	var axis := 6 + (HEIGHT - 6) * 0.5
-	var top := roundf(axis - CELL.y * 0.5)
-	Ink.place(_ammo_cell, MARGIN, top, CELL.x, CELL.y)
-	Ink.place(_special_cell, size.x - MARGIN - CELL.x, top, CELL.x, CELL.y)
-	# Entre l'étiquette et la niche : un espace, l'icône, la jauge, un espace.
-	var from := MARGIN + CELL.x + GAP + ICON + 3
+	# De chaque côté de la niche : un espace, l'icône, la jauge.
+	var from := MARGIN + ICON + 3
 	var wide := snappedf(middle - NICHE * 0.5 - GAP - from, TEXEL)
 	Ink.place(life, from, roundf(axis - THICK * 0.5), wide, THICK)
-	Ink.place(precision, middle + NICHE * 0.5 + GAP + ICON + 3, roundf(axis - THICK * 0.5), wide, THICK)
+	Ink.place(precision, middle + NICHE * 0.5 + GAP + ICON + 3, roundf(axis - THICK * 0.5), wide - GAP, THICK)
 	_face.position = _rest()
 	queue_redraw()
+
+
+## Axe de la barre : le milieu de la place qui reste à gauche des munitions.
+func _middle() -> float:
+	return snappedf((size.x - ASIDE) * 0.5, TEXEL)
 
 
 func _px(x: float, y: float, w: float, h: float, c: Color) -> void:
@@ -126,20 +96,9 @@ func _draw() -> void:
 	var tile := PLANKS.get_size() * TEXEL
 	for i in ceili(size.x / tile.x):
 		draw_texture_rect(PLANKS, Rect2(i * tile.x, 0, tile.x, tile.y), false)
-	var left := snappedf(size.x * 0.5, TEXEL) - NICHE * 0.5
+	var left := _middle() - NICHE * 0.5
 	_px(left - 6, 0, NICHE + 12, HEIGHT, Gauge.EDGE)
 	_px(left, 6, NICHE, HEIGHT - 6, Color("3e7167"))
-
-
-## La munition qui partira au prochain tir est dorée.
-func show_stock(charged: bool) -> void:
-	_ammo.text = str(Game.ammo)
-	_specials.text = str(Game.specials)
-	_key.text = Game.key_name("special")
-	_key.size = Vector2.ZERO
-	_key.position = Vector2(-9, -12)
-	_ammo_cell.add_theme_stylebox_override("panel", Ink.worn(PAPER, PLAIN if charged else Ink.GOLD, 5))
-	_special_cell.add_theme_stylebox_override("panel", Ink.worn(PAPER, Ink.GOLD if charged else PLAIN, 5))
 
 
 ## Un tir qui touche : le lapin est content un instant.
@@ -178,4 +137,4 @@ func _drip(delta: float, scared: bool) -> void:
 
 ## Place de la tête, au milieu de sa niche.
 func _rest() -> Vector2:
-	return Vector2(snappedf(size.x * 0.5, TEXEL) - _face.size.x * 0.5, 6 + (HEIGHT - 6 - _face.size.y) * 0.5).round()
+	return Vector2(_middle() - _face.size.x * 0.5, 6 + (HEIGHT - 6 - _face.size.y) * 0.5).round()

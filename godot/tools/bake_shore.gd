@@ -20,7 +20,7 @@ const COARSE := 171 # une case de courant tous les 2 m
 const NEAR := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 var world: Node3D
-var level := 0.0
+const level := 0.0 # hauteurs mesurées depuis la surface de chaque lac
 var heights := PackedFloat32Array()
 var shore := PackedFloat32Array()
 var slope := PackedFloat32Array()
@@ -37,14 +37,16 @@ func run() -> void:
 	world.preview = true
 	root.add_child(world)
 	await world.built
-	level = world.WATER_LEVEL
 	heights.resize(FINE * FINE)
 	for z in FINE:
 		for x in FINE:
 			var h: Variant = world.ground_height((x + 0.5) * STEP - HALF, (z + 0.5) * STEP - HALF)
 			heights[z * FINE + x] = -99.0 if h == null else h
-	_measure_shore()
 	_measure_slope()
+	# La suite compte à partir de l'eau de chaque lac : celui du volcan est plus haut que les autres.
+	for i in heights.size():
+		heights[i] -= world.water_level((i % FINE + 0.5) * STEP - HALF, (i / FINE + 0.5) * STEP - HALF)
+	_measure_shore()
 	_solve_flow()
 	var err := _save()
 	if err == OK:

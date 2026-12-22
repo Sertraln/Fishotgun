@@ -43,6 +43,8 @@ signal fell_in_water
 ## Hauteur de l'eau (réglée par le monde). Le lapin "tombe à l'eau" quand ses pieds
 ## passent sous ce niveau moins water_depth_limit.
 var water_level := -INF
+## Donne le niveau de l'eau en (x, z) : il change sur le plateau du volcan.
+var water_level_at: Callable
 @export var water_depth_limit := 0.35
 
 ## Désactivé pendant une scène (pêche, menu) : le lapin ne bouge plus.
@@ -90,6 +92,8 @@ func _ready() -> void:
 	pivot.global_position = global_position + _pivot_offset
 	Toon.apply(model)
 	Toon.keep_textures(model)
+	Toon.outline(model)
+	_give_arms()
 	_shadow = Toon.blob_shadow(0.9)
 	_shadow.top_level = true
 	add_child(_shadow)
@@ -100,8 +104,64 @@ func _ready() -> void:
 				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		_play("reste")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Game.changed.connect(update_cat)
+	Game.changed.connect(_refresh_hands)
+	_refresh_hands()
+
+
+## Arme dans le dos et poisson dans les bras, selon ce qui est choisi.
+var _gun_look := ""
+var _load: Node3D
+var _load_of := {}
+var _arms: ArmsOut
+
+func _refresh_hands() -> void:
+	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
+	var peel := Weapons.skin(Game.weapon, Weapons.level(Game.weapon))
+	var look := "%s%d" % [Game.weapon, peel]
+	if gun and look != _gun_look:
+		_gun_look = look
+		Weapons.dress(gun, Game.weapon, peel)
 	update_cat()
+	var fish: Dictionary = Game.bag[Game.held] if Game.held in range(Game.bag.size()) else {}
+	if is_same(fish, _load_of) or (fish.is_empty() and _load_of.is_empty()):
+		return
+	_load_of = fish
+	if is_instance_valid(_load):
+		_load.queue_free()
+		_load = null
+	if _arms:
+		_arms.wanted = 0.0 if fish.is_empty() else 1.0
+	if fish.is_empty():
+		return
+	# Serré contre le ventre, à sa vraie taille : devant le museau, et jamais dans le sol.
+	_load = FishModel.build(fish)
+	model.add_child(_load)
+	var bulk := FishModel.bulk(fish)
+	_load.position = Vector3(0.0, maxf(0.85, bulk.y * 0.5 + 0.12), -0.48 - bulk.z * 0.5)
+	_load.scale = Vector3.ONE * 0.05
+	_load.create_tween().tween_property(_load, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Tend les deux bras devant lui par-dessus l'animation en cours.
+class ArmsOut extends SkeletonModifier3D:
+	var wanted := 0.0
+	var _up := 0.0
+
+	func _process_modification_with_delta(delta: float) -> void:
+		_up = move_toward(_up, wanted, delta * 5.0)
+		if _up <= 0.0:
+			return
+		var skel := get_skeleton()
+		for side: Array in [["Os.005.R", 1.0], ["Os.005.L", -1.0]]:
+			var b := skel.find_bone(side[0])
+			if b < 0:
+				continue
+			var now := skel.get_bone_pose_rotation(b)
+			var pose := skel.get_bone_global_pose(b).basis.orthonormalized()
+			var turn := Quaternion(pose.y, Vector3(-0.42 * side[1], -0.12, -1.0).normalized())
+			var above := skel.get_bone_global_pose(skel.get_bone_parent(b)).basis.get_rotation_quaternion()
+			var ahead := above.inverse() * turn * pose.get_rotation_quaternion()
+			skel.set_bone_pose_rotation(b, now.slerp(ahead, smoothstep(0.0, 1.0, _up)))
 
 
 ## Chat au bout du fusil (clin d'œil Postal 2), selon le choix fait dans le carnet.
@@ -124,6 +184,8 @@ func set_skin(path: String) -> void:
 	snap_camera()
 	Toon.apply(model)
 	Toon.keep_textures(model)
+	Toon.outline(model)
+	_give_arms()
 	_anim = _find_anim_player(model)
 	_current_anim = ""
 	if _anim:
@@ -131,7 +193,16 @@ func set_skin(path: String) -> void:
 			if _anim.has_animation(a):
 				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		_play("reste")
-	update_cat()
+	_gun_look = ""
+	_load_of = {}
+	_refresh_hands()
+
+
+func _give_arms() -> void:
+	var skel := model.find_children("*", "Skeleton3D", true, false)
+	if skel:
+		_arms = ArmsOut.new()
+		skel[0].add_child(_arms)
 
 
 ## Place les pieds du modèle sur l'origine du corps physique, quelle que soit
@@ -188,6 +259,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if water_level_at.is_valid():
+		water_level = water_level_at.call(global_position.x, global_position.z)
 	if seated:
 		# Assis : un pas ou un saut suffit pour se relever.
 		var push := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if controls_enabled else Vector2.ZERO
@@ -369,6 +442,8 @@ func _update_model(dir: Vector3, delta: float) -> void:
 	var lean := -0.21 if running else -0.055 if moving else 0.0
 	model.rotation.x = lerpf(model.rotation.x, lean + (velocity.y * 0.035 if air else 0.0), minf(delta * 12.0, 1.0))
 	model.rotation.z = sin(_stride) * 0.045 if moving and not air else 0.0
+	if is_instance_valid(_load):
+		_load.rotation.z = sin(_stride * 0.5) * 0.09 if moving else sin(Time.get_ticks_msec() * 0.002) * 0.03
 	camera.fov = lerpf(camera.fov, 53.0 if running and Game.motion else 48.0, minf(delta * 6.0, 1.0))
 	if _anim:
 		_play("walk" if moving or air else "reste")

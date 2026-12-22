@@ -18,11 +18,6 @@ func run() -> void:
 	world.preview = true
 	root.add_child(world)
 	await world.built
-	for spot in world.spots:
-		var p: Vector3 = spot.global_position
-		var floor_y: Variant = world.ground_height(p.x,p.z)
-		if floor_y != null and floor_y >= world.WATER_LEVEL:
-			push_warning("Banc sur la terre ferme en "+str(p))
 	var shore: Image = Trails.SHORE.get_image()
 	trails = Trails.MASK.get_image()
 	blades = Trails.GRASS_MOSAIC.get_image()
@@ -31,6 +26,11 @@ func run() -> void:
 	cells = Trails.STONE_CELLS.get_image()
 	slabs = Trails.PAVING_MOSAIC.get_image()
 	var sheets: Image = Trails.WATER_MOSAIC.get_image()
+	_beyond(world, sheets)
+	# « -- far » : seulement les alentours.
+	if "far" in OS.get_cmdline_user_args():
+		quit()
+		return
 	var side := shore.get_width()
 	var img := Image.create(side, side, false, Image.FORMAT_RGB8)
 	for z in side:
@@ -39,8 +39,16 @@ func run() -> void:
 			var h: float = -999. if height == null else height
 			var c: Color
 			var rocky := shore.get_pixel(x, z).a * 0.5
-			if h < world.WATER_LEVEL:
+			var at := Vector2((x + 0.5) / 2.0 - 170.5, (z + 0.5) / 2.0 - 170.5)
+			var burnt := Volcano.shape(at.x, at.y, 0.0) if at.x > Volcano.FROM.x and at.y > Volcano.FROM.y else Vector3.ZERO
+			if h < world.water_level(at.x, at.y):
 				c = _water(shore.get_pixel(x, z).r * 12.0, sheets.get_pixel(x * 2 % 256, z * 2 % 256))
+				if Volcano.high(at.x, at.y):
+					c = c.lerp(Color(0.62, 0.93, 0.94), 0.5)
+			elif at.distance_to(Geometry2D.get_closest_point_to_segment(at, Volcano.LIP[0], Volcano.LIP[1])) < 4.2 and burnt.x > 0.0:
+				c = Color(0.93, 0.98, 0.98) if (x * 3 + z) % 7 < 4 else Color(0.62, 0.86, 0.93)
+			elif blades.get_pixel(x % 128, z % 128).g * 11.7 - floorf(blades.get_pixel(x % 128, z % 128).g * 11.7) < burnt.y * 1.3 - 0.15:
+				c = _burnt(x, z, h, burnt.z)
 			elif _near_water(shore, x, z):
 				c = Color(0.91, 0.79, 0.55)
 			elif rocky > 0.27:
@@ -51,9 +59,132 @@ func run() -> void:
 				c = _ground(x, z, h)
 			img.set_pixel(x, z, c)
 	var err: Error = img.save_png("res://assets/ui/atlas.png")
+	if err == OK:
+		err = _share_out(shore)
 	world.queue_free()
 	await process_frame
 	quit(err)
+
+
+## Tout le terrain, à un pixel tous les 2 m : ce que la carte montre au-delà des lacs.
+func _beyond(world: Node3D, sheets: Image) -> void:
+	const SIDE := 600
+	var levels := PackedFloat32Array()
+	levels.resize(SIDE * SIDE)
+	for i in SIDE * SIDE:
+		var h: Variant = world.ground_height((i % SIDE + 0.5) * 2.0 - SIDE, (i / SIDE + 0.5) * 2.0 - SIDE)
+		levels[i] = -INF if h == null else h
+	var img := Image.create(SIDE, SIDE, false, Image.FORMAT_RGB8)
+	for i in SIDE * SIDE:
+		var x := i % SIDE
+		var z := i / SIDE
+		var h := levels[i]
+		var at := Vector3(x * 2.0 - SIDE, maxf(h, -9.0), z * 2.0 - SIDE)
+		var near: Array[float] = []
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			near.append(levels[clampi(z + d.y, 0, SIDE - 1) * SIDE + clampi(x + d.x, 0, SIDE - 1)])
+		var c: Color
+		# Le lac du volcan déborde de la carte des lacs : même eau claire et même roche brûlée ici.
+		var hot := Rect2(Volcano.FROM, Volcano.TO - Volcano.FROM).has_point(Vector2(at.x, at.z))
+		var water: float = world.water_level(at.x, at.z) if hot else world.WATER_LEVEL
+		var burnt := Volcano.shape(at.x, at.z, 0.0) if hot else Vector3.ZERO
+		var grain := fmod(blades.get_pixel(x * 4 % 128, z * 4 % 128).g * 11.7, 1.0)
+		if h < water:
+			c = _water(1.0 if near.max() > water else 9.0, sheets.get_pixel(x * 4 % 256, z * 4 % 256))
+			if water > world.WATER_LEVEL:
+				c = c.lerp(Color(0.62, 0.93, 0.94), 0.5)
+		elif grain < burnt.y * 1.3 - 0.15:
+			var last := trails.get_width() - 1
+			c = _burnt(clampi(int((at.x + 170.5) * 2.0), 0, last), clampi(int((at.z + 170.5) * 2.0), 0, last), h, burnt.z)
+		elif near.min() < water and water == world.WATER_LEVEL:
+			c = Color(0.91, 0.79, 0.55)
+		elif absf(near[0] - near[1]) + absf(near[2] - near[3]) > 5.0:
+			c = _layer(at) * (1.0 + 0.05 * clampf(near[0] - near[1] + near[2] - near[3], -3.0, 3.0))
+		else:
+			var m := blades.get_pixel(x * 2 % 128, z * 2 % 128)
+			c = Color(0.345, 0.625, 0.395).lerp(Color(0.235, 0.500, 0.400), clampf(h / 30.0, 0.0, 1.0)) * (1.0 + (0.07 * fmod(m.g * 11.7, 1.0) if m.r > 0.004 else 0.0))
+			c = c.lerp(Color(0.80, 0.86, 0.86), smoothstep(62.0, 85.0, h))
+		img.set_pixel(x, z, c)
+	img.save_png("res://assets/ui/atlas_far.png")
+
+
+## Partage la carte entre les lacs (areas.png) : chaque coin va au lac le plus proche, sans passer
+## du plateau du volcan à la plaine. Autour de la boutique, c'est le village, connu dès le départ.
+func _share_out(shore: Image) -> Error:
+	const SIDE := 341
+	var owner_of := PackedInt32Array()
+	owner_of.resize(SIDE * SIDE)
+	owner_of.fill(-1)
+	var source := PackedVector2Array()
+	source.resize(SIDE * SIDE)
+	var above := PackedByteArray()
+	above.resize(SIDE * SIDE)
+	for i in SIDE * SIDE:
+		var at := Vector2(i % SIDE, i / SIDE) - Vector2.ONE * 170.0
+		above[i] = 1 if Volcano.high(at.x, at.y) or Volcano.shape(at.x, at.y, 0.0).x > 1.5 else 0
+	# L'eau de chaque lac, à partir du point de son nom.
+	# Par le nœud : les autoloads n’existent pas encore quand un outil est compilé.
+	var lakes: Array = root.get_node("FishDB").LAKES
+	for lake in lakes.size():
+		var line: Array[int] = []
+		var heart: Vector2 = lakes[lake][2] + Vector2.ONE * 170.0
+		var best := INF
+		for i in SIDE * SIDE:
+			var p := Vector2(i % SIDE, i / SIDE)
+			if shore.get_pixel(int(p.x) * 2, int(p.y) * 2).r > 0.0 and p.distance_to(heart) < best:
+				best = p.distance_to(heart)
+				line = [i]
+		while line:
+			var i: int = line.pop_back()
+			if owner_of[i] != -1:
+				continue
+			owner_of[i] = lake
+			source[i] = Vector2(i % SIDE, i / SIDE)
+			for d: int in [-1, 1, -SIDE, SIDE]:
+				var j := i + d
+				if j >= 0 and j < SIDE * SIDE and absi(j % SIDE - i % SIDE) < 2 and owner_of[j] == -1 and shore.get_pixel(j % SIDE * 2, j / SIDE * 2).r > 0.0:
+					line.append(j)
+	for turn in 2:
+		for back in [false, true]:
+			var way := 1 if back else -1
+			for n in SIDE * SIDE:
+				var i := SIDE * SIDE - 1 - n if back else n
+				var p := Vector2(i % SIDE, i / SIDE)
+				if owner_of[i] != -1 and source[i] == p:
+					continue
+				for d: Vector2i in [Vector2i(way, 0), Vector2i(0, way), Vector2i(way, way), Vector2i(-way, way)]:
+					var a := int(p.x) + d.x
+					var b := int(p.y) + d.y
+					if a < 0 or b < 0 or a >= SIDE or b >= SIDE:
+						continue
+					var j := b * SIDE + a
+					if owner_of[j] == -1 or (owner_of[j] == 1) != (above[i] == 1):
+						continue
+					if owner_of[i] == -1 or p.distance_to(source[j]) < p.distance_to(source[i]):
+						owner_of[i] = owner_of[j]
+						source[i] = source[j]
+	var bends := FastNoiseLite.new()
+	bends.frequency = 0.05
+	var img := Image.create(SIDE, SIDE, false, Image.FORMAT_L8)
+	for i in SIDE * SIDE:
+		var at := Vector2(i % SIDE, i / SIDE) - Vector2.ONE * 170.0
+		var who := maxi(owner_of[i], 0)
+		if shore.get_pixel(i % SIDE * 2, i / SIDE * 2).r <= 0.0 and at.distance_to(Vector2(-22, -13)) < 23.0 + 6.0 * bends.get_noise_2dv(at):
+			who = Trails.VILLAGE
+		img.set_pixel(i % SIDE, i / SIDE, Color8(who * 25, who * 25, who * 25))
+	return img.save_png("res://assets/ui/areas.png")
+
+
+## Le volcan vu de haut : cendre sombre, plus claire vers le cratère, et lave.
+func _burnt(x: int, z: int, h: float, lava: float) -> Color:
+	if lava > 0.3:
+		return Color(1.0, 0.62, 0.2) if lava > 0.8 else Color(0.86, 0.29, 0.1)
+	var m := blades.get_pixel(x % 128, z % 128)
+	var c := Color(0.36, 0.315, 0.345).lerp(Color(0.24, 0.20, 0.23), clampf((h - Volcano.HEIGHT) / Volcano.CONE, 0.0, 1.0))
+	if h < Volcano.HEIGHT - 0.6:
+		c = c.darkened(0.25)
+	c = c.lerp(Color(0.60, 0.50, 0.44), smoothstep(0.2, 0.5, trails.get_pixel(x, z).r))
+	return c * (1.0 + 0.16 * fmod(m.g * 11.7, 1.0)) if m.r > 0.004 else c * 0.86
 
 
 ## Écume contre la rive, puis eau claire, puis bleu profond avec quelques nappes.

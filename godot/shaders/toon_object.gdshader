@@ -6,6 +6,8 @@ render_mode cull_disabled, specular_disabled;
 
 #include "res://shaders/curve.gdshaderinc"
 #include "res://shaders/ds_tex.gdshaderinc"
+#include "res://shaders/dither.gdshaderinc"
+#include "res://shaders/skins.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 albedo_col : source_color = vec4(1.0);
@@ -19,22 +21,26 @@ uniform float shade = 0.55;
 // Textures des personnages : gardées à leur taille d'origine même en rendu DS.
 uniform bool ds_keep = false;
 
+// Peau spéciale (mutation d'un poisson, arme au niveau 7), et gros pixels par unité du modèle.
+uniform int skin = 0;
+uniform float skin_grain = 26.0;
+varying vec3 skin_at;
+
 // Sapins : ils s'effacent en trame quand ils passent entre la caméra et le lapin.
 uniform bool see_through = false;
 global uniform vec3 player_focus;
 global uniform float ds_block;
 
-// Trame 4 x 4 à la taille des gros pixels de l'écran.
+// Trame à la taille des gros pixels de l'écran.
 float veil_pattern(vec2 pixel) {
-	ivec2 c = ivec2(pixel / max(ds_block, 1.0)) % 4;
-	int a = c.x ^ c.y;
-	return (float(((a & 1) << 3) | ((c.y & 1) << 2) | (a & 2) | ((c.y & 2) >> 1)) + 0.5) / 16.0;
+	return dither_at(ivec2(pixel / max(ds_block, 1.0)));
 }
 
 // Buissons : le haut du feuillage se balance doucement.
 uniform bool breeze = false;
 
 void vertex() {
+	skin_at = VERTEX;
 	UV = UV * uv_scale.xy + uv_offset.xy;
 	if (breeze) {
 		VERTEX.x += 0.024 * sin(TIME * 1.63 + MODEL_MATRIX[3].x * 0.63 + VERTEX.y * 0.47) * max(VERTEX.y - 0.12, 0.0);
@@ -60,10 +66,15 @@ void fragment() {
 			}
 		}
 	}
+	if (skin > 0) {
+		c.rgb = reskin(c.rgb, skin, vec2(skin_at.x + skin_at.z, skin_at.y) * skin_grain, TIME);
+	}
 	float edge = 1.-abs(dot(normalize(NORMAL),normalize(VIEW)));
 	ALBEDO = c.rgb * (.93-.13*smoothstep(.55,1.,edge));
 	if (c.a < alpha_cut) { discard; }
 	ROUGHNESS = 1.0;
+	// Les peaux spéciales gardent leur éclat la nuit.
+	EMISSION = skin > 0 ? ALBEDO * 0.35 : vec3(0.0);
 }
 
 void light() {

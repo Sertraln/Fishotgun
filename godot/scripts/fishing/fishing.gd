@@ -12,20 +12,27 @@ signal finished(caught_index: int)
 enum State { CHOOSING, FIGHTING, RESULT }
 
 const POOL_SIZE := 4
-const FIRE_COOLDOWN := 0.3
 ## Précision (« pressure » dans le code) au début du combat, puis gain / perte par seconde.
 const PRESSURE_START := 0.5
 const PRESSURE_GAIN := 0.4
-const PRESSURE_LOSS := 0.6
-## Au-dessus de ce seuil, les dégâts sont doublés (règle de la version Ursina).
+const PRESSURE_LOSS := 0.65
+## Un tir dans l'eau en coûte un peu.
+const PRESSURE_MISS := 0.05
+## Au-dessus de ce seuil, les tirs sont critiques (le multiplicateur dépend de l'arme).
 const PRESSURE_CRIT := 0.8
 ## En dessous, le lapin prend peur.
 const PRESSURE_LOW := 0.3
 ## Distance (pixels) au corps du poisson sous laquelle la précision monte.
-const PRESSURE_RANGE := 70.0
+const PRESSURE_RANGE := 55.0
+## Une cartouche spéciale : dégâts multipliés, précision au maximum.
+const SPECIAL_POWER := 3.0
 const RESULT_TIME := 3.0
 
 var state := State.CHOOSING
+## Chiffres de l'arme en main (Weapons.stats).
+var arm: Dictionary
+var _panel: AmmoPanel
+var _gun: Control
 var zone := 0
 var lake := 0
 var pressure := PRESSURE_START
@@ -45,6 +52,7 @@ var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
 var _bar: FishingBar
 var _title: Label
+var _hint: Label
 var _banner: Control
 var _result_time := 0.0
 var _done := false
@@ -65,16 +73,14 @@ var _qte_disc := StyleBoxFlat.new()
 const QTE_BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]
 const QTE_NAMES := ["A", "B", "X", "Y"]
 const QTE_COLORS := [Color("5fc25a"), Color("e5534b"), Color("4b8fe5"), Color("f2c230")]
-## Temps pour appuyer, selon la rareté (Abondants, Discrets, Insaisissables), puis le roi du lac.
+## Temps pour appuyer, selon la rareté (Abondants, Discrets, Insaisissables).
 const QTE_WINDOWS := [1.25, 1.0, 0.8]
-const QTE_BOSS_WINDOW := 0.7
 const QTE_GAIN := 0.2
 const QTE_LOSS := 0.28
 
 
 func _ready() -> void:
 	layer = 50
-	_special = Game.ammo == 0 and Game.specials > 0
 	pad_mode = Pad.showing()
 	_build_water()
 	_fish_layer = Node2D.new()
@@ -89,16 +95,36 @@ func _ready() -> void:
 	var pool := FishDB.generate_pool(POOL_SIZE, zone)
 	for slot in pool.size():
 		var fish := FishingFish.new()
-		fish.boss = slot == 0 and Game.has_boss(lake)
 		_fish_layer.add_child(fish)
 		fish.setup(pool[slot], area)
 		fish.position = area.position + area.size * Vector2(0.28 + 0.44 * (slot % 2), 0.25 + 0.5 * floorf(slot / 2.0))
+	_take_arm()
+
+
+## Prend l'arme choisie : ses chiffres, et son modèle vu de haut au bas de l'écran.
+func _take_arm() -> void:
+	arm = Weapons.stats(Game.weapon, Weapons.level(Game.weapon))
+	_special = arm.ammo > 0 and Game.ammo == 0 and Game.specials > 0
+	_panel.charged = _special
+	if _gun:
+		_gun.queue_free()
+	_gun = Ink.model_view(func(root: Node3D):
+		var gun := MeshInstance3D.new()
+		root.add_child(gun)
+		Weapons.dress(gun, Game.weapon, Weapons.skin(Game.weapon, Weapons.level(Game.weapon)))
+		gun.basis = Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector2i(300, 380), Vector3(0, 1.0, 0.42))
+	add_child(_gun)
+	_gun.pivot_offset = Vector2(150, 330)
+	# Sous la barre, pour ne pas cacher les jauges.
+	move_child(_gun, _bar.get_parent().get_index())
+	_update_hint()
+	_panel.refresh()
 
 
 func _arena() -> Rect2:
 	# On laisse le bas de l'écran à la barre et à la tête du lapin.
 	var r := get_viewport().get_visible_rect()
-	return Rect2(r.position + Vector2(134, 90), r.size - Vector2(268, 292))
+	return Rect2(r.position + Vector2(134, 120), r.size - Vector2(268, 322))
 
 
 # --- Construction de l'écran -------------------------------------------------
@@ -152,13 +178,24 @@ func _build_hud() -> void:
 	root.add_child(_bar)
 	_bar.precision.mark = PRESSURE_CRIT
 	_bar.precision.tones = Gauge.TEAL
-	_update_hint()
 	_title = _make_label(34)
 	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_title.position.y = 18
-	_title.visible = false
+	_title.text = Game.lake_name(lake)
+	_title.add_theme_color_override("font_color", Ink.GOLD)
 	root.add_child(_title)
+	_panel = AmmoPanel.new()
+	root.add_child(_panel)
+	_panel.position.y += 12
+
+	_hint = _make_label(18)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_hint.grow_horizontal = Control.GROW_DIRECTION_END
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.position = Vector2(26, _hint.position.y - FishingBar.HEIGHT - 14)
+	root.add_child(_hint)
 	_build_qte(root)
 
 
@@ -188,7 +225,17 @@ func _build_qte(root: Control) -> void:
 
 
 func _update_hint() -> void:
-	_bar.show_stock(_special)
+	var lines: Array[String] = []
+	if pad_mode:
+		lines.append("Croix   Choisir   •   A   Tirer" if state == State.CHOOSING else "Appuie à temps sur le bouton affiché")
+	else:
+		lines.append("%s   Tirer" % Game.key_name("shoot") if state == State.CHOOSING else "Garde la cible en joue")
+	if arm.ammo > 0 and Game.specials > 0:
+		lines.append("%s   %s" % [Game.key_name("special"), "Ranger \ue002" if _special else "Charger \ue002"])
+	if state == State.CHOOSING and Game.arms.size() > 1:
+		lines.append("%s   Changer d'arme" % Game.key_name("weapon"))
+	lines.append("%s   Abandonner" % ("Menu" if pad_mode else Game.key_name("back")))
+	_hint.text = "\n".join(lines)
 
 
 func _make_label(font_size: int, text := "") -> Label:
@@ -226,6 +273,13 @@ func _process(delta: float) -> void:
 		_pad_process(delta)
 		mouse = _aim
 	_crosshair.position = mouse
+	# L'arme sort de derrière la barre.
+	var screen := get_viewport().get_visible_rect().size
+	var hinge := Vector2(screen.x * 0.5, screen.y - FishingBar.HEIGHT + 40.0)
+	_gun.position = hinge - _gun.pivot_offset - (mouse - hinge).normalized() * _recoil * -2.6
+	_gun.rotation = clampf((mouse - hinge).angle() + PI / 2.0, -1.2, 1.2)
+	# La lance et le harpon reviennent en main quand on peut retirer.
+	_gun.modulate.a = 0.0 if Game.weapon == "lance" and _cooldown > 0.12 else 1.0
 	_age += delta
 	_bed.set_shader_parameter("age", _age)
 	_surface.set_shader_parameter("age", _age)
@@ -264,7 +318,7 @@ func _update_mood(delta: float, aim: Vector2) -> void:
 	var fighting := state == State.FIGHTING
 	var crit := fighting and pressure >= PRESSURE_CRIT
 	var lost := state == State.RESULT and caught_index < 0
-	var worried := lost or (fighting and pressure < PRESSURE_LOW) or Game.ammo + Game.specials <= 3
+	var worried: bool = lost or (fighting and pressure < PRESSURE_LOW) or (arm.ammo > 0 and Game.ammo + Game.specials <= 3)
 	_bar.update_face(delta, aim, worried, crit)
 	_crosshair.focus = pressure if fighting else 0.0
 	_crosshair.tint = Crosshair.CHARGED if _special else Crosshair.CRIT if crit else Crosshair.CALM
@@ -276,9 +330,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad_mode and _pad_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("special") and state != State.RESULT:
-		if Game.specials > 0:
+	if event.is_action_pressed("weapon") and state == State.CHOOSING:
+		Game.equip_next()
+		_take_arm()
+		Music.cue(300, 1.6)
+	elif event.is_action_pressed("special") and state != State.RESULT:
+		if arm.ammo == 0:
+			_hint.text = "La lance se passe de munitions."
+		elif Game.specials > 0:
 			_special = not _special or Game.ammo == 0
+			_panel.charged = _special
+			_panel.refresh()
 			Music.cue(320, 2.1)
 			_update_hint()
 		else:
@@ -301,48 +363,61 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _shoot(at: Vector2) -> void:
-	if _cooldown > 0.0 or state == State.RESULT or Game.ammo + Game.specials <= 0:
+	if _cooldown > 0.0 or state == State.RESULT or not Game.armed():
 		return
-	_cooldown = FIRE_COOLDOWN
+	_cooldown = arm.delay
 	_age = 0.0
 	for mat in [_surface,_bed]:
 		mat.set_shader_parameter("impact",at/get_viewport().get_visible_rect().size)
-	var charged := (_special and Game.specials > 0) or Game.ammo == 0
+	var charged: bool = arm.ammo > 0 and ((_special and Game.specials > 0) or Game.ammo == 0)
 	if charged:
 		Game.specials -= 1
-	else:
+	elif arm.ammo > 0 and randf() >= arm.save:
 		Game.ammo -= 1
-	_special = Game.ammo == 0 and Game.specials > 0
+	_special = arm.ammo > 0 and Game.ammo == 0 and Game.specials > 0
+	_panel.charged = _special
 	_update_hint()
 	Game.changed.emit()
-	_recoil = 13.0 if charged else 7.0
-	_shot_player.pitch_scale = 0.77 if charged else randf_range(0.94,1.05)
-	_shot_player.play()
+	_recoil = 13.0 if charged else {"lance": 3.0, "pistolet": 4.0, "harpon": 10.0}.get(Game.weapon, 9.0)
+	if Game.weapon == "lance":
+		Music.sfx("jump")
+	else:
+		_shot_player.pitch_scale = (0.77 if charged else randf_range(0.94,1.05)) * {"pistolet": 1.7, "harpon": 0.62}.get(Game.weapon, 1.0)
+		_shot_player.volume_db = -7.0 if Game.weapon == "pistolet" else 0.0
+		_shot_player.play()
+	_fire_fx(at)
 	if Game.cat_gun:
 		_cat_player.pitch_scale = randf_range(0.85, 1.2)
 		_cat_player.play()
 	var spray := _splash(at, charged)
 	_crosshair.fire(charged)
 
+	# La gerbe touche aussi à côté du corps, à demi-dégâts.
+	var reach: float = maxf(arm.wide, 55.0 if charged else 0.0)
 	var hit: FishingFish = null
-	if state == State.CHOOSING:
-		for f in _fish_layer.get_children():
-			var fish := f as FishingFish
-			if fish and not fish.fleeing and (fish.hit_test(at) or (charged and fish.distance_to_body(at) <= 55)):
-				hit = fish
-				break
-		if hit:
-			_start_fight(hit)
-	elif state == State.FIGHTING and (target.hit_test(at) or (charged and target.distance_to_body(at) <= 55)):
-		hit = target
+	for f in _fish_layer.get_children():
+		var fish := f as FishingFish
+		if fish.fleeing or (state == State.FIGHTING and fish != target):
+			continue
+		if fish.hit_test(at) or (reach > 0.0 and fish.distance_to_body(at) <= reach):
+			hit = fish
+			break
 	if hit == null:
+		if state == State.FIGHTING:
+			pressure -= PRESSURE_MISS
 		_check_ammo()
 		return
+	if state == State.CHOOSING:
+		_start_fight(hit)
 
 	var crit := pressure >= PRESSURE_CRIT
-	var dmg := float(Game.damage_per_shot()) * (2.0 if crit else 1.0)
+	var dmg: float = arm.dmg * (arm.crit if crit else 1.0)
+	if not hit.hit_test(at) and not charged:
+		dmg *= 0.5
+	pressure = minf(1.0, pressure + arm.grab)
+	hit.slowed = maxf(hit.slowed, arm.slow)
 	if charged:
-		dmg *= 4
+		dmg *= SPECIAL_POWER
 		pressure = 1.0
 	Music.cue(890 if crit else 470, 0.6)
 	hit.take_damage(dmg)
@@ -359,7 +434,7 @@ func _shoot(at: Vector2) -> void:
 
 
 func _check_ammo() -> void:
-	if Game.ammo + Game.specials == 0:
+	if not Game.armed():
 		_end_fight(false)
 
 
@@ -370,14 +445,19 @@ func _start_fight(fish: FishingFish) -> void:
 	for f in _fish_layer.get_children():
 		if f != fish:
 			(f as FishingFish).flee()
-	_title.text = "Roi du lac" if fish.boss else FishDB.rarity_title(fish.index)
-	_title.add_theme_color_override("font_color", Ink.GOLD if fish.boss else Ink.RARITY[clampi(int(FishDB.get_fish(fish.index).rarity), 0, 2)])
-	_title.visible = true
+	var st := FishDB.stats(fish.index)
+	fish.reveal()
+	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
+	_title.text = "%s   /   %s" % [mutation.name.to_upper() if fish.mut else Game.lake_name(lake), st.label]
+	_title.add_theme_color_override("font_color", mutation.color)
+	if fish.mut:
+		Music.sfx("catch")
+		Ink.pop(_title)
 	_update_hint()
 	_update_bars()
 	if pad_mode:
 		var rarity := int(FishDB.get_fish(fish.index).rarity)
-		_qte_window = QTE_BOSS_WINDOW if fish.boss else QTE_WINDOWS[clampi(rarity, 0, 2)]
+		_qte_window = QTE_WINDOWS[clampi(rarity, 0, 2)]
 		_qte_pause = 0.5
 
 
@@ -401,9 +481,11 @@ func _end_fight(caught: bool, abandoned := false) -> void:
 	_title.visible = false
 	_qte_box.visible = false
 	_qte_button = -1
+	_hint.visible = false
+	_gun.visible = false
 	if caught:
 		caught_index = target.index
-		Game.reserve(caught_index, lake, target.boss)
+		Game.reserve(caught_index, lake, target.size, target.mut)
 		_finish()
 		return
 	Game.save()
@@ -424,7 +506,8 @@ func _show_escape() -> void:
 	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_banner)
-	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.ammo + Game.specials else "Plus de munitions !"))
+	_banner.add_child(_make_label(40, "Le poisson a filé !" if Game.armed() else "À court de munitions !"))
+	_banner.add_child(_make_label(21, "Garde le viseur près de lui pour maintenir la précision." if Game.armed() else "Reprends la lance, ou achète des recharges au marchand."))
 	_banner.scale = Vector2(0.6, 0.6)
 	_banner.pivot_offset = _banner.size / 2.0
 	var tw := create_tween()
@@ -493,7 +576,8 @@ func _next_qte() -> void:
 func _qte_result(success: bool) -> void:
 	_qte_button = -1
 	_qte_box.visible = false
-	_qte_pause = 0.3
+	# La cadence suit celle de l'arme.
+	_qte_pause = maxf(0.2, arm.delay - 0.3)
 	if success:
 		pressure = minf(1.0, pressure + QTE_GAIN)
 		_cooldown = 0.0
@@ -542,6 +626,17 @@ func _pad_input(event: InputEvent) -> bool:
 
 
 # --- Effets ------------------------------------------------------------------
+
+func _fire_fx(at: Vector2) -> void:
+	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
+	fx.kind = Game.weapon
+	var hinge := _gun.position + _gun.pivot_offset
+	fx.from = hinge + (at - hinge).normalized() * 190.0
+	fx.to = at
+	fx.wide = maxf(arm.wide, 24.0)
+	fx.glow = arm.tint
+	_fx_layer.add_child(fx)
+
 
 func _splash(at: Vector2, charged: bool) -> Node2D:
 	Music.sfx("water")

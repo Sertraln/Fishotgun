@@ -70,7 +70,7 @@ func _is_clear(at: Vector3, taken: Array[Vector3]) -> bool:
 	for i in 9:
 		var rim := at + (Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0) * 3.2 if i < 8 else Vector3.ZERO)
 		var h: Variant = world.ground_height(rim.x, rim.z)
-		if h == null or h < world.WATER_LEVEL + 0.25:
+		if h == null or h < world.water_level(rim.x, rim.z) + 0.25:
 			return false
 		low = minf(low, h)
 		high = maxf(high, h)

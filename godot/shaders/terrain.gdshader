@@ -34,6 +34,9 @@ uniform float water_level = -0.333;
 // Hauteur (en mètres) sous laquelle on met du sable.
 uniform float sand_height = 0.4;
 
+// Plateau volcanique (scripts/volcano.gd) : la couleur des sommets donne la cendre et la lave.
+uniform bool volcanic = false;
+
 varying vec3 world_pos;
 
 void vertex() {
@@ -221,6 +224,34 @@ vec3 ground_mosaic(vec2 ground, vec3 tint, vec3 rock, float slope, float dist) {
 	return tint * mix(vec3(1.0), paint, show);
 }
 
+// Sol brûlé : plaques de basalte sombres, étirées en colonnes sur les parois. La cendre gagne
+// la prairie polygone par polygone, et la lave luit dans les joints des coulées.
+vec3 scorched(vec3 p, vec3 n, float ash, float lava, float worn, vec3 meadow, out vec3 glow) {
+	vec3 side = abs(n);
+	vec2 at = side.y > 0.72 ? p.xz : (side.x > side.z ? p.zy : p.xy) * vec2(1.0, 0.45);
+	vec4 m = texelFetch(grass_mosaic, ivec2(mod(floor(at / MOSAIC * TEXELS), TEXELS)), 0);
+	float edge = m.r * 12.75;
+	float luck = fract(m.g * 11.7);
+	glow = vec3(0.0);
+	if (luck > ash * 1.3 - 0.15) {
+		return meadow;
+	}
+	vec3 col = mix(vec3(0.235, 0.205, 0.235), vec3(0.33, 0.265, 0.26), luck);
+	col *= side.y > 0.72 ? 1.12 : 0.86 + 0.2 * step(0.5, fract(luck * 5.3));
+	if (edge < 0.7) {
+		col *= 0.68;
+	}
+	// Le chemin tassé reste lisible sur la cendre.
+	col = mix(col, vec3(0.50, 0.41, 0.36) * (0.92 + 0.16 * luck), smoothstep(0.2, 0.5, worn));
+	float pulse = 0.5 + 0.5 * sin(TIME * 0.9 + luck * 17.0 + p.y * 0.5);
+	if (lava > 0.12 && (edge < 0.7 + 7.0 * lava || lava > 0.9)) {
+		float heat = clamp(lava + 0.25 * pulse - 0.04 * edge, 0.0, 1.0);
+		glow = heat < 0.42 ? vec3(0.62, 0.12, 0.06) : heat < 0.75 ? vec3(0.95, 0.33, 0.07) : vec3(1.0, 0.68, 0.18);
+		col = vec3(0.0);
+	}
+	return col;
+}
+
 void fragment() {
 	vec3 n = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
 	if (n.y < 0.0) {
@@ -255,6 +286,14 @@ void fragment() {
 	float shore = 1.-smoothstep(sand_height-.13,sand_height+.008,world_pos.y);
 	vec3 col = mix(grass,sand,shore);
 	col = mix(col, rock, step(0.36, steep_at(world_pos.xz / MOSAIC * TEXELS, slope)) * shore);
+	vec3 fire = vec3(0.0);
+	if (volcanic) {
+		vec2 trail = texture(path_mask, world_pos.xz / path_span + 0.5).rg;
+		bool beach = shore > 0.5 && trail.g * 8.0 < 2.5 && world_pos.y > water_level - 1.3;
+		// Sous le niveau du lac d'en haut, tout n'est pas une plage : les falaises gardent leur roche.
+		vec3 bare = beach ? sand * mix(vec3(1.0), vec3(0.34, 0.31, 0.36), COLOR.r) : slope > 0.22 ? rock : grass;
+		col = beach ? bare : scorched(world_pos, n, COLOR.r, COLOR.g, trail.r, bare, fire);
+	}
 	float light = .8+.22*max(0.,dot(n,normalize(vec3(.56,1.,.25))));
 	// Reflets roses et turquoise sur le parvis du casino.
 	vec2 porch = p-marquee;
@@ -262,5 +301,5 @@ void fragment() {
 	float pink=1.-smoothstep(.2,4.6,length(porch-vec2(2.7,.6)));
 	float blue=1.-smoothstep(.3,3.8,length(porch-vec2(4.5,1.)));
 	vec3 glow=vec3(.54,.075,.14)*pink+vec3(.0,.32,.38)*blue;
-	ALBEDO = col*light*day_tint.rgb+glow*night_amount;
+	ALBEDO = col*light*day_tint.rgb+glow*night_amount+fire;
 }

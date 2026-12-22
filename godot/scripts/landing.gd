@@ -3,6 +3,7 @@ extends Control
 signal closed
 
 var rarity := 0
+var mutation := 0
 var accent := Ink.PAPER
 var elapsed := 0.0
 var stage: Control
@@ -34,30 +35,42 @@ func open() -> void:
 	stage.add_child(decor)
 	decor.draw.connect(_stars)
 	var tag: String = FishDB.rarity_title(index)
-	if Game.pending.trophy:
-		tag = "Roi du lac"
+	mutation = Game.pending.mut
+	if mutation > 0:
+		tag = "%s   •   %s" % [FishDB.MUTATIONS[mutation].name, tag]
+		accent = FishDB.MUTATIONS[mutation].color
 	var heading := Ink.label(stage,tag,29,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(heading,0,24,820,44)
 	Ink.stroke(heading)
 	fish = Ink.sticker(stage, FishDB.image_path(index),244,42,332)
 	fish.pivot_offset = Vector2(166,166)
+	if mutation > 0:
+		var coat := ShaderMaterial.new()
+		coat.shader = preload("res://shaders/fish_skin.gdshader")
+		coat.set_shader_parameter("skin", mutation)
+		fish.material = coat
+		var glints := Glints.over(fish, mutation, Vector2(166,166), Vector2(150,86), 24.0, 9)
+		glints.create_tween().tween_callback(glints.burst).set_delay(reveal)
 	var nameplate := Ink.label(stage, info.name,44,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(nameplate,0,363,820,62)
 	Ink.stroke(nameplate,10)
-	var length := int(Game.pending.get("length",100))
-	var where := "%s   •   %d cm   •   %d \ue000" % [FishDB.LAKES[lake][0],length,Game.price(index,length)]
+	var cm := int(Game.pending.cm)
+	var size := cm / float(info.cm)
+	var where := "%s   •   %s   •   %d \ue000" % [Game.lake_name(lake),BagBar.size_text(cm),Game.price(Game.pending)]
 	var sub := Ink.label(stage,where,22,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(sub,0,433,820,40)
 	Ink.stroke(sub)
 	var extra: Array[String] = []
-	if Game.pending.trophy:
-		extra.append("Prime +500 \ue000")
+	if mutation > 0:
+		extra.append("Valeur x%s" % str(FishDB.MUTATIONS[mutation].value).trim_suffix(".0").replace(".", ","))
+	if size >= 1.75:
+		extra.append(("Taille x%.1f !" % size).replace(".", ","))
 	if not Game.unlocked[index]:
 		extra.append("Nouvelle espèce")
+	elif cm > int(Game.best.get(info.id, 0)):
+		extra.append("Record battu")
 	if Game.lake_count(lake) == 0:
 		extra.append("Première prise du lac")
-	elif Game.lake_count(lake) == 2:
-		extra.append("Le roi arrive !")
 	if (Game.catches + 1) % 3 == 0:
 		extra.append("+1 \ue002")
 	var unlock := Ink.label(stage,"   •   ".join(extra),18,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)

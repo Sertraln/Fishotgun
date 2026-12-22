@@ -31,10 +31,17 @@ func _setup_input_map() -> void:
 	_add_keys("sprint", [KEY_SHIFT])
 	_add_keys("interact", [KEY_E])
 	_add_keys("fishodex", [KEY_F])
+	# M comme sur le clavier du joueur : sa place change entre AZERTY et QWERTY.
+	_add_keys("map", [])
+	var letter := InputEventKey.new()
+	letter.keycode = KEY_M
+	InputMap.action_add_event("map", letter)
 	_add_keys("map", [KEY_C])
 	_add_keys("curios", [KEY_G])
 	_add_keys("skip_hour", [KEY_N])
 	_add_keys("special", [KEY_R])
+	_add_keys("bag", [KEY_I, KEY_TAB])
+	_add_keys("weapon", [KEY_X])
 	_add_keys("pause", [KEY_ESCAPE])
 	for action in PAD:
 		_add_pad(action)
@@ -64,6 +71,10 @@ const PAD := {
 	"map": [[JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_BACK], []],
 	"curios": [[JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_STICK], []],
 	"special": [[JOY_BUTTON_RIGHT_SHOULDER], []],
+	"weapon": [[JOY_BUTTON_LEFT_SHOULDER], []],
+	"bag": [[JOY_BUTTON_LEFT_STICK], []],
+	# Prend le poisson suivant du sac, puis le range (au clavier : les chiffres).
+	"hold_next": [[JOY_BUTTON_DPAD_DOWN], []],
 	"pause": [[JOY_BUTTON_START, JOY_BUTTON_B], []],
 }
 
@@ -178,7 +189,6 @@ var claimed := 0
 var specials := 0
 var catches := 0
 var records := {}
-var trophies := {}
 var pending := {}
 var music := 75
 var effects := 85
@@ -187,7 +197,7 @@ var loaded := false
 var ammo := 30
 var shells := 0
 var luck := 0
-var sizes := {}
+## Record de chaque espèce, en centimètres.
 var best := {}
 ## Trouvailles (easter eggs) déjà examinées, par identifiant.
 var curios := {}
@@ -197,6 +207,10 @@ var totals := {}
 var picked_today := {}
 var ambience := 70
 var tutorial_done := false
+## Lacs révélés par leur arrêt de bus : false = la carte ne l'a pas encore montré, true = découvert sur la carte.
+var discovered := {}
+## Arrêts du Fishobus trouvés à pied, par identifiant.
+var stops := {}
 ## La scène de fin se lance d'elle-même la première fois que le Fishodex est complet.
 var ending_seen := false
 ## Clin d'œil Postal 2 : chat au bout du fusil (miaule à chaque tir).
@@ -223,70 +237,63 @@ func _notification(what: int) -> void:
 		save()
 
 
-## Le fusil inflige 5 dégâts au niveau 1, puis 5 de plus par niveau.
-var gun_level := 1
+## Armes possédées et leur niveau (voir scripts/weapons.gd), puis celle qui est en main.
+var arms := {"lance": 1}
+var weapon := "lance"
 ## Écailles (la monnaie du jeu).
 var scales := 100
-## Nombre de poissons de chaque espèce dans l'inventaire (index = position dans FishDB.FISH).
-var inventory: Array[int] = []
+## Le sac : une prise par case, {"id", "cm", "mut"}.
+var bag: Array = []
+var bag_slots := 3
+## Prix des cases suivantes : le sac va de 3 à 9 places.
+const BAG_COSTS := [200, 500, 1000, 2000, 3500, 6000]
+## Case du poisson que le lapin porte à bout de bras, ou -1.
+var held := -1
+## Annonce à afficher en entrant dans le village (ancienne sauvegarde convertie).
+var notice := ""
 ## Espèces déjà attrapées au moins une fois (pour le Fishodex).
 var unlocked: Array[bool] = []
 
 
-func damage_per_shot() -> int:
-	return 5 * gun_level
-
-
-func reserve(index: int, lake: int, trophy: bool) -> void:
+func reserve(index: int, lake: int, size := 1.0, mut := 0) -> void:
 	if not pending.is_empty():
 		return
-	pending = {"id": FishDB.get_fish(index).id, "lake": lake, "trophy": trophy, "length": randi_range(65,145)}
+	var info := FishDB.get_fish(index)
+	pending = {"id": info.id, "lake": lake, "cm": maxi(1, roundi(info.cm * size)), "mut": mut}
 	save()
 
 
 func pending_index() -> int:
-	for i in FishDB.count():
-		if FishDB.get_fish(i).id == pending.get("id", ""):
-			return i
-	return -1
+	return FishDB.index_of(pending.get("id", ""))
 
 
 func collect() -> void:
 	var index := pending_index()
 	if index < 0:
 		return
-	var lake := int(pending.lake)
-	var trophy: bool = pending.trophy and has_boss(lake)
-	var length := int(pending.get("length",100))
+	var fish := pending.duplicate()
 	pending.clear()
-	add_fish(index, lake, trophy, length)
+	add_fish(index, int(fish.lake), int(fish.cm), int(fish.mut))
 
 
 func dex_complete() -> bool:
-	_ensure_inventory()
+	_ensure_dex()
 	for u in unlocked:
 		if not u:
 			return false
 	return unlocked.size() > 0
 
 
-func add_fish(index: int, lake := -1, trophy := false, length := 100) -> void:
-	_ensure_inventory()
+func add_fish(index: int, lake: int, cm: int, mut := 0) -> void:
+	_ensure_dex()
 	var id_fish: String = FishDB.get_fish(index).id
-	if not sizes.has(id_fish):
-		sizes[id_fish] = []
-	sizes[id_fish].append(length)
-	best[id_fish] = maxi(int(best.get(id_fish,0)), length)
+	bag.append({"id": id_fish, "cm": cm, "mut": mut})
+	best[id_fish] = maxi(int(best.get(id_fish,0)), cm)
 	totals[id_fish] = int(totals.get(id_fish,0))+1
-	inventory[index] += 1
 	unlocked[index] = true
 	catches += 1
 	if lake >= 0:
-		var id := str(lake)
-		records[id] = lake_count(lake) + 1
-		if trophy:
-			trophies[id] = true
-			scales += 500
+		records[str(lake)] = lake_count(lake) + 1
 	if catches % 3 == 0:
 		specials += 1
 	save()
@@ -297,79 +304,126 @@ func lake_count(lake: int) -> int:
 	return int(records.get(str(lake), 0))
 
 
-func has_boss(lake: int) -> bool:
-	return lake_count(lake) >= 3 and not trophies.has(str(lake))
+## Nom du lac, ou « ??? » tant qu'on n'a pas trouvé son arrêt de bus.
+func lake_name(lake: int) -> String:
+	return FishDB.LAKES[lake][0] if discovered.has(lake) else "???"
 
 
-func _ensure_inventory() -> void:
-	if inventory.size() != FishDB.count():
-		inventory.resize(FishDB.count())
-		inventory.fill(0)
+## Le FishoBus présente ce lac : renvoie false s'il était déjà connu.
+func discover(lake: int) -> bool:
+	if discovered.has(lake):
+		return false
+	discovered[lake] = false
+	save()
+	return true
+
+
+func bag_full() -> bool:
+	return bag.size() >= bag_slots
+
+
+func _ensure_dex() -> void:
+	if unlocked.size() != FishDB.count():
 		unlocked.resize(FishDB.count())
 		unlocked.fill(false)
 
 
-func price(index: int, length: int) -> int:
-	return roundi(float(FishDB.stats(index).price) * length / 100.0)
-
-func next_price(index: int) -> int:
-	var lengths: Array = sizes.get(FishDB.get_fish(index).id,[])
-	return price(index, lengths.back() if lengths else 100)
+## Une prise vaut plus que sa taille : x2 en longueur rapporte presque x3.
+func price(fish: Dictionary) -> int:
+	var i := FishDB.index_of(fish.id)
+	var size := float(fish.cm) / float(FishDB.get_fish(i).cm)
+	return maxi(1, roundi(FishDB.stats(i).price * pow(size, 1.5) * FishDB.MUTATIONS[fish.mut].value))
 
 func total_value() -> int:
-	var total := SHELL_PRICE * shells
-	for i in inventory.size():
-		for length in sizes.get(FishDB.get_fish(i).id,[]):
-			total += price(i,length)
+	var total := 25 * shells
+	for fish in bag:
+		total += price(fish)
 	return total
 
-const SHELL_PRICE := 25
-
-## Vend un coquillage.
-func sell_shells() -> void:
-	if shells < 1:
-		return
-	shells -= 1
-	scales += SHELL_PRICE
-	Music.sfx("coins")
-	save()
-
-func sell(index := -1) -> void:
-	if index == -1:
+## Vend une case du sac, ou tout (coquillages compris) avec -1.
+func sell(slot := -1) -> void:
+	if slot == -1:
 		scales += total_value()
 		shells = 0
-		inventory.fill(0)
-		sizes.clear()
-	elif index >= 0 and index < inventory.size() and inventory[index] > 0:
-		scales += next_price(index)
-		sizes[FishDB.get_fish(index).id].pop_back()
-		inventory[index] -= 1
+		bag.clear()
+		held = -1
+	elif slot < bag.size():
+		scales += price(bag[slot])
+		_drop(slot)
 	else:
 		return
 	Music.sfx("coins")
 	save()
 
+## Remet un poisson à l'eau.
+func release(slot: int) -> void:
+	if slot in range(bag.size()):
+		_drop(slot)
+		save()
+
+func _drop(slot: int) -> void:
+	bag.remove_at(slot)
+	if held == slot:
+		held = -1
+	elif held > slot:
+		held -= 1
+
+## Prend ce poisson dans les bras, ou le range s'il y est déjà.
+func hold(slot: int) -> void:
+	held = slot if slot in range(bag.size()) and slot != held else -1
+	changed.emit()
+
+## Prix d'un article annexe, ou -1 s'il n'y en a plus à vendre.
+func cost(what: String) -> int:
+	match what:
+		"ammo": return 50
+		"special": return 150
+		"luck": return (luck+1)*500 if luck < 5 else -1
+		"bag": return BAG_COSTS[bag_slots-3] if bag_slots-3 < BAG_COSTS.size() else -1
+	return -1
+
 func buy(what: String) -> void:
-	var cost: int = {"ammo":50,"special":150,"luck":(luck+1)*500}.get(what,-1)
-	if cost < 0 or scales < cost or (what == "luck" and luck >= 5):
+	var due := cost(what)
+	if due < 0 or scales < due:
 		return
-	scales -= cost
+	scales -= due
 	match what:
 		"ammo": ammo += 20
 		"special": specials += 5
 		"luck": luck += 1
+		"bag": bag_slots += 1
 	Music.sfx("coins")
 	save()
 
-func upgrade_cost() -> int:
-	return gun_level * 1000
+
+## Achète l'arme, ou son niveau suivant.
+func upgrade(id: String) -> void:
+	var due := Weapons.cost(id)
+	if due < 0 or scales < due:
+		return
+	scales -= due
+	arms[id] = int(arms.get(id, 0)) + 1
+	if arms[id] == 1:
+		weapon = id
+	Music.sfx("coins")
+	save()
 
 
-func upgrade() -> void:
-	if gun_level < 10 and scales >= upgrade_cost():
-		scales -= upgrade_cost()
-		gun_level += 1
+func equip(id: String) -> void:
+	if arms.has(id):
+		weapon = id
 		save()
+
+
+## Arme suivante parmi celles qu'on possède.
+func equip_next() -> void:
+	var owned := Weapons.LIST.keys().filter(func(id): return arms.has(id))
+	equip(owned[(owned.find(weapon) + 1) % owned.size()])
+
+
+## Peut-on tirer ? La lance n'a pas besoin de munitions.
+func armed() -> bool:
+	return Weapons.LIST[weapon].ammo == 0 or ammo + specials > 0
 
 
 func claim() -> void:
@@ -381,41 +435,59 @@ func claim() -> void:
 
 
 func load_profile() -> void:
-	_ensure_inventory()
+	_ensure_dex()
 	var cfg := ConfigFile.new()
 	if cfg.load(profile) != OK:
 		cfg = ConfigFile.new()
 		cfg.load(profile + ".bak")
 	for i in FishDB.count():
 		var id: String = FishDB.get_fish(i).id
-		inventory[i] = clampi(int(cfg.get_value("bag", id, 0)), 0, 999999)
-		unlocked[i] = inventory[i] > 0 or cfg.get_value("dex", id, false) == true
-	gun_level = clampi(int(cfg.get_value("game", "level", 1)), 1, 10)
+		unlocked[i] = int(cfg.get_value("bag", id, 0)) > 0 or cfg.get_value("dex", id, false) == true
 	scales = maxi(0, int(cfg.get_value("game", "scales", 100)))
 	claimed = clampi(int(cfg.get_value("game", "claimed", 0)), 0, GOALS.size())
 	specials = maxi(0, int(cfg.get_value("game", "specials", cfg.get_value("game","shells",0))))
 	catches = maxi(0, int(cfg.get_value("game", "catches", 0)))
 	records = cfg.get_value("game", "lakes", {})
-	trophies = cfg.get_value("game", "trophies", {})
 	pending = cfg.get_value("game", "pending", {})
-	if pending_index() < 0 or int(pending.get("lake", -1)) not in range(FishDB.LAKES.size()) or not pending.has("trophy"):
+	if pending_index() < 0 or int(pending.get("lake", -1)) not in range(FishDB.LAKES.size()):
 		pending.clear()
+	elif not pending.has("cm"):
+		pending.cm = _legacy_cm(pending.id, pending.get("length", 100))
+		pending.mut = 0
 	music = clampi(int(cfg.get_value("audio", "music", 75)), 0, 100)
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["sizes","best","totals","picked_today","shaken_today","bindings","curios"]:
+	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
+	# Les lacs d'un arrêt déjà trouvé sont connus.
+	for i in FishDB.LAKES.size():
+		if stops.has(FishDB.LAKES[i][3]) and not discovered.has(i):
+			discovered[i] = true
+	held = -1
+	bag_slots = clampi(int(cfg.get_value("village","bag_slots",3)),3,3+BAG_COSTS.size())
+	bag = []
+	for fish in cfg.get_value("village","bag",[]):
+		if fish is Dictionary and FishDB.index_of(str(fish.get("id",""))) >= 0:
+			bag.append({"id": str(fish.id), "cm": maxi(1,int(fish.get("cm",1))), "mut": clampi(int(fish.get("mut",0)),0,3)})
+	arms = {}
+	var owned: Variant = cfg.get_value("village","arms",{})
+	for id in Weapons.LIST:
+		if owned is Dictionary and int(owned.get(id,0)) > 0:
+			arms[id] = mini(int(owned[id]), Weapons.MAX_LEVEL)
+	if cfg.has_section_key("game","level") and not cfg.has_section_key("village","arms"):
+		_convert(cfg)
 	for i in FishDB.count():
 		var id: String = FishDB.get_fish(i).id
-		if not sizes.get(id,[]) is Array or sizes.get(id,[]).size() != inventory[i]:
-			sizes[id] = []
-			sizes[id].resize(inventory[i])
-			sizes[id].fill(100)
-		if unlocked[i] and not totals.has(id):
-			totals[id] = maxi(1,inventory[i])
-			best[id] = 100
+		if unlocked[i]:
+			totals.get_or_add(id, 1)
+			best.get_or_add(id, FishDB.get_fish(i).cm)
+	if not arms.has("lance"):
+		arms.lance = 1
+	weapon = str(cfg.get_value("village","weapon","fusil"))
+	if not arms.has(weapon):
+		weapon = "lance"
 	ammo = maxi(0,int(cfg.get_value("village","ammo",30)))
 	shells = maxi(0,int(cfg.get_value("village","shells",0)))
 	luck = clampi(int(cfg.get_value("village","luck",0)),0,5)
@@ -438,24 +510,48 @@ func load_profile() -> void:
 	changed.emit()
 
 
+## Anciennes sauvegardes : longueurs notées en pour cent.
+func _legacy_cm(id: String, percent: int) -> int:
+	return maxi(1, roundi(FishDB.get_fish(FishDB.index_of(id)).cm * percent / 100.0))
+
+
+## Sauvegarde d'avant les armes et le sac à cases : le fusil garde sa progression (10 niveaux
+## ramenés à 7), les meilleures prises restent dans le sac et le surplus est payé à son prix.
+func _convert(cfg: ConfigFile) -> void:
+	arms.fusil = clampi(ceili(int(cfg.get_value("game","level",1)) * 0.7), 1, Weapons.MAX_LEVEL)
+	for id: String in best:
+		if FishDB.index_of(id) >= 0:
+			best[id] = _legacy_cm(id, int(best[id]))
+	var lengths: Variant = cfg.get_value("village","sizes",{})
+	for i in FishDB.count():
+		var id: String = FishDB.get_fish(i).id
+		var known: Variant = lengths.get(id,[]) if lengths is Dictionary else []
+		for n in clampi(int(cfg.get_value("bag",id,0)),0,999999):
+			bag.append({"id": id, "cm": _legacy_cm(id, int(known[n]) if known is Array and n < known.size() else 100), "mut": 0})
+	bag.sort_custom(func(a, b): return price(a) > price(b))
+	if bag.size() > bag_slots:
+		var paid := 0
+		for fish in bag.slice(bag_slots):
+			paid += price(fish)
+		notice = "Le sac n'a plus que %d places : %d prises vendues pour %d \ue000." % [bag_slots, bag.size() - bag_slots, paid]
+		scales += paid
+		bag.resize(bag_slots)
+
+
 func save() -> void:
 	if not loaded:
 		return
 	var cfg := ConfigFile.new()
 	for i in FishDB.count():
-		var id: String = FishDB.get_fish(i).id
-		cfg.set_value("bag", id, inventory[i])
-		cfg.set_value("dex", id, unlocked[i])
+		cfg.set_value("dex", FishDB.get_fish(i).id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","sizes","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","cat_gun","shop_gift"]:
+	for key in ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","cat_gun","shop_gift","discovered","stops"]:
 		cfg.set_value("village",key,get(key))
-	cfg.set_value("game", "level", gun_level)
 	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "claimed", claimed)
 	cfg.set_value("game", "specials", specials)
 	cfg.set_value("game", "catches", catches)
 	cfg.set_value("game", "lakes", records)
-	cfg.set_value("game", "trophies", trophies)
 	cfg.set_value("game", "pending", pending)
 	cfg.set_value("audio", "music", music)
 	cfg.set_value("audio", "effects", effects)
@@ -488,6 +584,7 @@ const PAD_NAMES := {
 	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
 	"jump": "A", "interact": "X", "fishodex": "↑", "map": "←", "curios": "→", "pause": "Menu",
 	"special": "RB", "sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
+	"weapon": "LB", "bag": "L3", "hold_next": "↓",
 }
 ## Noms au clavier et à la souris des commandes qui ne sont pas des touches réglables.
 const KEY_NAMES := {"back": "Échap", "shoot": "Clic"}
@@ -516,4 +613,6 @@ func key_name(action: String) -> String:
 	if not events[0] is InputEventKey:
 		return ""
 	var key: Key = events[0].physical_keycode
+	if key == KEY_NONE:
+		return OS.get_keycode_string(events[0].keycode)
 	return OS.get_keycode_string(key if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_keycode_from_physical(key))
