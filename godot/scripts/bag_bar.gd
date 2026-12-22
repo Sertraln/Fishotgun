@@ -132,7 +132,7 @@ static func shells(parent: Node, side: float, on_paper := false) -> Control:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(c)
 	Ink.place(c, 0, 0, side * 0.8, side)
-	var icon := Ink.sticker(c, "res://assets/ui/icons/shell.png", side * 0.04, side * 0.06, side * 0.72)
+	var icon := Ink.sticker(c, "res://assets/ui/icones/coquillage.png", side * 0.04, side * 0.06, side * 0.72)
 	Ink.cutout(icon, side * 0.72, Ink.Look.STICKER, 1.16)
 	var count := Ink.label(c, str(Game.shells), 17, Ink.DARK if on_paper else Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(count, 0, side - 22.0, side * 0.8, 21)
