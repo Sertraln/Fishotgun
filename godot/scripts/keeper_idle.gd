@@ -3,10 +3,15 @@ class_name KeeperIdle
 ## Son export s'arrête à la moitié du mouvement : les bras repartaient en arrière en plein élan et
 ## le corps s'enfonçait dans des jambes raides. Il a les mêmes os que le lapin : on reprend donc
 ## la respiration complète de celui-ci (2 s, en boucle), avec le balancement de tête du marchand.
+## Dans les deux exports, tout ralentit et s'arrête en même temps au raccord : chaque os suit donc
+## une onde régulière, et la tête est décalée pour qu'il y ait toujours quelque chose en mouvement.
 
 const RABBIT := preload("res://assets/models/player_rounded.glb")
 const HEAD := "Os"
 const BODY := "Os_007"
+## Décalage de la tête par rapport au corps (secondes).
+const HEAD_LAG := 0.35
+const STEPS := 48
 
 
 static func setup(keeper: Node3D) -> void:
@@ -42,7 +47,44 @@ static func _breath(own: Animation, skel: Skeleton3D) -> Animation:
 		for k in last + 1:
 			# La dernière clé reprend la première, pour que la boucle ne saute pas.
 			breath.track_insert_key(to, own.track_get_key_time(t, k) * slow, own.track_get_key_value(t, k if k < last else 0))
+	for t in breath.get_track_count():
+		_even_out(breath, t, HEAD_LAG if breath.track_get_path(t).get_concatenated_subnames() == HEAD else 0.0)
 	return breath
+
+
+## Remplace une piste par sa première harmonique : même amplitude, sans pause en bout de course.
+static func _even_out(anim: Animation, t: int, lag: float) -> void:
+	if anim.track_get_key_count(t) < 3:
+		return
+	var turning := anim.track_get_type(t) == Animation.TYPE_ROTATION_3D
+	var mean := Vector4.ZERO
+	var c := Vector4.ZERO
+	var s := Vector4.ZERO
+	for i in STEPS:
+		var at := anim.length * i / STEPS
+		var v := Vector4.ZERO
+		if turning:
+			var q := anim.rotation_track_interpolate(t, at)
+			v = Vector4(q.x, q.y, q.z, q.w)
+			# q et -q sont la même rotation : on reste du même côté pour pouvoir les moyenner.
+			if v.dot(mean) < 0.0:
+				v = -v
+		else:
+			var p: Vector3 = anim.position_track_interpolate(t, at) if anim.track_get_type(t) == Animation.TYPE_POSITION_3D else anim.scale_track_interpolate(t, at)
+			v = Vector4(p.x, p.y, p.z, 0.0)
+		mean += v
+		c += v * cos(TAU * i / STEPS)
+		s += v * sin(TAU * i / STEPS)
+	mean /= STEPS
+	c *= 2.0 / STEPS
+	s *= 2.0 / STEPS
+	for k in range(anim.track_get_key_count(t) - 1, -1, -1):
+		anim.track_remove_key(t, k)
+	for i in STEPS + 1:
+		var a := TAU * (float(i) / STEPS - lag / anim.length)
+		var v := mean + c * cos(a) + s * sin(a)
+		var value: Variant = Quaternion(v.x, v.y, v.z, v.w).normalized() if turning else Vector3(v.x, v.y, v.z)
+		anim.track_insert_key(t, anim.length * i / STEPS, value)
 
 
 ## La ceinture était posée à côté du squelette : elle restait immobile pendant que le corps bougeait.
