@@ -47,7 +47,7 @@ func _ready() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/toon_object.gdshader")
 	paint.set_shader_parameter("use_vertex_color", true)
-	paint.set_shader_parameter("shade", 0.7)
+	paint.set_shader_parameter("shade", 0.35)
 	var line := Toon.line(6.0)
 	line.set_shader_parameter("sink", 0.45)
 	hull = Node3D.new()
