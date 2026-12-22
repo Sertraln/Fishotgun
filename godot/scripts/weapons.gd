@@ -6,7 +6,7 @@ extends RefCounted
 
 const MAX_LEVEL := 7
 ## ammo : munitions par tir ; dmg : dégâts ; delay : secondes entre deux tirs ; wide : gerbe, en pixels
-## autour du viseur (demi-dégâts au bord) ; crit : multiplicateur sous forte pression ; grab : pression
+## autour du viseur (demi-dégâts au bord) ; crit : multiplicateur sous forte précision ; grab : précision
 ## rendue par une touche ; slow : secondes de freinage ; save : chance de ne pas user de munition.
 ## ups : ce qu'apporte chaque niveau, du 2e au 7e (nom, chiffre touché, ajout).
 const LIST := {
@@ -60,7 +60,7 @@ static func describe(up: Array) -> String:
 		"delay": return "%d %% plus rapide" % roundi(-up[2] * 100.0)
 		"wide": return "gerbe plus large"
 		"crit": return "critiques +%d %%" % roundi(up[2] * 100.0)
-		"grab": return "+%d %% de pression par touche" % roundi(up[2] * 100.0)
+		"grab": return "+%d %% de précision par touche" % roundi(up[2] * 100.0)
 		"slow": return "freine %.1f s de plus" % up[2]
 		"save": return "%d %% de tirs gratuits en plus" % roundi(up[2] * 100.0)
 	return ""

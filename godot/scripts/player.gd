@@ -29,16 +29,8 @@ const MAX_CHAIN := 5
 @export var fixed_pitch := -35.0
 ## Orientation de la caméra fixe (degrés), réglée par le monde au départ.
 var camera_yaw := 0.0
-## Quand le lapin s'assoit, la caméra se rapproche, se baisse et se relève vers le ciel.
-## seat_pitch : inclinaison du bras ; seat_tilt : angle du regard au-dessus de l'horizon.
-@export var seat_pitch := -7.0
-@export var seat_tilt := 9.0
-@export var seat_distance := 8.0
-## Au plus près du lapin, quand un sapin ou un panneau se trouve derrière lui.
-@export var seat_near := 3.0
-## Durées du mouvement vers le ciel et du retour, en secondes.
-@export var seat_rise := 2.4
-@export var seat_return := 1.5
+## Hauteur minimale de la caméra au-dessus de l'eau calme : la houle monte de 9 cm.
+@export var water_clearance := 0.3
 ## Vitesse à laquelle la caméra rattrape le lapin.
 @export var camera_follow := 8.0
 @export var min_pitch := -75.0
@@ -71,16 +63,8 @@ var _safe_timer := 0.0
 var _jump_spot := Vector3.ZERO
 ## Vrai tant qu'on n'a pas retouché le sol depuis le dernier saut.
 var _from_jump := false
-## Avancée du regard vers le ciel (0 = caméra de marche, 1 = caméra assise).
-var _gaze := 0.0
-## Regard choisi à la souris ou au stick droit pendant qu'on est assis (degrés : x = hauteur, y = côté).
-var _gaze_look := Vector2.ZERO
-## Orientation de la caméra de marche, à retrouver en se levant.
-var _walk_view := Vector3.ZERO
+## Recul choisi à la molette ; le bras se raccourcit si l'eau est en dessous.
 var _zoom := 0.0
-var _seat_room := 0.0
-## Sapins et arrêts proches du siège (x, z, rayon), que la caméra ne doit pas traverser.
-var _seat_blocks: Array[Vector3] = []
 var _in_water := false
 var _current_anim := ""
 var _pivot_offset := Vector3.ZERO
@@ -256,7 +240,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom = maxf(min_zoom, _zoom - 0.5)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom = minf(max_zoom, _zoom + 0.5)
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if Game.free_camera and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_turn_view(-event.relative.x * Game.mouse_sensitivity, -event.relative.y * Game.mouse_sensitivity)
 
 
@@ -339,7 +323,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
-	if controls_enabled:
+	if Game.free_camera and controls_enabled:
 		# Stick droit de la manette.
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		if look.length() > 0.0:
@@ -347,58 +331,33 @@ func _update_camera(delta: float) -> void:
 	var target := global_position + _pivot_offset
 	pivot.global_position = pivot.global_position.lerp(target, clampf(camera_follow * delta, 0.0, 1.0))
 	if not Game.free_camera:
-		_walk_view = Vector3(fixed_pitch, camera_yaw, 0.0)
-	_gaze = move_toward(_gaze, 1.0 if seated else 0.0, delta / (seat_rise if seated else seat_return))
-	var t := smoothstep(0.0, 1.0, _gaze)
-	var seat_view := Vector3(seat_pitch, _walk_view.y + _gaze_look.y, 0.0)
-	pivot.rotation_degrees = _walk_view.lerp(seat_view, t)
-	camera.rotation_degrees.x = (seat_tilt + _gaze_look.x - seat_pitch) * t
-	if _gaze > 0.0:
-		_seat_room = lerpf(_seat_room, _free_room(pivot.global_position), minf(delta * 5.0, 1.0))
-	arm.spring_length = lerpf(_zoom, _seat_room, t)
+		pivot.rotation_degrees = Vector3(fixed_pitch, camera_yaw, 0.0)
+	_keep_above_water()
 
 
-## Recul possible derrière le lapin avant de toucher un sapin ou un panneau.
-func _free_room(from: Vector3) -> float:
-	var back := deg_to_rad(_walk_view.y + _gaze_look.y)
-	var dir := Vector2(sin(back), cos(back))
-	var room := seat_distance
-	for b in _seat_blocks:
-		var to := Vector2(b.x - from.x, b.y - from.z)
-		var along := to.dot(dir)
-		var aside := absf(to.cross(dir))
-		if along > 0.0 and aside < b.z:
-			room = minf(room, along - sqrt(b.z * b.z - aside * aside))
-	return maxf(room, seat_near)
+## Le bras évite le sol tout seul, mais pas l'eau, qui n'a pas de collision :
+## on le raccourcit pour que la caméra reste au-dessus de la surface.
+func _keep_above_water() -> void:
+	var lowest := water_level + water_clearance
+	pivot.global_position.y = maxf(pivot.global_position.y, lowest)
+	arm.spring_length = _zoom
+	var drop := -pivot.global_basis.z.y
+	if drop > 0.0:
+		arm.spring_length = minf(_zoom, (pivot.global_position.y - lowest) / drop)
 
 
-func _find_blocks() -> void:
-	_seat_blocks.clear()
-	for group in [["Trees", 2.6], ["Groves", 2.6], ["BusStops", 1.6]]:
-		var parent := get_parent().get_node_or_null(NodePath(group[0]))
-		if parent == null:
-			continue
-		for child in parent.get_children():
-			if child is Node3D and child.global_position.distance_to(global_position) < seat_distance + 4.0:
-				_seat_blocks.append(Vector3(child.global_position.x, child.global_position.z, group[1]))
-
-
-## Oriente la caméra de marche d'un coup (degrés).
+## Oriente la caméra d'un coup (degrés).
 func set_view(view: Vector3) -> void:
-	_walk_view = view
-	_gaze = 0.0
 	pivot.rotation_degrees = view
-	camera.rotation_degrees.x = 0.0
 
 
-## Tourne la vue (degrés). Assis, on promène le regard dans le ciel, même en caméra fixe.
+## Tourne la caméra libre (degrés).
 func _turn_view(side: float, up: float) -> void:
-	if seated:
-		_gaze_look.y += side
-		_gaze_look.x = clampf(_gaze_look.x + up, -15.0, 50.0)
-	elif Game.free_camera:
-		_walk_view.y += side
-		_walk_view.x = clampf(_walk_view.x + up, min_pitch, max_pitch)
+	pivot.rotation_degrees.y += side
+	pivot.rotation_degrees.x = clampf(pivot.rotation_degrees.x + up, min_pitch, max_pitch)
+	# Le bras ne se règle qu'au prochain pas de physique : la caméra se rapproche tout de suite.
+	_keep_above_water()
+	camera.position.z = minf(camera.position.z, arm.spring_length)
 
 
 ## Place la caméra derrière le lapin d'un coup (après un retour sur la terre ferme, par exemple).
@@ -491,9 +450,6 @@ func sit_on(seat_top: Vector3, facing: Vector3) -> void:
 	if seated:
 		return
 	seated = true
-	_gaze_look = Vector2.ZERO
-	_find_blocks()
-	_seat_room = _free_room(global_position + _pivot_offset)
 	_seat_return = global_position
 	velocity = Vector3.ZERO
 	_current_anim = ""
@@ -512,8 +468,6 @@ func stand_up() -> void:
 	if not seated:
 		return
 	seated = false
-	# Retour par le plus court chemin.
-	_gaze_look.y = wrapf(_gaze_look.y, -180.0, 180.0)
 	SitPose.apply(model, false)
 	global_position = _seat_return
 	velocity = Vector3.ZERO
@@ -539,5 +493,4 @@ func arrive(bank: Vector3, destination: Vector3) -> void:
 		pivot.rotation.x = deg_to_rad(-28)
 	else:
 		pivot.rotation_degrees = Vector3(fixed_pitch,0,0)
-	set_view(pivot.rotation_degrees)
 	model.rotation.y = pivot.rotation.y

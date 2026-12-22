@@ -384,7 +384,7 @@ func run() -> void:
 	balance = game.scales
 	await machine.spin()
 	assert(game.scales == balance-10+machine._payout())
-	machine._close()
+	machine.close()
 	await process_frame
 	await w._leave_casino()
 	assert(not w.interior and here.distance_to(w.player.global_position)<.45)

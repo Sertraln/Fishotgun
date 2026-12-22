@@ -15,6 +15,7 @@ var waiting_key := ""
 var bus_stops: Array[BusStop] = []
 var bus_here: BusStop
 var bus_goal: BusStop
+var keep_focus := ""
 
 func open(which: String) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -83,7 +84,7 @@ func _show(which: String) -> void:
 		_book_tabs()
 	else:
 		Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
-	Ink.place(Ink.button(sheet, ("Rester   [%s]" if page == "bus" else "Fermer   [%s]") % Game.key_name("back"), _close, Ink.PAPER, 17), 797, 20, 193, 49)
+	Ink.place(Ink.button(sheet, Ink.key("back", "Rester" if page == "bus" else "Fermer"), _close, Ink.PAPER, 17), 797, 20, 193, 49)
 	if page not in ["settings", "bus"]:
 		Ink.label(sheet, "%d \ue000" % Game.scales, 22, Ink.MINT).position = Vector2(672 if page in BOOK else 560, 32)
 	match page:
@@ -99,6 +100,12 @@ func _show(which: String) -> void:
 		message = ""
 	_inkify(sheet)
 	_wear_buttons(sheet)
+	# La page se reconstruit à chaque action : on garde la sélection à la manette.
+	if keep_focus:
+		var again := sheet.get_node_or_null(keep_focus) as Button
+		if again and not again.disabled and Pad.showing():
+			again.grab_focus()
+		keep_focus = ""
 
 ## Carnet de pêcheur usé : textures en pixel art, 1 texel = 3 pixels d'interface.
 const COVER := preload("res://assets/ui/carnet/cover.png")
@@ -171,19 +178,8 @@ func _pencil(from: Vector2, length: float, thick: float) -> void:
 	for i in 3:
 		sheet.draw_rect(Rect2(from + Vector2(i * step, -i * TEXEL), Vector2(step, thick)), MARGIN)
 
-## Texture neuf cases teintée. Les bords se répètent au lieu de s'étirer : les pixels restent carrés.
 func _worn(texture: Texture2D, tint: Color, margin: int) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = texture
-	s.modulate_color = tint
-	s.set_texture_margin_all(margin * TEXEL)
-	s.set_content_margin_all(2)
-	# L'ombre de la texture déborde du bouton, à droite et en bas.
-	s.expand_margin_right = 2 * TEXEL
-	s.expand_margin_bottom = 2 * TEXEL
-	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	return s
+	return Ink.worn(texture, tint, margin)
 
 ## Fiche de papier collée sur la page.
 func _scrap(x: float, y: float, w: float, h: float, tint := CARD) -> Panel:
@@ -222,10 +218,10 @@ func _settings() -> void:
 		Ink.place(bar, 380, y, 435, 34)
 		bar.add_theme_stylebox_override("slider", Ink.box(Ink.BLUE, Ink.DARK, 2, 0))
 		bar.add_theme_stylebox_override("grabber_area", Ink.box(Ink.GOLD, Ink.DARK, 2, 0))
-		var value := Ink.label(sheet, _setting_text(i, bar.value), 24, Ink.GOLD)
+		var value := Ink.label(sheet, str(int(bar.value)), 24, Ink.GOLD)
 		value.position = Vector2(840, y)
 		bar.value_changed.connect(func(v):
-			value.text = _setting_text(i, v)
+			value.text = str(int(v))
 			match i:
 				0: Game.music = int(v)
 				1: Game.effects = int(v)
@@ -236,39 +232,40 @@ func _settings() -> void:
 					Game.ds_chosen = true
 					DSScreen.apply()
 			Music.apply_volume())
-	Ink.place(Ink.button(sheet,"Animation : oui" if Game.motion else "Animation : réduite",_toggle.bind("motion"),Ink.GOLD,19),75,450,385,49)
-	Ink.place(Ink.button(sheet,"Plein écran" if not Game.fullscreen else "Fenêtré",_toggle.bind("fullscreen"),Ink.MINT,19),485,450,425,49)
+	var switches := [
+		["motion", "Animations", "oui", "non"], ["fullscreen", "Plein écran", "oui", "non"],
+		["free_camera", "Caméra", "libre", "fixe"], ["use_real_clock", "Heure", "réelle", "du jeu"],
+	]
+	for i in switches.size():
+		var s: Array = switches[i]
+		var b := Ink.button(sheet, "%s : %s" % [s[1], s[2] if Game.get(s[0]) else s[3]], _toggle.bind(s[0]), Ink.MINT, 19)
+		b.name = "Switch_" + s[0]
+		Ink.place(b, 75 + (i % 2) * 435, 436 + (i / 2) * 60, 400, 49)
 
-
-func _setting_text(i: int, v: float) -> String:
-	if i == 4:
-		return "Non" if v <= 0 else "%d/4" % int(v)
-	return str(int(v))
 
 func _keys() -> void:
-	var how := "Les boutons de la manette sont fixes. Ces touches servent au clavier." if Pad.showing() else "Choisis une action, puis une touche. %s pour annuler." % Game.key_name("back")
+	var how := "Les boutons de la manette sont fixes." if Pad.showing() else "Choisis une action, puis appuie sur sa nouvelle touche."
 	Ink.label(sheet,how,18,Ink.PAPER).position = Vector2(75,175)
 	for i in 7:
 		var action: String = ["interact","special","weapon","bag","fishodex","map","curios"][i]
-		var copy := "%s  [%s]" % [["Parler","Charger \ue002","Arme","Sac","Fishodex","Carte","Clins d'œil"][i],Game.key_name(action)]
+		var copy := Ink.key(action, ["Agir","Charger \ue002","Arme","Sac","Fishodex","Carte","Clins d'œil"][i])
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
 		Ink.place(b,75+218*(i%4),222+56*(i/4),208,48)
-	var moves := "Stick G   Bouger   •   RT   Courir   •   A   Sauter   •   Stick D   Caméra   •   Croix   Carnets" if Pad.showing() else "Mouvement   ZQSD / WASD     •     Maj   Courir     •     Espace   Sauter"
+	var moves := "[Stick G]   Bouger   •   [RT]   Courir   •   [A]   Sauter   •   [Stick D]   Caméra" if Pad.showing() else "[ZQSD]   Bouger   •   [Maj]   Courir   •   [Espace]   Sauter"
 	Ink.label(sheet,moves,17,Ink.MINT).position = Vector2(75,350)
 
 func _wait(action: String) -> void:
 	waiting_key = action
-	Ink.label(sheet,"Appuie sur une touche…",18,Ink.RED).position = Vector2(75,385)
+	Ink.label(sheet,"Appuie sur une touche.",18,Ink.RED).position = Vector2(75,385)
 
 func _toggle(key: String) -> void:
 	Game.set(key,not Game.get(key))
+	keep_focus = "Switch_" + key
 	if key == "fullscreen":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Game.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 	_show("settings")
 
 func _dex() -> void:
-	var found := Game.unlocked.count(true)
-	Ink.label(sheet, "%d / 24 espèces découvertes" % found, 21, Ink.MINT).position = Vector2(33, 81)
 	_fish_board()
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
@@ -351,14 +348,13 @@ const FINDS_PER_PAGE := 6
 
 func _finds() -> void:
 	var pages := ceili(CURIOS.size() / float(FINDS_PER_PAGE))
-	Ink.label(sheet, "%d / %d clins d'œil trouvés" % [Game.curios.size(), CURIOS.size()], 21, Ink.MINT).position = Vector2(73, 85)
 	for slot in FINDS_PER_PAGE:
 		var i := finds_page * FINDS_PER_PAGE + slot
 		if i >= CURIOS.size():
 			break
 		var entry: Dictionary = CURIOS[i]
 		var found: bool = Game.curios.has(entry.id)
-		var card := _scrap(73 + (slot % 2) * 465, 114 + (slot / 2) * 145, 445, 138, CARD if found else CARD_HIDDEN)
+		var card := _scrap(73 + (slot % 2) * 465, 84 + (slot / 2) * 154, 445, 147, CARD if found else CARD_HIDDEN)
 		if found:
 			var icon := _curio_icon(entry.id)
 			Ink.cutout(icon, 100, Ink.Look.STICKER)
@@ -370,25 +366,33 @@ func _finds() -> void:
 		title.position = Vector2(114, 7)
 		var note := Ink.label(card, "", 14 if found else 16, Ink.BLUE if found else Color("5c4730"))
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		Ink.place(note, 114, 34, 320, 66 if found else 90)
+		Ink.place(note, 114, 34, 320, 70 if found else 90)
 		note.text = entry.note if found else entry.hint
 		if found:
 			# L'indice reste lisible une fois l'objet trouvé, en plus petit.
 			var hint := Ink.label(card, "", 12, Color("a6531f"))
 			hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			Ink.place(hint, 114, 100, 320, 32)
+			Ink.place(hint, 114, 107, 320, 32)
 			hint.text = entry.hint
 		if found and entry.id == "chat":
 			# Le chat se range ou s'équipe depuis le carnet.
 			var toggle := Ink.button(card, "Équipé" if Game.cat_gun else "Rangé", _toggle_cat, Ink.GOLD if Game.cat_gun else Ink.PAPER, 14)
 			toggle.custom_minimum_size.y = 30
 			Ink.place(toggle, 14, 100, 92, 30)
-	if pages > 1:
-		Ink.label(sheet, "Page %d / %d" % [finds_page + 1, pages], 18, Ink.DARK).position = Vector2(468, 555)
-		var prev := Ink.button(sheet, "<", _flip.bind(-1, pages), Ink.MINT, 18)
-		Ink.place(prev, 400, 545, 56, 44)
-		var next := Ink.button(sheet, ">", _flip.bind(1, pages), Ink.MINT, 18)
-		Ink.place(next, 595, 545, 56, 44)
+	_pager(finds_page, pages, 548, func(step: int):
+		finds_page = posmod(finds_page + step, pages)
+		_show("finds"))
+
+## Flèches et numéro de page, au centre du carnet.
+func _pager(current: int, pages: int, y: float, flip: Callable) -> void:
+	if pages < 2:
+		return
+	Ink.place(Ink.label(sheet, "%d/%d" % [current + 1, pages], 18, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 466, y + 10, 94, 26)
+	for side in 2:
+		var b := Ink.button(sheet, "<" if side == 0 else ">", flip.bind(-1 if side == 0 else 1), Ink.MINT, 18)
+		b.name = "Flip%d_%d" % [side, int(y)]
+		b.custom_minimum_size.y = 40
+		Ink.place(b, 410 if side == 0 else 560, y, 56, 40)
 
 func _toggle_cat() -> void:
 	Game.cat_gun = not Game.cat_gun
@@ -401,15 +405,11 @@ func _toggle_cat() -> void:
 ## Trois onglets en haut à gauche du carnet : le sac, le Fishodex et les clins d'œil.
 func _book_tabs() -> void:
 	var x := 30
-	for t: Array in [["bag", "Sac  %d/%d" % [Game.bag.size(), Game.bag_slots], 150], ["dex", "Fishodex", 180], ["finds", "Clins d'œil  %d/%d" % [Game.curios.size(), CURIOS.size()], 240]]:
+	for t: Array in [["bag", "Sac  %d/%d" % [Game.bag.size(), Game.bag_slots], 150], ["dex", "Fishodex  %d/%d" % [Game.unlocked.count(true), FishDB.count()], 190], ["finds", "Clins d'œil  %d/%d" % [Game.curios.size(), CURIOS.size()], 230]]:
 		var on: bool = page == t[0]
 		var b := Ink.button(sheet, t[1], _show.bind(t[0]), Ink.GOLD if on else Ink.PAPER, 20 if on else 18)
 		Ink.place(b, x, 16 if on else 22, t[2], 54 if on else 46)
 		x += t[2] + 10
-
-func _flip(step: int, pages: int) -> void:
-	finds_page = posmod(finds_page + step, pages)
-	_show("finds")
 
 ## Petite vue 3D de la trouvaille (le même modèle que dans le village).
 func _curio_icon(id: String) -> SubViewportContainer:
@@ -426,10 +426,10 @@ func _select(i: int) -> void:
 func _reward() -> void:
 	var n := Game.claimed
 	if n == Game.GOALS.size():
-		Ink.label(sheet, "Collection complète ! Le lac n’a plus de secrets pour toi.", 21, Ink.GOLD).position = Vector2(35, 523)
+		Ink.label(sheet, "Collection complète !", 21, Ink.GOLD).position = Vector2(35, 523)
 		return
-	Ink.label(sheet, "Objectif :  %d / %d espèce%s" % [Game.unlocked.count(true), Game.GOALS[n], "s" if n > 0 else ""], 21).position = Vector2(34, 522)
-	var prize := Ink.button(sheet, "Prime :  %d \ue000  +  2 \ue002" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
+	Ink.label(sheet, "Objectif : %d espèce%s" % [Game.GOALS[n], "s" if Game.GOALS[n] > 1 else ""], 21).position = Vector2(34, 522)
+	var prize := Ink.button(sheet, "Prime : %d \ue000    2 \ue002" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
 	prize.disabled = Game.unlocked.count(true) < Game.GOALS[n]
 	Ink.place(prize, 629, 509, 358, 49)
 
@@ -450,14 +450,14 @@ func _trade(action: String) -> void:
 ## La boutique en trois onglets pour ne pas tout afficher d'un coup.
 var shop_tab := 0
 
+func _shop_tab(i: int) -> void:
+	shop_tab = i
+	_show("shop")
+
 func _tabs(names: Array, current: int, pick: Callable) -> void:
 	for i in names.size():
 		var b := Ink.button(sheet, names[i], pick.bind(i), Ink.GOLD if i == current else Ink.PAPER, 19)
 		Ink.place(b, 73 + i * 200, 96, 186, 46)
-
-func _shop_tab(i: int) -> void:
-	shop_tab = i
-	_show("shop")
 
 func _shop() -> void:
 	_tabs(["Vendre", "Armes", "Équipement"], shop_tab, _shop_tab)
@@ -590,7 +590,7 @@ func _wield(id: String) -> void:
 func _supplies() -> void:
 	var goods := [
 		["ammo", "Munitions", "20 tirs pour le pistolet, le harpon et le fusil.", "Tu en as %d" % Game.ammo],
-		["special", "Cartouches rares", "5 tirs : dégâts triplés, pression au maximum.", "Tu en as %d" % Game.specials],
+		["special", "Cartouches rares", "5 tirs : dégâts triplés, précision au maximum.", "Tu en as %d" % Game.specials],
 		["luck", "Trèfle", "Plus de poissons rares, de mutations et de gros morceaux.", "Chance %d / 5" % Game.luck],
 		["bag", "Couture du sac", "Une place de plus pour tes prises.", "%d places sur 9" % Game.bag_slots]]
 	for i in 4:
@@ -694,8 +694,7 @@ func _map() -> void:
 	chart.mouse_filter = Control.MOUSE_FILTER_STOP
 	chart.follow(explorer, marker)
 	var names: Array[Button] = []
-	Ink.label(sheet, "GUIDAGE", 22, Ink.MINT).position = Vector2(531, 85)
-	Ink.label(sheet, "Prises", 17, Ink.PAPER).position = Vector2(803, 88)
+	Ink.place(Ink.label(sheet, "Prises", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 870, 88, 110, 24)
 	for i in FishDB.LAKES.size():
 		var y := 119 + i * 41
 		var data: Array = FishDB.LAKES[i]
@@ -703,10 +702,9 @@ func _map() -> void:
 		var b := Ink.button(sheet, Game.lake_name(i) if Game.discovered.get(i, false) else "???", _route.bind(i), FishDB.TINTS[data[1]], 18)
 		names.append(b)
 		b.custom_minimum_size.y = 34
-		Ink.place(b, 530, y, 237, 34)
+		Ink.place(b, 530, y, 326, 34)
 		b.tooltip_text = FishDB.FAMILIES[data[1]] + "   /   " + FishDB.ZONES[data[1]]
-		Ink.label(sheet, str(count), 16, Ink.PAPER).position = Vector2(822,y+7)
-		Ink.label(sheet,["Pins","Côte","Sud","Magie"][data[1]],15,FishDB.TINTS[data[1]]).position = Vector2(899,y+7)
+		Ink.place(Ink.label(sheet, str(count), 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 870, y + 6, 110, 24)
 	for i in 4:
 		var b := Ink.button(sheet,["Boutique","Casino","FishoBus","Effacer"][i],_route.bind([-1,-3,-4,-2][i]),Ink.PAPER,16)
 		Ink.place(b,525+i*117,493,109,48)

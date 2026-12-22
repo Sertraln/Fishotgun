@@ -54,22 +54,17 @@ func open(world: Node3D) -> void:
 	elif Game.catches > 0:
 		line = ["Il y en a qui brillent, une fois visés. Blanc, doré, mauve... Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
 	bubble = Ink.panel(self,0,0,830,201,Ink.PAPER)
-	var paper := Ink.box(Ink.PAPER,Color("d9a969"),2,5)
-	paper.set_corner_radius_all(51)
-	paper.corner_radius_top_left = 25
-	bubble.add_theme_stylebox_override("panel",paper)
+	bubble.add_theme_stylebox_override("panel", Ink.bubble())
 	bubble.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM,PRESET_MODE_KEEP_SIZE)
 	bubble.position.y -= 38
-	var tag := Ink.panel(bubble,31,-25,192,47,Ink.GOLD)
-	tag.rotation_degrees = -4
-	Ink.label(tag,"Le marchand",21,Ink.NAVY).position = Vector2(17,9)
-	speech = Ink.label(bubble,"",21,Ink.NAVY)
+	Ink.name_tag(bubble).text = "Le marchand"
+	speech = Ink.label(bubble,"",22,Ink.DARK)
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Ink.place(speech,34,32,767,89)
 	speech.text = line
 	speech.visible_characters = 0
-	Ink.place(Ink.button(bubble, "Au revoir", _end.bind(false),Ink.MUTED,18), 334,134,164,48)
-	Ink.place(Ink.button(bubble, "Boutique   [%s]" % Game.key_name("interact"), _end.bind(true), Ink.GOLD,19),515,134,286,48)
+	Ink.place(Ink.button(bubble, Ink.key("back", "Au revoir"), _end.bind(false),Ink.MUTED,19), 250,134,250,48)
+	Ink.place(Ink.button(bubble, Ink.key("interact", "Boutique"), _end.bind(true), Ink.GOLD,19),515,134,286,48)
 	Ink.pop(bubble)
 
 func _input(event: InputEvent) -> void:

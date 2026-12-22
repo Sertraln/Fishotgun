@@ -42,7 +42,7 @@ func setup() -> void:
 	add_child(bag_bar)
 	ammo_panel = AmmoPanel.new()
 	add_child(ammo_panel)
-	var badge := Ink.panel(self, 24, 24, 330, 84)
+	var badge := Ink.panel(self, 24, 24, 356, 84)
 	Ink.sticker(badge, "res://assets/textures/fish_scale.png", 13, 9, 32)
 	wallet = Ink.label(badge, "", 24, Ink.GOLD)
 	wallet.position = Vector2(53, 7)
@@ -77,11 +77,11 @@ func setup() -> void:
 		Game.notice = ""
 
 func refresh() -> void:
-	map_key.text = "[%s]   Carte" % Game.key_name("map")
+	map_key.text = Ink.key("map", "Carte")
 	wallet.text = str(Game.scales)
 	var found := Game.unlocked.count(true)
 	var can_claim: bool = Game.claimed < Game.GOALS.size() and found >= Game.GOALS[Game.claimed]
-	mission.text = "[%s]  Fishodex   %d/24%s" % [Game.key_name("fishodex"),found, "  Prime !" if can_claim else ""]
+	mission.text = Ink.key("fishodex", "Fishodex  %d/%d%s" % [found, FishDB.count(), "  •  Prime !" if can_claim else ""])
 	mission.add_theme_color_override("font_color", Ink.MINT if can_claim else Ink.PAPER)
 
 func toast(copy: String) -> void:

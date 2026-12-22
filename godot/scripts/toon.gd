@@ -6,6 +6,9 @@ extends RefCounted
 ## Contour général : noir, à peine réchauffé.
 const INK := Color("0d0a0c")
 
+## Couche de rendu des personnages, pour que le feu de camp les éclaire à part.
+const CHARACTERS := 1 << 1
+
 static var _cache := {}
 static var _shader: Shader = preload("res://shaders/toon_object.gdshader")
 
@@ -84,12 +87,14 @@ static func blob_shadow(diameter: float) -> MeshInstance3D:
 
 
 ## Personnages : leurs textures gardent leur taille d'origine en rendu DS
-## (la réduction à 64 px abîme leurs visages, dessinés finement sur l'UV map).
+## (la réduction à 64 px abîme leurs visages, dessinés finement sur l'UV map),
+## et ils passent sur leur propre couche de lumière.
 static func keep_textures(root: Node) -> void:
 	for child in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := child as MeshInstance3D
 		if mi.mesh == null:
 			continue
+		mi.layers = CHARACTERS
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_surface_override_material(s) as ShaderMaterial
 			if m:

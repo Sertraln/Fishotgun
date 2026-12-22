@@ -97,6 +97,11 @@ func roll_mutation() -> int:
 	return 0
 
 
+## Rareté en clair, la même en combat et au moment de la prise.
+func rarity_title(index: int) -> String:
+	return "Poisson %s" % (stats(index).label as String).to_lower()
+
+
 func image_path(index: int) -> String:
 	return "res://assets/textures/fish/%s.png" % FISH[index]["id"]
 

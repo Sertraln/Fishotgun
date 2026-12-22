@@ -2,7 +2,7 @@ class_name FishingFish
 extends Node2D
 ## Ombre de poisson qui nage dans l'écran de pêche (vue de dessus).
 ## Corrige le comportement Ursina : un seul système de coordonnées (pixels d'écran)
-## pour le poisson, le viseur et la zone de pression.
+## pour le poisson, le viseur et la zone de précision.
 
 ## Taille à l'écran d'une ombre de taille 1 (en pixels, pour la largeur de l'image).
 const BASE_WIDTH := 140.0
@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 	_dash = maxf(_dash - delta, 0.0)
 	_next_dash -= delta
 	if _next_dash <= 0.0 and not fleeing:
-		# Coup de queue : il change de cap d'un bond. C'est là qu'on perd la pression.
+		# Coup de queue : il change de cap d'un bond. C'est là qu'on perd la précision.
 		_next_dash = stats.dash * randf_range(0.7, 1.3)
 		_dash = 0.30
 		_pick_target()
@@ -184,7 +184,7 @@ func hit_test(p: Vector2) -> bool:
 	return e.length_squared() <= 1.0
 
 
-## Distance du point au bord de l'ombre (0 si dedans), pour la jauge de pression.
+## Distance du point au bord de l'ombre (0 si dedans), pour la jauge de précision.
 func distance_to_body(p: Vector2) -> float:
 	var local := (p - position).rotated(-rotation)
 	var q := Vector2(max(abs(local.x) - _half_size.x, 0.0), max(abs(local.y) - _half_size.y, 0.0))

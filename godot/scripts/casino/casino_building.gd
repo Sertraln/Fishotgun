@@ -13,7 +13,7 @@ var step := -1
 var doors: Array[Node3D] = []
 
 func _ready() -> void:
-	prompt = "[E]   Entrer au Casino Magouilles"
+	prompt = "[E]   Entrer"
 	radius = 3.45
 	super._ready()
 	# Le centre de l'interaction est la porte, la salle se prolonge derrière.

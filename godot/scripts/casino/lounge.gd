@@ -214,7 +214,7 @@ func _process(delta: float) -> void:
 	if near == -3:
 		Ink.button_prompt(hint, "[E]   Examiner")
 		return
-	var copy: String = ("[E]   " + ["Jouer à la machine","Jouer à la roulette","Parier sur la course"][near]) if near>=0 else "[E]   Sortir" if near == -2 else "Approche-toi d’une machine    •    %s pour sortir" % Game.key_name("back")
+	var copy: String = "[E]   Jouer" if near >= 0 else "[E]   Sortir" if near == -2 else ""
 	Ink.button_prompt(hint, copy)
 
 func _unhandled_input(event: InputEvent) -> void:
