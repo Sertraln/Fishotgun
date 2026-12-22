@@ -8,6 +8,10 @@ extends CharacterBody3D
 ## La commande « vitesse » de la console l'enlève.
 ## Marge sous les pieds pour qu'ils ne s'enfoncent pas dans le sol.
 const FOOT_LIFT := 0.045
+## Arme dans le dos : redressée (degrés) et remontée (mètres) par rapport au modèle Blender,
+## sinon le chat au bout du canon s'enfonce de 20 cm dans le sol.
+const GUN_TILT := 25.0
+const GUN_RAISE := 0.12
 var seated := false
 var _seat_return := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
@@ -94,6 +98,7 @@ func _ready() -> void:
 	Toon.as_character(model)
 	Toon.outline(model)
 	_give_arms()
+	_raise_gun()
 	_shadow = Toon.blob_shadow(0.9)
 	_shadow.top_level = true
 	add_child(_shadow)
@@ -186,6 +191,7 @@ func set_skin(path: String) -> void:
 	Toon.as_character(model)
 	Toon.outline(model)
 	_give_arms()
+	_raise_gun()
 	_anim = _find_anim_player(model)
 	_current_anim = ""
 	if _anim:
@@ -203,6 +209,14 @@ func _give_arms() -> void:
 	if skel:
 		_arms = ArmsOut.new()
 		skel[0].add_child(_arms)
+
+
+## Redresse l'arme à plat contre le dos. À appeler après _fit_model_on_feet, qui mesure le modèle d'origine.
+func _raise_gun() -> void:
+	var gun := model.find_child("Shotgun", true, false) as Node3D
+	if gun:
+		gun.rotate_object_local(Vector3.RIGHT, deg_to_rad(GUN_TILT))
+		gun.position.y += GUN_RAISE
 
 
 ## Place les pieds du modèle sur l'origine du corps physique, quelle que soit
