@@ -180,6 +180,7 @@ func _build_water() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water.gdshader")
 	mat.set_shader_parameter("shore_map", Trails.SHORE)
+	mat.set_shader_parameter("tide_map", Trails.TIDE)
 	mat.set_shader_parameter("shore_span", Trails.SPAN)
 	mat.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
 	water.material_override = mat
