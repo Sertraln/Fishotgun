@@ -53,6 +53,9 @@ var spawn_point := Vector3.ZERO
 
 @onready var model: Node3D = $Model
 @onready var pivot: Node3D = $CameraPivot
+## On entend depuis la tête du lapin, et non depuis la caméra, trop loin derrière lui
+## pour distinguer la gauche de la droite.
+@onready var ears: AudioListener3D = $CameraPivot/Ears
 @onready var arm: SpringArm3D = $CameraPivot/SpringArm
 @onready var camera: Camera3D = $CameraPivot/SpringArm/Camera
 
@@ -230,6 +233,17 @@ func _merged_aabb(node: Node, to_local: Transform3D) -> AABB:
 func _find_anim_player(node: Node) -> AnimationPlayer:
 	var found := node.find_children("*", "AnimationPlayer", true, false)
 	return found[0] if found.size() > 0 else null
+
+
+func _process(_delta: float) -> void:
+	# À plat : l'inclinaison de la caméra ne doit pas fausser la gauche et la droite.
+	ears.global_basis = Basis(Vector3.UP, pivot.global_rotation.y)
+	# Bus, marchand, casino, fin : une autre caméra filme, c'est elle qui entend.
+	if camera.current != ears.is_current():
+		if camera.current:
+			ears.make_current()
+		else:
+			ears.clear_current()
 
 
 func _unhandled_input(event: InputEvent) -> void:

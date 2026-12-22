@@ -3,7 +3,8 @@ extends Node3D
 ## Feu de camp : bûches croisées et pierres (modèle Blender), flammes, lueur, étincelles,
 ## fumée et crépitement. Avec fish = true, deux poissons grillent sur des piques.
 
-const CRACKLE_RANGE := 26.0
+## Distance au lapin à partir de laquelle on n'entend plus le feu.
+const CRACKLE_RANGE := 22.0
 ## Force de la lueur du feu sur les personnages.
 const WARMTH := 2.6
 
@@ -52,9 +53,10 @@ func _ready() -> void:
 	_sound = AudioStreamPlayer3D.new()
 	_sound.stream = _crackle_sound()
 	_sound.bus = "Effects"
-	_sound.unit_size = 7.0
+	_sound.unit_size = 4.0
 	_sound.max_distance = CRACKLE_RANGE
 	_sound.volume_db = -4.0
+	_sound.max_db = -4.0
 	_sound.position.y = 0.4
 	add_child(_sound)
 
@@ -65,8 +67,7 @@ func _process(_delta: float) -> void:
 	_light.light_energy = 4.5 + flicker
 	_warm.light_energy = WARMTH * (1.0 + flicker / 4.5)
 	_unblue.light_energy = 0.5 * world.day_night.night
-	var cam := get_viewport().get_camera_3d()
-	var near := cam != null and cam.global_position.distance_to(global_position) < CRACKLE_RANGE
+	var near: bool = world.player != null and world.player.global_position.distance_to(global_position) < CRACKLE_RANGE
 	# Silence sur l'écran titre, pendant la pêche et dans le casino.
 	var heard: bool = near and not (world.preview or world.fishing or world.interior)
 	if heard != _sound.playing:

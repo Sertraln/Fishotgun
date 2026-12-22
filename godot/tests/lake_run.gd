@@ -247,6 +247,10 @@ func run() -> void:
 	assert(menu.ready_to_play)
 	await menu._on_play_pressed()
 	var w = menu.world
+	# On entend depuis la tête du lapin dès que sa caméra filme.
+	await process_frame
+	await process_frame
+	assert(w.player.camera.current and w.player.ears.is_current())
 	key("pause")
 	assert(paused)
 	key("pause")

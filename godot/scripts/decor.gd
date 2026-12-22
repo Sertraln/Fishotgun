@@ -177,18 +177,11 @@ var _last_knock := -10.0
 var _grunt: AudioStreamWAV
 
 
-func _voice(pitch: float, db: float) -> void:
+func _voice(cabin: Node3D, pitch: float, db: float) -> void:
 	# Même voix synthétique que le marchand, mais bien plus grave et traînante.
 	if _grunt == null:
 		_grunt = preload("res://scripts/shopkeeper.gd")._voice_sample(4, 92.0, 0.55)
-	var voice := AudioStreamPlayer.new()
-	voice.stream = _grunt
-	voice.bus = "Effects"
-	voice.pitch_scale = pitch
-	voice.volume_db = db
-	add_child(voice)
-	voice.finished.connect(voice.queue_free)
-	voice.play()
+	Music.play_at(_grunt, cabin, 1.0, db, pitch)
 
 
 func _knock(cabin: Node3D, hinge: Node3D) -> void:
@@ -199,11 +192,11 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 	_knocks = _knocks + 1 if now - _last_knock < 4.0 else 1
 	_last_knock = now
 	for i in 2:
-		Music.sfx("knock")
+		Music.sfx("knock", cabin)
 		await get_tree().create_timer(0.16).timeout
 	await get_tree().create_timer(0.3).timeout
 	if _knocks < 3:
-		_voice(0.82 + 0.06 * _knocks, 0.0 + 3.0 * _knocks)
+		_voice(cabin, 0.82 + 0.06 * _knocks, 0.0 + 3.0 * _knocks)
 		var home := cabin.position
 		var shake := create_tween()
 		for i in 6 + 4 * _knocks:
@@ -224,14 +217,14 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 	for step in [1, 0]:
 		_gaze(cabin, step)
 		await get_tree().create_timer(0.12).timeout
-	_voice(0.7, 5.0)
+	_voice(cabin, 0.7, 5.0)
 	world.hud.toast("QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!")
 	await get_tree().create_timer(2.4).timeout
 	var slam := create_tween()
 	slam.tween_property(hinge, "rotation:y", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await slam.finished
 	_gaze(cabin, 2)
-	Music.sfx("knock")
+	Music.sfx("knock", cabin)
 	var home := cabin.position
 	var shake := create_tween()
 	for i in 6:

@@ -1,5 +1,6 @@
 extends Node3D
 ## Les écailles se ramassent au contact. L'essaim ne poursuit pas le lapin sous l'eau.
+const BEES := 9
 var world: Node3D
 var age := 0.0
 var chasing := false
@@ -42,14 +43,14 @@ func chase(w: Node3D, tree: Vector3) -> void:
 	world = w
 	chasing = true
 	position = tree + Vector3.UP*2.2
-	for i in 9:
+	for i in BEES:
 		var bee := Node3D.new()
 		add_child(bee)
 		bee.add_child(preload("res://assets/models/abeille.glb").instantiate())
 		Toon.apply(bee)
 		Toon.outline(bee, 3.0)
 	world.hud.toast("Bzzzz ! Cours ou saute dans l’eau !")
-	Music.sfx("buzz")
+	Music.sfx("buzz", self, 0.0)
 
 func _process(delta: float) -> void:
 	if not world or world.fishing or world.travelling or world.interior:
@@ -75,14 +76,14 @@ func _process(delta: float) -> void:
 		queue_free()
 		world.hud.toast("Les abeilles ont lâché l’affaire.")
 		return
-	for i in get_child_count():
+	for i in BEES:
 		var a := i*2.4+age*5.
 		var bee := get_child(i) as Node3D
 		bee.position = Vector3(sin(a)*.58,.38*cos(i+age*8.),cos(a)*.56)
 		bee.rotation.z = .35*sin(age*22+i)
 	cooldown -= delta
 	if cooldown < 0:
-		Music.sfx("buzz")
+		Music.sfx("buzz", self, 0.0)
 		cooldown = .21
 	if age < grace or Transition.busy:
 		return

@@ -584,7 +584,7 @@ func _setup_day_night() -> void:
 
 func _shake_tree(tree: PineTree) -> void:
 	tree.shake()
-	Music.sfx("leaves")
+	Music.sfx("leaves", tree, 2.0)
 	var key := str(tree.global_position.snapped(Vector3.ONE*0.1))
 	if Game.shaken_today.has(key):
 		hud.toast("Cet arbre a déjà donné aujourd’hui.")
