@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Rendu façon Nintendo DS (consignes, section 8). Un filtre plein écran placé sous
 ## toutes les interfaces pixelise l'image 3D au plus proche voisin et ramène chaque pixel
 ## à la couleur la plus proche de la palette du jeu (un millier de couleurs, tools/palette.py).
+## Un tramage entre deux couleurs de la palette garde les nuances des dégradés.
 ## Le sol est dessiné sur une grille de 64 pixels par tuile (paramètre global « ds_texels »).
 ## Game.ds_level : 0 = désactivé, puis 1 (par défaut) à 4 de plus en plus pixelisé.
 
