@@ -152,16 +152,11 @@ func _race_board(p: Vector3) -> void:
 ## Plante en pot dans un coin de l'entrée.
 func _plant(p: Vector3) -> void:
 	Props.solid(self, p + Vector3(0, 0.5, 0), Vector3(0.9, 1.0, 0.9))
-	Props.part(self, "drum", p + Vector3(0, 0.32, 0), Vector3(0.78, 0.64, 0.78), Color("b5653a"))
-	Props.part(self, "drum", p + Vector3(0, 0.66, 0), Vector3(0.86, 0.08, 0.86), Color("8e4a2a"))
-	Props.part(self, "drum", p + Vector3(0, 0.68, 0), Vector3(0.7, 0.04, 0.7), Color("4a3020"))
-	var leaf := Color("3f8a4a")
-	var light := Color("5fae5a")
-	Props.part(self, "ball", p + Vector3(0, 1.25, 0), Vector3(0.95, 1.0, 0.95), leaf)
-	for i in 5:
-		var a := i * TAU / 5.0
-		Props.part(self, "ball", p + Vector3(cos(a) * 0.32, 1.0 + (i % 2) * 0.35, sin(a) * 0.32), Vector3(0.55, 0.6, 0.55), light if i % 2 else leaf)
-	Props.part(self, "ball", p + Vector3(0, 1.8, 0), Vector3(0.55, 0.6, 0.55), light)
+	var pot: Node3D = preload("res://assets/models/plante_en_pot.glb").instantiate()
+	add_child(pot)
+	pot.position = p
+	pot.rotation.y = p.x
+	Toon.apply(pot)
 
 
 func _hide_curio() -> void:

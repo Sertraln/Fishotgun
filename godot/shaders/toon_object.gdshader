@@ -31,8 +31,14 @@ float veil_pattern(vec2 pixel) {
 	return (float(((a & 1) << 3) | ((c.y & 1) << 2) | (a & 2) | ((c.y & 2) >> 1)) + 0.5) / 16.0;
 }
 
+// Buissons : le haut du feuillage se balance doucement.
+uniform bool breeze = false;
+
 void vertex() {
 	UV = UV * uv_scale.xy + uv_offset.xy;
+	if (breeze) {
+		VERTEX.x += 0.024 * sin(TIME * 1.63 + MODEL_MATRIX[3].x * 0.63 + VERTEX.y * 0.47) * max(VERTEX.y - 0.12, 0.0);
+	}
 	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
 

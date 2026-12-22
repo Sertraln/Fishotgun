@@ -45,11 +45,8 @@ func chase(w: Node3D, tree: Vector3) -> void:
 	for i in 9:
 		var bee := Node3D.new()
 		add_child(bee)
-		Props.part(bee,"ball",Vector3.ZERO,Vector3(.37,.26,.26),Color("ffbd28"))
-		Props.part(bee,"drum",Vector3.ZERO,Vector3(.275,.094,.275),Color("462838")).rotation.z = PI/2
-		for side in [-1,1]:
-			Props.part(bee,"ball",Vector3(.0,.14,.118*side),Vector3(.18,.06,.24),Color("f9fcffcf"),true)
-		Props.part(bee,"ball",Vector3(.135,.015,.085),Vector3.ONE*.094,Color("3c2330"))
+		bee.add_child(preload("res://assets/models/abeille.glb").instantiate())
+		Toon.apply(bee)
 	world.hud.toast("Bzzzz ! Cours ou saute dans l’eau !")
 	Music.sfx("buzz")
 

@@ -89,23 +89,21 @@ func _line_paths(world: Node3D) -> void:
 				continue
 			batches[3].append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(x, h - 0.02, z)))
 
-func _cluster(kind: int) -> ArrayMesh:
+## Buisson et rocher viennent de Blender ; l'herbe et les bords de chemin sont tracés ici.
+func _cluster(kind: int) -> Mesh:
+	if kind < 2:
+		var made: Node = (load("res://assets/models/%s.glb" % ["buisson", "rocher"][kind]) as PackedScene).instantiate()
+		var source := (made if made is MeshInstance3D else made.find_children("*", "MeshInstance3D", true, false)[0]) as MeshInstance3D
+		var mesh := source.mesh.duplicate() as Mesh
+		for s in mesh.get_surface_count():
+			var look := Toon.to_toon(mesh.surface_get_material(s)).duplicate() as ShaderMaterial
+			look.set_shader_parameter("breeze", kind == 0)
+			mesh.surface_set_material(s, look)
+		made.free()
+		return mesh
 	builder = SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match kind:
-		0:
-			for i in 6:
-				var p := Vector3(cos(i*1.25),0,sin(i*1.25))*0.54 if i > 0 else Vector3(0,0.22,0)
-				var tint := [Color("419e65"),Color("5daa55"),Color("8abf50")][i%3] as Color
-				_lump(p, Vector3(0.66,0.80 if i == 0 else 0.63,0.64), tint)
-			for i in 12:
-				var leaf := Vector3(cos(i*1.72),0,sin(i*1.72))
-				var start := leaf*rng.randf_range(0.35,0.91) + Vector3.UP*rng.randf_range(0.25,0.64)
-				_blade(start,leaf,0.19,Color("abbf3f") if i%3 else Color("4a933e"))
-		1:
-			_lump(Vector3.ZERO,Vector3(0.82,0.68,0.79),Color("748092"))
-			_lump(Vector3(0.46,0.0,0.44),Vector3(0.49,0.28,0.42),Color("949594"))
-			_lump(Vector3(-0.74,0,0.21),Vector3(0.28,0.23,0.32),Color("56697d"))
 		2:
 			for i in 32:
 				var radial := Vector3(cos(i*0.75),0,sin(i*0.75))
@@ -121,7 +119,7 @@ func _cluster(kind: int) -> ArrayMesh:
 				_blade(Vector3(-0.28, 0, 0.05) + lean * 0.07, lean, rng.randf_range(0.16, 0.26), Color("8fae45") if i % 2 else Color("b5b04e"))
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/garden.gdshader")
-	paint.set_shader_parameter("breeze",kind != 1 and kind != 3)
+	paint.set_shader_parameter("breeze",kind != 3)
 	builder.set_material(paint)
 	return builder.commit()
 
