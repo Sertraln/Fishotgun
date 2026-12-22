@@ -75,6 +75,57 @@ func fences(w) -> void:
 	print("Barrières : %d essais, bloquent la marche et se sautent" % tried)
 
 
+## Le pont se traverse à pied dans les deux sens, son garde-corps arrête la marche, et on y pêche.
+func bridge(w) -> void:
+	var deck: float = Volcano.LEVEL + 0.3
+	for way: Array in [[Bridge.SOUTH, Bridge.NORTH], [Bridge.NORTH, Bridge.SOUTH]]:
+		var along: Vector2 = (way[1] - way[0]).normalized()
+		var from: Vector2 = way[0] - along * 1.5
+		var goal: Vector2 = way[1] + along * 1.5
+		w.player.arrive(Vector3(from.x, w.ground_height(from.x, from.y) + 0.1, from.y), Vector3(goal.x, Volcano.HEIGHT, goal.y))
+		for frame in 10:
+			await physics_frame
+		walk(w, along)
+		var lowest := INF
+		var before := 0.0
+		for frame in 420:
+			await physics_frame
+			lowest = minf(lowest, w.player.global_position.y)
+			var done := (Vector2(w.player.global_position.x, w.player.global_position.z) - from).dot(along)
+			assert(done > before - 0.05, "le lapin recule sur le pont")
+			before = done
+			if done > from.distance_to(goal):
+				break
+		walk(w, Vector2.ZERO)
+		assert(before > from.distance_to(goal) and lowest > deck, "pont : %.1f m, au plus bas %.2f" % [before, lowest])
+	var middle := Bridge.SOUTH.lerp(Bridge.NORTH, 0.5)
+	var side := (Bridge.NORTH - Bridge.SOUTH).normalized().orthogonal()
+	for out: Vector2 in [side, -side]:
+		w.player.arrive(Vector3(middle.x, Volcano.HEIGHT + 1.3, middle.y), Vector3(middle.x, Volcano.HEIGHT, middle.y - 5.0))
+		for frame in 20:
+			await physics_frame
+		w.fishing_spot.seek(w.player.global_position)
+		assert(w.player.is_on_floor() and w.fishing_spot.player_inside() and w.fishing_spot.lake == 1)
+		assert(not Bridge.over(w.fishing_spot._goal.x, w.fishing_spot._goal.z))
+		walk(w, out)
+		for frame in 60:
+			await physics_frame
+		walk(w, Vector2.ZERO)
+		assert(Bridge.over(w.player.global_position.x, w.player.global_position.z) and w.player.global_position.y > deck)
+	signed += 1
+	print("Pont : traversé dans les deux sens, garde-corps et pêche OK")
+
+
+## Pousse le stick vers « way » (x, z du monde), ou le relâche.
+func walk(w, way: Vector2) -> void:
+	var push := Vector3(way.x, 0, way.y).rotated(Vector3.UP, -w.player.pivot.global_basis.get_euler().y)
+	for stick: Array in [["move_right", push.x], ["move_left", -push.x], ["move_back", push.z], ["move_forward", -push.z]]:
+		if stick[1] > 0.0:
+			Input.action_press(stick[0], stick[1])
+		else:
+			Input.action_release(stick[0])
+
+
 ## On pêche partout, sans point fixe : chaque berge a son banc de poissons, dans le bon lac.
 func shores(w, game) -> void:
 	assert(w.banks.size() == 20)
@@ -271,6 +322,7 @@ func run() -> void:
 	game.stops.volcan = true
 	await shores(w, game)
 	await fences(w)
+	await bridge(w)
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 1.5
 	var idx := AudioServer.get_bus_index("Effects")
@@ -468,6 +520,6 @@ func run() -> void:
 				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
-	assert(signed == 7)
+	assert(signed == 8)
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()

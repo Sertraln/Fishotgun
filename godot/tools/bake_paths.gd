@@ -163,6 +163,7 @@ func _trace_all() -> void:
 	for f in world.get_node("Decor").get_children():
 		if f is Campfire:
 			ends.append(flat(f.global_position))
+	ends.append(Bridge.SOUTH)
 	ends.sort_custom(func(a, b): return a.distance_to(shop) < b.distance_to(shop))
 	for e in ends:
 		_trace(_closest_used(e), e, false)
@@ -173,6 +174,8 @@ func _trace_all() -> void:
 		_stamp(s, 2.6, 1.0)
 	for bank in world.banks:
 		_stamp(flat(bank.global_position), 1.7, 0.85)
+	for p: Vector2 in [Bridge.SOUTH, Bridge.NORTH]:
+		_stamp(p, 1.9, 0.85)
 
 
 func _closest_used(at: Vector2) -> Vector2:

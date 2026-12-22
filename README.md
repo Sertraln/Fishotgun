@@ -44,7 +44,7 @@ Le menu montre le lac en 3D. Le lapin tient son arme devant lui et la remet dans
 - On pêche partout le long des rives : approche-toi de l'eau, un banc de poissons vient nager devant toi.
 - Au départ, les lacs s'appellent `???` et leurs environs sont gris sur la carte. Trouve un arrêt de FishoBus : la présentation des environs révèle les lacs voisins. Ouvre ensuite la carte (M) : la zone reprend ses couleurs.
 - Sur la minicarte, la tête de lapin indique ta position ; avec la caméra libre, une flèche jaune montre où elle regarde. Sur la carte, choisis un lac pour le rejoindre à pied.
-- La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine, et sa cascade tombe dans le Lac Carotte.
+- La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine, et sa cascade tombe dans le Lac Carotte. Un pont en bois relie ses deux berges juste au-dessus de la cascade ; on peut aussi y pêcher.
 - Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. En bas, la tête du lapin est calme, joyeuse (tir réussi) ou apeurée (précision basse, plus de munitions). À 80 %, les tirs deviennent critiques. À zéro, le poisson s'échappe.
 - Le premier tir révèle ce que cache l'ombre : rien pour un poisson normal, des éclats blancs pour un *Shiny* (valeur x1,5), des étoiles dorées pour un *Golden* (x2), des éclats violets et des orbites pour un *Celestial* (x3).
 - La taille n'a pas de plafond, mais chaque multiple de plus est huit fois plus rare. Les gros valent davantage et résistent mieux.
@@ -86,10 +86,12 @@ Les chemins et les bosquets sont calculés une fois pour toutes par `godot --hea
 
 Les barrières suivent la côte et le pied des collines : `xvfb-run godot --rendering-driver opengl3 --script res://tools/bake_fences.gd` (depuis `godot/`, avec un affichage) écrit `assets/data/fences.csv`, un poteau par ligne. À relancer si le terrain, les chemins, les arbres ou les bâtiments bougent. Les clôtures du village sont dessinées à la main dans la constante `YARDS` de cet outil ; un poteau ou un type de panneau se change aussi directement dans le CSV.
 
+Le pont est placé par les constantes `SOUTH` et `NORTH` de `scripts/bridge.gd` (25 m, la longueur du modèle `pont.glb`). S'il bouge, relancer `bake_paths` puis `bake_atlas` : le sentier et la carte le suivent.
+
 La progression et les réglages sont enregistrés dans `user://lake.cfg`, avec une copie de secours `lake.cfg.bak`. Les espèces sont enregistrées par identifiant.
 
 Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et textures des modèles d'origine. Pour les reconstruire après une modification des modèles sources, lancer `python tools/characters.py` depuis `godot/`, puis laisser Godot réimporter les fichiers.
 
 ## Vérification
 
-Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des armes, des tailles, des mutations, du sac, de la reprise des anciennes sauvegardes, des berges, du volcan, de la découverte des lacs et des arrêts, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.
+Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des armes, des tailles, des mutations, du sac, de la reprise des anciennes sauvegardes, des berges, du volcan, du pont, de la découverte des lacs et des arrêts, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.

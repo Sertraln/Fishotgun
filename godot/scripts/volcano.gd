@@ -286,6 +286,9 @@ func _char_trees(world: Node3D) -> void:
 		if (trunks + rocks).any(func(t): return t.origin.distance_to(at) < 3.0):
 			continue
 		var pose := Basis(Vector3.UP, dice.randf() * TAU)
+		# Rien devant les entrées du pont.
+		if Bridge.gap(p.x, p.y) < 3.0:
+			continue
 		if trunks.size() < 26 and turn % 2:
 			trunks.append(Transform3D(pose.rotated(Vector3.RIGHT, dice.randf_range(-0.12, 0.12)).scaled(Vector3.ONE * dice.randf_range(0.8, 1.3)), at - Vector3.UP * 0.1))
 			_post(at, 0.4, 5.0)
