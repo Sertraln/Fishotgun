@@ -2,10 +2,13 @@ class_name BagBar
 extends Control
 ## Le sac, en bas de l'écran : une case par prise, avec sa mutation en haut et sa taille en bas.
 ## Les chiffres (ou la croix de la manette) mettent un poisson dans les bras du lapin.
+## Les coquillages sont comptés à droite des cases : ils ne prennent pas de place.
 
 var _known := []
 var _held := -2
 var _slots: Array[Panel] = []
+var _shells: Control
+var _shell_count := -1
 var _note: Label
 var _fade: Tween
 
@@ -27,7 +30,7 @@ func _ready() -> void:
 
 
 func _side() -> float:
-	return 80.0 if Game.bag_slots < 7 else 66.0
+	return 80.0 if Game.bag_slots < 7 else 60.0
 
 
 func refresh() -> void:
@@ -39,6 +42,12 @@ func refresh() -> void:
 		_build()
 		if Game.bag.size() > before:
 			Ink.pop(_slots[mini(Game.bag.size(), _slots.size()) - 1])
+	if Game.shells != _shell_count:
+		var found := _shell_count >= 0 and Game.shells > _shell_count
+		_shell_count = Game.shells
+		_build_shells()
+		if found:
+			Ink.pop(_shells)
 	if Game.held != _held:
 		_held = Game.held
 		_layout()
@@ -72,12 +81,21 @@ func _build() -> void:
 	_slots.clear()
 	for i in maxi(Game.bag_slots, Game.bag.size()):
 		_slots.append(slot(self, i, _side()))
+	_build_shells()
+
+
+func _build_shells() -> void:
+	if _shells:
+		_shells.queue_free()
+	_shells = shells(self, _side()) if Game.shells > 0 else null
 	_layout()
 
 
 func _layout() -> void:
 	var side := _side()
-	var from := (size.x - _slots.size() * (side + 7.0) + 7.0) / 2.0
+	var row := _slots.size() * (side + 7.0)
+	# Cases et coquillages sont centrés ensemble, entre l'heure et l'arme.
+	var from := (size.x - row - (side * 0.8 + 5.0 if _shells else -7.0)) / 2.0
 	for i in _slots.size():
 		var on := i == Game.held
 		_slots[i].position = Vector2(from + i * (side + 7.0), size.y - side - (9.0 if on else 0.0))
@@ -86,6 +104,8 @@ func _layout() -> void:
 		plate.border_blend = false
 		plate.set_border_width_all(3 if on else 2)
 		_slots[i].add_theme_stylebox_override("panel", plate)
+	if _shells:
+		_shells.position = Vector2(from + row + 5.0, size.y - side)
 
 
 ## Une case : icône, mutation en haut au centre, taille en bas au centre. Sert aussi à la boutique.
@@ -102,6 +122,25 @@ static func slot(parent: Node, i: int, side: float) -> Panel:
 	for line: Array in [[mutation.name, 1.0, 12, mutation.color], [size_text(fish.cm), side - 19.0, 13, Ink.PAPER]]:
 		var l := Ink.label(p, line[0], line[2], line[3], HORIZONTAL_ALIGNMENT_CENTER)
 		Ink.place(l, 0, line[1], side, 17)
-		l.add_theme_color_override("font_outline_color", Color("0d0a0c"))
-		l.add_theme_constant_override("outline_size", 5)
+		_outline(l)
 	return p
+
+
+## Les coquillages ramassés et leur nombre, sans fond pour ne pas passer pour une case.
+static func shells(parent: Node, side: float, on_paper := false) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	Ink.place(c, 0, 0, side * 0.8, side)
+	var icon := Ink.sticker(c, "res://assets/ui/icons/shell.png", side * 0.04, side * 0.06, side * 0.72)
+	Ink.cutout(icon, side * 0.72, Ink.Look.STICKER, 1.16)
+	var count := Ink.label(c, str(Game.shells), 17, Ink.DARK if on_paper else Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.place(count, 0, side - 22.0, side * 0.8, 21)
+	if not on_paper:
+		_outline(count)
+	return c
+
+
+static func _outline(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color("0d0a0c"))
+	l.add_theme_constant_override("outline_size", 5)
