@@ -1,18 +1,15 @@
 extends Node3D
-## Petits décors du village : tables de pique-nique, feux de camp, cabanes de
-## toilettes et nuages de lucioles qui n'apparaissent que la nuit.
+## Petits décors du village : tables de pique-nique, feux de camp et
+## cabanes de toilettes.
 ## Tables, toilettes et feux sont des modèles Blender passés au matériau du jeu (Toon).
 
 ## Emplacements choisis à la main, recalés ensuite sur la terre ferme.
 const TABLES := [Vector3(-19, 0, -14), Vector3(-38, 0, 6), Vector3(14, 0, 92), Vector3(60, 0, 8), Vector3(-112, 0, 44)]
 const FIRES := [Vector3(-22, 0, 4), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
 const TOILETS := [Vector3(-33, 0, -18), Vector3(26, 0, 104)]
-const FIREFLIES := [Vector3(-40, 0, -4), Vector3(-10, 0, 14), Vector3(8, 0, 70), Vector3(40, 0, 20), Vector3(-90, 0, 30), Vector3(-130, 0, -10), Vector3(75, 0, -20), Vector3(-60, 0, 60), Vector3(30, 0, -40), Vector3(-20, 0, 40)]
 
 var world: Node3D
 var _tables: Array[Vector3] = []
-var _swarms: Array = []
-var _clock := 0.0
 
 
 func plant(w: Node3D) -> void:
@@ -33,8 +30,6 @@ func plant(w: Node3D) -> void:
 	for i in TOILETS.size():
 		# Celles d'à côté de la boutique sont fermées ; dans l'autre, il y a quelqu'un.
 		_toilet(_spot(TOILETS[i]), randf_range(-0.6, 0.6), i == 1)
-	for p in FIREFLIES:
-		_fireflies(_spot(p))
 
 
 func _spot(p: Vector3) -> Vector3:
@@ -264,44 +259,3 @@ func _sit(_by: Node, spot: Interactable, facing: Vector3) -> void:
 	if not player.is_on_floor():
 		return
 	player.sit_on(spot.global_position, spot.get_parent().global_basis * facing)
-
-
-func _fireflies(at: Vector3) -> void:
-	var swarm := _place(at)
-	var bugs: Array = []
-	for i in 14:
-		var b := Props.part(swarm, "ball", Vector3.ZERO, Vector3.ONE * 0.09, Color("eaff7a"), true)
-		bugs.append([b, randf() * TAU, randf_range(0.6, 2.4), randf_range(0.4, 1.6), randf_range(0.7, 1.6)])
-	var glow := Props.lamp(swarm, Vector3(0, 1.2, 0), Color("d8ff6a"), 4.0, 0.6)
-	swarm.visible = false
-	_swarms.append([swarm, bugs, glow])
-
-
-func _night() -> float:
-	var h := Game.time_of_day
-	if h >= 20.0 or h < 4.5:
-		return 1.0
-	if h >= 19.0:
-		return h - 19.0
-	if h < 5.5:
-		return 5.5 - h
-	return 0.0
-
-
-func _process(delta: float) -> void:
-	_clock += delta
-	var cam := get_viewport().get_camera_3d()
-	var eye := cam.global_position if cam else Vector3.ZERO
-	var night := _night()
-	for sw in _swarms:
-		var swarm: Node3D = sw[0]
-		swarm.visible = night > 0.05 and swarm.global_position.distance_to(eye) < 80.0
-		if not swarm.visible:
-			continue
-		(sw[2] as OmniLight3D).light_energy = 0.6 * night
-		for b in sw[1]:
-			var mesh: MeshInstance3D = b[0]
-			var t: float = _clock * 0.5 + b[1]
-			mesh.position = Vector3(sin(t * b[4]) * b[2], 0.6 + b[3] + 0.5 * sin(t * 1.7 + b[1]), cos(t * 0.8 * b[4]) * b[2])
-			var blink := clampf(0.5 + 0.5 * sin(_clock * 3.0 + b[1] * 5.0), 0.15, 1.0) * night
-			mesh.scale = Vector3.ONE * 0.09 * blink
