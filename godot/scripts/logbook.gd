@@ -673,8 +673,11 @@ func _bag() -> void:
 	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
 	Ink.catch_icon(card, fish, 78, 14, 190)
 	Ink.place(Ink.label(card, info.name, 24, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 206, 334, 34)
-	var trait_: String = "%s   (x%s)" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else FishDB.RARITY_STATS[info.rarity].label
-	Ink.place(Ink.label(card, trait_, 18, [Color("6b5840"), Color("4d7f93"), Color("a06a00"), Color("7a3fc0")][fish.mut], HORIZONTAL_ALIGNMENT_CENTER), 6, 242, 334, 26)
+	var traits := [[FishDB.RARITY_STATS[info.rarity].label, Ink.RARITY_TINTS[info.rarity][2]]]
+	if fish.mut:
+		traits.push_front(["%s (x%s)" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")],
+			[Ink.DARK, Color("4d7f93"), Color("a06a00"), Color("7a3fc0")][fish.mut]])
+	Ink.line(card, traits, 16, 244, 346)
 	Ink.place(Ink.label(card, ("%s   •   taille x%.1f" % [BagBar.size_text(fish.cm), float(fish.cm) / info.cm]).replace(".", ","), 19, Ink.BLUE, HORIZONTAL_ALIGNMENT_CENTER), 6, 276, 334, 28)
 	Ink.place(Ink.label(card, "%d \ue000" % Game.price(fish), 24, Color("8f4015"), HORIZONTAL_ALIGNMENT_CENTER), 6, 308, 334, 34)
 	Ink.place(Ink.button(card, "Ranger" if Game.held == bag_pick else "Porter et montrer", func():

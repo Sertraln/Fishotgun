@@ -52,6 +52,7 @@ var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
 var _bar: FishingBar
 var _title: Label
+var _rarity: HBoxContainer
 var _hint: Label
 var _banner: Control
 var _result_time := 0.0
@@ -445,14 +446,18 @@ func _start_fight(fish: FishingFish) -> void:
 	for f in _fish_layer.get_children():
 		if f != fish:
 			(f as FishingFish).flee()
-	var st := FishDB.stats(fish.index)
 	fish.reveal()
-	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
-	_title.text = "%s   /   %s" % [mutation.name.to_upper() if fish.mut else Game.lake_name(lake), st.label]
-	_title.add_theme_color_override("font_color", mutation.color)
+	_title.visible = false
+	var parts := [[FishDB.rarity_title(fish.index), Ink.RARITY[FishDB.get_fish(fish.index).rarity]]]
+	if fish.mut:
+		var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
+		parts.push_front([mutation.name, mutation.color])
+	_rarity = Ink.line(_title.get_parent(), parts, 34, 18, 0, 8)
+	_rarity.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_rarity.offset_top = 18
 	if fish.mut:
 		Music.sfx("catch")
-		Ink.pop(_title)
+		Ink.pop(_rarity)
 	_update_hint()
 	_update_bars()
 	if pad_mode:
@@ -479,6 +484,8 @@ func _update_bars() -> void:
 func _end_fight(caught: bool, abandoned := false) -> void:
 	state = State.RESULT
 	_title.visible = false
+	if _rarity:
+		_rarity.visible = false
 	_qte_box.visible = false
 	_qte_button = -1
 	_hint.visible = false

@@ -35,6 +35,23 @@ static func label(parent: Node, copy: String, px := 22, color := PAPER, align :=
 	parent.add_child(l)
 	return l
 
+## Morceaux de texte sur une ligne centrée, chacun à sa couleur, séparés par un point :
+## [[texte, couleur], ...].
+static func line(parent: Node, parts: Array, px: int, y: float, wide: float, outline := 0) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 0)
+	parent.add_child(row)
+	for i in parts.size() * 2 - 1:
+		# Le point vient d'une autre police : dans son propre Label, il ne décale pas les mots.
+		var part: Array = parts[i / 2]
+		var l := label(row, part[0] if i % 2 == 0 else "   •   ", px, part[1])
+		if outline:
+			stroke(l, outline)
+	place(row, 0, y, wide, px * 1.5)
+	return row
+
 static func stroke(l: Label, width := 6) -> void:
 	l.add_theme_color_override("font_outline_color", DARK)
 	l.add_theme_constant_override("outline_size", width)
@@ -135,8 +152,8 @@ enum Look { STICKER, PRINT }
 
 ## Couleurs de rareté des poissons : contour de l'autocollant, liseré, encre de la fiche.
 const RARITY_TINTS := {
-	FishDB.Rarity.ABONDANTS: [Color("fffdf6"), Color("9e7a52"), Color("24544f")],
-	FishDB.Rarity.DISCRETS: [Color("ffcb2e"), Color("8f5c0c"), Color("8a5a06")],
+	FishDB.Rarity.ABONDANTS: [Color("fffdf6"), Color("9e7a52"), Color("2f7d4b")],
+	FishDB.Rarity.DISCRETS: [Color("ffcb2e"), Color("8f5c0c"), Color("a66b00")],
 	FishDB.Rarity.INSAISISSABLES: [Color("b873f2"), Color("5a2d8c"), Color("6d35a8")],
 }
 

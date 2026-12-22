@@ -34,14 +34,12 @@ func open() -> void:
 	decor = Control.new()
 	stage.add_child(decor)
 	decor.draw.connect(_stars)
-	var tag: String = FishDB.rarity_title(index)
+	var parts := [[FishDB.rarity_title(index), Ink.RARITY[rarity]]]
 	mutation = Game.pending.mut
 	if mutation > 0:
-		tag = "%s   •   %s" % [FishDB.MUTATIONS[mutation].name, tag]
 		accent = FishDB.MUTATIONS[mutation].color
-	var heading := Ink.label(stage,tag,29,accent,HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.place(heading,0,24,820,44)
-	Ink.stroke(heading)
+		parts.push_front([FishDB.MUTATIONS[mutation].name, accent])
+	Ink.line(stage, parts, 29, 24, 820, 6)
 	fish = Ink.sticker(stage, FishDB.image_path(index),244,42,332)
 	fish.pivot_offset = Vector2(166,166)
 	if mutation > 0:
