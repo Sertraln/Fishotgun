@@ -173,7 +173,7 @@ func _button(text: String) -> Button:
 func _refresh() -> void:
 	if _spin_button:
 		_spin_button.text = "Tirer le levier (%s)" % ("A" if Pad.showing() else "Espace")
-	_scales_label.text = "Tes écailles : %d    Mise : %d" % [Game.scales, bet]
+	_scales_label.text = "\ue000 %d    Mise : %d" % [Game.scales, bet]
 	for i in BETS.size():
 		_bet_buttons[i].modulate = Color(1, 1, 1) if BETS[i] == bet else Color(0.7, 0.7, 0.7)
 		_bet_buttons[i].disabled = spinning
@@ -211,7 +211,7 @@ func draw_result() -> Array[int]:
 func spin() -> void:
 	if spinning or Game.scales < bet:
 		if Game.scales < bet:
-			_info.text = "Pas assez d'écailles pour cette mise..."
+			_info.text = "Pas assez de \ue000 pour cette mise..."
 		return
 	spinning = true
 	Game.scales -= bet
@@ -244,13 +244,13 @@ func spin() -> void:
 	Game.save()
 	Music.sfx("coins" if win else "ko")
 	if win > bet:
-		_info.text = "%s   •   +%d écailles nettes !" % ["Trio !" if win == bet*4 else "Paire !",win-bet]
+		_info.text = "%s   •   +%d \ue000 net !" % ["Trio !" if win == bet*4 else "Paire !",win-bet]
 	else:
-		_info.text = "Trois différents…  −%d écailles" % bet
+		_info.text = "Trois différents…  −%d \ue000" % bet
 	spinning = false
 	_refresh()
 	if Game.scales <= 0:
-		_info.text = "Plus une écaille..."
+		_info.text = "Plus une \ue000..."
 		set_process_unhandled_input(false)
 		await get_tree().create_timer(1.4).timeout
 		broke.emit()

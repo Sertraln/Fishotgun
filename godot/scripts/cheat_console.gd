@@ -11,9 +11,9 @@ const SKINS := {
 }
 const HELP := """Commandes :
   fishodex            complète le Fishodex
-  ecailles <n>        donne n écailles (10000 par défaut)
-  tirs <n>            donne n cartouches (100 par défaut)
-  speciales <n>       donne n cartouches spéciales
+  ecailles <n>        donne n \ue000 (10000 par défaut)
+  tirs <n>            donne n munitions (100 par défaut)
+  speciales <n>       donne n munitions spéciales
   jour / nuit         midi ou 22 h
   heure <h>           règle l'heure (0 à 24)
   modele <nom>        lapin, ancien, marchand, marchand_ancien
@@ -180,15 +180,15 @@ func _run(text: String) -> void:
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
 			Game.save()
-			_print("+%d écailles (total %d)." % [n, Game.scales])
+			_print("+%d \ue000 (total %d)." % [n, Game.scales])
 		"tirs":
 			Game.ammo += int(arg) if arg.is_valid_int() else 100
 			Game.save()
-			_print("Cartouches : %d." % Game.ammo)
+			_print("Munitions : %d." % Game.ammo)
 		"speciales", "spéciales":
 			Game.specials += int(arg) if arg.is_valid_int() else 20
 			Game.save()
-			_print("Cartouches spéciales : %d." % Game.specials)
+			_print("Munitions spéciales : %d." % Game.specials)
 		"meteo", "météo":
 			if arg == "pluie":
 				Game.set_weather("pluie", -1.0, float(words[2]) if words.size() > 2 and words[2].is_valid_float() else 2.5)

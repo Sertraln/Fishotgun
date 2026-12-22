@@ -91,7 +91,7 @@ func spin(kind: String) -> void:
 		"numéro": win = stake * 36 if result == number else 0
 	var color_name := "vert" if result == 0 else "rouge" if result in REDS else "noir"
 	var message := "%d %s  •  " % [result, color_name]
-	message += ("Gagné ! +%d écailles nettes" % (win - stake)) if win > 0 else ("Perdu, −%d écailles" % stake)
+	message += ("Gagné ! +%d \ue000 net" % (win - stake)) if win > 0 else ("Perdu, −%d \ue000" % stake)
 	settle(win, message)
 
 

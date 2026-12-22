@@ -45,13 +45,13 @@ func open() -> void:
 	Ink.place(nameplate,0,363,820,62)
 	Ink.stroke(nameplate,10)
 	var length := int(Game.pending.get("length",100))
-	var where := "%s   •   %d cm   •   %d écailles" % [FishDB.LAKES[lake][0],length,Game.price(index,length)]
+	var where := "%s   •   %d cm   •   %d \ue000" % [FishDB.LAKES[lake][0],length,Game.price(index,length)]
 	var sub := Ink.label(stage,where,22,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(sub,0,433,820,40)
 	Ink.stroke(sub)
 	var extra: Array[String] = []
 	if Game.pending.trophy:
-		extra.append("Prime +500")
+		extra.append("Prime +500 \ue000")
 	if not Game.unlocked[index]:
 		extra.append("Nouvelle espèce")
 	if Game.lake_count(lake) == 0:
@@ -59,7 +59,7 @@ func open() -> void:
 	elif Game.lake_count(lake) == 2:
 		extra.append("Le roi arrive !")
 	if (Game.catches + 1) % 3 == 0:
-		extra.append("+1 cartouche")
+		extra.append("+1 \ue002")
 	var unlock := Ink.label(stage,"   •   ".join(extra),18,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(unlock,0,476,820,33)
 	Ink.stroke(unlock)

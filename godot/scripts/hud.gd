@@ -57,7 +57,7 @@ func setup() -> void:
 
 func refresh() -> void:
 	map_key.text = "[%s]   Carte" % Game.key_name("map")
-	wallet.text = "%d   •   Niv.%d   •   %d tirs" % [Game.scales, Game.gun_level,Game.ammo]
+	wallet.text = "%d   •   Niv.%d   •   %d \ue001" % [Game.scales, Game.gun_level,Game.ammo]
 	var found := Game.unlocked.count(true)
 	var can_claim: bool = Game.claimed < Game.GOALS.size() and found >= Game.GOALS[Game.claimed]
 	mission.text = "[%s]  Fishodex   %d/24%s" % [Game.key_name("fishodex"),found, "  Prime !" if can_claim else ""]

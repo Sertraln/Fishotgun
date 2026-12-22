@@ -10,6 +10,9 @@ var free_camera := false
 
 
 func _ready() -> void:
+	# Icônes à écrire dans n'importe quel texte du jeu : "\ue000" écaille, "\ue001" munition, "\ue002" munition spéciale.
+	# Godot garde sa propre copie de la police du projet : il faut passer par ThemeDB.
+	ThemeDB.fallback_font.fallbacks = [load("res://assets/font/Icones.ttf")]
 	_setup_input_map()
 	# Brancher ou débrancher une manette met à jour les commandes affichées.
 	Input.joy_connection_changed.connect(func(_device, _on): changed.emit())

@@ -40,7 +40,7 @@ const LIST := [
 		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
 		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
 	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(117, 0, -45),
-		"note": "Colle-la à ton oreille : « Ici l'entraîneur Oleander ! Le camp psychique attend ta recrue ! »",
+		"note": "Colle-la à ton oreille : « Ici l'entraineur Oleander ! Le camp psychique attend ta recrue ! »",
 		"hint": "Au nord-est du Grand lac, posée sur une pierre."},
 ]
 

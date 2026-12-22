@@ -91,5 +91,5 @@ func race(pick: int) -> void:
 			info.text = "%s gagne !" % RUNNERS[winner].name
 	var win := roundi(stake * PAYOUT) if pick == winner else 0
 	var message := "%s gagne  •  " % RUNNERS[winner].name
-	message += ("Gagné ! +%d écailles nettes" % (win - stake)) if win > 0 else ("Perdu, −%d écailles" % stake)
+	message += ("Gagné ! +%d \ue000 net" % (win - stake)) if win > 0 else ("Perdu, −%d \ue000" % stake)
 	settle(win, message)

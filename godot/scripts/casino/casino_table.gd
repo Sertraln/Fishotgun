@@ -118,7 +118,7 @@ func refresh() -> void:
 		_stake_hint.text = "LB / RB   Mise −10 / +10     •     LT / RT   −100 / +100" if Pad.showing() else ""
 		_stake_hint.visible = Pad.showing()
 	if _wallet:
-		_wallet.text = "Tes écailles : %d    Mise : %d" % [Game.scales, stake]
+		_wallet.text = "\ue000 %d    Mise : %d" % [Game.scales, stake]
 	for b in _play_buttons:
 		b.disabled = busy or stake <= 0 or stake > Game.scales
 
@@ -126,7 +126,7 @@ func refresh() -> void:
 ## Retire la mise ; faux si impossible.
 func take_stake() -> bool:
 	if busy or stake <= 0 or stake > Game.scales:
-		info.text = "Pas assez d'écailles pour cette mise..."
+		info.text = "Pas assez de \ue000 pour cette mise..."
 		return false
 	busy = true
 	Game.scales -= stake
@@ -147,7 +147,7 @@ func settle(win: int, message: String) -> void:
 		_amount.text = str(stake)
 	refresh()
 	if Game.scales <= 0:
-		info.text = "Plus une écaille..."
+		info.text = "Plus une \ue000..."
 		set_process_unhandled_input(false)
 		await get_tree().create_timer(1.4).timeout
 		broke.emit()
