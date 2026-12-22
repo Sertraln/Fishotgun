@@ -118,6 +118,7 @@ func _campfire(at: Vector3, fish: bool) -> void:
 		stump.position = foot
 		stump.rotation.y = a * 3.0
 		Toon.apply(stump)
+		Props.hull(f, stump)
 		var shadow := Toon.blob_shadow(1.1)
 		shadow.position = foot + Vector3.UP * 0.03
 		f.add_child(shadow)

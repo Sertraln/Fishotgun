@@ -74,6 +74,9 @@ func plant(w: Node3D) -> void:
 		var look := Node3D.new()
 		spot.add_child(look)
 		call("_build_" + entry.id, look)
+		if not entry.get("wall", false):
+			# L'anneau et le bacon flottent au-dessus de leur rocher : seul le rocher est plein.
+			Props.hull(spot, look.get_child(0))
 		if not entry.get("wall", false) and not entry.get("peak", false):
 			var shadow := Toon.blob_shadow(1.9 if entry.id == "epee" else 1.4)
 			spot.add_child(shadow)

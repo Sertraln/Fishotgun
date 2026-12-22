@@ -74,6 +74,50 @@ static func solid(parent: Node3D, p: Vector3, size: Vector3) -> StaticBody3D:
 	parent.add_child(body)
 	return body
 
+## Corps des décors : couche 5, comme les troncs. Le lapin s'y cogne, le bras de la caméra l'ignore.
+static func obstacle(parent: Node3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1 << 4
+	parent.add_child(body)
+	return body
+
+## Colonne pleine posée sur p (poteau, tour, flammes).
+static func pillar(parent: Node3D, p: Vector3, radius: float, tall: float) -> void:
+	var tube := CylinderShape3D.new()
+	tube.radius = radius
+	tube.height = tall
+	_fit(obstacle(parent), tube, p + Vector3.UP * tall * 0.5)
+
+## Donne à parent la forme pleine du modèle, qui doit être dessous et déjà en place.
+## Le corps n'est pas mis sous le modèle : certains sont animés ou changent d'échelle.
+static func hull(parent: Node3D, model: Node3D) -> void:
+	var body := obstacle(parent)
+	var meshes: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		meshes.append(model)
+	for view: MeshInstance3D in meshes:
+		var pose := parent.global_transform.affine_inverse() * view.global_transform
+		_fit(body, _moulded(view.mesh.create_convex_shape(), pose))
+
+## Même chose pour un lot d'instances (rochers) : un seul corps, une forme par instance.
+static func hull_batch(parent: Node3D, mesh: Mesh, poses: Array) -> void:
+	var body := obstacle(parent)
+	var mould := mesh.create_convex_shape()
+	for pose: Transform3D in poses:
+		_fit(body, _moulded(mould, Transform3D(pose.basis, Vector3.ZERO)), pose.origin)
+
+## L'échelle est appliquée aux points : un corps physique déformé se comporte mal.
+static func _moulded(source: ConvexPolygonShape3D, pose: Transform3D) -> ConvexPolygonShape3D:
+	var made := ConvexPolygonShape3D.new()
+	made.points = pose * source.points
+	return made
+
+static func _fit(body: StaticBody3D, form: Shape3D, at := Vector3.ZERO) -> void:
+	var shape := CollisionShape3D.new()
+	shape.shape = form
+	shape.position = at
+	body.add_child(shape)
+
 static func lamp(parent: Node3D, p: Vector3, color: Color, radius: float, energy: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = p
