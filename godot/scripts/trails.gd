@@ -7,12 +7,14 @@ const MASK := preload("res://assets/textures/terrain/paths.png")
 ## Mosaïques de polygones de l'herbe et de la terre (plans lus par le shader, pas des couleurs).
 const GRASS_MOSAIC := preload("res://assets/textures/terrain/mosaic_grass.png")
 const DIRT_MOSAIC := preload("res://assets/textures/terrain/mosaic_dirt.png")
-## Pavés de la carte du carnet (dans le monde, le shader les calcule en volume).
+## Pavés de la carte du carnet (dans le monde, ce sont les pierres de STONES).
 const ROCK_MOSAIC := preload("res://assets/textures/terrain/mosaic_rock.png")
 const WATER_MOSAIC := preload("res://assets/textures/terrain/mosaic_water.png")
 ## Distance à la rive, courant et pente du sol (tools/bake_shore.gd), même cadrage que MASK.
 const SHORE := preload("res://assets/textures/terrain/shore.png")
-const CLIFFS := preload("res://assets/textures/terrain/cliffs.png")
+## Pierres semées sur les pentes (tools/bake_stones.gd).
+const STONES := preload("res://assets/textures/terrain/stones.res")
+const STONE_CELLS := preload("res://assets/textures/terrain/stone_cells.res")
 ## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
 const SPAN := 341.0
 
