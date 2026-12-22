@@ -82,6 +82,8 @@ Les armes (modèles, chiffres, prix et améliorations) sont dans `scripts/weapon
 
 Le plateau du volcan (forme décrite dans `scripts/volcano.gd`) vient de `tools/bake_volcano.gd`. Si le relief change, relancer les outils dans cet ordre, en réimportant les images entre deux : `bake_volcano`, `bake_shore`, `bake_paths`, `bake_fences`, `bake_stones`, `bake_atlas`. `bake_paths` réécrit aussi `groves.csv` : garder l'ancien fichier pour ne pas replanter les bosquets.
 
+Les accents, la cédille et les signes (`…`, `•`, flèches) de la police `assets/font/FishoFont.ttf` sont posés sur ses lettres par `python3 tools/accents.py assets/font/FishoFont.ttf` (depuis `godot/`, avec `fonttools`). À relancer si une lettre est redessinée.
+
 Le modèle du FishoBus est sculpté pixel par pixel dans `assets/textures/fish/fishobus.png` par `tools/bake_fishobus.gd` : si le dessin change, relancer l'outil.
 
 Les chemins et les bosquets sont calculés une fois pour toutes par `godot --headless --script res://tools/bake_paths.gd` (depuis `godot/`), qui écrit `assets/textures/terrain/paths.png` (usure de l'herbe et distance à la rive ; les motifs viennent de `mosaic_grass.png` et `mosaic_dirt.png`) et `assets/data/groves.csv` (sapins ajoutés). À relancer, puis réimporter, si le terrain, les arrêts ou les points de pêche bougent. Pour déplacer un sapin ajouté, modifier directement le CSV.
