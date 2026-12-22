@@ -4,6 +4,8 @@ extends Node3D
 ## fumée et crépitement. Avec fish = true, deux poissons grillent sur des piques.
 
 const CRACKLE_RANGE := 26.0
+## Force de la lueur du feu sur les personnages.
+const WARMTH := 2.6
 
 static var _crackle: AudioStreamWAV
 
@@ -11,6 +13,9 @@ var fish := false
 var world: Node3D
 var _phase := randf() * 60.0
 var _light: OmniLight3D
+## Lampe réservée aux personnages : la première, plus forte, blanchirait le lapin.
+var _warm: OmniLight3D
+var _unblue: OmniLight3D
 var _sound: AudioStreamPlayer3D
 
 
@@ -37,6 +42,13 @@ func _ready() -> void:
 	_layer(flame, "campfire_flame", Vector3(0, 0.16, 0), 1.0)
 	_layer(_sparks_mesh(), "campfire_sparks", Vector3.ZERO, 2.0)
 	_light = Props.lamp(self, Vector3(0, 1.1, 0), Color("ff9a3c"), 9.0, 4.5)
+	_light.light_cull_mask &= ~Toon.CHARACTERS
+	_warm = Props.lamp(self, Vector3(0, 1.1, 0), Color("ff7a30"), 9.0, WARMTH)
+	_warm.light_cull_mask = Toon.CHARACTERS
+	# Retire du bleu de la nuit près du feu : sinon, rouge et bleu donnent un lapin rose vif.
+	_unblue = Props.lamp(self, Vector3(0, 1.1, 0), Color("0050ff"), 9.0, 0.0)
+	_unblue.light_negative = true
+	_unblue.light_cull_mask = Toon.CHARACTERS
 	_sound = AudioStreamPlayer3D.new()
 	_sound.stream = _crackle_sound()
 	_sound.bus = "Effects"
@@ -49,7 +61,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0 + _phase
-	_light.light_energy = 4.5 + 0.4 * sin(t * 5.3) + 0.25 * sin(t * 11.7)
+	var flicker := 0.4 * sin(t * 5.3) + 0.25 * sin(t * 11.7)
+	_light.light_energy = 4.5 + flicker
+	_warm.light_energy = WARMTH * (1.0 + flicker / 4.5)
+	_unblue.light_energy = 0.5 * world.day_night.night
 	var cam := get_viewport().get_camera_3d()
 	var near := cam != null and cam.global_position.distance_to(global_position) < CRACKLE_RANGE
 	# Silence sur l'écran titre, pendant la pêche et dans le casino.
