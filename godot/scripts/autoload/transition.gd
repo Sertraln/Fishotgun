@@ -24,14 +24,16 @@ func _ready() -> void:
 	add_child(_rect)
 
 
-## Ferme l'iris, appelle on_black (écran noir), puis rouvre l'iris.
-func play(on_black: Callable = Callable()) -> void:
+## Attend « hold » secondes, ferme l'iris, appelle on_black (écran noir), puis rouvre l'iris.
+func play(on_black: Callable = Callable(), hold := 0.0) -> void:
 	if busy:
 		return
 	busy = true
 	_rect.visible = true
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	_mat.set_shader_parameter("radius", 1.0)
+	if hold > 0.0:
+		await get_tree().create_timer(hold, true).timeout
 	var tw := create_tween()
 	tw.tween_method(_set_radius, 1.0, 0.0, CLOSE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tw.finished

@@ -12,6 +12,9 @@ const FOOT_LIFT := 0.045
 ## sinon le chat au bout du canon s'enfonce de 20 cm dans le sol.
 const GUN_TILT := 25.0
 const GUN_RAISE := 0.12
+## Chute dans l'eau : le modèle descend jusqu'à disparaître, oreilles comprises.
+const DIVE_DEPTH := 2.6
+const DIVE_TIME := 0.3
 var seated := false
 var _seat_return := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
@@ -43,6 +46,8 @@ var camera_yaw := 0.0
 @export var model_yaw_offset := 180.0
 
 signal fell_in_water
+## Les pieds viennent de percer l'eau en « at » ; force vaut environ 1 pour un saut ordinaire.
+signal splashed(at: Vector3, force: float)
 
 ## Hauteur de l'eau (réglée par le monde). Le lapin "tombe à l'eau" quand ses pieds
 ## passent sous ce niveau moins water_depth_limit.
@@ -73,6 +78,9 @@ var _from_jump := false
 ## Recul choisi à la molette ; le bras se raccourcit si l'eau est en dessous.
 var _zoom := 0.0
 var _in_water := false
+## Une seule éclaboussure par bain : remis à faux quand les pieds ressortent.
+var _splashed := false
+var _dive: Tween
 var _current_anim := ""
 var _pivot_offset := Vector3.ZERO
 var _shadow: MeshInstance3D
@@ -282,6 +290,7 @@ func _physics_process(delta: float) -> void:
 			stand_up()
 		else:
 			_update_camera(delta)
+			_update_shadow()
 			return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -333,6 +342,7 @@ func _physics_process(delta: float) -> void:
 			planar = planar.limit_length(MAX_AIR_SPEED)
 	velocity.x = planar.x
 	velocity.z = planar.y
+	var plunge := -velocity.y
 	move_and_slide()
 
 	# Filet de sécurité : si on tombe sous la carte, retour au point de départ.
@@ -341,6 +351,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 
 	_track_safe_position(delta)
+	_touch_water(plunge)
 	if not _in_water and global_position.y < water_level - water_depth_limit:
 		_in_water = true
 		fell_in_water.emit()
@@ -348,6 +359,33 @@ func _physics_process(delta: float) -> void:
 	_update_model(dir, delta)
 	_update_camera(delta)
 	_update_shadow()
+
+
+## Éclaboussure à l'entrée dans l'eau : plus forte quand on tombe vite, petite dans une flaque.
+func _touch_water(plunge: float) -> void:
+	var depth := water_level - global_position.y
+	if depth <= 0.0:
+		_splashed = false
+		return
+	# Qui marche dans l'eau n'éclabousse qu'en perdant pied.
+	if _splashed or (plunge < 2.0 and depth < water_depth_limit):
+		return
+	_splashed = true
+	var force := clampf(remap(plunge, 2.0, 8.0, 0.5, 1.0), 0.5, 1.3)
+	if is_on_floor():
+		force = minf(force, 0.4 + depth)
+	# Un peu devant, là où il s'enfonce.
+	var at := global_position + Vector3(velocity.x, 0.0, velocity.z) * 0.05
+	splashed.emit(Vector3(at.x, water_level, at.z), force)
+
+
+## L'eau arrête son élan et l'avale, même là où le fond est trop haut pour le cacher.
+func sink() -> void:
+	velocity = Vector3(0.0, minf(velocity.y, 0.0), 0.0)
+	if _dive:
+		_dive.kill()
+	_dive = create_tween()
+	_dive.tween_property(model, "position:y", _model_base_y - DIVE_DEPTH, DIVE_TIME).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 func _update_camera(delta: float) -> void:
@@ -434,6 +472,9 @@ func return_to_safe_ground() -> void:
 	_safe_positions.clear()
 	_from_jump = false
 	_in_water = false
+	if _dive:
+		_dive.kill()
+	model.position.y = _model_base_y
 	snap_camera()
 
 
@@ -458,19 +499,10 @@ func _update_model(dir: Vector3, delta: float) -> void:
 	model.rotation.z = sin(_stride) * 0.045 if moving and not air else 0.0
 	if is_instance_valid(_load):
 		_load.rotation.z = sin(_stride * 0.5) * 0.09 if moving else sin(Time.get_ticks_msec() * 0.002) * 0.03
-		_load.rotation.y = _load_turn()
 	camera.fov = lerpf(camera.fov, 53.0 if running and Game.motion else 48.0, minf(delta * 6.0, 1.0))
 	if _anim:
 		_play("walk" if moving or air else "reste")
 		_anim.speed_scale = 0.25 if air else clampf(speed * 0.24, 0.65, 2.2) if moving else 1.0
-
-
-## Le poisson est plat : vu de profil, il pivote un peu vers la caméra pour ne pas disparaître.
-func _load_turn() -> float:
-	var eye := model.to_local(get_viewport().get_camera_3d().global_position)
-	var side := atan2(eye.x, -eye.z)
-	var away := absf(side)
-	return -signf(side) * PI * 0.25 * smoothstep(0.0, PI * 0.5, away) * (1.0 - smoothstep(PI * 0.5, PI * 0.75, away))
 
 
 func _play(anim_name: String, speed := 1.0) -> void:

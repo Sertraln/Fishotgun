@@ -18,6 +18,8 @@ const FISHING_SCENE := "res://scenes/fishing.tscn"
 const HEIGHT_SQUASH := 1.0 / 1.5
 ## Niveau de l'eau (dessus du cube d'eau de la version Ursina, écrasé comme le reste).
 const WATER_LEVEL := -0.5 * HEIGHT_SQUASH
+## Temps laissé à l'éclaboussure avant que l'écran se ferme (secondes).
+const SPLASH_TIME := 0.55
 ## Positions reprises de la version Ursina (déjà converties dans le repère Godot).
 const SPAWN_POS := Vector3(-28, 0, -2)
 const SHOP_SCALE := 0.94
@@ -341,13 +343,7 @@ func _spawn_shop() -> void:
 	keeper.rotation_degrees.y = 180
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0) + 0.04, SHOPKEEPER_POS.z)
-	var anims := keeper.find_children("*", "AnimationPlayer", true, false)
-	if anims.size() > 0:
-		var ap := anims[0] as AnimationPlayer
-		if ap.has_animation("reste"):
-			# L'export s'arrête à mi-respiration (1 s, contre 2 pour le lapin) : on la rejoue à l'envers.
-			ap.get_animation("reste").loop_mode = Animation.LOOP_PINGPONG
-			ap.play("reste")
+	KeeperIdle.setup(keeper)
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
@@ -407,6 +403,7 @@ func _spawn_player() -> void:
 	player.spawn_point = spawn
 	player.water_level_at = water_level
 	player.fell_in_water.connect(_on_player_fell_in_water)
+	player.splashed.connect(_on_player_splashed)
 	player.snap_camera()
 	player.set_view(Vector3(player.fixed_pitch,0,0))
 
@@ -480,10 +477,15 @@ func _set_paused(on: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 
+func _on_player_splashed(at: Vector3, force: float) -> void:
+	Music.sfx("splash" if force > 0.6 else "water")
+	Splash.burst(self, at, force)
+
+
 func _on_player_fell_in_water() -> void:
-	Music.sfx("splash")
 	player.set_controls_enabled(false)
-	await Transition.play(func(): player.return_to_safe_ground())
+	player.sink()
+	await Transition.play(func(): player.return_to_safe_ground(), SPLASH_TIME)
 	player.set_controls_enabled(true)
 
 

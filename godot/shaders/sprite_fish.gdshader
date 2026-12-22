@@ -1,6 +1,6 @@
-// Dessin d'un poisson posé tel quel sur un plan : ni volume ni ombrage, seule la lumière du lieu compte.
+// Dessin d'un poisson posé tel quel sur un plan : ni volume, ni ombrage, ni ombre reçue, seule la lumière du lieu compte.
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
+render_mode cull_disabled, specular_disabled, shadows_disabled;
 
 #include "res://shaders/curve.gdshaderinc"
 #include "res://shaders/ds_tex.gdshaderinc"
