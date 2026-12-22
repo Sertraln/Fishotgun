@@ -220,6 +220,8 @@ var shop_gift := false
 var fullscreen := false
 ## Rendu façon DS : 0 désactivé, 1 à 4 de plus en plus pixelisé.
 var ds_level := 1
+## Contours noirs autour des personnages, des objets et du Fishobus.
+var outlines := true
 ## Vrai une fois la jauge touchée : sinon on applique la valeur par défaut actuelle.
 var ds_chosen := false
 var bindings := {}
@@ -494,6 +496,7 @@ func load_profile() -> void:
 	ambience = clampi(int(cfg.get_value("village","ambience",70)),0,100)
 	ds_chosen = cfg.get_value("village","ds_chosen",false) == true
 	ds_level = clampi(int(cfg.get_value("village","ds_level",1)),0,4) if ds_chosen else 1
+	outlines = cfg.get_value("village","outlines",true) == true
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
 	weather = cfg.get_value("village","weather","beau")
@@ -545,7 +548,7 @@ func save() -> void:
 	for i in FishDB.count():
 		cfg.set_value("dex", FishDB.get_fish(i).id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","cat_gun","shop_gift","discovered","stops"]:
+	for key in ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_level","ds_chosen","outlines","cat_gun","shop_gift","discovered","stops"]:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "claimed", claimed)

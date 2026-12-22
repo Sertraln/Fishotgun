@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_front, unshaded, shadows_disabled;
 #include "res://shaders/curve.gdshaderinc"
 global uniform vec4 day_tint;
+// Réglage « Contours noirs » : 1 = tracés, 0 = masqués.
+global uniform float outlines;
 uniform float width = 2.4;
 uniform vec3 ink = vec3(0.028, 0.10, 0.17);
 // Recul du trait en mètres : au-delà du relief du modèle, seule la silhouette est cernée.
@@ -18,7 +20,8 @@ void vertex() {
 		vec4 far = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(wp, 1.0) - vec4(0.0, 0.0, sink, 0.0));
 		p.z = far.z / far.w * p.w;
 	}
-	POSITION = p;
+	// Masqué : tous les sommets au même point hors champ, rien n'est dessiné.
+	POSITION = outlines > 0.5 ? p : vec4(2.0, 2.0, 2.0, 1.0);
 }
 void fragment() {
 	ALBEDO = ink * day_tint.rgb * day_tint.rgb;

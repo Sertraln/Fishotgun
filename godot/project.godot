@@ -73,3 +73,7 @@ ds_block={
 "type": "float",
 "value": 2.0
 }
+outlines={
+"type": "float",
+"value": 1.0
+}
