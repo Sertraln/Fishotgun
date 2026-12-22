@@ -69,6 +69,8 @@ Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressou
 
 Les chemins et les bosquets sont calculés une fois pour toutes par `godot --headless --script res://tools/bake_paths.gd` (depuis `godot/`), qui écrit `assets/textures/terrain/paths.png` (usure de l'herbe et distance à la rive ; les motifs viennent de `mosaic_grass.png` et `mosaic_dirt.png`) et `assets/data/groves.csv` (sapins ajoutés). À relancer, puis réimporter, si le terrain, les arrêts ou les points de pêche bougent. Pour déplacer un sapin ajouté, modifier directement le CSV.
 
+Les barrières suivent la côte et le pied des collines : `xvfb-run godot --rendering-driver opengl3 --script res://tools/bake_fences.gd` (depuis `godot/`, avec un affichage) écrit `assets/data/fences.csv`, un poteau par ligne. À relancer si le terrain, les chemins, les arbres ou les bâtiments bougent. Les clôtures du village sont dessinées à la main dans la constante `YARDS` de cet outil ; un poteau ou un type de panneau se change aussi directement dans le CSV.
+
 La progression et les réglages sont enregistrés dans `user://lake.cfg`, avec une copie de secours `lake.cfg.bak`. Les espèces sont enregistrées par identifiant.
 
 Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et textures des modèles d'origine. Pour les reconstruire après une modification des modèles sources, lancer `python tools/characters.py` depuis `godot/`, puis laisser Godot réimporter les fichiers.
