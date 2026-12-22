@@ -56,31 +56,30 @@ float steep_at(vec2 px, float slope) {
 }
 
 const float ROCK_TEXELS = 256.0;
-const float ROCK_DENSITY = 18.0; // pixels par mètre : des strates de 0,3 à 1,5 m
+const float ROCK_DENSITY = 18.0; // pixels par mètre : des pavés de 0,7 à 1,5 m
 
-// Roche : strates verticales de largeurs inégales, cassées en biais.
-// Elles descendent la paroi : on les compte le long de la falaise, dans le sens donné par cliff_map
-// et arrondi à seize directions pour que les bandes restent droites sur les bosses.
+// Roche : pavés arrondis, gris légèrement bleutés, à joints doux.
+// Ils sont posés à plat sur chaque paroi, dans le sens donné par cliff_map et arrondi à huit
+// directions, pour que les pierres ne changent pas de sens sur chaque bosse.
 vec3 rock_color(vec3 p, vec3 n, float flatness) {
 	vec2 uv = p.xz / path_span + 0.5;
 	vec2 side = abs(uv - 0.5);
 	vec2 fall = max(side.x, side.y) > 0.495 ? n.xz : texture(cliff_map, uv).rg - 0.502;
-	float turn = floor(atan(fall.y, fall.x) / (PI / 8.0) + 0.5);
-	vec2 down = vec2(cos(turn * PI / 8.0), sin(turn * PI / 8.0));
+	float turn = floor(atan(fall.y, fall.x) / (PI / 4.0) + 0.5);
+	vec2 down = vec2(cos(turn * PI / 4.0), sin(turn * PI / 4.0));
 	// Sur les replats, la hauteur ne varie plus : on suit la descente à plat.
 	float along = flatness > 0.80 ? dot(p.xz, down) : -p.y;
-	vec2 px = floor(vec2(dot(p.xz, vec2(-down.y, down.x)) + turn * 5.3, along) * ROCK_DENSITY);
+	vec2 px = floor(vec2(dot(p.xz, vec2(-down.y, down.x)), along) * ROCK_DENSITY);
 	vec4 m = texelFetch(rock_mosaic, ivec2(mod(px, ROCK_TEXELS)), 0);
 	float edge = m.r * 25.5;
 	float pick = m.g;
-	vec3 col = vec3(0.550, 0.482, 0.432);
+	vec3 col = vec3(0.462, 0.487, 0.542);
 	if (edge > 0.05) {
-		// Deux bruns grisés, tirés au sort par strate.
-		col = fract(pick * 6.7) < 0.45 ? vec3(0.560, 0.500, 0.466) : vec3(0.600, 0.515, 0.426);
-		col *= pick < 0.3 ? 1.04 : pick < 0.6 ? 1.09 : pick < 0.85 ? 1.14 : 1.21;
-		float left = (m.b * 255.0 - 128.0) / 2.0; // positif à gauche du centre
-		if (edge < 1.7) {
-			col *= left > 1.5 ? 1.07 : left < -1.5 ? 0.92 : 1.0;
+		col = pick < 0.3 ? vec3(0.505, 0.530, 0.585) : pick < 0.6 ? vec3(0.535, 0.560, 0.610) : pick < 0.85 ? vec3(0.565, 0.585, 0.630) : vec3(0.610, 0.625, 0.655);
+		// Dessus de la pierre éclairé, dessous dans l'ombre.
+		float above = (m.a * 255.0 - 128.0) / 2.0;
+		if (edge < 2.3) {
+			col *= above > 2.5 ? 1.09 : above < -2.5 ? 0.91 : 1.0;
 		}
 	}
 	return col;

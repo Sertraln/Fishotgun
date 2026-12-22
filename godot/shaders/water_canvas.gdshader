@@ -63,16 +63,5 @@ void fragment(){
 	if (bed.x > .05 + 13. * (1. - smoothstep(.62, 1.02, edge))) {
 		col = mix(col, shelf * (.96 + .16 * fract(bed.y * 3.9)), .42);
 	}
-	// Éclats de lumière, sous les poissons pour ne jamais les couper.
-	for (int i = 0; i < 3; i++) {
-		float turn = float(i) / 3.;
-		float grow = fract(TIME / 7. + turn);
-		vec4 g = shape_at(1., px - flow * 34. * (grow - .5) + (turn + seed) * vec2(97., 151.));
-		float life = 1. - abs(grow * 2. - 1.);
-		float luck = fract(g.y * 17.3);
-		if (luck < .42 && g.x > .05 + 6. * (1. - smoothstep(0., .55, life - luck * .25))) {
-			col = mix(col, vec3(.56, .80, .90), luck < .12 ? .62 : .30);
-		}
-	}
 	COLOR = vec4(col * mix(day_tint.rgb, vec3(1.), .36), 1.);
 }

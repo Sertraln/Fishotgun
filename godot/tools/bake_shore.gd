@@ -5,7 +5,7 @@ extends SceneTree
 ## - vert et bleu = sens et force du courant (128 = immobile) ;
 ## - alpha = pente adoucie du sol (1 - normale.y, doublée).
 ## Et cliffs.png (1 pixel par mètre) : vers où descend la pente, très adouci (rouge = x, vert = z).
-## Les strates de la roche s'en servent pour rester verticales sur chaque paroi.
+## Les pavés de la roche s'en servent pour rester à plat sur chaque paroi.
 ## À relancer si le terrain change, puis réimporter :
 ## godot --headless --path godot --script res://tools/bake_shore.gd
 ##
