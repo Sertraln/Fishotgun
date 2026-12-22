@@ -1,36 +1,39 @@
 extends CanvasLayer
 ## Console de triche cachée. S'ouvre avec le code ↑ ↑ ↓ ↓ ← → ← → B A
-## (ou Ctrl + Maj + V). « aide » liste les commandes.
+## (ou Ctrl + Maj + V). « help » liste les commandes.
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
-const SKINS := {
-	"lapin": "res://assets/models/player_rounded.glb",
-	"ancien": "res://assets/models/player.glb",
-	"marchand": "res://assets/models/Shopkeeper_rounded.glb",
-	"marchand_ancien": "res://assets/models/Shopkeeper.glb",
-}
 const HELP := """Commandes :
   fishodex            complète le Fishodex
-  ecailles <n>        donne n \ue000 (10000 par défaut)
-  tirs <n>            donne n munitions (100 par défaut)
-  speciales <n>       donne n munitions spéciales
-  jour / nuit         midi ou 22 h
-  heure <h>           règle l'heure (0 à 24)
-  modele <nom>        lapin, ancien, marchand, marchand_ancien
-  trouvailles         débloque toutes les trouvailles
-  meteo <pluie|beau>  lance une averse ou ramène le soleil
-  vitesse             enlève ou remet la limite de vitesse du bhop
-  fin                 lance la scène de fin
-  armes <n>           toutes les armes au niveau n (1 à 7)
-  poisson <mutation> <taille>  shiny, golden, celestial ou normal ; taille en multiple (3 = x3)
-  aide                cette liste      •      Échap pour fermer"""
+  scales <n>          donne n \ue000 (10000 par défaut)
+  ammo <n>            donne n munitions (100 par défaut)
+  specials <n>        donne n munitions spéciales
+  day / night         midi ou 22 h
+  time <h>            règle l'heure (0 à 24)
+  model <nom>         rabbit, old_rabbit, shopkeeper, old_shopkeeper
+  finds               débloque toutes les trouvailles
+  weather <rain|sun>  lance une averse ou ramène le soleil
+  speed               enlève la limite de vitesse du bhop
+  speed reset         remet la vitesse normale
+  weapons <n>         toutes les armes au niveau n (1 à 7)
+  fish <mutation> <taille>  normal, shiny, golden ou celestial ; taille en multiple (3 = x3)
+  ending              lance la scène de fin
+  help                cette liste      •      Échap pour fermer"""
+## Commandes, et les mots que Tab propose après chacune.
+const COMMANDS := {
+	"help": [], "fishodex": [], "scales": [], "ammo": [], "specials": [], "day": [], "night": [], "time": [],
+	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
+	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "weapons": [],
+	"fish": ["normal", "shiny", "golden", "celestial"], "ending": [],
+}
+## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
+const LINES := 17
 
 var world: Node3D
 var panel: PanelContainer
 var log_label: Label
 var field: LineEdit
 var hint: Label
-const COMMANDS := ["aide", "fishodex", "ecailles", "tirs", "speciales", "jour", "nuit", "heure", "modele", "trouvailles", "armes", "poisson", "vitesse", "meteo", "fin"]
 var _typed: Array[int] = []
 var _was_paused := false
 
@@ -62,7 +65,7 @@ func _ready() -> void:
 	log_label.clip_text = true
 	col.add_child(log_label)
 	field = LineEdit.new()
-	field.placeholder_text = "> commande (aide pour la liste)"
+	field.placeholder_text = "> commande (help pour la liste)"
 	field.add_theme_font_size_override("font_size", 18)
 	field.text_submitted.connect(_run)
 	field.text_changed.connect(_suggest)
@@ -73,7 +76,7 @@ func _ready() -> void:
 	hint.add_theme_font_size_override("font_size", 14)
 	col.add_child(hint)
 	panel.hide()
-	_print("Console de triche. Tape « aide ».")
+	_print("Console de triche. Tape « help ».")
 
 
 func _input(event: InputEvent) -> void:
@@ -125,13 +128,13 @@ func _matches(text: String) -> Array:
 		return []
 	var start := words[0]
 	if words.size() > 1 or text.ends_with(" "):
-		if start == "modele":
-			var rest := words[1] if words.size() > 1 else ""
-			return SKINS.keys().filter(func(k: String): return k.begins_with(rest)).map(func(k): return "modele " + k)
-		return []
-	var found := COMMANDS.filter(func(c: String): return c.begins_with(start))
+		var rest := words[1] if words.size() > 1 else ""
+		if words.size() > 2 or (rest != "" and text.ends_with(" ")):
+			return []
+		return COMMANDS.get(start, []).filter(func(k: String): return k.begins_with(rest)).map(func(k): return start + " " + k)
+	var found := COMMANDS.keys().filter(func(c: String): return c.begins_with(start))
 	if found.is_empty():
-		found = COMMANDS.filter(func(c: String): return start in c)
+		found = COMMANDS.keys().filter(func(c: String): return start in c)
 	return found
 
 
@@ -146,14 +149,14 @@ func _on_field_key(event: InputEvent) -> void:
 		field.accept_event()
 		var found := _matches(field.text)
 		if not found.is_empty():
-			field.text = found[0] + ("" if found[0].begins_with("modele ") else " ")
+			field.text = found[0] + ("" if " " in found[0] else " ")
 			field.caret_column = field.text.length()
 			_suggest(field.text)
 
 
 func _print(line: String) -> void:
 	var lines := (log_label.text + "\n" + line).split("\n")
-	log_label.text = "\n".join(lines.slice(maxi(0, lines.size() - 14)))
+	log_label.text = "\n".join(lines.slice(maxi(0, lines.size() - LINES)))
 
 
 func _run(text: String) -> void:
@@ -168,69 +171,61 @@ func _run(text: String) -> void:
 	_print("> " + text)
 	var arg := words[1] if words.size() > 1 else ""
 	match words[0]:
-		"aide", "help":
+		"help":
 			_print(HELP)
 		"fishodex":
 			for i in FishDB.count():
 				if not Game.unlocked[i]:
 					Game.unlocked[i] = true
 					Game.totals[FishDB.get_fish(i).id] = maxi(1, int(Game.totals.get(FishDB.get_fish(i).id, 0)))
-			Game.save()
 			_print("Fishodex complet (24/24).")
-		"ecailles", "écailles":
+		"scales":
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
-			Game.save()
 			_print("+%d \ue000 (total %d)." % [n, Game.scales])
-		"tirs":
+		"ammo":
 			Game.ammo += int(arg) if arg.is_valid_int() else 100
-			Game.save()
 			_print("Munitions : %d." % Game.ammo)
-		"speciales", "spéciales":
+		"specials":
 			Game.specials += int(arg) if arg.is_valid_int() else 20
-			Game.save()
 			_print("Munitions spéciales : %d." % Game.specials)
-		"meteo", "météo":
-			if arg == "pluie":
+		"weather":
+			if arg == "rain":
 				Game.set_weather("pluie", -1.0, float(words[2]) if words.size() > 2 and words[2].is_valid_float() else 2.5)
-				Game.save()
 				_print("Averse pour %.1f h de jeu." % Game.rain_hours)
-			elif arg in ["beau", "soleil"]:
+			elif arg == "sun":
 				Game.set_weather("beau")
-				Game.save()
 				_print("Le soleil revient.")
 			else:
-				_print("Usage : meteo pluie [heures]  ou  meteo beau")
-		"jour":
+				_print("Usage : weather rain [heures]  ou  weather sun")
+		"day":
 			Game.time_of_day = 12.0
 			_print("Il est midi.")
-		"nuit":
+		"night":
 			Game.time_of_day = 22.0
 			_print("Il est 22 h.")
-		"heure":
+		"time":
 			if arg.is_valid_float():
 				Game.time_of_day = fposmod(float(arg), 24.0)
 				_print("Il est %02d h %02d." % [int(Game.time_of_day), int(fmod(Game.time_of_day, 1.0) * 60.0)])
 			else:
-				_print("Usage : heure 18.5")
-		"modele", "modèle":
-			if SKINS.has(arg):
-				world.player.set_skin(SKINS[arg])
+				_print("Usage : time 18.5")
+		"model":
+			if arg in COMMANDS.model:
+				Game.skin = arg
 				_print("Modèle : %s." % arg)
 			else:
-				_print("Modèles : " + ", ".join(SKINS.keys()))
-		"trouvailles":
+				_print("Modèles : " + ", ".join(COMMANDS.model))
+		"finds":
 			for entry in preload("res://scripts/curios.gd").LIST:
 				Game.curios[entry.id] = true
-			Game.save()
 			_print("Toutes les trouvailles sont dans le carnet.")
-		"armes":
+		"weapons":
 			var n := clampi(int(arg) if arg.is_valid_int() else Weapons.MAX_LEVEL, 1, Weapons.MAX_LEVEL)
 			for id in Weapons.LIST:
 				Game.arms[id] = n
-			Game.save()
 			_print("Quatre armes au niveau %d." % n)
-		"poisson":
+		"fish":
 			if Game.bag_full():
 				_print("Le sac est plein.")
 				return
@@ -238,13 +233,22 @@ func _run(text: String) -> void:
 			var size := maxf(0.1, float(words[2])) if words.size() > 2 and words[2].is_valid_float() else FishDB.roll_size()
 			Game.add_fish(i, -1, maxi(1, roundi(FishDB.get_fish(i).cm * size)), maxi(0, ["normal", "shiny", "golden", "celestial"].find(arg)))
 			_print("%s, %d cm." % [FishDB.get_fish(i).name, Game.bag.back().cm])
-		"vitesse":
-			Game.speed_cap = not Game.speed_cap
-			_print("Limite de vitesse : %s." % ("remise (15,5 m/s)" if Game.speed_cap else "enlevée"))
-		"fin":
+		"speed":
+			if arg == "reset":
+				Game.speed_cap = true
+				world.player.stop_momentum()
+				_print("Vitesse normale (15,5 m/s au plus en enchaînant les sauts).")
+			elif arg == "":
+				Game.speed_cap = false
+				_print("Limite de vitesse enlevée. « speed reset » pour la remettre.")
+			else:
+				_print("Usage : speed  ou  speed reset")
+		"ending":
 			_toggle(false)
 			_was_paused = false
 			world.play_ending()
+			return
 		_:
-			_print("Commande inconnue. Tape « aide ».")
-	Game.changed.emit()
+			_print("Commande inconnue. Tape « help ».")
+	# Tout ce que la console change est gardé pour la partie suivante.
+	Game.save()

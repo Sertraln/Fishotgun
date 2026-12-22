@@ -415,6 +415,45 @@ func discovery(w, game) -> void:
 	print("Découverte des lacs OK")
 
 
+## Réglages et triches reviennent à la partie suivante ; « speed reset » remet la vitesse normale.
+func kept(w, game) -> void:
+	var console = w.get_node("CheatConsole")
+	console._run("speed")
+	console._run("model shopkeeper")
+	console._run("time 18.5")
+	assert(w.player._skin == "shopkeeper")
+	game.speed_cap = true
+	game.skin = "rabbit"
+	game.load_profile()
+	assert(not game.speed_cap and game.skin == "shopkeeper" and absf(game.time_of_day - 18.5) < 0.1)
+	# Un lapin tout neuf reprend le modèle choisi.
+	var other = load("res://scenes/player.tscn").instantiate()
+	w.add_child(other)
+	assert(other._skin == "shopkeeper")
+	other.free()
+	w.player.velocity = Vector3(40, 0, 0)
+	console._run("speed reset")
+	console._run("model rabbit")
+	assert(w.player.velocity.x == 0.0 and w.player._skin == "rabbit")
+	assert(console._matches("speed ") == ["speed reset"] and console._matches("weather r") == ["weather rain"])
+	game.load_profile()
+	assert(game.speed_cap and game.skin == "rabbit")
+	# Un réglage est enregistré sans attendre la fermeture de la page.
+	var book = load("res://scripts/logbook.gd").new()
+	w.hud.add_child(book)
+	book.open("settings")
+	book._toggle("motion")
+	await create_timer(0.7).timeout
+	game.motion = true
+	game.load_profile()
+	assert(not game.motion)
+	book._toggle("motion")
+	book._close()
+	await process_frame
+	signed += 1
+	print("Réglages et triches gardés OK")
+
+
 func run() -> void:
 	var game = root.get_node("Game")
 	await process_frame
@@ -639,6 +678,7 @@ func run() -> void:
 	await create_timer(3.9).timeout
 	assert(not w.swarm and w.player.global_position.distance_to(w.player.spawn_point)<1.)
 	print("Ramassage et K.-O. OK")
+	await kept(w, game)
 	game.shaken_today["test"] = true
 	game.picked_today["test"] = true
 	var day: int = game.day
@@ -672,6 +712,6 @@ func run() -> void:
 				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
-	assert(signed == 10)
+	assert(signed == 11)
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()

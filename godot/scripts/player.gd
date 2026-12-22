@@ -5,7 +5,7 @@ extends CharacterBody3D
 ## Game.free_camera = true redonne la caméra libre à la souris.
 
 ## Limite du bhop (la version d'origine plafonnait à 13,5 et 4 sauts enchaînés).
-## La commande « vitesse » de la console l'enlève.
+## La commande « speed » de la console l'enlève, « speed reset » la remet.
 ## Marge sous les pieds pour qu'ils ne s'enfoncent pas dans le sol.
 const FOOT_LIFT := 0.045
 ## Arme dans le dos : redressée (degrés) et remontée (mètres) par rapport au modèle Blender,
@@ -15,6 +15,14 @@ const GUN_RAISE := 0.12
 ## Chute dans l'eau : le modèle descend jusqu'à disparaître, oreilles comprises.
 const DIVE_DEPTH := 2.6
 const DIVE_TIME := 0.3
+## Modèles proposés par la commande « model » de la console (choix gardé dans Game.skin).
+const SKINS := {
+	"rabbit": "res://assets/models/player_rounded.glb",
+	"old_rabbit": "res://assets/models/player.glb",
+	"shopkeeper": "res://assets/models/Shopkeeper_rounded.glb",
+	"old_shopkeeper": "res://assets/models/Shopkeeper.glb",
+}
+var _skin := "rabbit"
 var seated := false
 var _seat_return := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
@@ -128,6 +136,10 @@ var _load_of := {}
 var _arms: ArmsOut
 
 func _refresh_hands() -> void:
+	if Game.skin != _skin and SKINS.has(Game.skin):
+		_skin = Game.skin
+		set_skin(SKINS[_skin])
+		return
 	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
 	var peel := Weapons.skin(Game.weapon, Weapons.level(Game.weapon))
 	var look := "%s%d" % [Game.weapon, peel]
@@ -180,6 +192,13 @@ class ArmsOut extends SkeletonModifier3D:
 ## Chat au bout du fusil (clin d'œil Postal 2), selon le choix fait dans le carnet.
 func update_cat() -> void:
 	CatGun.attach(model.find_child("Shotgun", true, false) as Node3D, Game.cat_gun)
+
+
+## Coupe l'élan accumulé en enchaînant les sauts.
+func stop_momentum() -> void:
+	_chain = 0
+	velocity.x = 0.0
+	velocity.z = 0.0
 
 
 ## Change le modèle du joueur (console de triche). Le nouveau modèle garde
