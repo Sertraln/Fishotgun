@@ -458,19 +458,10 @@ func _update_model(dir: Vector3, delta: float) -> void:
 	model.rotation.z = sin(_stride) * 0.045 if moving and not air else 0.0
 	if is_instance_valid(_load):
 		_load.rotation.z = sin(_stride * 0.5) * 0.09 if moving else sin(Time.get_ticks_msec() * 0.002) * 0.03
-		_load.rotation.y = _load_turn()
 	camera.fov = lerpf(camera.fov, 53.0 if running and Game.motion else 48.0, minf(delta * 6.0, 1.0))
 	if _anim:
 		_play("walk" if moving or air else "reste")
 		_anim.speed_scale = 0.25 if air else clampf(speed * 0.24, 0.65, 2.2) if moving else 1.0
-
-
-## Le poisson est plat : vu de profil, il pivote un peu vers la caméra pour ne pas disparaître.
-func _load_turn() -> float:
-	var eye := model.to_local(get_viewport().get_camera_3d().global_position)
-	var side := atan2(eye.x, -eye.z)
-	var away := absf(side)
-	return -signf(side) * PI * 0.25 * smoothstep(0.0, PI * 0.5, away) * (1.0 - smoothstep(PI * 0.5, PI * 0.75, away))
 
 
 func _play(anim_name: String, speed := 1.0) -> void:
