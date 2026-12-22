@@ -22,6 +22,7 @@ const FACES := {
 }
 ## Largeur de la niche du lapin.
 const NICHE := 84.0
+const DROP := preload("res://assets/ui/peche/goutte.png")
 const PLANKS := preload("res://assets/ui/peche/bois.png")
 const PAPER := preload("res://assets/ui/carnet/label.png")
 const PLAIN := Color("fbf3dc")
@@ -34,6 +35,8 @@ var _key: Label
 var _ammo_cell: Panel
 var _special_cell: Panel
 var _face: TextureRect
+var _drop: TextureRect
+var _sweat := 0.0
 var _mood := ""
 var _hop := 0.0
 var _glee := 0.0
@@ -64,6 +67,14 @@ func _ready() -> void:
 	_face.size = _face.texture.get_size()
 	_face.pivot_offset = _face.size * 0.5
 	add_child(_face)
+	_drop = TextureRect.new()
+	_drop.texture = DROP
+	_drop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_drop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_drop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drop.size = DROP.get_size() * 2.0
+	_drop.visible = false
+	_face.add_child(_drop)
 	resized.connect(_arrange)
 	_arrange()
 
@@ -153,6 +164,16 @@ func update_face(delta: float, aim: Vector2, worried: bool, happy: bool) -> void
 	var shiver := sin(Time.get_ticks_msec() * 0.06) if mood == "peur" and Game.motion else 0.0
 	_face.rotation = shiver * 0.025
 	_face.position = _rest() + Vector2(shiver * 1.5, -lift)
+	_drip(delta, mood == "peur")
+
+
+## Goutte de sueur sur la tempe : elle perle, coule un peu, puis s'efface.
+func _drip(delta: float, scared: bool) -> void:
+	_drop.visible = scared
+	_sweat = fmod(_sweat + delta / 1.4, 1.0) if scared and Game.motion else 0.0
+	var slide := smoothstep(0.35, 1.0, _sweat) * 12.0
+	_drop.position = Vector2(_face.size.x - 12, 31 + roundf(slide))
+	_drop.modulate.a = 1.0 - smoothstep(0.85, 1.0, _sweat)
 
 
 ## Place de la tête, au milieu de sa niche.
