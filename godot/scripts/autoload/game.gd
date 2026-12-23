@@ -183,6 +183,12 @@ signal changed
 signal save_failed
 
 var profile := "user://lake.cfg"
+## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
+## les réglages et les triches (SETTINGS) restent.
+const PROGRESS := ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","cat_gun","shop_gift","discovered","stops"]
+const SETTINGS := ["use_real_clock","free_camera","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
+## Le reste de la progression, rangé ailleurs dans le fichier.
+const PROGRESS_GAME := ["scales","claimed","specials","catches","records","pending"]
 const GOALS := [1, 4, 8, 12, 18, 24]
 const PRIZES := [100, 250, 450, 700, 1200, 2500]
 var claimed := 0
@@ -436,6 +442,25 @@ func claim() -> void:
 		save()
 
 
+## Y a-t-il une partie à continuer ? Vrai dès que la progression n'est plus celle du départ.
+func started() -> bool:
+	var blank: Node = get_script().new()
+	var differs := func(key): return get(key) != blank.get(key)
+	var found := (PROGRESS + PROGRESS_GAME).any(differs) or unlocked.has(true)
+	blank.free()
+	return found
+
+
+## Nouvelle partie : toute la progression revient aux valeurs de départ déclarées dans ce script.
+func new_game() -> void:
+	var blank: Node = get_script().new()
+	for key in PROGRESS + PROGRESS_GAME + ["held", "notice"]:
+		set(key, blank.get(key))
+	blank.free()
+	unlocked.fill(false)
+	save()
+
+
 func load_profile() -> void:
 	_ensure_dex()
 	var cfg := ConfigFile.new()
@@ -563,7 +588,7 @@ func save() -> void:
 	for i in FishDB.count():
 		cfg.set_value("dex", FishDB.get_fish(i).id, unlocked[i])
 	_elapsed = 0
-	for key in ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","use_real_clock","free_camera","tutorial_done","ambience","fullscreen","bindings","ending_seen","curios","ds_size","outlines","cat_gun","shop_gift","discovered","stops","speed_cap","skin"]:
+	for key in PROGRESS + SETTINGS:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "claimed", claimed)

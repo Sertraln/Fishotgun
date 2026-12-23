@@ -359,8 +359,6 @@ func _spawn_shop() -> void:
 const SHOP_GIFT := 20
 
 func _shop_gift_zone(at: Vector3) -> void:
-	if Game.shop_gift:
-		return
 	var zone := Area3D.new()
 	zone.name = "ShopGift"
 	var shape := CollisionShape3D.new()

@@ -41,7 +41,7 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 
 ## Une partie
 
-Le menu montre le lac en 3D. Le lapin tient son arme devant lui et la remet dans son dos quand tu joues.
+Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle partie » demande confirmation, puis remet toute la progression à zéro en gardant les réglages et les triches. Le lapin tient son arme devant lui et la remet dans son dos quand tu joues.
 
 - On pêche partout le long des rives : approche-toi de l'eau, un banc de poissons vient nager devant toi.
 - Au départ, les lacs s'appellent `???` et leurs environs sont gris sur la carte. Trouve un arrêt de FishoBus : la présentation des environs révèle les lacs voisins. Ouvre ensuite la carte (M) : la zone reprend ses couleurs.
