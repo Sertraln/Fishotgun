@@ -1,0 +1,229 @@
+extends SceneTree
+## godot --headless --script res://tests/quest_run.gd
+## La quête de Scarabert de bout en bout : poissons, pioche, grotte, gué. Profil distinct.
+var game
+var db
+var talk
+var w
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func until(done: Callable, limit: float, what: String) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000.0)
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "trop long : " + what)
+		await process_frame
+
+
+func key(action: String) -> void:
+	for down in [true, false]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = down
+		root.push_input(ev)
+
+
+## Passe les répliques et prend la réponse « answer » à chaque question, jusqu'à la fin de l'échange.
+func chat(answer: int) -> void:
+	var beetle = w.get_node("Beetle")
+	assert(w._current_interactable() == beetle.get_node("Talk"))
+	key("interact")
+	var end := Time.get_ticks_msec() + 40000
+	while beetle._talking or talk.active:
+		assert(Time.get_ticks_msec() < end, "Scarabert ne finit pas")
+		if talk._choosing:
+			talk._choice_buttons[answer].pressed.emit()
+		elif talk.active and talk._choices.visible == false:
+			key("interact")
+		await process_frame
+	assert(w.player.controls_enabled and not w.travelling)
+
+
+func put(x: float, z: float) -> void:
+	w.player.arrive(Vector3(x, w.ground_height(x, z) + 0.1, z), Vector3(x, 0, z - 5.0))
+	for i in 20:
+		await physics_frame
+
+
+## Volcaniques seulement dans l'eau du volcan, et le cœlacanthe seulement dans la grotte.
+func waters() -> void:
+	assert(db.count() == 30)
+	var coela: int = db.index_of("coelacanthe_obsidienne")
+	var seen := {}
+	for lake in [0, 1, 4, db.COELACAVE]:
+		seen[lake] = {}
+		for i in 1500:
+			for index in db.generate_pool(4, db.lake_zone(lake), lake):
+				seen[lake][index] = true
+	for i in db.count():
+		assert(db.get_fish(i).hint.length() in range(5, 60), db.get_fish(i).name)
+		var hot: bool = db.get_fish(i).category == db.Category.VOLCANIQUE
+		assert(not (hot and (seen[0].has(i) or seen[4].has(i))), db.get_fish(i).name)
+		assert(seen[db.COELACAVE].has(i) == hot, db.get_fish(i).name)
+		assert(not hot or seen[1].has(i) == (i != coela), db.get_fish(i).name)
+	print("Eaux OK : %d espèces au volcan, %d dans la grotte" % [seen[1].size(), seen[db.COELACAVE].size()])
+
+
+## Les pierres se sautent dans les deux sens, et ne se franchissent pas en marchant.
+func crossing(leap: bool, back := false) -> float:
+	var stops: Array = w.get_node("Ford").places()
+	stops.push_front(Vector3(Volcano.FORD_FROM.x, 0, Volcano.FORD_FROM.y))
+	stops.append(Vector3(Volcano.FORD_TO.x, 0, Volcano.FORD_TO.y))
+	if back:
+		stops.reverse()
+	var start: Vector3 = stops[0]
+	await put(start.x, start.z)
+	var next := 1
+	for frame in 1500:
+		var here: Vector3 = w.player.global_position
+		var to: Vector3 = stops[next] - here
+		to.y = 0.0
+		if w.player._in_water:
+			print("À l'eau vers la pierre %d, en %s" % [next, here - stops[next]])
+			break
+		# Une pierre n'est atteinte qu'en se posant dessus.
+		if to.length() < 0.7 and w.player.is_on_floor():
+			next += 1
+			if next == stops.size():
+				break
+			continue
+		var push := to.normalized().rotated(Vector3.UP, -w.player.pivot.global_basis.get_euler().y)
+		for stick: Array in [["move_right", push.x], ["move_left", -push.x], ["move_back", push.z], ["move_forward", -push.z]]:
+			if stick[1] > 0.0:
+				Input.action_press(stick[0], stick[1])
+			else:
+				Input.action_release(stick[0])
+		# Sans enchaîner : un saut pris dans l'élan du précédent va plus loin.
+		var edge: Vector3 = here - stops[next - 1]
+		edge.y = 0.0
+		if leap and w.player.is_on_floor() and edge.length() > 0.8 and to.length() > 1.6 and w.player._last_ground > 0.15:
+			Input.action_press("jump")
+		else:
+			Input.action_release("jump")
+		await physics_frame
+	for action in ["move_right", "move_left", "move_back", "move_forward", "jump"]:
+		Input.action_release(action)
+	if w.player._in_water:
+		await until(func(): return not w.player._in_water and w.player.controls_enabled, 8.0, "retour sur la rive")
+	return next / float(stops.size())
+
+
+func run() -> void:
+	game = root.get_node("Game")
+	db = root.get_node("FishDB")
+	talk = root.get_node("Dialogue")
+	await process_frame
+	game.profile = "user://test_quest_%d.cfg" % Time.get_ticks_usec()
+	game.load_profile()
+	waters()
+	for id in ["boutique", "sud", "est", "ouest", "prairie", "volcan"]:
+		game.stops[id] = true
+	game.tutorial_done = true
+	game.shop_gift = true
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await until(func(): return current_scene and current_scene.ready_to_play, 20.0, "menu")
+	await current_scene._on_play_pressed()
+	w = current_scene.world
+	Engine.time_scale = 4.0
+	var cave = w.get_node("Coelacave")
+	var ford = w.get_node("Ford")
+
+	# Sans pioche, les éboulis ne bougent pas et le jeu dit ce qui manque.
+	var door := Volcano.CAVE_DOOR
+	await put(door.x, door.y - 0.6)
+	assert(w._current_interactable() == cave.get_node("Door"))
+	key("interact")
+	await process_frame
+	assert(w.hud._notes._notes[0].text == "Vous devez vous munir d'une pioche volcanique pour détruire ces debris")
+	assert(is_instance_valid(cave._debris) and not game.cave_open and not w.travelling)
+	# Trois parchemins au plus, même en rafale.
+	for i in 6:
+		w.hud.toast("Message %d" % i)
+	assert(w.hud._notes._notes.size() == 3 and w.hud._notes._notes[0].text == "Message 5")
+
+	# Refuser ne lance rien, accepter lance la première mission.
+	await put(Volcano.BEETLE.x, Volcano.BEETLE.y + 2.0)
+	var pick: Node3D = w.get_node("Pickaxe")
+	assert(pick.visible)
+	await chat(1)
+	assert(game.quest == 0)
+	await chat(0)
+	assert(game.quest == 1)
+	# Le sac n'a que trois places : il accepte les poissons en plusieurs fois, et laisse les autres.
+	var stone: int = db.index_of("poisson_pierre")
+	game.add_fish(stone, 1, 40)
+	game.add_fish(stone, 1, 41)
+	game.add_fish(0, 0, 30)
+	await chat(1)
+	assert(game.bag.size() == 3)
+	await chat(0)
+	assert(game.quest == 1 and game.bag.size() == 1 and game.given == {"poisson_pierre": 2})
+	game.load_profile()
+	assert(game.quest == 1 and game.given == {"poisson_pierre": 2})
+	game.add_fish(stone, 1, 42)
+	game.add_fish(db.index_of("koi_magma"), 1, 60)
+	await chat(0)
+	assert(game.quest == 2 and game.has_pickaxe() and game.given.is_empty() and game.bag.size() == 1)
+	assert(not pick.visible and not w.has_node("Obtained"))
+	print("Première mission et pioche OK")
+
+	# Trois coups de pioche ouvrent la grotte.
+	await put(door.x, door.y - 0.6)
+	key("interact")
+	await until(func(): return game.cave_open and not w.travelling, 8.0, "éboulis")
+	await process_frame
+	assert(not is_instance_valid(cave._debris))
+	key("interact")
+	await until(func(): return w.cave != null and not w.travelling, 8.0, "entrée")
+	for i in 20:
+		await physics_frame
+	assert(w.player.is_on_floor() and w.player.global_position.y > 100.0)
+	# On y pêche, et l'étang ne se traverse pas.
+	await w.start_fishing(db.COELACAVE)
+	assert(w.fishing)
+	for fish in w._fishing_screen._fish_layer.get_children():
+		assert(db.get_fish(fish.index).category == db.Category.VOLCANIQUE)
+	w._fishing_screen._finish()
+	await until(func(): return not w.fishing and not w.travelling, 8.0, "fin de pêche")
+	w.player.arrive(w.cave.global_position + Vector3(0, 0.1, 6.3), w.cave.global_position)
+	for i in 20:
+		await physics_frame
+	assert(w._current_interactable() == w.cave.get_node("Exit"))
+	key("interact")
+	await until(func(): return w.cave == null and not w.travelling, 8.0, "sortie")
+	for i in 20:
+		await physics_frame
+	assert(w.player.is_on_floor() and absf(w.player.global_position.y - Volcano.HEIGHT) < 1.5)
+	print("Éboulis, grotte et pêche dedans OK")
+
+	# Le cœlacanthe réveille le gué ; avant lui, il n'y a rien.
+	assert(not ford.up)
+	await put(Volcano.BEETLE.x, Volcano.BEETLE.y + 2.0)
+	game.add_fish(db.index_of("coelacanthe_obsidienne"), 1, 180)
+	await chat(0)
+	assert(game.quest == game.QUEST_DONE and ford.up and ford._stones.all(func(s): return s.visible))
+	assert(w.player.camera.current and w.hud.visible)
+	game.load_profile()
+	assert(game.quest == game.QUEST_DONE and game.cave_open)
+	print("Seconde mission et scène du gué OK")
+	Engine.time_scale = 1.0
+	var walked := await crossing(false)
+	assert(walked < 0.3, "gué franchi en marchant (%.2f)" % walked)
+	for back in [false, true]:
+		var reached := await crossing(true, back)
+		assert(reached == 1.0, "gué : %d %% en sautant, retour %s" % [reached * 100.0, back])
+	print("Gué : se saute dans les deux sens, ne se marche pas")
+	# De la rive, le sentier monte à pied sec jusqu'à la terrasse.
+	var before := -INF
+	for i in Volcano.ASCENT.size() - 1:
+		for step in 5:
+			var p: Vector3 = Volcano.ASCENT[i].lerp(Volcano.ASCENT[i + 1], step / 5.0)
+			var h: float = w.ground_height(p.x, p.z)
+			assert(h > Volcano.LEVEL and h > before - 0.2 and (before == -INF or h - before < 0.8), str(p))
+			before = h
+	for suffix in ["", ".bak"]:
+		DirAccess.remove_absolute(game.profile + suffix)
+	print("QUEST RUN OK")
+	root.get_node("Music").quit_game()

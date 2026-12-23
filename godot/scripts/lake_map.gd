@@ -183,6 +183,8 @@ func _draw() -> void:
 	if mini:
 		_mini_marks()
 		return
+	if close and Game.cave_open:
+		caption(Game.lake_name(FishDB.COELACAVE), plot(Volcano.MOUND), 12, Ink.GOLD)
 	var shop := plot(SHOP)
 	draw_rect(Rect2(shop-Vector2(7,6), Vector2(14,13)), Ink.DARK)
 	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)

@@ -9,6 +9,13 @@ const GOLD := Color("ffc66a")
 const RED := Color("fb8864")
 const MINT := Color("a4e5be")
 const MUTED := Color("a4c6ca")
+## Encre et papiers du carnet : le reste de l'interface s'y accorde.
+const INK := Color("38291f")
+const RUST := Color("8f4015")
+const CARD := Color("fbf3dc")
+const FADED := Color("d8bf8a")
+const LABEL := preload("res://assets/ui/carnet/label.png")
+const SCRAP := preload("res://assets/ui/carnet/scrap.png")
 ## Abondant, discret, insaisissable.
 const RARITY := [MINT, GOLD, Color("de9aff")]
 
@@ -93,6 +100,44 @@ static func worn(texture: Texture2D, tint: Color, margin: int) -> StyleBoxTextur
 	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	return s
+
+## Fiche de papier usé.
+static func scrap(parent: Node, x: float, y: float, w: float, h: float, tint := CARD) -> Panel:
+	var p := panel(parent, x, y, w, h)
+	p.add_theme_stylebox_override("panel", worn(SCRAP, tint, 13))
+	return p
+
+## Pose un texte flottant sur une petite étiquette de papier, à sa largeur.
+static func tag(l: Label) -> void:
+	l.add_theme_color_override("font_color", INK)
+	l.add_theme_constant_override("outline_size", 0)
+	var back := Control.new()
+	back.show_behind_parent = true
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	l.add_child(back)
+	var paper := worn(LABEL, CARD, 5)
+	l.draw.connect(back.queue_redraw)
+	back.draw.connect(func():
+		if l.text.is_empty():
+			return
+		var px := l.get_theme_font_size("font_size")
+		var font := l.get_theme_font("font")
+		var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var from := (l.size.x - wide) * 0.5 if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0
+		# À la manette, la pastille du bouton se place à gauche du texte.
+		var badge := l.get_node_or_null("PadBadge") as Panel
+		var before := 14.0 + (badge.size.x + 10.0 if badge and badge.visible else 0.0)
+		var tall := font.get_height(px)
+		back.draw_style_box(paper, Rect2(from - before, -4, wide + before + 14.0, tall + 8)))
+
+## Les boutons deviennent des étiquettes usées, avec leurs couleurs d'origine un peu passées.
+static func wear(root: Node) -> void:
+	for b: Button in root.find_children("*", "Button", true, false):
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var flat := b.get_theme_stylebox(state) as StyleBoxFlat
+			if flat:
+				b.add_theme_stylebox_override(state, worn(LABEL, flat.bg_color.lerp(FADED, 0.14), 5))
 
 ## Bulle de dialogue et étiquette du nom, les mêmes pour tous les personnages.
 static func bubble() -> StyleBoxFlat:

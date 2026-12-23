@@ -106,7 +106,7 @@ func _show(which: String) -> void:
 		Ink.label(sheet, message, 17, Ink.GOLD).position = Vector2(34, 562)
 		message = ""
 	_inkify(sheet)
-	_wear_buttons(sheet)
+	Ink.wear(sheet)
 	# La page se reconstruit à chaque action : on garde la sélection à la manette.
 	if keep_focus:
 		var again := sheet.get_node_or_null(keep_focus) as Button
@@ -116,8 +116,6 @@ func _show(which: String) -> void:
 
 ## Carnet de pêcheur usé : textures en pixel art, 1 texel = 3 pixels d'interface.
 const COVER := preload("res://assets/ui/carnet/cover.png")
-const LABEL := preload("res://assets/ui/carnet/label.png")
-const SCRAP := preload("res://assets/ui/carnet/scrap.png")
 const TAPE := preload("res://assets/ui/carnet/tape.png")
 const COFFEE := preload("res://assets/ui/carnet/coffee.png")
 const DAMP := preload("res://assets/ui/carnet/damp.png")
@@ -126,8 +124,7 @@ const CIRCLE := preload("res://assets/ui/carnet/circle.png")
 const MARKER := preload("res://assets/ui/carnet/marker.png")
 const TEXEL := 3.0
 const MARGIN := Color("b8493f")
-const FADED := Color("d8bf8a")
-const CARD := Color("fbf3dc")
+const CARD := Ink.CARD
 const CARD_HIDDEN := Color("dccba6")
 
 ## Pages reliées par les onglets du carnet.
@@ -169,38 +166,25 @@ func _inkify(root: Node) -> void:
 		_inkify(child)
 
 func _draw_book() -> void:
-	sheet.draw_texture(COVER, Vector2(-24, -24))
-	for stain in STAINS[page]:
-		sheet.draw_texture(stain[0], stain[1])
-	sheet.draw_texture(TAPE, Vector2(465, -21))
-	if page in BOOK:
+	draw_cover(sheet, STAINS[page], 0.0 if page in BOOK else 345.0 if page == "map" else 430.0 if page == "bus" else 261.0)
+
+## La couverture du carnet et ses taches, sous une page de 1020 x 604. title : fin du soulignage du titre, 0 sans titre.
+static func draw_cover(c: CanvasItem, stains: Array, title: float) -> void:
+	c.draw_texture(COVER, Vector2(-24, -24))
+	for stain in stains:
+		c.draw_texture(stain[0], stain[1])
+	c.draw_texture(TAPE, Vector2(465, -21))
+	if title <= 0.0:
 		return
 	# Titre souligné deux fois au crayon rouge, en petites marches.
-	var width := 345.0 if page == "map" else 430.0 if page == "bus" else 261.0
-	_pencil(Vector2(34, 69), width - 34.0, TEXEL)
-	_pencil(Vector2(52, 75), width - 92.0, TEXEL)
-
-func _pencil(from: Vector2, length: float, thick: float) -> void:
-	var step := length / 3.0
-	for i in 3:
-		sheet.draw_rect(Rect2(from + Vector2(i * step, -i * TEXEL), Vector2(step, thick)), MARGIN)
-
-func _worn(texture: Texture2D, tint: Color, margin: int) -> StyleBoxTexture:
-	return Ink.worn(texture, tint, margin)
+	for line: Array in [[Vector2(34, 69), title - 34.0], [Vector2(52, 75), title - 92.0]]:
+		var step: float = line[1] / 3.0
+		for i in 3:
+			c.draw_rect(Rect2(line[0] + Vector2(i * step, -i * TEXEL), Vector2(step, TEXEL)), MARGIN)
 
 ## Fiche de papier collée sur la page.
 func _scrap(x: float, y: float, w: float, h: float, tint := CARD) -> Panel:
-	var p := Ink.panel(sheet, x, y, w, h)
-	p.add_theme_stylebox_override("panel", _worn(SCRAP, tint, 13))
-	return p
-
-## Les boutons du carnet deviennent des étiquettes usées, avec leurs couleurs d'origine un peu passées.
-func _wear_buttons(root: Node) -> void:
-	for b: Button in root.find_children("*", "Button", true, false):
-		for state in ["normal", "hover", "pressed", "disabled"]:
-			var flat := b.get_theme_stylebox(state) as StyleBoxFlat
-			if flat:
-				b.add_theme_stylebox_override(state, _worn(LABEL, flat.bg_color.lerp(FADED, 0.14), 5))
+	return Ink.scrap(sheet, x, y, w, h, tint)
 
 var settings_tab := 0
 
@@ -305,21 +289,25 @@ func _dex() -> void:
 		Ink.place(Ink.label(paper,record,16,Ink.BLUE,HORIZONTAL_ALIGNMENT_CENTER),5,197,350,27)
 	var notes := Ink.label(paper, "", 16, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER)
 	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Ink.place(notes, 14, 231, 332, 95)
-	notes.text = data.description if known else "Cherche cette silhouette dans les eaux de sa famille."
+	Ink.place(notes, 14, 231, 332, 78)
+	# La piste reste sous la description une fois l'espèce trouvée, en plus petit.
+	notes.text = data.description if known else data.hint
+	if known:
+		var hint := Ink.label(paper, data.hint, 13, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
+		Ink.place(hint, 4, 309, 352, 20)
 	var rarity := FishDB.stats(selected)
-	Ink.place(Ink.label(paper, Game.lake_name([4, 0, 1, 7][data.category]), 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
+	Ink.place(Ink.label(paper, Game.lake_name(data.get("only", [4, 0, 3, 7, 1][data.category])), 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
 	Ink.place(Ink.label(paper, rarity.label, 17, Ink.RARITY_TINTS[data.rarity][2], HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
 	_reward()
 
 ## Les poissons en autocollants sur la page, une rangée par famille.
 func _fish_board() -> void:
-	for row in 4:
-		var y := 117.0 + row * 97.0
+	for row in FishDB.FAMILIES.size():
+		var y := 84.0 + row * 85.0
 		_family_line(row, y)
 		for col in 6:
 			var i := row * 6 + col
-			_fish_slot(i, Rect2(31 + col * 97, y + 17, 92, 78))
+			_fish_slot(i, Rect2(31 + col * 97, y + 15, 92, 70))
 
 ## Nom de la famille écrit à la main, prolongé par un trait de crayon.
 func _family_line(row: int, y: float) -> void:
@@ -341,7 +329,7 @@ func _fish_slot(i: int, rect: Rect2) -> void:
 	b.pressed.connect(_select.bind(i))
 	b.pressed.connect(func(): Music.cue(430))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var hover := _worn(MARKER, Color(1, 1, 1, 0.45), 2)
+	var hover := Ink.worn(MARKER, Color(1, 1, 1, 0.45), 2)
 	hover.set_expand_margin_all(0)
 	for state in ["normal", "disabled"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -352,7 +340,7 @@ func _fish_slot(i: int, rect: Rect2) -> void:
 	Ink.place(b, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
 	if selected == i:
 		b.draw.connect(func(): b.draw_texture(CIRCLE, ((rect.size - CIRCLE.get_size()) * 0.5).round()))
-	var side := 82.0
+	var side := 76.0
 	var image := Ink.sticker(b, FishDB.image_path(i), (rect.size.x - side) * 0.5, (rect.size.y - side) * 0.5 - 2, side)
 	if not known:
 		Ink.cutout(image, side, Ink.Look.PRINT, 1.12)
@@ -655,7 +643,7 @@ func _bag() -> void:
 		if i >= Game.bag.size():
 			continue
 		if i == bag_pick:
-			p.add_theme_stylebox_override("panel", Ink.box(Color("3d3a33"), Ink.GOLD, 3, 3))
+			p.add_theme_stylebox_override("panel", Ink.worn(Ink.LABEL, Ink.GOLD, 5))
 		var b := Button.new()
 		b.flat = true
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

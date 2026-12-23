@@ -40,6 +40,7 @@ void fragment(){
 	// Chaque famille de lacs garde sa nuance.
 	if (zone == 0) { deep = vec3(.050, .290, .455); mid = vec3(.085, .420, .570); shelf = vec3(.270, .660, .690); }
 	if (zone == 2) { deep = vec3(.045, .215, .465); mid = vec3(.080, .335, .590); }
+	if (zone == 4) { deep = vec3(.040, .235, .400); mid = vec3(.130, .430, .560); shelf = vec3(.620, .560, .420); }
 	if (zone == 3) { deep = vec3(.110, .205, .470); mid = vec3(.165, .325, .600); shelf = vec3(.330, .570, .760); }
 
 	float bank = bank_at(px);

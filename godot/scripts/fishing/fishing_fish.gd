@@ -43,7 +43,7 @@ func setup(fish_index: int, area: Rect2) -> void:
 	size = FishDB.roll_size()
 	mut = FishDB.roll_mutation()
 	stats = FishDB.stats(index)
-	family = FishDB.get_fish(index).category
+	family = FishDB.nature(index)
 	beat = randf() * TAU
 	_speed_factor = 0.9 + (index % 5) * 0.05
 	# Les gros encaissent plus.
@@ -58,7 +58,7 @@ func setup(fish_index: int, area: Rect2) -> void:
 	var s: float = BASE_WIDTH * stats.size * clampf(sqrt(size), 0.8, 2.0) / tex.get_width()
 	_sprite.scale = Vector2(s, s)
 	# Les calmars "magiques" ont la tête à gauche dans l'image : on les retourne.
-	if FishDB.get_fish(index).category == FishDB.Category.MAGIQUE:
+	if family == FishDB.Category.MAGIQUE:
 		_sprite.flip_h = true
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://shaders/swimmer.gdshader")

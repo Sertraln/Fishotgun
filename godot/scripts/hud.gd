@@ -10,7 +10,7 @@ var pin: Node3D
 var book: Control
 var _tick := 0.0
 var _pin_name := ""
-var _toast: Tween
+var _notes: Notes
 var map_key: Label
 var bag_bar: BagBar
 var ammo_panel: AmmoPanel
@@ -45,30 +45,21 @@ func setup() -> void:
 	add_child(bag_bar)
 	ammo_panel = AmmoPanel.new()
 	add_child(ammo_panel)
-	var badge := Ink.panel(self, 24, 24, 356, 84)
-	Ink.sticker(badge, "res://assets/textures/fish_scale.png", 13, 9, 32)
-	wallet = Ink.label(badge, "", 24, Ink.GOLD)
-	wallet.position = Vector2(53, 7)
-	mission = Ink.label(badge, "", 17, Ink.PAPER)
-	mission.position = Vector2(17, 49)
-	guide = Ink.label(self, "", 19, Ink.PAPER)
-	guide.position = Vector2(27, 119)
-	Ink.stroke(guide)
-	Ink.stroke($Prompt, 8)
-	$Prompt.add_theme_color_override("font_color", Ink.GOLD)
+	var badge := Ink.scrap(self, 22, 20, 356, 92)
+	Ink.sticker(badge, "res://assets/textures/fish_scale.png", 17, 13, 32)
+	wallet = Ink.label(badge, "", 24, Ink.RUST)
+	wallet.position = Vector2(57, 11)
+	mission = Ink.label(badge, "", 17, Ink.INK)
+	mission.position = Vector2(20, 50)
+	guide = Ink.label(self, "", 18)
+	guide.position = Vector2(38, 124)
+	Ink.tag(guide)
+	Ink.tag($Prompt)
 	# Au-dessus du sac.
 	$Prompt.offset_top = -178.0
 	$Prompt.offset_bottom = -138.0
-	# Bandeau des messages : étroit, pour ne passer ni sous la minicarte ni sous
-	# les compteurs, avec un fond pour rester lisible.
-	$Message.add_theme_font_size_override("font_size", 18)
-	$Message.add_theme_color_override("font_outline_color", Ink.DARK)
-	$Message.add_theme_constant_override("outline_size", 0)
-	var plate := Ink.box(Color(0.14, 0.2, 0.22, 0.86), Ink.DARK, 2, 2)
-	plate.set_content_margin_all(8)
-	plate.content_margin_left = 16
-	plate.content_margin_right = 16
-	$Message.add_theme_stylebox_override("normal", plate)
+	_notes = Notes.new()
+	add_child(_notes)
 	Game.changed.connect(refresh)
 	Game.save_failed.connect(func(): toast("Sauvegarde impossible !"))
 	refresh()
@@ -95,21 +86,10 @@ func refresh() -> void:
 	var found := Game.unlocked.count(true)
 	var can_claim: bool = Game.claimed < Game.GOALS.size() and found >= Game.GOALS[Game.claimed]
 	mission.text = Ink.key("fishodex", "Fishodex  %d/%d%s" % [found, FishDB.count(), "  •  Prime !" if can_claim else ""])
-	mission.add_theme_color_override("font_color", Ink.MINT if can_claim else Ink.PAPER)
+	mission.add_theme_color_override("font_color", Ink.BLUE if can_claim else Ink.INK)
 
 func toast(copy: String) -> void:
-	if _toast:
-		_toast.kill()
-	$Message.text = copy
-	var width := 480.0
-	$Message.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	$Message.size = Vector2(width, 0)
-	$Message.position = Vector2((get_viewport().get_visible_rect().size.x - width) / 2.0, 24)
-	$Message.modulate.a = 1.0
-	$Message.show()
-	_toast = create_tween()
-	_toast.tween_interval(2.6)
-	_toast.tween_property($Message, "modulate:a", 0.0, 0.35)
+	_notes.add(copy)
 
 func _input(event: InputEvent) -> void:
 	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or world.interior or Dialogue.active:
@@ -176,8 +156,6 @@ func open_book(which: String) -> void:
 
 
 func present_catch() -> void:
-	$Message.hide()
-	$Prompt.hide()
 	set_overlay_visible(false)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -221,9 +199,9 @@ func set_overlay_visible(on: bool) -> void:
 	bag_bar.visible = on
 	ammo_panel.visible = on
 	$Clock.visible = on
+	_notes.visible = on
 	if not on:
 		$Prompt.hide()
-		$Message.hide()
 
 func route(lake: int) -> void:
 	pin = null

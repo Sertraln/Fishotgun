@@ -29,6 +29,21 @@ const PEAK := Vector2(153, 119)
 const ISLAND := Vector2(23, 18.5)
 const CONE := 25.0
 const LAVA_DEPTH := 5.0
+## Le sentier du volcan, du gué (scripts/ford.gd) à une terrasse taillée dans son flanc :
+## x, hauteur au-dessus du plateau, z.
+const ASCENT: PackedVector3Array = [Vector3(123.0, 0.3, 117.0), Vector3(127, 1.1, 119.8), Vector3(129.8, 2.1, 123.5), Vector3(131.8, 3.2, 127.3), Vector3(134.6, 4.5, 131)]
+const ASCENT_HALF := 1.7
+const TERRACE := 3.9
+## La butte de la Cœlacave, au bout du chemin de l'ouest, et le seuil de la grotte (scripts/coelacave.gd).
+const MOUND := Vector2(42, 148)
+const MOUND_SIZE := Vector2(9.5, 9.5)
+const MOUND_TOP := 9.0
+const CAVE_DOOR := Vector2(42, 160)
+## Le scarabée (scripts/beetle.gd) et les deux rives du gué. Ici et pas chez eux : les outils de
+## tools/ lisent ce fichier sans les autoloads dont ces scripts ont besoin.
+const BEETLE := Vector2(73, 68.5)
+const FORD_FROM := Vector2(83.5, 80)
+const FORD_TO := Vector2(123.5, 117.2)
 ## Coins de la zone recalculée (x, z).
 const FROM := Vector2i(12, 2)
 const TO := Vector2i(199, 199)
@@ -113,6 +128,29 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 				lava = maxf(lava, (1.0 - smoothstep(0.5, 1.5, wide)) * smoothstep(0.12, 0.3, up))
 			cone -= 0.5 * lava
 		h = maxf(h, HEIGHT + cone)
+	# Son sentier : creusé du côté du cône, remblayé du côté du lac.
+	if x > 118.0:
+		var aside := INF
+		var level := 0.0
+		for i in ASCENT.size() - 1:
+			var a := Vector2(ASCENT[i].x, ASCENT[i].z)
+			var b := Vector2(ASCENT[i + 1].x, ASCENT[i + 1].z)
+			var on := Geometry2D.get_closest_point_to_segment(p, a, b)
+			if p.distance_to(on) < aside:
+				aside = p.distance_to(on)
+				level = lerpf(ASCENT[i].y, ASCENT[i + 1].y, a.distance_to(on) / a.distance_to(b))
+		aside = minf(aside - ASCENT_HALF, p.distance_to(Vector2(ASCENT[-1].x, ASCENT[-1].z)) - TERRACE)
+		var wild := smoothstep(0.0, 2.2, aside)
+		h = lerpf(HEIGHT + level, h, wild)
+		lava *= wild
+	# La butte de la grotte, son entrée et la rive devant.
+	elif p.distance_to(MOUND) < 24.0:
+		var apron := Geometry2D.get_closest_point_to_segment(p, CAVE_DOOR, Vector2(30.5, 151))
+		h = maxf(h, HEIGHT - 1.2 * smoothstep(7.0, 11.5, p.distance_to(apron)))
+		var r := (p - MOUND) / MOUND_SIZE
+		var body := 1.12 - r.length() * (1.0 + 0.16 * _noise(p * 2.2) + 0.06 * sin(r.angle() * 5.0))
+		var hall := (1.0 - smoothstep(1.9, 2.9, absf(p.x - CAVE_DOOR.x))) * smoothstep(151.0, 152.4, p.y)
+		h += MOUND_TOP * pow(smoothstep(0.0, 0.8, body), 0.75) * (1.0 - hall)
 	return Vector3(h, ash, lava)
 
 
@@ -291,6 +329,9 @@ func _char_trees(world: Node3D) -> void:
 		var pose := Basis(Vector3.UP, dice.randf() * TAU)
 		# Rien devant les entrées du pont.
 		if Bridge.gap(p.x, p.y) < 3.0:
+			continue
+		# Ni autour de l'explorateur, du gué et de la grotte.
+		if p.distance_to(BEETLE) < 6.0 or p.distance_to(FORD_FROM) < 5.0 or p.distance_to(CAVE_DOOR) < 9.0 or p.distance_to(MOUND) < 13.0:
 			continue
 		if trunks.size() < 26 and turn % 2:
 			trunks.append(Transform3D(pose.rotated(Vector3.RIGHT, dice.randf_range(-0.12, 0.12)).scaled(Vector3.ONE * dice.randf_range(0.8, 1.3)), at - Vector3.UP * 0.1))

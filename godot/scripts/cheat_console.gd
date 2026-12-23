@@ -15,6 +15,7 @@ const HELP := """Commandes :
   weather <rain|sun>  lance une averse ou ramène le soleil
   speed               enlève la limite de vitesse du bhop
   speed reset         remet la vitesse normale
+  quest <n>           quête du scarabée : 0 à 3 (2 = pioche, 3 = gué)
   weapons <n>         toutes les armes au niveau n (1 à 7)
   fish <mutation> <taille>  normal, shiny, golden ou celestial ; taille en multiple (3 = x3)
   ending              lance la scène de fin
@@ -23,11 +24,11 @@ const HELP := """Commandes :
 const COMMANDS := {
 	"help": [], "fishodex": [], "scales": [], "ammo": [], "specials": [], "day": [], "night": [], "time": [],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
-	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "weapons": [],
+	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
 	"fish": ["normal", "shiny", "golden", "celestial"], "ending": [],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 17
+const LINES := 18
 
 var world: Node3D
 var panel: PanelContainer
@@ -178,7 +179,7 @@ func _run(text: String) -> void:
 				if not Game.unlocked[i]:
 					Game.unlocked[i] = true
 					Game.totals[FishDB.get_fish(i).id] = maxi(1, int(Game.totals.get(FishDB.get_fish(i).id, 0)))
-			_print("Fishodex complet (24/24).")
+			_print("Fishodex complet (%d/%d)." % [FishDB.count(), FishDB.count()])
 		"scales":
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
@@ -220,6 +221,13 @@ func _run(text: String) -> void:
 			for entry in preload("res://scripts/curios.gd").LIST:
 				Game.curios[entry.id] = true
 			_print("Toutes les trouvailles sont dans le carnet.")
+		"quest":
+			if arg.is_valid_int():
+				Game.quest = clampi(int(arg), 0, Game.QUEST_DONE)
+				Game.given = {}
+				_print("Quête du scarabée : étape %d." % Game.quest)
+			else:
+				_print("Usage : quest 2")
 		"weapons":
 			var n := clampi(int(arg) if arg.is_valid_int() else Weapons.MAX_LEVEL, 1, Weapons.MAX_LEVEL)
 			for id in Weapons.LIST:

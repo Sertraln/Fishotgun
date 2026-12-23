@@ -1,19 +1,19 @@
 class_name PauseMenu
 extends Control
-## Menu pause : la carte du village à gauche (avec le lapin, la boutique, le casino
-## et les arrêts de bus), les infos et les boutons à droite.
+## Menu pause : une page du carnet, comme les réglages. La carte du village à gauche (avec le
+## lapin, la boutique, le casino et les arrêts de bus), les infos et les boutons à droite.
 
 signal resume_pressed
 signal menu_pressed
 signal quit_pressed
 signal ending_pressed
 
-const PAPER := Color(1.0, 0.96, 0.84)
-const INK := Color(0.36, 0.26, 0.18)
+const Book := preload("res://scripts/logbook.gd")
 
 var world: Node
 var _map: Control
 var _info: Label
+var _first: Button
 
 
 func _init(w: Node) -> void:
@@ -24,88 +24,41 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color("031627c9")
 	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sheet := Control.new()
+	add_child(sheet)
+	Ink.place(sheet, 0, 0, 1020, 604)
+	sheet.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
+	sheet.draw.connect(func(): Book.draw_cover(sheet, [[Book.DAMP, Vector2(330, 20)], [Book.COFFEE, Vector2(850, 470)], [Book.SPOTS, Vector2(520, 545)]], 200.0))
+	Ink.label(sheet, "PAUSE", 38, Ink.RUST).position = Vector2(32, 21)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = PAPER
-	st.set_corner_radius_all(36)
-	st.set_content_margin_all(28)
-	st.set_border_width_all(6)
-	st.border_color = Color(0.85, 0.72, 0.5)
-	st.shadow_color = Color(0, 0, 0, 0.3)
-	st.shadow_size = 10
-	panel.add_theme_stylebox_override("panel", st)
-	center.add_child(panel)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 30)
-	panel.add_child(row)
-
-	# Carte
-	var map_box := VBoxContainer.new()
-	row.add_child(map_box)
+	var frame := Ink.panel(sheet, 28, 91, 474, 474, Ink.BLUE)
 	_map = preload("res://scripts/lake_map.gd").new()
-	_map.custom_minimum_size = Vector2(460,460)
-	map_box.add_child(_map)
+	frame.add_child(_map)
+	Ink.place(_map, 5, 5, 464, 464)
 
-	# Colonne de droite
-	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(320, 0)
-	col.add_theme_constant_override("separation", 12)
-	row.add_child(col)
-	col.add_child(_label("Pause", 40, INK))
-	_info = _label("", 20, INK)
-	col.add_child(_info)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 10)
-	col.add_child(spacer)
-	var resume := _button("Reprendre")
-	resume.pressed.connect(func(): resume_pressed.emit())
-	col.add_child(resume)
-	var settings := _button("Réglages")
-	settings.pressed.connect(func(): world.hud.open_book("settings"))
-	col.add_child(settings)
-	var ending := _button("Scène de fin")
-	ending.pressed.connect(func(): ending_pressed.emit())
-	col.add_child(ending)
-	var menu := _button("Écran d'accueil")
-	menu.pressed.connect(func(): menu_pressed.emit())
-	col.add_child(menu)
-	var quit := _button("Quitter le jeu")
-	quit.pressed.connect(func(): quit_pressed.emit())
-	col.add_child(quit)
-	set_meta("first", resume)
+	var card := Ink.scrap(sheet, 540, 91, 430, 108)
+	card.draw.connect(func(): card.draw_texture(Book.TAPE, Vector2(164, -21)))
+	_info = Ink.label(card, "", 20, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	Ink.place(_info, 0, 6, 430, 100)
+	var actions: Array = [["Reprendre", resume_pressed.emit], ["Réglages", func(): world.hud.open_book("settings")], ["Scène de fin", ending_pressed.emit], ["Écran d'accueil", menu_pressed.emit], ["Quitter le jeu", quit_pressed.emit]]
+	for i in actions.size():
+		var b := Ink.button(sheet, actions[i][0], actions[i][1], Ink.GOLD if i == 0 else Ink.MINT, 21)
+		Ink.place(b, 540, 222 + i * 66, 430, 52)
+		if i == 0:
+			_first = b
+	Ink.wear(sheet)
 
 
 func open() -> void:
 	refresh()
-	(get_meta("first") as Button).grab_focus()
+	_first.grab_focus()
 
 
 func refresh() -> void:
 	var h := Game.time_of_day
 	_info.text = "Jour %d   •   %02d:%02d\n%s" % [Game.day, int(h), int(fmod(h, 1.0) * 60.0), Ink.stock()]
 	_map.follow(world.player,world.hud.pin)
-
-
-func _label(text: String, size: int, col: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	return l
-
-
-func _button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	Ink.style(b,Ink.GOLD if text == "Reprendre" else Ink.MINT,20)
-	b.custom_minimum_size.y = 43
-	return b

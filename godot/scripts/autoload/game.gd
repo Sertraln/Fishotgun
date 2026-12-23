@@ -185,12 +185,12 @@ signal save_failed
 var profile := "user://lake.cfg"
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","cat_gun","shop_gift","discovered","stops"]
+const PROGRESS := ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","cat_gun","shop_gift","discovered","stops","quest","given","cave_open"]
 const SETTINGS := ["use_real_clock","free_camera","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","claimed","specials","catches","records","pending"]
-const GOALS := [1, 4, 8, 12, 18, 24]
-const PRIZES := [100, 250, 450, 700, 1200, 2500]
+const GOALS := [1, 4, 8, 12, 18, 24, 30]
+const PRIZES := [100, 250, 450, 700, 1200, 2500, 4500]
 var claimed := 0
 var specials := 0
 var catches := 0
@@ -224,6 +224,12 @@ var ending_seen := false
 var cat_gun := false
 ## Munitions offertes à la première entrée dans la boutique.
 var shop_gift := false
+## Le scarabée explorateur (scripts/beetle.gd) : étape de ses demandes, et poissons déjà remis
+## pour celle en cours, par identifiant.
+var quest := 0
+var given := {}
+## L'entrée de la Cœlacave est dégagée.
+var cave_open := false
 var fullscreen := false
 ## Rendu façon DS : côté d'un gros pixel dans une fenêtre de 720 lignes (0 = désactivé). Voir DSScreen.
 var ds_size := 2.0
@@ -314,6 +320,8 @@ func lake_count(lake: int) -> int:
 
 ## Nom du lac, ou « ??? » tant qu'on n'a pas trouvé son arrêt de bus.
 func lake_name(lake: int) -> String:
+	if lake == FishDB.COELACAVE:
+		return "La Cœlacave" if cave_open else "???"
 	return FishDB.LAKES[lake][0] if discovered.has(lake) else "???"
 
 
@@ -375,6 +383,50 @@ func _drop(slot: int) -> void:
 		held = -1
 	elif held > slot:
 		held -= 1
+
+## Ce que demande le scarabée à chaque étape. À QUEST_DONE, le gué est sorti de l'eau.
+const QUESTS := [{}, {"poisson_pierre": 3, "koi_magma": 1}, {"coelacanthe_obsidienne": 1}]
+const QUEST_DONE := 3
+
+## Ce qu'il attend encore : identifiant → nombre.
+func quest_left() -> Dictionary:
+	var left := {}
+	if quest < QUESTS.size():
+		for id: String in QUESTS[quest]:
+			var n: int = QUESTS[quest][id] - int(given.get(id, 0))
+			if n > 0:
+				left[id] = n
+	return left
+
+## Cases du sac qu'on peut lui donner, les prises les moins chères d'abord.
+func quest_slots() -> Array[int]:
+	var left := quest_left()
+	var order := range(bag.size())
+	order.sort_custom(func(a, b): return price(bag[a]) < price(bag[b]))
+	var slots: Array[int] = []
+	for i: int in order:
+		if left.get(bag[i].id, 0) > 0:
+			left[bag[i].id] -= 1
+			slots.append(i)
+	return slots
+
+## Lui remet ces poissons ; renvoie true si l'étape est finie.
+func hand_over() -> bool:
+	var slots := quest_slots()
+	slots.sort()
+	slots.reverse()
+	for i in slots:
+		given[bag[i].id] = int(given.get(bag[i].id, 0)) + 1
+		_drop(i)
+	var complete: bool = quest in range(1, QUESTS.size()) and quest_left().is_empty()
+	if complete:
+		quest += 1
+		given = {}
+	save()
+	return complete
+
+func has_pickaxe() -> bool:
+	return quest >= 2
 
 ## Prend ce poisson dans les bras, ou le range s'il y est déjà.
 func hold(slot: int) -> void:
@@ -476,7 +528,7 @@ func load_profile() -> void:
 	catches = maxi(0, int(cfg.get_value("game", "catches", 0)))
 	records = cfg.get_value("game", "lakes", {})
 	pending = cfg.get_value("game", "pending", {})
-	if pending_index() < 0 or int(pending.get("lake", -1)) not in range(FishDB.LAKES.size()):
+	if pending_index() < 0 or not FishDB.is_lake(int(pending.get("lake", -1))):
 		pending.clear()
 	elif not pending.has("cm"):
 		pending.cm = _legacy_cm(pending.id, pending.get("length", 100))
@@ -485,13 +537,14 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops"]:
+	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	# Les lacs d'un arrêt déjà trouvé sont connus.
 	for i in FishDB.LAKES.size():
 		if stops.has(FishDB.LAKES[i][3]) and not discovered.has(i):
 			discovered[i] = true
+	quest = clampi(int(cfg.get_value("village","quest",0)),0,QUEST_DONE)
 	held = -1
 	bag_slots = clampi(int(cfg.get_value("village","bag_slots",3)),3,3+BAG_COSTS.size())
 	bag = []
@@ -532,7 +585,7 @@ func load_profile() -> void:
 	weather = cfg.get_value("village","weather","beau")
 	rain_from = float(cfg.get_value("village","rain_from",0.0))
 	rain_hours = clampf(float(cfg.get_value("village","rain_hours",0.0)), 0.0, 6.0)
-	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","cat_gun","shop_gift"]:
+	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","cat_gun","shop_gift","cave_open"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

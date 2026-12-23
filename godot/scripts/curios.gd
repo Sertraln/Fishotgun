@@ -120,7 +120,7 @@ func _found(entry: Dictionary, look: Node3D) -> void:
 		Game.cat_gun = true
 		Game.changed.emit()
 		Game.save()
-		world.hud.toast("Clin d'œil : %s  (%d/%d). Le chat s'installe au bout de ton fusil !" % [entry.name, Game.curios.size(), LIST.size()])
+		Obtained.show_off(world, entry.name, "Clin d'œil %d/%d : il s'installe au bout de ton fusil !" % [Game.curios.size(), LIST.size()], _build_chat)
 	elif first:
 		world.hud.toast("Clin d'œil : %s  (%d/%d)" % [entry.name, Game.curios.size(), LIST.size()])
 	else:

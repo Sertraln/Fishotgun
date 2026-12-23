@@ -134,6 +134,7 @@ var _gun_look := ""
 var _load: Node3D
 var _load_of := {}
 var _arms: ArmsOut
+var _neck: Attention.Neck
 
 func _refresh_hands() -> void:
 	if Game.skin != _skin and SKINS.has(Game.skin):
@@ -167,9 +168,25 @@ func _refresh_hands() -> void:
 	_load.create_tween().tween_property(_load, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Tend les deux bras devant lui par-dessus l'animation en cours.
+## Lève les bras et les yeux au ciel, face à la caméra (scripts/obtained.gd), ou reprend sa pose.
+func cheer(on: bool) -> void:
+	if is_instance_valid(_load):
+		_load.visible = not on
+	if _arms:
+		_arms.skyward = on
+		_arms.wanted = 1.0 if on or is_instance_valid(_load) else 0.0
+	var look := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _neck:
+		look.tween_property(_neck, "pitch", 0.55 if on else 0.0, 0.3)
+	if on:
+		var facing := pivot.global_rotation.y + PI
+		look.tween_property(model, "rotation:y", model.rotation.y + angle_difference(model.rotation.y, facing), 0.3)
+
+
+## Tend les deux bras devant lui par-dessus l'animation en cours, ou vers le ciel.
 class ArmsOut extends SkeletonModifier3D:
 	var wanted := 0.0
+	var skyward := false
 	var _up := 0.0
 
 	func _process_modification_with_delta(delta: float) -> void:
@@ -183,10 +200,14 @@ class ArmsOut extends SkeletonModifier3D:
 				continue
 			var now := skel.get_bone_pose_rotation(b)
 			var pose := skel.get_bone_global_pose(b).basis.orthonormalized()
-			var turn := Quaternion(pose.y, Vector3(-0.42 * side[1], -0.12, -1.0).normalized())
+			var aim := Vector3(1.0 * side[1], 0.85, -0.45) if skyward else Vector3(-0.42 * side[1], -0.12, -1.0)
+			var turn := Quaternion(pose.y, aim.normalized())
 			var above := skel.get_bone_global_pose(skel.get_bone_parent(b)).basis.get_rotation_quaternion()
 			var ahead := above.inverse() * turn * pose.get_rotation_quaternion()
 			skel.set_bone_pose_rotation(b, now.slerp(ahead, smoothstep(0.0, 1.0, _up)))
+			# Bras courts, grosse tête : sans les étirer, on ne les verrait pas levés.
+			if skyward:
+				skel.set_bone_pose_scale(b, Vector3.ONE.lerp(Vector3(1.25, 2.0, 1.25), _up))
 
 
 ## Chat au bout du fusil (clin d'œil Postal 2), selon le choix fait dans le carnet.
@@ -236,6 +257,7 @@ func _give_arms() -> void:
 	if skel:
 		_arms = ArmsOut.new()
 		skel[0].add_child(_arms)
+		_neck = Attention.neck(model)
 
 
 ## Redresse l'arme à plat contre le dos. À appeler après _fit_model_on_feet, qui mesure le modèle d'origine.

@@ -3,7 +3,7 @@ extends Control
 ## Arme en main et munitions restantes, en bas à droite : toujours là, au village comme à la pêche.
 
 const WIDTH := 262.0
-const HEIGHT := 112.0
+const HEIGHT := 119.0
 const LOW := 5
 const ROUND := preload("res://assets/ui/icons/round.png")
 const SPECIAL := preload("res://assets/ui/icons/special.png")
@@ -28,16 +28,13 @@ func _ready() -> void:
 	offset_top = -HEIGHT - 20
 	offset_right = -24
 	offset_bottom = -20
-	_card = Ink.panel(self, 0, 18, WIDTH, HEIGHT - 18, Color(0.10, 0.13, 0.17, 0.90), Color("0d0a0c"))
-	_count = Ink.label(self, "", 52, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
-	Ink.place(_count, 112, 22, 134, 62)
-	Ink.stroke(_count, 14)
-	_title = Ink.label(self, "", 13, Ink.GOLD)
-	_title.position = Vector2(14, 88)
-	Ink.stroke(_title, 6)
-	_extra = Ink.label(self, "", 15, Color("9ff3e4"), HORIZONTAL_ALIGNMENT_RIGHT)
-	Ink.place(_extra, 150, 86, 96, 20)
-	Ink.stroke(_extra, 6)
+	_card = Ink.scrap(self, 0, 18, WIDTH, HEIGHT - 18)
+	_count = Ink.label(self, "", 52, Ink.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	Ink.place(_count, 112, 16, 130, 62)
+	_title = Ink.label(self, "", 13, Ink.RUST)
+	_title.position = Vector2(16, 89)
+	_extra = Ink.label(self, "", 15, Ink.BLUE, HORIZONTAL_ALIGNMENT_RIGHT)
+	Ink.place(_extra, 146, 86, 94, 20)
 	# Par-dessus la plaque et les textes.
 	_ink = Control.new()
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,16 +71,16 @@ func _process(delta: float) -> void:
 	_kick = move_toward(_kick, 0.0, delta * 5.0)
 	var low: bool = Game.ammo <= LOW and Weapons.LIST[Game.weapon].ammo > 0
 	var beat := 0.5 + 0.5 * sin(_clock * 7.0)
-	_count.add_theme_color_override("font_color", Color("ff6a55").lerp(Color("ffd0b8"), beat) if low else Ink.PAPER)
+	_count.add_theme_color_override("font_color", Color("c8321f").lerp(Color("7a2016"), beat) if low else Ink.INK)
 	_count.pivot_offset = Vector2(134, 34)
 	_count.scale = Vector2.ONE * (1.0 + 0.22 * _kick + (0.05 * beat if low else 0.0))
-	_card.self_modulate = Color.WHITE.lerp(Color(2.4, 0.9, 0.9), beat * 0.6) if low else Color.WHITE
+	_card.self_modulate = Color.WHITE.lerp(Color(1.0, 0.62, 0.52), beat * 0.7) if low else Color.WHITE
 
 
 func _paint() -> void:
 	if Weapons.LIST[Game.weapon].ammo == 0:
 		# Pas de munitions à compter : le signe infini, au feutre.
-		for pass_: Array in [[13.0, Color("0d0a0c")], [6.0, Ink.PAPER]]:
+		for pass_: Array in [[9.0, Ink.INK]]:
 			var loop := PackedVector2Array()
 			for i in 41:
 				var a := TAU * i / 40.0
@@ -94,4 +91,4 @@ func _paint() -> void:
 	for i in 12:
 		var at := Vector2(108 + i * 12, 0)
 		_ink.draw_texture_rect(ROUND, Rect2(at, Vector2(11, 18)), false, Color.WHITE if i < Game.ammo else Color(0.1, 0.1, 0.14, 0.45))
-	_ink.draw_texture_rect(SPECIAL, Rect2(_extra.position.x + 96 - 24 - _extra.get_theme_font("font").get_string_size(_extra.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 84, 21, 21), false)
+	_ink.draw_texture_rect(SPECIAL, Rect2(_extra.position.x + 94 - 24 - _extra.get_theme_font("font").get_string_size(_extra.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 84, 21, 21), false)

@@ -740,7 +740,7 @@ func run() -> void:
 	print("Minuit, achats et sauvegarde OK")
 	await anew(game)
 	var db = root.get_node("FishDB")
-	for area in 4:
+	for area in 5:
 		for i in 100:
 			var pool = db.generate_pool(4,area)
 			assert(pool.size() == 4)

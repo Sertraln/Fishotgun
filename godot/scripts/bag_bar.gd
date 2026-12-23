@@ -19,7 +19,7 @@ func _ready() -> void:
 	offset_top = -100
 	offset_bottom = -14
 	_note = Ink.label(self, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.stroke(_note, 7)
+	Ink.tag(_note)
 	_note.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	_note.offset_top = -34
 	_note.offset_bottom = -8
@@ -99,11 +99,8 @@ func _layout() -> void:
 	for i in _slots.size():
 		var on := i == Game.held
 		_slots[i].position = Vector2(from + i * (side + 7.0), size.y - side - (9.0 if on else 0.0))
-		var plate := Ink.box(Color(0.10, 0.13, 0.17, 0.88) if not on else Color(0.26, 0.24, 0.20, 0.95), Ink.GOLD if on else Color("0d0a0c"), 2, 3)
-		plate.set_corner_radius_all(12)
-		plate.border_blend = false
-		plate.set_border_width_all(3 if on else 2)
-		_slots[i].add_theme_stylebox_override("panel", plate)
+		# Le poisson porté : étiquette dorée. Les places vides : papier passé.
+		_slots[i].add_theme_stylebox_override("panel", Ink.worn(Ink.LABEL, Ink.GOLD if on else Ink.CARD if i < Game.bag.size() else Ink.FADED, 5))
 	if _shells:
 		_shells.position = Vector2(from + row + 5.0, size.y - side)
 
@@ -111,15 +108,16 @@ func _layout() -> void:
 ## Une case : icône, mutation en haut au centre, taille en bas au centre. Sert aussi à la boutique.
 static func slot(parent: Node, i: int, side: float) -> Panel:
 	var p := Ink.panel(parent, 0, 0, side, side)
+	p.add_theme_stylebox_override("panel", Ink.worn(Ink.LABEL, Ink.CARD if i < Game.bag.size() else Ink.FADED, 5))
 	if i >= Game.bag.size():
-		var number := Ink.label(p, str(i + 1), 17, Color(1, 0.96, 0.85, 0.28), HORIZONTAL_ALIGNMENT_CENTER)
+		var number := Ink.label(p, str(i + 1), 17, Color(Ink.INK, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
 		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		Ink.place(number, 0, 0, side, side)
 		return p
 	var fish: Dictionary = Game.bag[i]
 	Ink.catch_icon(p, fish, side * 0.11, side * 0.11, side * 0.78)
 	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
-	for line: Array in [[mutation.name, 1.0, 12, mutation.color], [size_text(fish.cm), side - 19.0, 13, Ink.PAPER]]:
+	for line: Array in [[mutation.name, 2.0, 12, mutation.color], [size_text(fish.cm), side - 22.0, 13, Ink.PAPER]]:
 		var l := Ink.label(p, line[0], line[2], line[3], HORIZONTAL_ALIGNMENT_CENTER)
 		Ink.place(l, 0, line[1], side, 17)
 		_outline(l)

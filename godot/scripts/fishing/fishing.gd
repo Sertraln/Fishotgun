@@ -92,7 +92,7 @@ func _ready() -> void:
 	_build_fx()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var area := _arena()
-	var pool := FishDB.generate_pool(POOL_SIZE, zone)
+	var pool := FishDB.generate_pool(POOL_SIZE, zone, lake)
 	for slot in pool.size():
 		var fish := FishingFish.new()
 		_fish_layer.add_child(fish)

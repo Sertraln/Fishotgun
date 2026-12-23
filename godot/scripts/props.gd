@@ -63,6 +63,25 @@ static func label(parent: Node3D, copy: String, p: Vector3, height: float, color
 	CurveFollow.attach(l)
 	return l
 
+## Rocher taillé en facettes, d'un mètre de rayon environ ; chance choisit sa forme.
+static func rock(chance: int) -> Mesh:
+	var key := "rock%d" % chance
+	if not forms.has(key):
+		var ball := SphereMesh.new()
+		ball.radial_segments = 8
+		ball.rings = 4
+		var made := SurfaceTool.new()
+		made.begin(Mesh.PRIMITIVE_TRIANGLES)
+		made.set_smooth_group(-1)
+		for corner in ball.get_faces():
+			var v := corner * 2.0
+			# Le même coin est poussé pareil dans toutes ses faces.
+			var pull := sin(roundf(v.x * 9.0) * 12.99 + roundf(v.y * 9.0) * 78.23 + roundf(v.z * 9.0) * 37.72 + chance) * 43758.55
+			made.add_vertex(v * (0.8 + 0.34 * (pull - floorf(pull))))
+		made.generate_normals()
+		forms[key] = made.commit()
+	return forms[key]
+
 static func solid(parent: Node3D, p: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()

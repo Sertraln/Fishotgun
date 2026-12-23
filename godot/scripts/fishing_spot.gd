@@ -87,7 +87,7 @@ func seek(from: Vector3) -> void:
 func _settle() -> void:
 	global_position = _goal
 	for i in swimmers.size():
-		var family := FishDB.Category.REQUIN if zone == FishDB.Category.REQUIN and i == 0 else FishDB.Category.COMMUN
+		var family := FishDB.Category.REQUIN if zone in [FishDB.Category.REQUIN, FishDB.Category.VOLCANIQUE] and i == 0 else FishDB.Category.COMMUN
 		var paint: ShaderMaterial = swimmers[i].material_override
 		paint.set_shader_parameter("shape", load(FishDB.CATEGORY_SHADOWS[family]))
 		paint.set_shader_parameter("water_level", _goal.y)

@@ -156,6 +156,14 @@ func _trace_all() -> void:
 	# Le tour par le pont : montée du nord, puis d'une berge à l'autre.
 	_trace(stops[2], Bridge.NORTH, true)
 	_trace(Bridge.SOUTH, stops[5], true)
+	# Les deux bouts du gué, puis le chemin de la grotte.
+	_trace(stops[5], Volcano.FORD_FROM, true)
+	for i in Volcano.ASCENT.size() - 1:
+		for k in 8:
+			var p := Volcano.ASCENT[i].lerp(Volcano.ASCENT[i + 1], k / 8.0)
+			_stamp(Vector2(p.x, p.z), 2.6, 0.95)
+	_stamp(Vector2(Volcano.ASCENT[-1].x, Volcano.ASCENT[-1].z), 3.6, 0.95)
+	_trace(stops[1], Volcano.CAVE_DOOR, true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
 	for bank in world.banks:
@@ -176,8 +184,10 @@ func _trace_all() -> void:
 		_stamp(s, 2.6, 1.0)
 	for bank in world.banks:
 		_stamp(flat(bank.global_position), 1.7, 0.85)
-	for p: Vector2 in [Bridge.SOUTH, Bridge.NORTH]:
+	for p: Vector2 in [Bridge.SOUTH, Bridge.NORTH, Volcano.FORD_FROM]:
 		_stamp(p, 1.9, 0.85)
+	_stamp(Volcano.CAVE_DOOR, 3.0, 1.0)
+	_stamp(Volcano.BEETLE, 2.4, 0.9)
 
 
 func _closest_used(at: Vector2) -> Vector2:

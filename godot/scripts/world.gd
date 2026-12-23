@@ -34,6 +34,8 @@ var interior: Node3D
 var _outside := Vector3.ZERO
 var _casino_screen: Node
 var village_pause: PauseMenu
+## La salle de la Cœlacave, tant qu'on est dedans.
+var cave: Node3D
 const SHELL_COUNT := 25
 ## Arrêts du Fishobus : positions de la branche "bus" de la version Ursina (x inversé),
 ## plus un arrêt devant la boutique et un sur le volcan. Chaque arrêt est recalé sur la terre ferme
@@ -109,6 +111,9 @@ func _ready() -> void:
 	preload("res://scripts/curios.gd").new().plant(self)
 	preload("res://scripts/fences.gd").new().plant(self)
 	preload("res://scripts/bridge.gd").new().plant(self)
+	Ford.new().plant(self)
+	Beetle.new().plant(self)
+	Coelacave.new().plant(self)
 	_setup_day_night()
 	_spawn_player()
 	Toon.apply($Shop)
@@ -344,6 +349,8 @@ func _spawn_shop() -> void:
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0) + 0.04, SHOPKEEPER_POS.z)
 	KeeperIdle.setup(keeper)
+	var neck := Attention.neck(keeper)
+	Attention.give(keeper, self, 2.45, func(yaw: float): neck.yaw = yaw)
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
@@ -376,8 +383,20 @@ func _shop_gift_zone(at: Vector3) -> void:
 		Game.changed.emit()
 		Game.save()
 		Music.sfx("coins")
-		hud.toast("Première visite : le marchand t'offre %d \ue001 !" % SHOP_GIFT)
-		zone.queue_free())
+		zone.queue_free()
+		Obtained.show_off(self, "%d cartouches" % SHOP_GIFT, "Première visite : c'est le marchand qui offre !", _shells_gift))
+
+
+## Trois cartouches rouges à culot doré.
+func _shells_gift(root: Node3D) -> void:
+	for i in 3:
+		var round_ := Node3D.new()
+		root.add_child(round_)
+		round_.position = Vector3((i - 1) * 0.42, 0.12 * (i % 2), 0.0)
+		round_.rotation.z = (1 - i) * 0.16
+		Props.part(round_, "drum", Vector3(0, 0.5, 0), Vector3(0.36, 0.7, 0.36), Color("d4453a"))
+		Props.part(round_, "drum", Vector3(0, 0.87, 0), Vector3(0.30, 0.06, 0.30), Color("8f2a26"))
+		Props.part(round_, "drum", Vector3(0, 0.1, 0), Vector3(0.39, 0.22, 0.39), Color("f2b63c"))
 
 
 func _spawn_banks() -> void:
@@ -503,7 +522,7 @@ func start_fishing(lake: int) -> void:
 	await Transition.play(func():
 		_fishing_screen = (load(FISHING_SCENE) as PackedScene).instantiate()
 		_fishing_screen.lake = lake
-		_fishing_screen.zone = FishDB.LAKES[lake][1]
+		_fishing_screen.zone = FishDB.lake_zone(lake)
 		_fishing_screen.finished.connect(_on_fishing_finished)
 		add_child(_fishing_screen)
 		hud.visible = false)
@@ -564,13 +583,12 @@ func _setup_day_night() -> void:
 	var clock := Label.new()
 	clock.name = "Clock"
 	clock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	clock.offset_left = 28
+	clock.offset_left = 38
 	clock.offset_right = 320
 	clock.offset_top = -62
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	clock.add_theme_font_size_override("font_size", 21)
-	clock.add_theme_color_override("font_outline_color", Color.BLACK)
-	clock.add_theme_constant_override("outline_size", 8)
+	clock.add_theme_font_size_override("font_size", 20)
+	Ink.tag(clock)
 	hud.add_child(clock)
 	day_night = DayNight.new()
 	day_night.name = "DayNight"
@@ -692,7 +710,7 @@ func _spawn_rain() -> void:
 func _update_weather() -> void:
 	if rain == null or player == null:
 		return
-	rain.emitting = Game.is_raining()
+	rain.emitting = Game.is_raining() and cave == null
 	rain.global_position = player.global_position + Vector3(0, 12, 0)
 
 
