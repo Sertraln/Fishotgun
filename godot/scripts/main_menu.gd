@@ -18,6 +18,10 @@ var logo: TextureRect
 var press: Label
 var choices: VBoxContainer
 var play: Button
+var restart: Button
+## « Effacer ta partie ? », à la place des choix.
+var confirm: VBoxContainer
+var keep: Button
 var _menu_open := false
 
 func _ready() -> void:
@@ -36,7 +40,8 @@ func _ready() -> void:
 	shot.make_current()
 	_frame()
 	ready_to_play = true
-	play.text = "Continuer" if Game.catches or Game.pending_index() >= 0 else "Jouer"
+	restart.visible = Game.started()
+	play.text = "Continuer" if restart.visible else "Jouer"
 
 func _frame() -> void:
 	# Un tour complet en un peu plus de quatre minutes, comme sur DS.
@@ -95,21 +100,19 @@ func _build_front() -> void:
 	press.offset_bottom = -100
 	Ink.stroke(press, 10)
 
-	choices = VBoxContainer.new()
-	front.add_child(choices)
-	choices.anchor_left = 0.5
-	choices.anchor_right = 0.5
-	choices.anchor_top = 1.0
-	choices.anchor_bottom = 1.0
-	choices.offset_left = -160
-	choices.offset_right = 160
-	choices.offset_top = -255
-	choices.offset_bottom = -40
-	choices.add_theme_constant_override("separation", 4)
+	choices = _column()
 	play = _choice(choices, "Jouer", _on_play_pressed)
+	restart = _choice(choices, "Nouvelle partie", _ask_restart.bind(true))
+	restart.hide()
 	_choice(choices, "Réglages", _settings)
 	_choice(choices, "Quitter", _on_quit_pressed)
-	choices.hide()
+
+	confirm = _column()
+	var question := Ink.label(confirm, "Effacer ta partie ?", 32, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	question.custom_minimum_size.y = 61
+	Ink.stroke(question, 10)
+	keep = _choice(confirm, "Annuler", _ask_restart.bind(false))
+	_choice(confirm, "Recommencer", _on_play_pressed.bind(true))
 
 	# Mention du moteur en bas à droite (version lue dans le moteur lui-même).
 	var info := Engine.get_version_info()
@@ -132,6 +135,24 @@ func _build_front() -> void:
 	credit.offset_bottom = -10
 	Ink.stroke(credit, 4)
 
+## Colonne de choix en bas de l'écran, cachée au départ.
+func _column() -> VBoxContainer:
+	var column := VBoxContainer.new()
+	front.add_child(column)
+	column.anchor_left = 0.5
+	column.anchor_right = 0.5
+	column.anchor_top = 1.0
+	column.anchor_bottom = 1.0
+	column.offset_left = -160
+	column.offset_right = 160
+	column.offset_top = -300
+	column.offset_bottom = -40
+	column.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 4)
+	column.hide()
+	return column
+
 func _unhandled_input(event: InputEvent) -> void:
 	if active or is_instance_valid(options):
 		return
@@ -144,7 +165,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _menu_open:
 		if back:
 			get_viewport().set_input_as_handled()
-			_show_menu(false)
+			if confirm.visible:
+				_ask_restart(false)
+			else:
+				_show_menu(false)
 		return
 	get_viewport().set_input_as_handled()
 	if back:
@@ -165,6 +189,13 @@ func _show_menu(on: bool) -> void:
 		Music.cue(430)
 		Ink.pop(choices)
 		play.grab_focus()
+
+## Demande avant d'effacer la partie ; « Annuler » est choisi d'avance.
+func _ask_restart(on: bool) -> void:
+	choices.visible = not on
+	confirm.visible = on
+	Ink.pop(confirm if on else choices)
+	(keep if on else restart).grab_focus()
 
 const BROWN := Color("6e4a2f")
 
@@ -191,9 +222,13 @@ func _choice(parent: Node, copy: String, action: Callable) -> Button:
 		if not b.has_focus() and not b.is_hovered():
 			return
 		var shape := PackedVector2Array([Vector2(-13,10),Vector2(268,-1),Vector2(252,7),Vector2(298,5),Vector2(276,14),Vector2(288,15),Vector2(257,45),Vector2(273,48),Vector2(192,51),Vector2(-6,59),Vector2(6,47),Vector2(-17,50),Vector2(1,36)])
-		brush.draw_set_transform(Vector2(13, 4))
+		# Le coup de pinceau s'allonge, depuis le milieu, pour un texte long.
+		var text_width := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+		var stretch := Vector2(maxf(1.0, (text_width + 50.0) / 280.0), 1.0)
+		var left := 160.0 - 149.0 * stretch.x
+		brush.draw_set_transform(Vector2(left + 2, 4), 0.0, stretch)
 		brush.draw_colored_polygon(shape, Ink.DARK)
-		brush.draw_set_transform(Vector2(11, 0))
+		brush.draw_set_transform(Vector2(left, 0), 0.0, stretch)
 		brush.draw_colored_polygon(shape, Ink.GOLD))
 	# Bouton survolé ou choisi : texte marron, contour blanc.
 	var lit := func():
@@ -216,12 +251,14 @@ func _settings() -> void:
 	add_child(options)
 	options.open("settings")
 
-func _on_play_pressed() -> void:
+func _on_play_pressed(from_zero := false) -> void:
 	if not ready_to_play or Transition.busy or active:
 		return
 	active = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await Transition.play(func():
+		if from_zero:
+			Game.new_game()
 		front.queue_free()
 		shot.queue_free()
 		world.player.camera.make_current()

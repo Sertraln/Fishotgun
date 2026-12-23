@@ -454,6 +454,41 @@ func kept(w, game) -> void:
 	print("Réglages et triches gardés OK")
 
 
+## « Nouvelle partie » demande d'abord, remet toute la progression à zéro et garde réglages et triches.
+func anew(game) -> void:
+	game.speed_cap = false
+	game.music = 40
+	game.bindings["interact"] = KEY_P
+	game.cat_gun = true
+	game.pending = {"id": "", "lake": 0}
+	game.shop_gift = true
+	game.save()
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await create_timer(0.1).timeout
+	await until(func(): return current_scene and current_scene.ready_to_play, 10.0)
+	var menu = current_scene
+	assert(game.started() and menu.restart.visible and menu.play.text == "Continuer")
+	menu._show_menu(true)
+	menu.restart.pressed.emit()
+	assert(menu.confirm.visible and not menu.choices.visible and menu.keep.has_focus())
+	menu.keep.pressed.emit()
+	assert(menu.choices.visible and not menu.confirm.visible and game.scales == 300 and game.arms.has("fusil"))
+	menu.restart.pressed.emit()
+	await menu._on_play_pressed(true)
+	# Une fois à l'écran, puis une fois relu depuis le fichier.
+	for again in 2:
+		assert(not menu.world.preview and game.scales == 100 and game.ammo == 30 and game.specials == 0 and game.catches == 0)
+		assert(game.arms == {"lance": 1} and game.weapon == "lance" and game.bag.is_empty() and game.bag_slots == 3 and game.luck == 0)
+		assert(game.day == 1 and absf(game.time_of_day - 9.0) < 0.1 and game.unlocked.count(true) == 0 and game.claimed == 0)
+		assert(game.stops.is_empty() and game.discovered.is_empty() and game.curios.is_empty() and game.pending.is_empty())
+		assert(not game.tutorial_done and not game.ending_seen and not game.shop_gift and not game.cat_gun)
+		assert(not game.speed_cap and game.music == 40 and game.bindings.get("interact") == KEY_P)
+		game.load_profile()
+	assert(menu.world.has_node("ShopGift"))
+	signed += 1
+	print("Nouvelle partie OK")
+
+
 func run() -> void:
 	var game = root.get_node("Game")
 	await process_frame
@@ -703,6 +738,7 @@ func run() -> void:
 	game.load_profile()
 	assert(game.ammo==20 and game.specials==5 and game.scales==300 and game.luck==1)
 	print("Minuit, achats et sauvegarde OK")
+	await anew(game)
 	var db = root.get_node("FishDB")
 	for area in 4:
 		for i in 100:
@@ -712,6 +748,6 @@ func run() -> void:
 				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
-	assert(signed == 11)
+	assert(signed == 12)
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()
