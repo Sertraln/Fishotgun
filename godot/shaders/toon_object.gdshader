@@ -30,6 +30,23 @@ uniform int skin = 0;
 uniform float skin_grain = 26.0;
 varying vec3 skin_at;
 
+// Roche : plaques de la mosaïque du sol, posées sur chaque face (même dessin que le volcan).
+uniform bool stone = false;
+uniform sampler2D stone_mosaic : filter_nearest, repeat_enable;
+varying vec3 stone_at;
+
+vec3 stone_color(vec3 col, vec3 p) {
+	vec3 side = abs(cross(dFdx(p), dFdy(p)));
+	bool top = side.y > max(side.x, side.z) * 1.6;
+	vec2 at = top ? p.xz : (side.x > side.z ? p.zy : p.xy) * vec2(1.0, 0.6);
+	vec4 m = texelFetch(stone_mosaic, ivec2(mod(floor(at / 5.0 * 128.0), 128.0)), 0);
+	float edge = m.r * 12.75;
+	float luck = fract(m.g * 11.7);
+	// Teintes tirées par plaque, du froid au chaud, joint sombre et arête claire.
+	col *= mix(vec3(0.90, 0.89, 0.96), vec3(1.10, 1.05, 1.01), floor(luck * 5.0) / 4.0);
+	return col * (edge < 0.7 ? 0.78 : edge < 1.6 && fract(luck * 7.3) < 0.45 ? 1.09 : 1.0);
+}
+
 // Sapins : ils s'effacent en trame quand ils passent entre la caméra et le lapin.
 uniform bool see_through = false;
 global uniform vec3 player_focus;
@@ -45,6 +62,7 @@ uniform bool breeze = false;
 
 void vertex() {
 	skin_at = VERTEX;
+	stone_at = mat3(MODEL_MATRIX) * VERTEX;
 	UV = UV * uv_scale.xy + uv_offset.xy;
 	if (breeze) {
 		VERTEX.x += 0.024 * sin(TIME * 1.63 + MODEL_MATRIX[3].x * 0.63 + VERTEX.y * 0.47) * max(VERTEX.y - 0.12, 0.0);
@@ -59,6 +77,9 @@ void fragment() {
 	}
 	if (use_vertex_color) {
 		c *= COLOR;
+	}
+	if (stone) {
+		c.rgb = stone_color(c.rgb, stone_at);
 	}
 	if (see_through && !IN_SHADOW_PASS) {
 		vec3 rabbit = (VIEW_MATRIX * vec4(player_focus, 1.0)).xyz;

@@ -49,7 +49,7 @@ func open() -> void:
 		coat.shader = preload("res://shaders/fish_skin.gdshader")
 		coat.set_shader_parameter("skin", mutation)
 		fish.material = coat
-		var glints := Glints.over(fish, mutation, Vector2(166,166), Vector2(150,86), 24.0, 9)
+		var glints := Glints.over(fish, mutation, Vector2(166,166), Vector2(150,86), 24.0, 3)
 		glints.create_tween().tween_callback(glints.burst).set_delay(reveal)
 	var nameplate := Ink.label(stage, info.name,44,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(nameplate,0,363,820,62)

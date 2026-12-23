@@ -41,6 +41,7 @@ var _run := PackedFloat32Array()
 var _slope := 0.0
 var _glide: Tween
 var _hurdles: Array[float] = []
+var _actor: Attention
 
 
 func _ready() -> void:
@@ -234,6 +235,20 @@ func _view(stop: BusStop) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, at + Vector3(4.4, 3.7, 8.6)).looking_at(at + Vector3(0.0, 1.0, -1.6))
 
 
+## De trois quarts face, tout près, quand il parle.
+func _portrait() -> Transform3D:
+	return Transform3D(Basis.IDENTITY, to_global(Vector3(6.6, 0.5, 2.6))).looking_at(to_global(Vector3(1.2, -1.25, 0.2)))
+
+
+## Il dit quelque chose, la caméra sur lui (sauf quand il montre le paysage).
+func _say(lines: PackedStringArray, close := true) -> void:
+	if close:
+		_move_cam(_portrait(), 0.7)
+		_actor.converse(false)
+	await Dialogue.say("FishoBus", lines, 1.2)
+	_actor.release()
+
+
 ## Mène la caméra jusqu'à « pose » (une vue, ou une fonction qui la donne à chaque image).
 func _move_cam(pose: Variant, time: float) -> Tween:
 	if _glide:
@@ -255,6 +270,7 @@ func _arrive(w: Node3D, stop: BusStop) -> void:
 	cam.fov = passenger.camera.fov
 	cam.global_transform = passenger.camera.global_transform
 	cam.make_current()
+	_actor = Attention.give(self, w, 1.5, func(_look: Vector3): pass)
 	_move_cam(_view(stop), 1.3)
 	# Le lapin s'écarte de la route et se tourne vers le bus.
 	var from := passenger.global_position
@@ -302,10 +318,10 @@ func trip(w: Node3D, stop: BusStop) -> void:
 	await _arrive(w, stop)
 	var open: Array = w.bus_stops.filter(func(s): return s != stop and s.known())
 	if open.is_empty():
-		await Dialogue.say("FishoBus", ["Bloup ! Tu ne connais aucun autre arrêt pour l'instant.", "Trouve-les à pied, et je t'y emmènerai quand tu veux !"], 1.2)
+		await _say(["Bloup ! Tu ne connais aucun autre arrêt pour l'instant.", "Trouve-les à pied, et je t'y emmènerai quand tu veux !"])
 		await _leave()
 		return
-	await Dialogue.say("FishoBus", ["Bloup ! On va où, grandes oreilles ?"], 1.2)
+	await _say(["Bloup ! On va où, grandes oreilles ?"])
 	var goal: BusStop = await _pick(stop)
 	if goal:
 		await _ride(stop, goal)
@@ -471,7 +487,7 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 	var spin := create_tween()
 	spin.tween_property(self, "squash", 0.7, 0.14)
 	spin.tween_property(self, "squash", 0.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await Dialogue.say("FishoBus", ["Wow ! Tu as découvert l'arrêt « %s » !" % stop.stop_name], 1.2)
+	await _say(["Wow ! Tu as découvert l'arrêt « %s » !" % stop.stop_name])
 	var layer := CanvasLayer.new()
 	layer.layer = 55
 	add_child(layer)
@@ -483,11 +499,10 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 			card = LakeCard.new()
 			layer.add_child(card)
 			card.reveal(shot[3])
-		await Dialogue.say("FishoBus", [shot[2]], 1.2)
+		await _say([shot[2]], false)
 		if card:
 			card.leave()
-	_move_cam(_view(stop), 1.4)
-	await Dialogue.say("FishoBus", ["Maintenant que tu connais le chemin, appelle-moi à n'importe quel arrêt pour revenir ici. Et regarde ta carte ! Bloup !"], 1.2)
+	await _say(["Maintenant que tu connais le chemin, appelle-moi à n'importe quel arrêt pour revenir ici. Et regarde ta carte ! Bloup !"])
 	await _leave()
 
 

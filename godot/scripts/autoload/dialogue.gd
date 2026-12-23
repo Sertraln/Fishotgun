@@ -6,6 +6,9 @@ extends CanvasLayer
 
 signal finished
 signal chosen(index: int)
+## Une réplique commence ; puis un signal par syllabe prononcée.
+signal spoke(copy: String)
+signal syllable
 
 const CHARS_PER_SECOND := 38.0
 const BUBBLE_COL := Color(1.0, 0.97, 0.86)
@@ -157,6 +160,7 @@ func _show_line() -> void:
 	_shown = 0.0
 	_last_count = 0
 	_arrow.visible = false
+	spoke.emit(_text.text)
 
 
 func _process(delta: float) -> void:
@@ -173,6 +177,8 @@ func _process(delta: float) -> void:
 				if i % 2 == 0 and String.chr(ch).strip_edges() != "" and ch > 64:
 					_voice.pitch_scale = _base_pitch * (0.85 + float(ch % 7) * 0.07)
 					_voice.play()
+					if i % 4 == 0:
+						syllable.emit()
 			_last_count = n
 		_text.visible_characters = n
 	else:

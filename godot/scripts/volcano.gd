@@ -29,11 +29,17 @@ const PEAK := Vector2(153, 119)
 const ISLAND := Vector2(23, 18.5)
 const CONE := 25.0
 const LAVA_DEPTH := 5.0
-## Le sentier du volcan, du gué (scripts/ford.gd) à une terrasse taillée dans son flanc :
+## Le sentier du volcan, du gué (scripts/ford.gd) au quai du FishoBus, puis à la terrasse de l'entrée :
 ## x, hauteur au-dessus du plateau, z.
-const ASCENT: PackedVector3Array = [Vector3(123.0, 0.3, 117.0), Vector3(127, 1.1, 119.8), Vector3(129.8, 2.1, 123.5), Vector3(131.8, 3.2, 127.3), Vector3(134.6, 4.5, 131)]
+const ASCENT: PackedVector3Array = [Vector3(123.0, 0.3, 117.0), Vector3(123.6, 0.4, 123), Vector3(124.5, 0.5, 130), Vector3(126.5, 0.6, 135.5), Vector3(131, 2.1, 134.4), Vector3(135, 3.7, 131.2)]
 const ASCENT_HALF := 1.7
-const TERRACE := 3.9
+const TERRACE := 3.6
+## Le quai plat où s'arrête le bus : centre et demi-axes.
+const QUAY := Vector2(126.5, 140.5)
+const QUAY_SIZE := Vector2(9.0, 6.0)
+## L'entrée du volcan (scripts/crater.gd) : le seuil, et vers où elle s'ouvre (radians).
+const CRATER_DOOR := Vector2(136.9, 128.4)
+const CRATER_TURN := -0.35
 ## La butte de la Cœlacave, au bout du chemin de l'ouest, et le seuil de la grotte (scripts/coelacave.gd).
 const MOUND := Vector2(42, 148)
 const MOUND_SIZE := Vector2(9.5, 9.5)
@@ -143,6 +149,13 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 		var wild := smoothstep(0.0, 2.2, aside)
 		h = lerpf(HEIGHT + level, h, wild)
 		lava *= wild
+		h = maxf(h, HEIGHT + 0.55 - 2.2 * smoothstep(0.85, 1.4, ((p - QUAY) / QUAY_SIZE).length()))
+		# Pas de flaque entre le sentier et le cône.
+		h = maxf(h, HEIGHT + 0.4 - 2.0 * smoothstep(0.9, 1.4, ((p - Vector2(128.5, 125.5)) / Vector2(5.0, 9.0)).length()))
+		# Le couloir de l'entrée, creusé dans le cône.
+		var hall := (p - CRATER_DOOR).rotated(CRATER_TURN)
+		if hall.y > -3.4 and hall.y < 0.5:
+			h = lerpf(minf(h, HEIGHT + ASCENT[-1].y), h, smoothstep(1.9, 2.7, absf(hall.x)))
 	# La butte de la grotte, son entrée et la rive devant.
 	elif p.distance_to(MOUND) < 24.0:
 		var apron := Geometry2D.get_closest_point_to_segment(p, CAVE_DOOR, Vector2(30.5, 151))

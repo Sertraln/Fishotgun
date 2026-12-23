@@ -28,6 +28,28 @@ var land: Control
 var show_stops := true
 ## Le terrain seul, sans aucun repère.
 var bare := false
+## Côté d'un gros pixel de cette carte : 1 pour la minimap, déjà dessinée en petit.
+var texel := 1.0
+var _screen: TextureRect
+
+## La grande carte d'une page du carnet : la même image que la minimap, dans le même cadre de rondins.
+static func framed(sheet: Control) -> Control:
+	var chart: Control = load("res://scripts/lake_map.gd").new()
+	sheet.add_child(chart)
+	Ink.place(chart, 44, 107, 442, 442)
+	var logs := NinePatchRect.new()
+	logs.texture = preload("res://assets/ui/minimap/cadre_rondins.png")
+	logs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logs.draw_center = false
+	logs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in 4:
+		logs.set_patch_margin(side, 19)
+	logs.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	logs.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	sheet.add_child(logs)
+	Ink.place(logs, 18, 81, 247, 247)
+	logs.scale = Vector2.ONE * 2.0
+	return chart
 
 ## Minimap de « side » pixels d'interface, posée dans « parent » : une petite image agrandie sans lissage.
 static func tiny(parent: Control, x: float, y: float, side: float) -> Control:
@@ -62,16 +84,15 @@ static func tiny(parent: Control, x: float, y: float, side: float) -> Control:
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if mini else CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	land = Control.new()
 	land.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	land.show_behind_parent = true
 	land.draw.connect(_draw_land)
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/atlas.gdshader")
 	paint.set_shader_parameter("areas", Trails.AREAS)
 	paint.set_shader_parameter("blocks", 170.0 if mini else 114.0)
-	paint.set_shader_parameter("crisp", mini)
+	paint.set_shader_parameter("crisp", true)
 	paint.set_shader_parameter("wide", BEYOND_SPAN / Trails.SPAN)
 	var hearts := PackedVector2Array()
 	for lake in FishDB.LAKES:
@@ -79,8 +100,37 @@ func _ready() -> void:
 	hearts.append(Vector2.ONE * 0.5)
 	paint.set_shader_parameter("heart", hearts)
 	land.material = paint
-	add_child(land)
+	if mini:
+		land.show_behind_parent = true
+		add_child(land)
+	else:
+		_pixelate()
 	_recall()
+
+## Le terrain est dessiné en petit puis agrandi sans lissage, comme celui de la minimap.
+func _pixelate() -> void:
+	var view := SubViewport.new()
+	view.disable_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	view.add_child(land)
+	_screen = TextureRect.new()
+	_screen.show_behind_parent = true
+	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.add_child(view)
+	add_child(_screen)
+	_screen.texture = view.get_texture()
+	var fit := func():
+		var ratio := get_viewport().get_screen_transform().get_scale().x
+		texel = maxf(roundf(TEXEL * ratio), 1.0) / ratio
+		view.size = Vector2i((size / texel).ceil())
+		land.size = view.size
+		_screen.size = Vector2(view.size) * texel
+		queue_redraw()
+	fit.call()
+	resized.connect(fit)
+	get_viewport().size_changed.connect(fit)
+	tree_exiting.connect(func(): get_viewport().size_changed.disconnect(fit))
 
 ## Un lac révélé reste gris tant que le joueur n'a pas ouvert la grande carte.
 func _recall() -> void:
@@ -145,21 +195,24 @@ func caption(copy: String, p: Vector2, px: int, color: Color) -> void:
 func frame() -> void:
 	scale_m = MINI_SCALE if mini else size.x / Trails.SPAN * zoom
 	# La minimap avance d'un pixel entier à la fois.
-	center = (player_pos * scale_m).round() / scale_m if mini else focus
+	var step := scale_m / texel
+	center = ((player_pos if mini else focus) * step).round() / step
 
 func _draw_land() -> void:
 	frame()
-	land.draw_set_transform_matrix(Transform2D(spin, size * 0.5) * Transform2D(0.0, -size * 0.5))
+	var half := size * 0.5 / texel
+	var step := scale_m / texel
+	land.draw_set_transform_matrix(Transform2D(spin, half) * Transform2D(0.0, -half))
 	# La transparence dit au shader quelle carte il colorie ; il la rend opaque.
-	land.draw_texture_rect(BEYOND, Rect2((Vector2.ONE * -0.5 * BEYOND_SPAN - center) * scale_m + size * 0.5, Vector2.ONE * BEYOND_SPAN * scale_m), false, Color(1, 1, 1, 0.5))
-	land.draw_texture_rect(ATLAS, Rect2((Vector2.ONE * -0.5 * Trails.SPAN - center) * scale_m + size * 0.5, Vector2.ONE * Trails.SPAN * scale_m), false)
+	land.draw_texture_rect(BEYOND, Rect2((Vector2.ONE * -0.5 * BEYOND_SPAN - center) * step + half, Vector2.ONE * BEYOND_SPAN * step), false, Color(1, 1, 1, 0.5))
+	land.draw_texture_rect(ATLAS, Rect2((Vector2.ONE * -0.5 * Trails.SPAN - center) * step + half, Vector2.ONE * Trails.SPAN * step), false)
 
 func _draw() -> void:
 	frame()
 	land.queue_redraw()
 	if bare:
 		return
-	# La minicarte s'en tient au terrain, au lapin, aux arrêts connus et à la destination.
+	# Mêmes repères partout ; la grande carte y ajoute les noms.
 	# De très loin, les noms se marcheraient dessus : la carte ne garde que l'essentiel.
 	var close := mini or zoom > 0.7
 	for site in get_tree().get_nodes_in_group("interactable"):
@@ -170,71 +223,34 @@ func _draw() -> void:
 			if not Rect2(Vector2.ZERO,size).has_point(loc):
 				continue
 			var is_bus := site is BusStop
-			if mini:
-				if is_bus and site.known():
-					_stamp(STOP, loc)
-				continue
-			draw_circle(loc,9,Ink.DARK)
-			var known: bool = not is_bus or site.known()
-			draw_circle(loc,7,Color("7d878d") if not known else Ink.MINT if is_bus else Ink.RED)
-			caption("?" if not known else "B" if is_bus else "C",loc,12,Ink.PAPER)
+			if is_bus and site.known():
+				_stamp(STOP, loc)
+			elif not mini:
+				caption("?" if is_bus else "Casino", loc if is_bus else loc + Vector2(24, -16), 13, Ink.PAPER if is_bus else Ink.RED)
 	for i in FishDB.LAKES.size() if close and not mini else 0:
 		caption(Game.lake_name(i) if seen[i] > 0.6 else "???", plot(FishDB.LAKES[i][2]), 14, Ink.PAPER)
-	if mini:
-		_mini_marks()
-		return
-	if close and Game.cave_open:
+	if close and not mini and Game.cave_open:
 		caption(Game.lake_name(FishDB.COELACAVE), plot(Volcano.MOUND), 12, Ink.GOLD)
 	var shop := plot(SHOP)
-	draw_rect(Rect2(shop-Vector2(7,6), Vector2(14,13)), Ink.DARK)
-	draw_rect(Rect2(shop-Vector2(5,5), Vector2(10,10)), Ink.GOLD)
-	draw_colored_polygon(PackedVector2Array([shop+Vector2(-10,-3), shop+Vector2(0,-12), shop+Vector2(10,-3)]), Ink.RED)
-	caption("Boutique", shop - Vector2(0,20), 13, Ink.GOLD)
+	_stamp(HUT, shop)
+	if not mini:
+		caption("Boutique", shop - Vector2(0, 21), 13, Ink.GOLD)
+	# Un « ! » où l'on propose une quête, un « ? » où l'on attend de tes nouvelles.
+	for q in Quests.log_book() if close else []:
+		var loc := plot(flat(q.at))
+		if q.state != Quests.State.DONE and Rect2(Vector2.ZERO, size).has_point(loc):
+			caption("!" if q.state == Quests.State.OPEN else "?", loc, 22, Ink.GOLD)
 	if is_instance_valid(pin):
-		var marker := plot(flat(pin.global_position))
-		var inset := Vector2(13,13)
-		marker = marker.clamp(inset, size-inset)
-		draw_circle(marker,10,Ink.DARK,false,5,true)
-		draw_circle(marker,10,Ink.GOLD,false,3,true)
-	_bunny(plot(player_pos).clamp(Vector2(14, 20), size - Vector2(14, 14)))
-
-## Image centrée sur un pixel entier.
-func _stamp(image: Texture2D, p: Vector2) -> void:
-	draw_texture(image, (p - image.get_size() / 2.0).round())
-
-func _mini_marks() -> void:
-	_stamp(HUT, plot(SHOP))
-	if is_instance_valid(pin):
-		var inset := GOAL.get_size() / 2.0 + Vector2.ONE
+		var inset := (GOAL.get_size() / 2.0 + Vector2.ONE) * texel
 		_stamp(GOAL, plot(flat(pin.global_position)).clamp(inset, size - inset))
-	var middle := size / 2.0
-	# Caméra fixe : on regarde toujours le nord, la flèche ne dirait rien.
-	if Game.free_camera:
-		var heading := facing.rotated(spin)
-		var tip := (middle + heading * 12.0).floor()
-		draw_rect(Rect2(tip - Vector2.ONE * 2, Vector2.ONE * 5), Ink.DARK)
-		draw_rect(Rect2(tip - Vector2.ONE, Vector2.ONE * 3), Ink.GOLD)
-	_stamp(BUNNY, middle - Vector2(0, 1))
+	var here := (size / 2.0).floor() if mini else plot(player_pos).clamp(Vector2(14, 20), size - Vector2(14, 14))
+	# Le regard du lapin, sur la grande carte seulement : la minimap tourne déjà avec lui.
+	if Game.free_camera and not mini:
+		var tip := ((here / texel + facing.rotated(spin) * 12.0).floor()) * texel
+		draw_rect(Rect2(tip - Vector2.ONE * 2 * texel, Vector2.ONE * 5 * texel), Ink.DARK)
+		draw_rect(Rect2(tip - Vector2.ONE * texel, Vector2.ONE * 3 * texel), Ink.GOLD)
+	_stamp(BUNNY, here - Vector2(0, texel))
 
-func _bunny(p: Vector2) -> void:
-	var heading := facing.rotated(spin)
-	# Caméra fixe : on regarde toujours le nord, la flèche ne dirait rien.
-	if Game.free_camera:
-		var nose := p + heading * 26
-		var base := p + heading * 16
-		var side := heading.orthogonal() * 6
-		draw_colored_polygon(PackedVector2Array([nose,base-side,base+side]), Ink.GOLD)
-		draw_polyline(PackedVector2Array([base-side,nose,base+side,base-side]), Ink.DARK, 2, true)
-	for sign_x in [-1,1]:
-		var start := p + Vector2(sign_x * 3,-4)
-		var end := p + Vector2(sign_x * 6,-15)
-		for j in 3:
-			var width: float = [10.0,6.0,2.4][j]
-			var color: Color = [Ink.DARK, Color.WHITE, Ink.RED][j]
-			draw_line(start,end,color,width,true)
-			draw_circle(end,width/2,color,true,-1,true)
-	draw_circle(p,11,Ink.DARK,true,-1,true)
-	draw_circle(p,8.5,Color.WHITE,true,-1,true)
-	for x in [-4,4]:
-		draw_circle(p+Vector2(x,-1),1.6,Ink.DARK,true,-1,true)
-	draw_circle(p+Vector2(0,2),1.5,Ink.RED)
+## Image centrée, calée sur les gros pixels de la carte.
+func _stamp(image: Texture2D, p: Vector2) -> void:
+	draw_texture_rect(image, Rect2((p / texel - image.get_size() / 2.0).round() * texel, image.get_size() * texel), false)

@@ -25,6 +25,9 @@ var keep: Button
 var _menu_open := false
 
 func _ready() -> void:
+	# Au lancement du jeu : noir pendant la construction du monde, puis l'iris s'ouvre.
+	if not Transition.busy:
+		Transition.play(until_ready, 0.0, true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Music.play_menu()
 	world = preload("res://scenes/world.tscn").instantiate()
@@ -42,6 +45,10 @@ func _ready() -> void:
 	ready_to_play = true
 	restart.visible = Game.started()
 	play.text = "Continuer" if restart.visible else "Jouer"
+
+func until_ready() -> void:
+	while not ready_to_play:
+		await get_tree().process_frame
 
 func _frame() -> void:
 	# Un tour complet en un peu plus de quatre minutes, comme sur DS.

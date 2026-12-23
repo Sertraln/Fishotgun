@@ -22,6 +22,16 @@ static func material(color: Color, neon := false) -> Material:
 		palette[key] = m
 	return palette[key]
 
+## Même couleur unie, mais taillée en plaques comme la roche du décor.
+static func stone(color: Color) -> Material:
+	var key := color.to_html() + "stone"
+	if not palette.has(key):
+		var m := material(color).duplicate() as ShaderMaterial
+		m.set_shader_parameter("stone", true)
+		m.set_shader_parameter("stone_mosaic", Trails.GRASS_MOSAIC)
+		palette[key] = m
+	return palette[key]
+
 static func part(parent: Node3D, kind: String, p: Vector3, size: Vector3, color: Color, neon := false) -> MeshInstance3D:
 	if not forms.has(kind):
 		var mesh: PrimitiveMesh

@@ -41,7 +41,22 @@ func _setup_input_map() -> void:
 	_add_keys("skip_hour", [KEY_N])
 	_add_keys("special", [KEY_R])
 	_add_keys("bag", [KEY_I, KEY_TAB])
-	_add_keys("weapon", [KEY_X])
+	_add_keys("bait", [KEY_X])
+	_add_keys("quests", [KEY_J])
+	_add_keys("photo", [KEY_P])
+	_add_keys("photo_forward", [KEY_W])
+	_add_keys("photo_back", [KEY_S])
+	_add_keys("photo_left", [KEY_A])
+	_add_keys("photo_right", [KEY_D])
+	_add_keys("photo_up", [KEY_SPACE])
+	_add_keys("photo_down", [KEY_CTRL])
+	_add_keys("photo_filter_back", [KEY_Q])
+	_add_keys("photo_filter_next", [KEY_E])
+	_add_keys("photo_pose_back", [KEY_UP])
+	_add_keys("photo_pose_next", [KEY_DOWN])
+	_add_keys("photo_turn_left", [KEY_LEFT])
+	_add_keys("photo_turn_right", [KEY_RIGHT])
+	_add_keys("photo_hide", [KEY_H])
 	_add_keys("pause", [KEY_ESCAPE])
 	for action in PAD:
 		_add_pad(action)
@@ -71,11 +86,27 @@ const PAD := {
 	"map": [[JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_BACK], []],
 	"curios": [[JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_STICK], []],
 	"special": [[JOY_BUTTON_RIGHT_SHOULDER], []],
-	"weapon": [[JOY_BUTTON_LEFT_SHOULDER], []],
+	"bait": [[JOY_BUTTON_LEFT_SHOULDER], []],
 	"bag": [[JOY_BUTTON_LEFT_STICK], []],
 	# Prend le poisson suivant du sac, puis le range (au clavier : les chiffres).
 	"hold_next": [[JOY_BUTTON_DPAD_DOWN], []],
 	"pause": [[JOY_BUTTON_START, JOY_BUTTON_B], []],
+	"quests": [[JOY_BUTTON_RIGHT_SHOULDER], []],
+	# Mode photo : il s'ouvre par le menu pause, tous les boutons étant pris.
+	"photo_forward": [[], [[JOY_AXIS_LEFT_Y, -1.0]]],
+	"photo_back": [[], [[JOY_AXIS_LEFT_Y, 1.0]]],
+	"photo_left": [[], [[JOY_AXIS_LEFT_X, -1.0]]],
+	"photo_right": [[], [[JOY_AXIS_LEFT_X, 1.0]]],
+	"photo_up": [[], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	"photo_down": [[], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
+	"photo_filter_back": [[JOY_BUTTON_LEFT_SHOULDER], []],
+	"photo_filter_next": [[JOY_BUTTON_RIGHT_SHOULDER], []],
+	"photo_pose_back": [[JOY_BUTTON_DPAD_UP], []],
+	"photo_pose_next": [[JOY_BUTTON_DPAD_DOWN], []],
+	"photo_turn_left": [[JOY_BUTTON_DPAD_LEFT], []],
+	"photo_turn_right": [[JOY_BUTTON_DPAD_RIGHT], []],
+	"photo_hide": [[JOY_BUTTON_Y], []],
+	"photo_shoot": [[JOY_BUTTON_A], []],
 }
 
 
@@ -135,6 +166,8 @@ var time_of_day := 9.0
 var day_length_seconds := 1440.0
 ## true : l'heure du jeu suit l'horloge de l'ordinateur, comme dans Animal Crossing.
 var use_real_clock := false
+## true : les quêtes en cours sont enroulées à l'écran.
+var quests_folded := false
 ## Jour en cours (augmente à minuit) et météo du jour : "beau" ou "pluie".
 var day := 1
 var weather := "beau"
@@ -185,8 +218,8 @@ signal save_failed
 var profile := "user://lake.cfg"
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","cat_gun","shop_gift","discovered","stops","quest","given","cave_open"]
-const SETTINGS := ["use_real_clock","free_camera","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
+const PROGRESS := ["ammo","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","baits","bait"]
+const SETTINGS := ["new_fishing","use_real_clock","free_camera","quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","claimed","specials","catches","records","pending"]
 const GOALS := [1, 4, 8, 12, 18, 24, 30]
@@ -220,7 +253,8 @@ var discovered := {}
 var stops := {}
 ## La scène de fin se lance d'elle-même la première fois que le Fishodex est complet.
 var ending_seen := false
-## Clin d'œil Postal 2 : chat au bout du fusil (miaule à chaque tir).
+## Clin d'œil Postal 2 : chat au bout du fusil (miaule à chaque tir). Pas enregistré :
+## il se rééquipe depuis le carnet à chaque lancement du jeu.
 var cat_gun := false
 ## Munitions offertes à la première entrée dans la boutique.
 var shop_gift := false
@@ -228,6 +262,11 @@ var shop_gift := false
 ## pour celle en cours, par identifiant.
 var quest := 0
 var given := {}
+## Appâts en boîte (scripts/baits.gd), par identifiant, et celui qu'on lancera.
+var baits := {"ver": 5}
+var bait := "ver"
+## Nouvelle pêche sur la berge (scripts/fishing/bait_hunt.gd), choisie par la commande « bait ».
+var new_fishing := false
 ## L'entrée de la Cœlacave est dégagée.
 var cave_open := false
 var fullscreen := false
@@ -440,7 +479,7 @@ func cost(what: String) -> int:
 		"special": return 150
 		"luck": return (luck+1)*500 if luck < 5 else -1
 		"bag": return BAG_COSTS[bag_slots-3] if bag_slots-3 < BAG_COSTS.size() else -1
-	return -1
+	return Baits.LIST[what].price if Baits.LIST.has(what) and what != Baits.FREE else -1
 
 func buy(what: String) -> void:
 	var due := cost(what)
@@ -452,6 +491,9 @@ func buy(what: String) -> void:
 		"special": specials += 5
 		"luck": luck += 1
 		"bag": bag_slots += 1
+		_:
+			baits[what] = int(baits.get(what, 0)) + Baits.LIST[what].pack
+			bait = what
 	Music.sfx("coins")
 	save()
 
@@ -473,12 +515,6 @@ func equip(id: String) -> void:
 	if arms.has(id):
 		weapon = id
 		save()
-
-
-## Arme suivante parmi celles qu'on possède.
-func equip_next() -> void:
-	var owned := Weapons.LIST.keys().filter(func(id): return arms.has(id))
-	equip(owned[(owned.find(weapon) + 1) % owned.size()])
 
 
 ## Peut-on tirer ? La lance n'a pas besoin de munitions.
@@ -506,7 +542,7 @@ func started() -> bool:
 ## Nouvelle partie : toute la progression revient aux valeurs de départ déclarées dans ce script.
 func new_game() -> void:
 	var blank: Node = get_script().new()
-	for key in PROGRESS + PROGRESS_GAME + ["held", "notice"]:
+	for key in PROGRESS + PROGRESS_GAME + ["held", "notice", "cat_gun"]:
 		set(key, blank.get(key))
 	blank.free()
 	unlocked.fill(false)
@@ -545,6 +581,14 @@ func load_profile() -> void:
 		if stops.has(FishDB.LAKES[i][3]) and not discovered.has(i):
 			discovered[i] = true
 	quest = clampi(int(cfg.get_value("village","quest",0)),0,QUEST_DONE)
+	var box: Variant = cfg.get_value("village","baits",{"ver": 5})
+	baits = {}
+	for id in Baits.LIST:
+		if box is Dictionary and id != Baits.FREE and int(box.get(id,0)) > 0:
+			baits[id] = int(box[id])
+	bait = str(cfg.get_value("village","bait","ver"))
+	if not Baits.LIST.has(bait) or not Baits.owned(bait):
+		bait = Baits.FREE
 	held = -1
 	bag_slots = clampi(int(cfg.get_value("village","bag_slots",3)),3,3+BAG_COSTS.size())
 	bag = []
@@ -585,10 +629,12 @@ func load_profile() -> void:
 	weather = cfg.get_value("village","weather","beau")
 	rain_from = float(cfg.get_value("village","rain_from",0.0))
 	rain_hours = clampf(float(cfg.get_value("village","rain_hours",0.0)), 0.0, 6.0)
-	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","cat_gun","shop_gift","cave_open"]:
+	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","shop_gift","cave_open","new_fishing","quests_folded"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	# « weapon » : l'ancien changement d'arme, retiré.
+	bindings.erase("weapon")
 	for action in bindings:
 		rebind(action,bindings[action])
 	loaded = true
@@ -679,11 +725,11 @@ func rebind(action: String, key: int) -> void:
 const PAD_NAMES := {
 	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
 	"jump": "A", "interact": "X", "fishodex": "↑", "map": "←", "curios": "→", "pause": "Menu",
-	"special": "RB", "sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
-	"weapon": "LB", "bag": "L3", "hold_next": "↓",
+	"special": "RB", "shoot_special": "RB", "sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
+	"bait": "LB", "bag": "L3", "hold_next": "↓", "quests": "RB",
 }
 ## Noms au clavier et à la souris des commandes qui ne sont pas des touches réglables.
-const KEY_NAMES := {"back": "Échap", "shoot": "Clic"}
+const KEY_NAMES := {"back": "Échap", "shoot": "Clic gauche", "shoot_special": "Clic droit"}
 
 
 ## Bouton de manette (A, B, X ou Y) d'une action, ou -1 : sert aux pastilles de couleur.
@@ -697,7 +743,7 @@ func pad_face(action: String) -> int:
 
 
 ## Nom de la touche (ou du bouton de manette si une manette est branchée) d'une action.
-## Accepte aussi « back » (retour, fermer) et « shoot » (tirer à la pêche).
+## Accepte aussi « back » (retour, fermer) « shoot » et « shoot_special » (tirer à la pêche).
 func key_name(action: String) -> String:
 	if Pad.showing() and PAD_NAMES.has(action):
 		return PAD_NAMES[action]

@@ -137,33 +137,36 @@ func _trace_all() -> void:
 	wear.resize(FINE * FINE)
 	var shop := Vector2(world.SHOP_POS.x, world.SHOP_POS.z + 5.6)
 	var casino := flat(world.casino.global_position) + Vector2(0, 2.2)
-	var stops: Array[Vector2] = []
+	var stops := {}
 	for stop: Node3D in world.bus_stops:
-		stops.append(flat(stop.global_position) + Vector2(0, 1.6))
+		stops[stop.id] = flat(stop.global_position) + Vector2(0, 1.6)
+	# Le carrefour du sud, d'où partent la montée et le chemin de la grotte.
+	var fork := flat(world._nearest_land(Vector3(20, 0, 100))) + Vector2(0, 1.6)
 	# Grands chemins entre les lieux du village.
 	# Celui du sud-ouest en premier : sinon il ferait le détour par les chemins déjà tracés.
-	_trace(stops[4], stops[1], true)
-	_trace(shop, stops[0], true)
+	_trace(stops.prairie, fork, true)
+	_trace(shop, stops.boutique, true)
 	_trace(shop, casino, true)
-	_trace(casino, stops[0], true)
-	_trace(stops[0], stops[2], true)
-	_trace(stops[0], stops[1], true)
-	_trace(shop, stops[3], true)
-	_trace(shop, stops[4], true)
-	_trace(stops[3], stops[4], true)
+	_trace(casino, stops.boutique, true)
+	_trace(stops.boutique, stops.est, true)
+	_trace(stops.boutique, fork, true)
+	_trace(shop, stops.ouest, true)
+	_trace(shop, stops.prairie, true)
+	_trace(stops.ouest, stops.prairie, true)
 	# La montée du volcan.
-	_trace(stops[1], stops[5], true)
+	_trace(fork, stops.volcan, true)
 	# Le tour par le pont : montée du nord, puis d'une berge à l'autre.
-	_trace(stops[2], Bridge.NORTH, true)
-	_trace(Bridge.SOUTH, stops[5], true)
+	_trace(stops.est, Bridge.NORTH, true)
+	_trace(Bridge.SOUTH, stops.volcan, true)
 	# Les deux bouts du gué, puis le chemin de la grotte.
-	_trace(stops[5], Volcano.FORD_FROM, true)
+	_trace(stops.volcan, Volcano.FORD_FROM, true)
 	for i in Volcano.ASCENT.size() - 1:
 		for k in 8:
 			var p := Volcano.ASCENT[i].lerp(Volcano.ASCENT[i + 1], k / 8.0)
 			_stamp(Vector2(p.x, p.z), 2.6, 0.95)
-	_stamp(Vector2(Volcano.ASCENT[-1].x, Volcano.ASCENT[-1].z), 3.6, 0.95)
-	_trace(stops[1], Volcano.CAVE_DOOR, true)
+	_stamp(Vector2(Volcano.ASCENT[-1].x, Volcano.ASCENT[-1].z), 3.4, 0.95)
+	_stamp(Volcano.QUAY, 3.4, 0.95)
+	_trace(fork, Volcano.CAVE_DOOR, true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
 	for bank in world.banks:
@@ -180,7 +183,7 @@ func _trace_all() -> void:
 	# Sol piétiné devant les lieux où l'on s'arrête.
 	_stamp(shop, 3.0, 1.0)
 	_stamp(casino, 3.0, 1.0)
-	for s in stops:
+	for s: Vector2 in stops.values():
 		_stamp(s, 2.6, 1.0)
 	for bank in world.banks:
 		_stamp(flat(bank.global_position), 1.7, 0.85)

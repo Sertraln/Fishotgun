@@ -9,23 +9,30 @@ const MAX_LEVEL := 7
 ## autour du viseur (demi-dégâts au bord) ; crit : multiplicateur sous forte précision ; grab : précision
 ## rendue par une touche ; slow : secondes de freinage ; save : chance de ne pas user de munition.
 ## ups : ce qu'apporte chaque niveau, du 2e au 7e (nom, chiffre touché, ajout).
+## Nouvelle pêche : hunt, part de la puissance (dégâts × cadence) qui passe dans une touche ; shots, tirs par bond ;
+## trick, ce qui la distingue. Là-bas, crit multiplie un tir parfait, wide élargit la visée, grab le tir parfait,
+## slow ralentit le bond suivant, et save est la chance qu'un raté soit pardonné.
 const LIST := {
-	"lance": {"name": "Pique-Carotte", "kind": "Lance", "skin": 4, "skin_name": "Arc-en-ciel", "tint": Color("f08a3c"),
+	"lance": {"hunt": 0.55, "shots": 1, "trick": "Pêche : fragile face aux gros, mais ses tirs parfaits sont plus faciles.",
+		"name": "Pique-Carotte", "kind": "Lance", "skin": 4, "skin_name": "Arc-en-ciel", "tint": Color("f08a3c"),
 		"pitch": "Sans munitions, lente et précise. La carotte la plus pointue du village.",
 		"price": 0, "step": 150, "ammo": 0, "dmg": 14, "delay": 0.85, "wide": 0.0, "crit": 1.5, "grab": 0.05, "slow": 0.0, "save": 0.0,
 		"ups": [["Pointe taillée", "dmg", 3], ["Fanes lestées", "delay", -0.09], ["Carotte bio", "dmg", 4],
 			["Lancer du poignet", "delay", -0.10], ["Plein cœur", "crit", 0.4], ["Arc-en-ciel", "dmg", 5]]},
-	"pistolet": {"name": "Crache-Bulle", "kind": "Pistolet", "skin": 5, "skin_name": "Radioactif", "tint": Color("f2c84b"),
+	"pistolet": {"hunt": 0.62, "shots": 2, "trick": "Pêche : deux bulles par bond. Trop tôt ? Il en reste une.",
+		"name": "Crache-Bulle", "kind": "Pistolet", "skin": 5, "skin_name": "Radioactif", "tint": Color("f2c84b"),
 		"pitch": "Un poisson-globe sur une crosse. Petits crachats, mais quelle cadence !",
 		"price": 300, "step": 250, "ammo": 1, "dmg": 6, "delay": 0.24, "wide": 0.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
 		"ups": [["Joues gonflées", "delay", -0.02], ["Salive économe", "save", 0.2], ["Petits plombs", "dmg", 1],
 			["Lèvres huilées", "delay", -0.02], ["Grosse salive", "save", 0.2], ["Radioactif", "dmg", 3]]},
-	"harpon": {"name": "Grand Sourire", "kind": "Harpon", "skin": 6, "skin_name": "Ectoplasme", "tint": Color("6fa8c9"),
+	"harpon": {"hunt": 1.45, "shots": 1, "trick": "Pêche : chaque touche ralentit le bond suivant.",
+		"name": "Grand Sourire", "kind": "Harpon", "skin": 6, "skin_name": "Ectoplasme", "tint": Color("6fa8c9"),
 		"pitch": "Un requin au bout d'une corde. Chaque touche freine le poisson.",
 		"price": 1800, "step": 450, "ammo": 1, "dmg": 24, "delay": 1.15, "wide": 0.0, "crit": 1.5, "grab": 0.16, "slow": 0.8, "save": 0.0,
 		"ups": [["Corde tressée", "grab", 0.06], ["Dents neuves", "dmg", 6], ["Moulinet huilé", "delay", -0.10],
 			["Morsure tenace", "slow", 0.5], ["Acier de fond", "dmg", 6], ["Ectoplasme", "dmg", 8]]},
-	"fusil": {"name": "Fishotgun", "kind": "Fusil à pompe", "skin": 7, "skin_name": "Magma", "tint": Color("e0664a"),
+	"fusil": {"hunt": 1.0, "shots": 1, "trick": "Pêche : vise large, frappe fort. Taillé pour les insaisissables.",
+		"name": "Fishotgun", "kind": "Fusil à pompe", "skin": 7, "skin_name": "Magma", "tint": Color("e0664a"),
 		"pitch": "La légende. Une gerbe large et des dégâts qui font taire tout le lac.",
 		"price": 6000, "step": 900, "ammo": 1, "dmg": 22, "delay": 0.62, "wide": 26.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
 		"ups": [["Chevrotine", "dmg", 4], ["Canon évasé", "wide", 14.0], ["Pompe huilée", "delay", -0.05],
@@ -41,6 +48,11 @@ static func stats(id: String, level: int) -> Dictionary:
 	for up in s.ups.slice(0, clampi(level - 1, 0, MAX_LEVEL - 1)):
 		s[up[1]] += up[2]
 	return s
+
+
+## Dégâts d'une touche à la nouvelle pêche.
+static func punch(arm: Dictionary) -> float:
+	return arm.dmg / arm.delay * arm.hunt
 
 
 static func level(id: String) -> int:

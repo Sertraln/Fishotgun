@@ -75,9 +75,7 @@ func apply(hour: float) -> void:
 		environment.ambient_light_energy = lerp(a.amb_e, b.amb_e, t)
 		environment.fog_light_color = sky.horizon
 	if clock_label:
-		clock_label.text = "Jour %d   •   %02d:%02d" % [Game.day, int(hour), int(fmod(hour, 1.0) * 60.0)]
-		if Game.is_raining():
-			clock_label.text += "  pluie"
+		clock_label.text = "Jour %d  •  %02d:%02d" % [Game.day, int(hour), int(fmod(hour, 1.0) * 60.0)]
 
 
 ## Le soleil se lève à l'est (+x), passe au sud et se couche à l'ouest ; la nuit, la lune fait le même trajet.

@@ -20,16 +20,18 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Interagir, s'asseoir | E | X |
 | Sac, armes et poissons | I ou Tab | Clic du stick gauche |
 | Porter ou ranger un poisson du sac | 1 à 9 | Croix bas (poisson suivant) |
-| Changer d'arme | X | LB |
+| Choisir l'appât | X | LB |
 | Fishodex et primes | F | Croix haut ou Y |
 | Carte et guidage à pied (molette : zoom, glisser : déplacer) | M (ou C) | Vue ou croix gauche |
+| Enrouler ou dérouler les quêtes | J | RB |
+| Mode photo (tout se fige : caméra libre, filtres et poses ; photos dans Images/Fishotgun) | P | Menu pause |
 | Pause et réglages | Échap | Menu |
 | Retour dans les menus | Échap | B |
 | Naviguer dans les menus | Souris | Croix ou stick gauche, A pour valider |
 | Caméra fixe ou libre | Réglages pour choisir, souris en mode libre, molette pour zoomer | Stick droit en mode libre |
 | Avancer d’une heure en temps de jeu | N | |
 | Pêche : tirer | Clic gauche | Croix pour choisir le poisson, A pour tirer, puis QTE (A, B, X ou Y à temps) |
-| Charger ou retirer une cartouche spéciale | R | RB |
+| Pêche : tirer une cartouche spéciale | Clic droit (ou R) | RB pour la charger, puis le tir suivant |
 | Abandonner la pêche | Échap | Menu |
 | Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée | A |
 
@@ -48,7 +50,7 @@ Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle par
 - Sur la minicarte, la tête de lapin indique ta position ; avec la caméra libre, une flèche jaune montre où elle regarde. Sur la carte, choisis un lac pour le rejoindre à pied.
 - La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine ou par le nord, depuis l'arrêt « Grand lac », et sa cascade tombe dans le Lac Carotte. Un pont en bois relie ses deux berges juste au-dessus de la cascade ; on peut aussi y pêcher.
 - L'eau du volcan a ses propres poissons, en plus des autres. Le Cœlacanthe d'Obsidienne n'y nage pas : il ne vit que dans la Cœlacave.
-- Près du pont, Scarabert, le scarabée explorateur, propose deux missions. Trois Poissons-pierre et une Koï Magma valent sa pioche volcanique (il accepte les poissons en plusieurs fois). Contre un Cœlacanthe d'Obsidienne, il fait sortir de l'eau des pierres à sauter une à une jusqu'au volcan.
+- Près du pont, Scarabert, le scarabée explorateur, propose deux missions. Trois Poissons-pierre et une Koï Magma valent sa pioche volcanique (il accepte les poissons en plusieurs fois). Contre un Cœlacanthe d'Obsidienne, il fait sortir de l'eau des pierres à sauter une à une jusqu'au volcan. Là-bas, un arrêt de FishoBus permet de revenir sans sauter, et un sentier monte à l'entrée du volcan. On peut y entrer, mais il n'y a encore rien à y faire.
 - Le chemin noir de la rive ouest finit devant une grotte bouchée par des éboulis. La pioche volcanique l'ouvre : c'est la Cœlacave, un étang où ne nagent que des poissons volcaniques.
 - Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. En bas, la tête du lapin est calme, joyeuse (tir réussi) ou apeurée (précision basse, plus de munitions). À 80 %, les tirs deviennent critiques. À zéro, le poisson s'échappe.
 - Le premier tir révèle ce que cache l'ombre : rien pour un poisson normal, des éclats blancs pour un *Shiny* (valeur x1,5), des étoiles dorées pour un *Golden* (x2), des éclats violets et des orbites pour un *Celestial* (x3).
@@ -57,14 +59,14 @@ Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle par
 - Le sac a trois places au départ, neuf au plus. Quand il est plein, vends ou relâche une prise pour continuer. Un poisson choisi dans le sac est tenu à deux mains devant le lapin, à sa vraie taille.
 - Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
 - Consulte les fiches des 30 espèces, avec un petit indice pour trouver chacune, et récupère les primes de collection avec F. Les fiches restent débloquées après la vente.
-- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Appuie sur R puis tire pour tripler les dégâts et regagner toute la précision en cas de touche.
+- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Le clic droit en tire une : dégâts triplés, et toute la précision regagnée en cas de touche. Le clic gauche n'utilise que les tirs normaux.
 - Il y a six arrêts de FishoBus. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.
 - Une journée dure 24 minutes. Les réglages permettent de suivre l’heure de l’ordinateur et de choisir la caméra. La météo, les coquillages et les arbres se renouvellent à minuit.
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
 - Le Fishodex complet lance la scène de fin la première fois ; ensuite elle reste disponible dans le menu pause.
 - Dix trouvailles (clins d'œil à Animal Crossing et à d'autres œuvres) sont cachées dans le village : E pour les examiner, elles s'inscrivent dans le carnet (Fishodex, bouton Trouvailles).
-- Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + V), puis « help ». Les commandes sont en anglais (`speed` enlève la limite de vitesse, `speed reset` la remet). Les triches et les réglages sont gardés d'une partie à l'autre. `quest 0` à `quest 3` choisit l'étape de la quête de Scarabert.
+- Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + V), puis « help ». Les commandes sont en anglais (`speed` enlève la limite de vitesse, `speed reset` la remet). Les triches et les réglages sont gardés d'une partie à l'autre. `quest 0` à `quest 3` choisit l'étape de la quête de Scarabert. `bait` active ou retire la nouvelle pêche sur place (appâts à acheter à la boutique, pas de munitions, prises gardées pour de vrai ; la Cœlacave garde l'ancienne pêche) ; `bait 1` à `bait 5` impose la rareté du poisson.
 - Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, le videur te jette dehors. Échap ramène dans la salle puis au village.
 
 ## Chances au casino
@@ -81,7 +83,7 @@ Chaque tour a une chance sur deux de rapporter un bénéfice, quelle que soit la
 
 Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les 20 berges où mènent les sentiers et le guidage sont en coordonnées monde dans `assets/data/pdpeche.csv` ; les arrêts de bus et leur présentation sont dans `BUS_STOPS` (`scripts/world.gd`). Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png` et `assets/ui/areas.png` (à quel lac appartient chaque coin de la carte). Le même outil dessine le reste de l'île dans `assets/ui/atlas_far.png` ; ajouter `-- far` pour ne refaire que cette image.
 
-Les armes (modèles, chiffres, prix et améliorations) sont dans `scripts/weapons.gd`, les espèces, tailles et mutations dans `scripts/autoload/fish_db.gd`. Les icônes en pixels de la boutique viennent de `tools/bake_icons.gd`.
+Les armes (modèles, chiffres, prix et améliorations) sont dans `scripts/weapons.gd`, les espèces, tailles et mutations dans `scripts/autoload/fish_db.gd`. Les icônes en pixels de la boutique viennent de `tools/bake_icons.gd`. L'étalage derrière le marchand est dans `scripts/shop_stock.gd` : une arme ajoutée au jeu doit y être accrochée à la main.
 
 Le plateau du volcan (forme décrite dans `scripts/volcano.gd`) vient de `tools/bake_volcano.gd`. Si le relief change, relancer les outils dans cet ordre, en réimportant les images entre deux : `bake_volcano`, `bake_shore`, `bake_paths`, `bake_fences`, `bake_stones`, `bake_atlas`. `bake_paths` réécrit aussi `groves.csv` : garder l'ancien fichier pour ne pas replanter les bosquets.
 
@@ -95,7 +97,7 @@ Les barrières suivent la côte et le pied des collines : `xvfb-run godot --rend
 
 Le pont est placé par les constantes `SOUTH` et `NORTH` de `scripts/bridge.gd` (25 m, la longueur du modèle `pont.glb`). S'il bouge, relancer `bake_paths` puis `bake_atlas` : le sentier et la carte le suivent.
 
-La quête du volcan tient dans `scripts/beetle.gd` (Scarabert), `scripts/ford.gd` (le gué) et `scripts/coelacave.gd` (la grotte). Leurs emplacements sont des constantes de `scripts/volcano.gd`, lues aussi par `bake_volcano` et `bake_paths`. Les modèles de Scarabert et de la pioche viennent de `blender --background --python tools/scarabee.py`, à lancer depuis `godot/`.
+La quête du volcan tient dans `scripts/beetle.gd` (Scarabert), `scripts/ford.gd` (le gué), `scripts/coelacave.gd` (la grotte) et `scripts/crater.gd` (l'intérieur du volcan) ; ces deux-là partagent leur entrée et leur salle dans `scripts/cavern.gd`. Leurs emplacements sont des constantes de `scripts/volcano.gd`, lues aussi par `bake_volcano` et `bake_paths`. Les modèles de Scarabert et de la pioche viennent de `blender --background --python tools/scarabee.py`, à lancer depuis `godot/`.
 
 La progression et les réglages sont enregistrés dans `user://lake.cfg`, avec une copie de secours `lake.cfg.bak`. Les espèces sont enregistrées par identifiant.
 
@@ -105,4 +107,4 @@ Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et text
 
 Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des armes, des tailles, des mutations, du sac, de la reprise des anciennes sauvegardes, des berges, du volcan, du pont, de la découverte des lacs et des arrêts, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.
 
-La quête du volcan a son propre test : `godot --headless --script res://tests/quest_run.gd` la joue de bout en bout (poissons de chaque eau, missions, éboulis, grotte, gué sauté dans les deux sens) et affiche `QUEST RUN OK`.
+La quête du volcan a son propre test : `godot --headless --script res://tests/quest_run.gd` la joue de bout en bout (poissons de chaque eau, missions, éboulis, grotte, gué sauté dans les deux sens, arrêt et entrée du volcan) et affiche `QUEST RUN OK`.

@@ -101,7 +101,7 @@ func current_speed() -> float:
 func reveal() -> void:
 	if mut == 0:
 		return
-	_glints = Glints.over(self, mut, Vector2.ZERO, _half_size * 1.15 + Vector2(14, 14), 17.0, 10)
+	_glints = Glints.over(self, mut, Vector2.ZERO, _half_size * 1.15 + Vector2(14, 14), 17.0, 3)
 	_glints.burst()
 	_paint.set_shader_parameter("sun", FishDB.MUTATIONS[mut].color)
 	_paint.set_shader_parameter("sunny", 1.0)

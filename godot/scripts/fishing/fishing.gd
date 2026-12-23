@@ -1,5 +1,6 @@
 extends CanvasLayer
 ## Écran de combat de pêche. Le monde affiche la prise au retour sur la berge.
+## Clic gauche : tir normal ; clic droit : cartouche spéciale.
 ## À la manette, la visée est remplacée par des QTE : on choisit un poisson avec la croix,
 ## A pour tirer, puis il faut appuyer à temps sur le bouton affiché (A, B, X ou Y).
 ## Déroulé : 4 ombres nagent, le premier tir qui touche choisit le poisson (les autres fuient),
@@ -47,7 +48,6 @@ var _age := 10.0
 var _special := false
 var _recoil := 0.0
 var _cooldown := 0.0
-var _shot_player: AudioStreamPlayer
 var _cat_player: AudioStreamPlayer
 var _bed: ShaderMaterial
 var _bar: FishingBar
@@ -90,7 +90,7 @@ func _ready() -> void:
 	_build_surface()
 	_build_hud()
 	_build_fx()
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 	var area := _arena()
 	var pool := FishDB.generate_pool(POOL_SIZE, zone, lake)
 	for slot in pool.size():
@@ -104,8 +104,7 @@ func _ready() -> void:
 ## Prend l'arme choisie : ses chiffres, et son modèle vu de haut au bas de l'écran.
 func _take_arm() -> void:
 	arm = Weapons.stats(Game.weapon, Weapons.level(Game.weapon))
-	_special = arm.ammo > 0 and Game.ammo == 0 and Game.specials > 0
-	_panel.charged = _special
+	_reload()
 	if _gun:
 		_gun.queue_free()
 	_gun = Ink.model_view(func(root: Node3D):
@@ -127,6 +126,12 @@ func _arena() -> Rect2:
 	return Rect2(r.position + Vector2(134, 120), r.size - Vector2(268, 322))
 
 
+## À la manette, la cartouche spéciale se charge à l'avance ; sans tirs normaux, elle l'est d'office.
+func _reload() -> void:
+	_special = pad_mode and arm.ammo > 0 and Game.ammo == 0 and Game.specials > 0
+	_panel.charged = _special
+
+
 # --- Construction de l'écran -------------------------------------------------
 
 func _build_water() -> void:
@@ -136,7 +141,7 @@ func _build_water() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water_canvas.gdshader")
 	_bed = mat
-	mat.set_shader_parameter("zone", zone)
+	mat.set_shader_parameter("zone", 5 if lake == FishDB.COELACAVE else zone)
 	mat.set_shader_parameter("seed", float(lake))
 	mat.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
 	water.material = mat
@@ -153,6 +158,8 @@ func _build_surface() -> void:
 	_surface.shader = preload("res://shaders/surface.gdshader")
 	_surface.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
 	_surface.set_shader_parameter("seed", float(lake))
+	if lake == FishDB.COELACAVE:
+		_surface.set_shader_parameter("shine_col", Vector3(0.34, 0.27, 0.52))
 	surface.material = _surface
 	get_viewport().size_changed.connect(_resize)
 	_resize()
@@ -231,9 +238,7 @@ func _update_hint() -> void:
 	else:
 		lines.append("%s   Tirer" % Game.key_name("shoot") if state == State.CHOOSING else "Garde la cible en joue")
 	if arm.ammo > 0 and Game.specials > 0:
-		lines.append("%s   %s" % [Game.key_name("special"), "Ranger \ue002" if _special else "Charger \ue002"])
-	if state == State.CHOOSING and Game.arms.size() > 1:
-		lines.append("%s   Changer d'arme" % Game.key_name("weapon"))
+		lines.append("%s   %s" % [Game.key_name("shoot_special"), "Tir spécial \ue002" if not pad_mode else "Ranger \ue002" if _special else "Charger \ue002"])
 	lines.append("%s   Abandonner" % ("Menu" if pad_mode else Game.key_name("back")))
 	_hint.text = "\n".join(lines)
 
@@ -252,11 +257,6 @@ func _make_label(font_size: int, text := "") -> Label:
 
 
 func _build_fx() -> void:
-	_shot_player = AudioStreamPlayer.new()
-	_shot_player.stream = load("res://assets/sfx/shot.wav")
-	_shot_player.bus = "Effects"
-	_shot_player.max_polyphony = 4
-	add_child(_shot_player)
 	_cat_player = AudioStreamPlayer.new()
 	_cat_player.stream = CatGun.meow()
 	_cat_player.bus = "Effects"
@@ -273,11 +273,11 @@ func _process(delta: float) -> void:
 		_pad_process(delta)
 		mouse = _aim
 	_crosshair.position = mouse
-	# L'arme sort de derrière la barre.
+	# L'arme sort du coin droit, derrière sa fiche.
 	var screen := get_viewport().get_visible_rect().size
-	var hinge := Vector2(screen.x * 0.5, screen.y - FishingBar.HEIGHT + 40.0)
+	var hinge := Vector2(screen.x - AmmoPanel.WIDTH * 0.5 - 24.0, screen.y - FishingBar.HEIGHT + 20.0)
 	_gun.position = hinge - _gun.pivot_offset - (mouse - hinge).normalized() * _recoil * -2.6
-	_gun.rotation = clampf((mouse - hinge).angle() + PI / 2.0, -1.2, 1.2)
+	_gun.rotation = clampf(wrapf((mouse - hinge).angle() + PI / 2.0, -PI, PI), -1.5, 0.7)
 	# La lance et le harpon reviennent en main quand on peut retirer.
 	_gun.modulate.a = 0.0 if Game.weapon == "lance" and _cooldown > 0.12 else 1.0
 	_age += delta
@@ -330,14 +330,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pad_mode and _pad_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("weapon") and state == State.CHOOSING:
-		Game.equip_next()
-		_take_arm()
-		Music.cue(300, 1.6)
-	elif event.is_action_pressed("special") and state != State.RESULT:
-		if arm.ammo == 0:
-			_hint.text = "La lance se passe de munitions."
-		elif Game.specials > 0:
+	if event.is_action_pressed("special") and state != State.RESULT:
+		if not pad_mode:
+			_shoot(get_viewport().get_mouse_position(), true)
+		elif Game.specials > 0 and arm.ammo > 0:
 			_special = not _special or Game.ammo == 0
 			_panel.charged = _special
 			_panel.refresh()
@@ -353,38 +349,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			if is_instance_valid(target):
 				target.flee()
 			_end_fight(false, true)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		get_viewport().set_input_as_handled()
 		if state == State.RESULT:
 			if _result_time < RESULT_TIME - 0.6:
 				_finish()
 		else:
-			_shoot(event.position)
+			_shoot(event.position, event.button_index == MOUSE_BUTTON_RIGHT)
 
 
-func _shoot(at: Vector2) -> void:
+func _shoot(at: Vector2, special := false) -> void:
 	if _cooldown > 0.0 or state == State.RESULT or not Game.armed():
+		return
+	var charged := special or _special
+	if arm.ammo == 0 and charged:
+		_dry("La lance se passe de cartouches.")
+		return
+	if arm.ammo > 0 and (Game.specials if charged else Game.ammo) == 0:
+		_dry("Plus de cartouches rares !" if charged else "Plus que des cartouches rares : %s !" % Game.key_name("shoot_special"))
 		return
 	_cooldown = arm.delay
 	_age = 0.0
 	for mat in [_surface,_bed]:
 		mat.set_shader_parameter("impact",at/get_viewport().get_visible_rect().size)
-	var charged: bool = arm.ammo > 0 and ((_special and Game.specials > 0) or Game.ammo == 0)
 	if charged:
 		Game.specials -= 1
 	elif arm.ammo > 0 and randf() >= arm.save:
 		Game.ammo -= 1
-	_special = arm.ammo > 0 and Game.ammo == 0 and Game.specials > 0
-	_panel.charged = _special
+	_reload()
 	_update_hint()
 	Game.changed.emit()
 	_recoil = 13.0 if charged else {"lance": 3.0, "pistolet": 4.0, "harpon": 10.0}.get(Game.weapon, 9.0)
-	if Game.weapon == "lance":
-		Music.sfx("jump")
-	else:
-		_shot_player.pitch_scale = (0.77 if charged else randf_range(0.94,1.05)) * {"pistolet": 1.7, "harpon": 0.62}.get(Game.weapon, 1.0)
-		_shot_player.volume_db = -7.0 if Game.weapon == "pistolet" else 0.0
-		_shot_player.play()
+	Music.shot(Game.weapon, charged)
 	_fire_fx(at)
 	if Game.cat_gun:
 		_cat_player.pitch_scale = randf_range(0.85, 1.2)
@@ -431,6 +427,12 @@ func _shoot(at: Vector2) -> void:
 		_end_fight(true)
 	else:
 		_check_ammo()
+
+
+## Rien à tirer : un déclic, et la raison à la place de l'aide.
+func _dry(why: String) -> void:
+	Music.cue(240, 0.3)
+	_hint.text = why
 
 
 func _check_ammo() -> void:

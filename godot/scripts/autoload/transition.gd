@@ -25,18 +25,21 @@ func _ready() -> void:
 
 
 ## Attend « hold » secondes, ferme l'iris, appelle on_black (écran noir), puis rouvre l'iris.
-func play(on_black: Callable = Callable(), hold := 0.0) -> void:
+## « dark » : l'écran est déjà vide (lancement du jeu), on part du noir.
+func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 	if busy:
 		return
 	busy = true
 	_rect.visible = true
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_mat.set_shader_parameter("radius", 1.0)
+	_set_radius(0.0 if dark else 1.0)
 	if hold > 0.0:
 		await get_tree().create_timer(hold, true).timeout
-	var tw := create_tween()
-	tw.tween_method(_set_radius, 1.0, 0.0, CLOSE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	await tw.finished
+	var tw: Tween
+	if not dark:
+		tw = create_tween()
+		tw.tween_method(_set_radius, 1.0, 0.0, CLOSE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		await tw.finished
 	if on_black.is_valid():
 		await on_black.call()
 	await get_tree().create_timer(BLACK_TIME, true).timeout
@@ -46,6 +49,16 @@ func play(on_black: Callable = Callable(), hold := 0.0) -> void:
 	_rect.visible = false
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	busy = false
+
+
+## Retour à l'écran d'accueil : l'iris reste fermé tant que son monde se construit.
+func to_menu() -> void:
+	await play(func():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+		await get_tree().scene_changed
+		await get_tree().current_scene.until_ready())
 
 
 func _set_radius(r: float) -> void:

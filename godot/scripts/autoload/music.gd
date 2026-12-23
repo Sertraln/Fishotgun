@@ -304,9 +304,121 @@ func quit_game() -> void:
 	await get_tree().create_timer(0.24, true).timeout
 	get_tree().quit()
 
+## Tir parfait : un coup sourd, puis un accord de cloches qui s'ouvre. Il monte à chaque parfait d'affilée.
+func perfect(streak := 0, quiet := false) -> void:
+	if _closing:
+		return
+	if not tones.has("perfect"):
+		var clip := AudioStreamWAV.new()
+		clip.mix_rate = 22050
+		clip.format = AudioStreamWAV.FORMAT_16_BITS
+		var bytes := PackedByteArray()
+		bytes.resize(30000)
+		var thump := 0.0
+		for i in 15000:
+			var s := i / 22050.0
+			thump += TAU * (46.0 + 150.0 * exp(-s * 34.0)) / 22050.0
+			var v := sin(thump) * exp(-s * 13.0) * 0.75
+			if s < 0.012:
+				v += randf_range(-0.5, 0.5) * (1.0 - s / 0.012)
+			# Cloches : hauteur, départ, force, longueur. La dernière, désaccordée, fait scintiller.
+			for bell: Array in [[784.0, 0.0, 0.2, 6.0], [1175.0, 0.035, 0.18, 6.5], [1568.0, 0.07, 0.2, 5.5], [2349.0, 0.105, 0.12, 5.0], [2361.0, 0.105, 0.09, 5.0]]:
+				var t: float = s - bell[1]
+				if t > 0.0:
+					v += sin(TAU * bell[0] * t) * bell[2] * exp(-t * bell[3]) * minf(1.0, t * 400.0)
+			bytes.encode_s16(i * 2, int(24000 * tanh(v * minf(1.0, (0.68 - s) * 12.0))))
+		clip.data = bytes
+		tones["perfect"] = clip
+	if quiet:
+		return
+	var voice := AudioStreamPlayer.new()
+	voice.stream = tones["perfect"]
+	voice.bus = "Effects"
+	voice.pitch_scale = pow(2.0, [0.0, 2.0, 4.0, 7.0][clampi(streak, 0, 3)] / 12.0)
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+
+
+## Un poisson mord : un arpège d'autant plus long que la bête est rare.
+func bite(rank: int) -> void:
+	for i in rank + 2:
+		cue([392, 523, 659, 784, 1047, 1319][i], 1.2)
+		if i <= rank:
+			await get_tree().create_timer(0.065).timeout
+	if rank >= 2:
+		sfx("catch")
+	if rank >= 3:
+		sfx("rumble")
+
+
+## Le son de chaque arme : le fusil a son enregistrement, les autres sont synthétisées. La lance et
+## le harpon finissent dans l'eau, avec le même bruit que le reste du jeu.
+func shot(weapon: String, special := false) -> void:
+	if _closing:
+		return
+	var id := "tir_" + weapon
+	if not tones.has(id):
+		tones[id] = _shot_clip(weapon) if weapon in ["harpon", "lance", "pistolet"] else load("res://assets/sfx/shot.wav")
+	var voice := AudioStreamPlayer.new()
+	voice.stream = tones[id]
+	voice.bus = "Effects"
+	voice.pitch_scale = 0.8 if special else randf_range(0.95, 1.05)
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+	if weapon in ["harpon", "lance"]:
+		# Le temps que la pointe arrive (voir ShotFx).
+		await get_tree().create_timer(0.09).timeout
+		sfx("water")
+
+
+func _shot_clip(weapon: String) -> AudioStreamWAV:
+	const RATE := 22050
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = RATE
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var long: float = {"harpon": 0.5, "lance": 0.26, "pistolet": 0.24}[weapon]
+	var count := int(RATE * long)
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	var low := 0.0
+	var band := 0.0
+	var phase := 0.0
+	for i in count:
+		var s := float(i) / RATE
+		# L'air : du souffle passé dans un filtre dont la hauteur bouge.
+		var tone := 900.0
+		if weapon == "harpon":
+			tone = 420.0 + 1000.0 * exp(-s * 9.0)
+		elif weapon == "lance":
+			tone = 260.0 + 620.0 * sin(PI * s / long)
+		low += 2.0 * sin(PI * tone / RATE) * band
+		band += 2.0 * sin(PI * tone / RATE) * (randf_range(-1.0, 1.0) - low - 0.7 * band)
+		var v := 0.0
+		match weapon:
+			"harpon":
+				# Le ressort claque, l'air chasse la flèche, puis la corde file en ronronnant.
+				phase += TAU * (58.0 + 170.0 * exp(-s * 45.0)) / RATE
+				v = sin(phase) * exp(-s * 17.0) * 0.9 + band * exp(-s * 15.0) * 0.5
+				v += band * (0.55 + 0.45 * sin(TAU * 34.0 * s)) * minf(1.0, s * 25.0) * exp(-s * 5.0) * 0.6
+			"lance":
+				v = band * sin(PI * s / long) ** 2 * 1.5
+			"pistolet":
+				# Trois bulles : de petites notes rondes qui montent.
+				for bubble: Array in [[0.0, 380.0], [0.06, 520.0], [0.115, 450.0]]:
+					var t: float = (s - bubble[0]) / 0.085
+					if t > 0.0 and t < 1.0:
+						v += sin(TAU * bubble[1] * 0.085 * (t + 0.55 * t * t)) * sin(PI * t) * exp(-t * 2.0) * 0.8
+		v *= minf(1.0, (long - s) * 40.0)
+		bytes.encode_s16(i * 2, int(26000.0 * tanh(v)))
+	clip.data = bytes
+	return clip
+
+
 # Synthèse à enveloppe courte. Les échantillons sont réutilisés à chaque lecture.
 const SOUNDS := {
-	"step":[146,70,.105,.62,.12], "jump":[290,815,.22,.02,.28],
+	"step":[146,70,.105,.62,.08], "jump":[290,815,.22,.02,.28],
 	"splash":[340,95,.48,.84,.59], "coins":[948,1750,.24,.02,.29],
 	"bus":[256,493,.55,.04,.48], "buzz":[181,202,.26,.04,.2],
 	"ko":[383,86,.52,.06,.36], "lever":[455,93,.22,.48,.33],

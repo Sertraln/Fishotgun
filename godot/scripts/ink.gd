@@ -14,6 +14,8 @@ const INK := Color("38291f")
 const RUST := Color("8f4015")
 const CARD := Color("fbf3dc")
 const FADED := Color("d8bf8a")
+## Marge de papier autour d'un texte flottant : sur les côtés, puis en haut et en bas.
+const TAG_PAD := Vector2(26, 11)
 const LABEL := preload("res://assets/ui/carnet/label.png")
 const SCRAP := preload("res://assets/ui/carnet/scrap.png")
 ## Abondant, discret, insaisissable.
@@ -127,9 +129,9 @@ static func tag(l: Label) -> void:
 		var from := (l.size.x - wide) * 0.5 if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0
 		# À la manette, la pastille du bouton se place à gauche du texte.
 		var badge := l.get_node_or_null("PadBadge") as Panel
-		var before := 14.0 + (badge.size.x + 10.0 if badge and badge.visible else 0.0)
+		var before := TAG_PAD.x + (badge.size.x + 10.0 if badge and badge.visible else 0.0)
 		var tall := font.get_height(px)
-		back.draw_style_box(paper, Rect2(from - before, -4, wide + before + 14.0, tall + 8)))
+		back.draw_style_box(paper, Rect2(from - before, -TAG_PAD.y, wide + before + TAG_PAD.x, tall + TAG_PAD.y * 2.0)))
 
 ## Les boutons deviennent des étiquettes usées, avec leurs couleurs d'origine un peu passées.
 static func wear(root: Node) -> void:
@@ -209,7 +211,7 @@ static func catch_icon(parent: Node, fish: Dictionary, x: float, y: float, side:
 	var image := sticker(parent, FishDB.image_path(index), x, y, side)
 	fish_sticker(image, index, side, 1.12, fish.mut)
 	if fish.mut > 0:
-		Glints.over(image, fish.mut, Vector2.ONE * side * 0.5, Vector2(0.42, 0.26) * side, side * 0.11, 5)
+		Glints.over(image, fish.mut, Vector2.ONE * side * 0.5, Vector2(0.42, 0.26) * side, side * 0.11, 2)
 	return image
 
 static func pop(c: Control) -> void:

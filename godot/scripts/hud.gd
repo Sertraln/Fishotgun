@@ -3,6 +3,8 @@ extends CanvasLayer
 var world: Node3D
 var chart: Control
 var board: Control
+## Fiche du haut : écailles, jour et heure, Fishodex.
+var badge: Panel
 var wallet: Label
 var mission: Label
 var guide: Label
@@ -14,9 +16,15 @@ var _notes: Notes
 var map_key: Label
 var bag_bar: BagBar
 var ammo_panel: AmmoPanel
+## La pioche volcanique, tant qu'on l'a sur soi.
+var pickaxe: Control
+## Quêtes en cours, l'une sous l'autre, et ce qu'elles affichaient (pour ne les refaire que si ça change).
+var _quests: Control
+var _quests_shown := ""
 var _shine: ColorRect
 var _glow := 0.0
 var _ready_for_input := false
+var _overlay := true
 
 func setup() -> void:
 	world = get_parent()
@@ -26,13 +34,13 @@ func setup() -> void:
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(board)
 	board.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	board.position = Vector2(get_viewport().get_visible_rect().size.x - 315, 9)
-	chart = preload("res://scripts/lake_map.gd").tiny(board, 39, 39, 225)
-	var legend := _wood("etiquette", 21, 291)
+	board.position = Vector2(get_viewport().get_visible_rect().size.x - 214, 9)
+	chart = preload("res://scripts/lake_map.gd").tiny(board, 26, 26, 150)
+	var legend := _wood("etiquette", 14, 194)
 	_wood("cadre", 0, 0)
-	map_key = Ink.label(legend, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.stroke(map_key)
-	Ink.place(map_key, 0, 28, 261, 24)
+	map_key = Ink.label(legend, "", 14, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.stroke(map_key, 5)
+	Ink.place(map_key, 0, 16, 174, 20)
 	legend.clip_contents = true
 	# Reflet qui balaie l'étiquette tant qu'un lac découvert attend sur la carte.
 	_shine = ColorRect.new()
@@ -40,24 +48,36 @@ func setup() -> void:
 	_shine.rotation = 0.35
 	_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	legend.add_child(_shine)
-	Ink.place(_shine, -60, -12, 26, 70)
+	Ink.place(_shine, -40, -8, 18, 48)
 	bag_bar = BagBar.new()
 	add_child(bag_bar)
 	ammo_panel = AmmoPanel.new()
 	add_child(ammo_panel)
-	var badge := Ink.scrap(self, 22, 20, 356, 92)
+	_carry_pickaxe()
+	badge = Ink.scrap(self, 22, 20, 376, 92)
 	Ink.sticker(badge, "res://assets/textures/fish_scale.png", 17, 13, 32)
 	wallet = Ink.label(badge, "", 24, Ink.RUST)
 	wallet.position = Vector2(57, 11)
 	mission = Ink.label(badge, "", 17, Ink.INK)
 	mission.position = Vector2(20, 50)
+	# Le jour et l'heure, à droite des écailles sur la même fiche.
+	var clock: Label = $Clock
+	clock.reparent(badge)
+	Ink.place(clock, 150, 17, 206, 22)
+	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock.add_theme_font_size_override("font_size", 16)
+	clock.add_theme_color_override("font_color", Ink.INK)
 	guide = Ink.label(self, "", 18)
-	guide.position = Vector2(38, 124)
+	guide.position = Vector2(48, 130)
 	Ink.tag(guide)
 	Ink.tag($Prompt)
 	# Au-dessus du sac.
-	$Prompt.offset_top = -178.0
-	$Prompt.offset_bottom = -138.0
+	$Prompt.offset_top = -224.0
+	$Prompt.offset_bottom = -184.0
+	_quests = Control.new()
+	_quests.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quests.position = Vector2(22, 180)
+	add_child(_quests)
 	_notes = Notes.new()
 	add_child(_notes)
 	Game.changed.connect(refresh)
@@ -77,21 +97,65 @@ func _wood(piece: String, x: float, y: float) -> TextureRect:
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board.add_child(rect)
-	Ink.place(rect, x, y, rect.texture.get_width() * 3.0, rect.texture.get_height() * 3.0)
+	Ink.place(rect, x, y, rect.texture.get_width() * 2.0, rect.texture.get_height() * 2.0)
 	return rect
 
+## Une fiche au-dessus de l'arme : la pioche ouvre la Cœlacave.
+func _carry_pickaxe() -> void:
+	var seen := get_viewport().get_visible_rect().size
+	pickaxe = Ink.scrap(self, seen.x - 286, seen.y - 206, 262, 60)
+	pickaxe.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+	pickaxe.offset_left = -286
+	pickaxe.offset_right = -24
+	pickaxe.offset_top = -206
+	pickaxe.offset_bottom = -146
+	var icon := Ink.model_view(func(root: Node3D): root.add_child(Beetle.pickaxe(false)), Vector2i(84, 84), Vector3(0.35, 0.1, 1.0))
+	pickaxe.add_child(icon)
+	icon.position = Vector2(4, -16)
+	Ink.label(pickaxe, "Pioche volcanique", 16, Ink.RUST).position = Vector2(86, 19)
+
 func refresh() -> void:
+	pickaxe.visible = _overlay and Game.has_pickaxe()
 	map_key.text = Ink.key("map", "Carte")
 	wallet.text = str(Game.scales)
 	var found := Game.unlocked.count(true)
 	var can_claim: bool = Game.claimed < Game.GOALS.size() and found >= Game.GOALS[Game.claimed]
 	mission.text = Ink.key("fishodex", "Fishodex  %d/%d%s" % [found, FishDB.count(), "  •  Prime !" if can_claim else ""])
 	mission.add_theme_color_override("font_color", Ink.BLUE if can_claim else Ink.INK)
+	_track_quests()
+
+func _track_quests() -> void:
+	var going := Quests.active()
+	var look := str(going.map(func(q): return [q.title, q.goals, q.hint])) + Game.key_name("quests")
+	if look == _quests_shown:
+		return
+	_quests_shown = look
+	for old in _quests.get_children():
+		old.queue_free()
+	for q in going:
+		var card := QuestCard.make(_quests, q, 392.0, "quests")
+		if Game.quests_folded:
+			card.pose(1.0)
+		card.resized_live.connect(_stack_quests)
+		Ink.pop(card)
+	_stack_quests()
+
+## Les fiches se suivent, même pendant que l'une s'enroule.
+func _stack_quests() -> void:
+	var y := 0.0
+	for card: QuestCard in _quests.get_children().filter(func(c): return not c.is_queued_for_deletion()):
+		card.position.y = y
+		y += card.size.y + 14.0
 
 func toast(copy: String) -> void:
 	_notes.add(copy)
 
 func _input(event: InputEvent) -> void:
+	# Même en pêchant, ou depuis la pause.
+	if _ready_for_input and event.is_action_pressed("photo") and PhotoMode.allowed(world):
+		get_viewport().set_input_as_handled()
+		PhotoMode.open(world)
+		return
 	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or world.interior or Dialogue.active:
 		return
 	# B sert de retour dans les menus, mais n'ouvre pas la pause en jeu (Start le fait).
@@ -106,9 +170,17 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open_book(page[1])
 			return
-	if event.is_action_pressed("weapon"):
-		Game.equip_next()
-		Music.cue(300, 1.6)
+	if event.is_action_pressed("bait"):
+		if Game.new_fishing:
+			get_viewport().set_input_as_handled()
+			BaitMenu.open(self)
+	elif event.is_action_pressed("quests"):
+		if _quests.get_child_count():
+			Game.quests_folded = not Game.quests_folded
+			Game.save_soon()
+			Music.cue(300 if Game.quests_folded else 380)
+			for card: QuestCard in _quests.get_children():
+				card.fold(Game.quests_folded)
 	elif event.is_action_pressed("hold_next"):
 		Game.hold(Game.held + 1)
 		Music.cue(430)
@@ -189,17 +261,19 @@ func _beckon(delta: float) -> void:
 	var beat := 0.5 + 0.5 * sin(_glow * 5.0)
 	legend.self_modulate = Color.WHITE.lerp(Color(1.45, 1.3, 1.0), beat)
 	map_key.modulate = Color(1.0, lerpf(0.95, 0.8, beat), lerpf(0.8, 0.35, beat))
-	_shine.position.x = -60 + fmod(_glow, 1.5) * 290.0
+	_shine.position.x = -40 + fmod(_glow, 1.5) * 193.0
 
 
 func set_overlay_visible(on: bool) -> void:
 	board.visible = on
-	wallet.get_parent().visible = on
+	badge.visible = on
 	guide.visible = on
 	bag_bar.visible = on
 	ammo_panel.visible = on
-	$Clock.visible = on
+	_overlay = on
+	pickaxe.visible = on and Game.has_pickaxe()
 	_notes.visible = on
+	_quests.visible = on
 	if not on:
 		$Prompt.hide()
 
@@ -216,6 +290,11 @@ func route(lake: int) -> void:
 			if not pin or world.player.global_position.distance_to(stop.global_position) < world.player.global_position.distance_to(pin.global_position):
 				pin = stop
 		_pin_name = "FishoBus"
+	elif lake <= -5:
+		# Celui qui donne une quête, choisi sur la carte.
+		var q := Quests.log_book()[-5 - lake]
+		pin = world.get_node(q.node)
+		_pin_name = q.who
 	elif lake == -1:
 		pin = world.get_node("ShopkeeperTalk")
 		_pin_name = "Boutique"

@@ -32,7 +32,7 @@ func add(copy: String) -> void:
 	if Game.motion:
 		# Le parchemin se déroule.
 		l.scale.x = 0.15
-		l.create_tween().tween_property(l, "scale:x", 1.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		l.create_tween().set_ignore_time_scale().tween_property(l, "scale:x", 1.0, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	while _notes.size() > MOST:
 		_drop(MOST)
 
@@ -53,7 +53,7 @@ func _drop(i: int) -> void:
 	var l := _notes[i]
 	_notes.remove_at(i)
 	_left.remove_at(i)
-	var out := l.create_tween().set_parallel()
+	var out := l.create_tween().set_ignore_time_scale().set_parallel()
 	out.tween_property(l, "modulate:a", 0.0, 0.18)
 	if Game.motion:
 		out.tween_property(l, "scale:x", 0.15, 0.18).set_ease(Tween.EASE_IN)
@@ -61,6 +61,11 @@ func _drop(i: int) -> void:
 
 
 func _process(delta: float) -> void:
+	tick(delta)
+
+
+## Appelé à part par le mode photo, où le temps du jeu est arrêté.
+func tick(delta: float) -> void:
 	# Caché par un carnet ou un dialogue, le message attend qu'on puisse le lire.
 	if not is_visible_in_tree():
 		return

@@ -118,12 +118,12 @@ func run() -> void:
 	game.profile = "user://test_quest_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
 	waters()
-	for id in ["boutique", "sud", "est", "ouest", "prairie", "volcan"]:
+	for id in ["boutique", "est", "ouest", "prairie", "volcan"]:
 		game.stops[id] = true
 	game.tutorial_done = true
 	game.shop_gift = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
-	await until(func(): return current_scene and current_scene.ready_to_play, 20.0, "menu")
+	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 20.0, "menu")
 	await current_scene._on_play_pressed()
 	w = current_scene.world
 	Engine.time_scale = 4.0
@@ -146,7 +146,7 @@ func run() -> void:
 	# Refuser ne lance rien, accepter lance la première mission.
 	await put(Volcano.BEETLE.x, Volcano.BEETLE.y + 2.0)
 	var pick: Node3D = w.get_node("Pickaxe")
-	assert(pick.visible)
+	assert(pick.visible and not w.hud.pickaxe.visible)
 	await chat(1)
 	assert(game.quest == 0)
 	await chat(0)
@@ -166,7 +166,7 @@ func run() -> void:
 	game.add_fish(db.index_of("koi_magma"), 1, 60)
 	await chat(0)
 	assert(game.quest == 2 and game.has_pickaxe() and game.given.is_empty() and game.bag.size() == 1)
-	assert(not pick.visible and not w.has_node("Obtained"))
+	assert(not pick.visible and w.hud.pickaxe.visible and not w.has_node("Obtained"))
 	print("Première mission et pioche OK")
 
 	# Trois coups de pioche ouvrent la grotte.
@@ -223,6 +223,36 @@ func run() -> void:
 			var h: float = w.ground_height(p.x, p.z)
 			assert(h > Volcano.LEVEL and h > before - 0.2 and (before == -INF or h - before < 0.8), str(p))
 			before = h
+	# Au pied du volcan, le bus vient se présenter tout seul ; on peut ensuite y revenir d'ailleurs.
+	Engine.time_scale = 4.0
+	var foot = w.bus_stops.filter(func(s): return s.id == "pied")[0]
+	assert(foot.global_position.distance_to(Vector3(Volcano.QUAY.x, Volcano.HEIGHT, Volcano.QUAY.y)) < 3.0 and not foot.known())
+	await put(foot.global_position.x, foot.global_position.z + 2.0)
+	await until(func(): return w.travelling, 3.0, "bus du volcan")
+	while w.travelling:
+		if talk.active:
+			key("interact")
+		await create_timer(0.1).timeout
+	assert(foot.known() and w.player.camera.current)
+	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 6)
+	# La terrasse donne dans le volcan, et on en ressort au même endroit.
+	var crater = w.get_node("Crater")
+	var sill: Vector3 = crater.to_global(Vector3(0, 0, 2.8))
+	await put(sill.x, sill.z)
+	assert(w._current_interactable() == crater.get_node("Door"))
+	key("interact")
+	await until(func(): return w.cave != null and not w.travelling, 8.0, "volcan")
+	assert(w.player.global_position.y > 100.0 and w.player.fixed_pitch > -30.0)
+	w.player.arrive(w.cave.global_position + Vector3(0, 0.1, 6.3), w.cave.global_position)
+	for i in 20:
+		await physics_frame
+	key("interact")
+	await until(func(): return w.cave == null and not w.travelling, 8.0, "sortie du volcan")
+	for i in 20:
+		await physics_frame
+	assert(w.player.is_on_floor() and w.player.fixed_pitch == -35.0)
+	assert(Vector2(w.player.global_position.x, w.player.global_position.z).distance_to(Vector2(sill.x, sill.z)) < 2.0)
+	print("Arrêt au pied du volcan et entrée OK")
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
 	print("QUEST RUN OK")

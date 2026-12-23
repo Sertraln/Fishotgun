@@ -98,8 +98,8 @@ func roll_size() -> float:
 	return 0.75 - log(1.0 - randf()) / log(8.0 - 0.4 * Game.luck)
 
 
-func roll_mutation() -> int:
-	var roll := randf() / (1.0 + 0.15 * Game.luck)
+func roll_mutation(boost := 1.0) -> int:
+	var roll := randf() / (1.0 + 0.15 * Game.luck) / boost
 	for m in [3, 2, 1]:
 		roll -= MUTATIONS[m].odds
 		if roll < 0.0:
@@ -135,7 +135,7 @@ const LAKES := [
 	["Lac Carotte", 1, Vector2(17, 18), "est"],
 	["Grande Mâchoire", 4, Vector2(98, 84), "volcan"],
 	["Les Cisailles", 1, Vector2(101, -40), "est"],
-	["Dent de lait", 2, Vector2(-14, 111), "sud"],
+	["Dent de lait", 2, Vector2(-14, 111), "volcan"],
 	["Lac des Pins", 0, Vector2(-48, 57), "prairie"],
 	["Petit Museau", 0, Vector2(-58, 2), "boutique"],
 	["La Virgule", 0, Vector2(-69, -40), "ouest"],

@@ -18,11 +18,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	offset_top = -100
 	offset_bottom = -14
-	_note = Ink.label(self, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	_note = Ink.label(self, "", 18, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.tag(_note)
 	_note.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	_note.offset_top = -34
-	_note.offset_bottom = -8
+	_note.offset_top = -46
+	_note.offset_bottom = -20
 	_note.modulate.a = 0.0
 	Game.changed.connect(refresh)
 	resized.connect(_layout)
@@ -62,7 +62,7 @@ func _describe(fish: Dictionary) -> String:
 
 
 static func size_text(cm: int) -> String:
-	return "%d cm" % cm if cm < 1000 else ("%.1f m" % (cm / 100.0)).replace(".", ",")
+	return "%d cm" % cm if cm < 300 else ("%.2f m" % (cm / 100.0)).replace(".", ",")
 
 
 func say(copy: String) -> void:

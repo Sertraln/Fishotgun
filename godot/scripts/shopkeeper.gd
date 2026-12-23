@@ -1,5 +1,5 @@
 extends Control
-## Dialogue du marchand. Les voyelles pilotent les formants et le rythme des gestes.
+## Dialogue du marchand. Les voyelles pilotent les formants et le rythme de ses gestes (Attention).
 signal closed(trade: bool)
 
 const VOWELS := ["aàâ","eéèêë","iîïy","oô","uùû"]
@@ -7,15 +7,10 @@ const FORMANTS := [Vector2(840,1430),Vector2(540,1980),Vector2(320,2490),Vector2
 static var sounds: Array[AudioStreamWAV] = []
 
 var npc: Node3D
-var rest: Transform3D
+var actor: Attention
 var speech: Label
 var bubble: Panel
 var voice: AudioStreamPlayer
-var talk_cam: Camera3D
-var normal_cam: Camera3D
-var rabbit: CharacterBody3D
-var clock := 0.0
-var gesture := 1.0
 var cadence := 0.0
 var beat := 0
 var done := false
@@ -28,17 +23,8 @@ var next: Button
 func open(world: Node3D) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	npc = world.get_node("Shopkeeper")
-	rest = npc.transform
-	normal_cam = world.player.camera
-	talk_cam = Camera3D.new()
-	world.add_child(talk_cam)
-	var point := npc.global_position + Vector3.UP*1.14
-	talk_cam.global_position = point + Vector3(0.18,0.38,3.98)
-	talk_cam.look_at(point - Vector3.UP*0.10)
-	rabbit = world.player
-	rabbit.hide()
-	talk_cam.fov = 52.0
-	talk_cam.make_current()
+	actor = npc.get_node("Attention")
+	actor.converse()
 	if sounds.is_empty():
 		for i in FORMANTS.size():
 			sounds.append(_voice_sample(i))
@@ -49,7 +35,7 @@ func open(world: Node3D) -> void:
 	lines = ["Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"]
 	if not Game.tutorial_done:
 		lines = [
-			"Vise les ombres et tire au clic (ou à la manette, appuie au bon moment) !",
+			"Lance un appât, attends que ça morde, et tire quand les cercles se touchent ! Des appâts, j'en ai de fameux." if Game.new_fishing else "Vise les ombres et tire au clic gauche. Au clic droit, tu lâches une cartouche rare : triple dégâts !" if not Pad.showing() else "Choisis une ombre, tire, puis appuie au bon moment ! Avec RB, tu charges une cartouche rare.",
 			"Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes.",
 			"Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact"),
 		]
@@ -88,6 +74,7 @@ func _show_line() -> void:
 	speech.text = line
 	speech.visible_characters = 0
 	cadence = 0.0
+	actor.nod()
 	_label_next()
 
 ## Bulle en cours : la finir. Bulle finie : la suivante, ou la boutique après la dernière.
@@ -109,9 +96,7 @@ func _label_next() -> void:
 func _process(delta: float) -> void:
 	if done or not npc:
 		return
-	clock += delta
 	cadence -= delta
-	gesture = move_toward(gesture,0.0,delta*4.8)
 	if cadence <= 0.0 and speech.visible_characters < line.length():
 		var ch := line[speech.visible_characters].to_lower()
 		speech.visible_characters += 1
@@ -123,26 +108,15 @@ func _process(delta: float) -> void:
 				voice.pitch_scale = [1.08,1.22,1.11,1.0,1.17][beat%5]
 				voice.play()
 				beat += 1
-				if beat%2 == 0:
-					gesture = 1.0
+				actor.beat()
 				break
-	if Game.motion:
-		var hop := sin(gesture*PI)
-		npc.transform = rest
-		npc.position.y += (0.25 if clock < 0.25 else 0.075)*hop
-		var amount := hop*0.075 - sin(gesture*TAU)*0.04
-		npc.scale *= Vector3(1.-amount*0.5,1.+amount,1.-amount*0.5)
-		npc.rotate_object_local(Vector3.FORWARD, 0.04*hop*(1 if beat%4 < 2 else -1))
 
 func _end(trade: bool) -> void:
 	if done:
 		return
 	done = true
 	voice.stop()
-	npc.transform = rest
-	normal_cam.make_current()
-	rabbit.show()
-	talk_cam.queue_free()
+	actor.release()
 	closed.emit(trade)
 	queue_free()
 

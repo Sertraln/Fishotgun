@@ -18,6 +18,7 @@ const HELP := """Commandes :
   quest <n>           quête du scarabée : 0 à 3 (2 = pioche, 3 = gué)
   weapons <n>         toutes les armes au niveau n (1 à 7)
   fish <mutation> <taille>  normal, shiny, golden ou celestial ; taille en multiple (3 = x3)
+  bait                essaie la nouvelle pêche, ou revient à la normale ; bait 1 à 5 impose la rareté
   ending              lance la scène de fin
   help                cette liste      •      Échap pour fermer"""
 ## Commandes, et les mots que Tab propose après chacune.
@@ -25,10 +26,10 @@ const COMMANDS := {
 	"help": [], "fishodex": [], "scales": [], "ammo": [], "specials": [], "day": [], "night": [], "time": [],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "ending": [],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": [],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 18
+const LINES := 19
 
 var world: Node3D
 var panel: PanelContainer
@@ -251,6 +252,10 @@ func _run(text: String) -> void:
 				_print("Limite de vitesse enlevée. « speed reset » pour la remettre.")
 			else:
 				_print("Usage : speed  ou  speed reset")
+		"bait":
+			BaitHunt.forced = int(arg) - 1 if arg in COMMANDS.bait else -1
+			Game.new_fishing = BaitHunt.forced >= 0 or not Game.new_fishing
+			_print("Pêche normale." if not Game.new_fishing else "Va au bord de l'eau et appuie sur %s%s." % [Game.key_name("interact"), " : que du %s" % BaitHunt.RANKS[BaitHunt.forced].name.to_lower() if BaitHunt.forced >= 0 else ""])
 		"ending":
 			_toggle(false)
 			_was_paused = false

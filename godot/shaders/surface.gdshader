@@ -8,6 +8,7 @@ uniform vec2 impact = vec2(-1.0);
 uniform float age = 10.0;
 uniform vec2 aspect = vec2(1.777,1.);
 uniform vec2 drift = vec2(0.);
+uniform vec3 shine_col = vec3(.56, .80, .90);
 
 const float ROWS = 240.0;
 
@@ -37,6 +38,6 @@ void fragment() {
 	float dist = length((uv - impact * aspect) * vec2(1., 1.35));
 	float wake = (1. - smoothstep(.003, .007, abs(dist - age * .31))) * max(0., 1. - age * 1.45);
 	wake += (1. - smoothstep(.002, .005, abs(dist - age * .22))) * max(0., .72 - age);
-	vec3 light = vec3(.56, .80, .90) * mix(day_tint.rgb, vec3(1.), .36);
+	vec3 light = shine_col * mix(day_tint.rgb, vec3(1.), .36);
 	COLOR = vec4(mix(light, vec3(.88, .955, .93), step(.01, wake)), clamp(max(shine, wake), 0., .92));
 }

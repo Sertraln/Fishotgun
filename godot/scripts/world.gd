@@ -34,11 +34,11 @@ var interior: Node3D
 var _outside := Vector3.ZERO
 var _casino_screen: Node
 var village_pause: PauseMenu
-## La salle de la Cœlacave, tant qu'on est dedans.
+## La salle de la grotte ou du volcan, tant qu'on est dedans (scripts/cavern.gd).
 var cave: Node3D
 const SHELL_COUNT := 25
 ## Arrêts du Fishobus : positions de la branche "bus" de la version Ursina (x inversé),
-## plus un arrêt devant la boutique et un sur le volcan. Chaque arrêt est recalé sur la terre ferme
+## plus un arrêt devant la boutique, un sur le plateau du volcan et un à son pied. Chaque arrêt est recalé sur la terre ferme
 ## la plus proche. « tour » : ce que le Fishobus montre du ciel à la découverte de l'arrêt
 ## (point visé, recul de la caméra, réplique, et le lac dont le nom est révélé).
 const BUS_STOPS := [
@@ -47,10 +47,6 @@ const BUS_STOPS := [
 		[Vector3(-12, 2, -23), Vector3(-10, 9, 18), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
 		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Et à deux sauts de lapin, un petit étang tranquille pour se faire la main.", 5],
 		[Vector3(-1, 0, -70), Vector3(16, 26, 38), "Au nord, un lac si lisse qu'on s'y voit double. La nuit, il s'y passe des choses magiques.", 7]]},
-	{"id": "sud", "name": "Lac du sud", "pos": Vector3(20, 0, 100), "tour": [
-		[Vector3(-14, 0, 111), Vector3(18, 24, 36), "Le sud, c'est le coin des dents pointues. Ce lac-là a l'air calme... l'air, seulement.", 3],
-		[Vector3(36, 4, 92), Vector3(-24, 14, 24), "Tu vois cette montée ? L'herbe y devient cendre. Suis-la si tu n'as pas froid aux pattes."],
-		[Vector3(26, 1, 104), Vector3(5, 6, 12), "Et ça, ce sont les toilettes. Frappe avant d'entrer. Vraiment."]]},
 	{"id": "est", "name": "Grand lac", "pos": Vector3(62, 0, 0), "tour": [
 		[Vector3(30, 0, 16), Vector3(-30, 26, 34), "Le plus grand lac de la plaine ! Les pinces y claquent toute la journée.", 0],
 		[Vector3(62, 4, 49), Vector3(-34, 13, -12), "Au fond, une cascade d'eau chaude tombe du volcan. Le bain est gratuit."],
@@ -66,7 +62,11 @@ const BUS_STOPS := [
 	{"id": "volcan", "name": "Volcan", "pos": Vector3(66, 0, 82), "tour": [
 		[Vector3(153, 24, 119), Vector3(-46, 26, 44), "Voilà le volcan ! Il fume, il grogne, mais il n'a mangé personne. Cette semaine."],
 		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. L'eau est claire, chaude, et ce qui y nage a le cuir épais.", 1],
-		[Vector3(62, 5, 49), Vector3(-26, 12, -22), "Le trop-plein se jette dans le lac d'en bas et refroidit en tombant. Pratique !"]]},
+		[Vector3(62, 5, 49), Vector3(-26, 12, -22), "Le trop-plein se jette dans le lac d'en bas et refroidit en tombant. Pratique !"],
+		[Vector3(-14, 0, 111), Vector3(18, 24, 36), "Et en bas, au sud, c'est le coin des dents pointues. Ce lac-là a l'air calme... l'air, seulement.", 3]]},
+	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 140), "tour": [
+		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17), "Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !"],
+		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant."]]},
 ]
 var bus_stops: Array[BusStop] = []
 const CASINO_POS := Vector3(-12, 0, -23)
@@ -114,6 +114,7 @@ func _ready() -> void:
 	Ford.new().plant(self)
 	Beetle.new().plant(self)
 	Coelacave.new().plant(self)
+	Crater.new().plant(self)
 	_setup_day_night()
 	_spawn_player()
 	Toon.apply($Shop)
@@ -349,8 +350,12 @@ func _spawn_shop() -> void:
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0) + 0.04, SHOPKEEPER_POS.z)
 	KeeperIdle.setup(keeper)
+	ShopStock.fill(self, keeper.global_position)
 	var neck := Attention.neck(keeper)
-	Attention.give(keeper, self, 2.45, func(yaw: float): neck.yaw = yaw)
+	Attention.give(keeper, self, 2.45, func(look: Vector3):
+		neck.pitch = look.x
+		neck.yaw = look.y
+		neck.roll = look.z, KeeperIdle.wear.bind(keeper))
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
@@ -434,7 +439,7 @@ func _process(_delta: float) -> void:
 		return
 	_update_weather()
 	var target := _current_interactable()
-	if target and not get_tree().paused and not fishing:
+	if target and not get_tree().paused and not fishing and not Dialogue.active:
 		var copy: String = "[E]   Se lever" if player.seated else target.prompt
 		Ink.button_prompt(prompt_label, copy)
 		prompt_label.show()
@@ -508,14 +513,37 @@ func _on_player_fell_in_water() -> void:
 
 # --- Pêche -------------------------------------------------------------------
 
+## La nouvelle pêche, sur la berge même (scripts/fishing/bait_hunt.gd).
+func _hunt(lake: int) -> void:
+	fishing = true
+	player.set_controls_enabled(false)
+	player.velocity = Vector3.ZERO
+	hud.set_overlay_visible(false)
+	fishing_spot.set_process(false)
+	fishing_spot.hide()
+	var hunt := BaitHunt.new()
+	add_child(hunt)
+	hunt.start(self, lake)
+	await hunt.finished
+	fishing_spot.set_process(true)
+	hud.set_overlay_visible(true)
+	fishing = false
+	player.set_controls_enabled(true)
+	if Game.dex_complete() and not Game.ending_seen:
+		play_ending()
+
+
 func start_fishing(lake: int) -> void:
 	if fishing or Transition.busy:
 		return
 	if Game.bag_full():
-		hud.toast("Ton sac est plein ! Vends tes prises, ou relâches-en une ([%s])." % Game.key_name("bag"))
+		hud.toast("Ton sac est plein ! Va vendre tes prises au marchand.")
+		return
+	if Game.new_fishing and lake != FishDB.COELACAVE:
+		_hunt(lake)
 		return
 	if not Game.armed():
-		hud.toast("Plus de munitions ! Prends la lance ([%s]) ou passe à la boutique." % Game.key_name("weapon"))
+		hud.toast("Plus de munitions ! Prends la lance dans ton sac ([%s]) ou passe à la boutique." % Game.key_name("bag"))
 		return
 	fishing = true
 	player.set_controls_enabled(false)
@@ -546,9 +574,7 @@ func _on_resume_pressed() -> void:
 
 func _on_menu_pressed() -> void:
 	Game.save()
-	get_tree().paused = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	Transition.to_menu()
 
 
 ## Scène de fin avec crédits, lancée depuis le menu pause.
@@ -569,9 +595,7 @@ func play_ending() -> void:
 		add_child(ending)
 		ending.play(self))
 	await ending.finished
-	await Transition.play(func():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	Transition.to_menu()
 
 
 func _on_quit_pressed() -> void:
@@ -582,13 +606,6 @@ func _on_quit_pressed() -> void:
 func _setup_day_night() -> void:
 	var clock := Label.new()
 	clock.name = "Clock"
-	clock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	clock.offset_left = 38
-	clock.offset_right = 320
-	clock.offset_top = -62
-	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	clock.add_theme_font_size_override("font_size", 20)
-	Ink.tag(clock)
 	hud.add_child(clock)
 	day_night = DayNight.new()
 	day_night.name = "DayNight"

@@ -6,6 +6,8 @@ extends Node3D
 
 const SPOT := Volcano.BEETLE
 const TITLE := "Scarabert"
+## Le bleu de sa carapace, éclairci pour se lire sur le papier.
+const TINT := Color("8fa2ff")
 const PITCH := 0.7
 const LOOK := preload("res://assets/models/scarabee.glb")
 const PICKAXE := preload("res://assets/models/pioche_volcanique.glb")
@@ -16,7 +18,9 @@ var _body: Node3D
 var _pick: Node3D
 var _clock := 0.0
 var _talking := false
-var _facing := PI
+var _actor: Attention
+var _look := Vector3.ZERO
+var _lids: Array[MeshInstance3D] = []
 
 
 func plant(w: Node3D) -> void:
@@ -35,7 +39,8 @@ func plant(w: Node3D) -> void:
 	add_child(Toon.blob_shadow(1.2))
 	get_child(-1).position.y = 0.04
 	Props.pillar(self, Vector3.ZERO, 0.45, 1.8)
-	Attention.give(self, w, 2.85, func(yaw: float): _head.rotation.y = yaw)
+	_sew_lids()
+	_actor = Attention.give(self, w, 2.85, func(look: Vector3): _look = look, _wear)
 	var talk := Interactable.new()
 	talk.name = "Talk"
 	talk.prompt = "[E]   Parler à %s" % TITLE
@@ -45,6 +50,27 @@ func plant(w: Node3D) -> void:
 	_plant_rock()
 	Game.changed.connect(refresh)
 	refresh()
+
+
+## Des paupières qui se ferment : ses yeux sont sculptés d'un bloc avec sa tête.
+func _sew_lids() -> void:
+	for side: float in [-1.0, 1.0]:
+		var lid := MeshInstance3D.new()
+		lid.mesh = SphereMesh.new()
+		lid.mesh.radial_segments = 16
+		lid.mesh.rings = 8
+		lid.material_override = Props.material(Color("5361a6"))
+		_head.add_child(lid)
+		lid.position = Vector3(0.225 * side, 0.375, -0.5)
+		lid.rotation.y = -0.42 * side
+		lid.scale = Vector3(0.29, 0.3, 0.13)
+		lid.hide()
+		_lids.append(lid)
+
+
+func _wear(look: String) -> void:
+	for lid in _lids:
+		lid.visible = look == "blink"
 
 
 ## La pioche, plantée dans un rocher à côté de lui tant qu'il ne l'a pas donnée.
@@ -66,11 +92,36 @@ func _plant_rock() -> void:
 	_pick.scale = Vector3.ONE * 1.15
 
 
-static func pickaxe() -> Node3D:
+static func pickaxe(inked := true) -> Node3D:
 	var made := PICKAXE.instantiate() as Node3D
 	Toon.apply(made)
-	Toon.outline(made)
+	if inked:
+		Toon.outline(made)
+		return made
+	for mi: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		_plain(mi)
+	made.rotation.z = -0.6
 	return made
+
+
+## En vignette, le contour mangerait tout. Il est porté par la matière commune : on en prend une copie.
+static func _plain(mi: MeshInstance3D) -> void:
+	for s in mi.mesh.get_surface_count():
+		var plain := mi.get_active_material(s).duplicate()
+		plain.next_pass = null
+		mi.set_surface_override_material(s, plain)
+
+
+## Sa tête seule, pour les parchemins de quête.
+static func head(root: Node3D) -> void:
+	var look := LOOK.instantiate()
+	var made := look.find_child("Tete", true, false) as MeshInstance3D
+	made.owner = null
+	made.get_parent().remove_child(made)
+	root.add_child(made)
+	look.free()
+	Toon.apply(made)
+	_plain(made)
 
 
 func refresh() -> void:
@@ -79,12 +130,10 @@ func refresh() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	# Il respire ; quand il parle, il s'anime et se tourne vers le lapin.
-	var beat := absf(sin(_clock * 9.0)) if Dialogue.active and _talking else 0.0
-	_body.scale = Vector3(1.0, 1.0 + 0.018 * sin(_clock * 2.4) + 0.03 * beat, 1.0)
-	_head.position.y = 1.08 + 0.02 * sin(_clock * 2.4 - 0.5) + 0.05 * beat
-	_head.rotation.z = 0.03 * sin(_clock * 1.3) + 0.05 * beat * signf(sin(_clock * 4.5))
-	rotation.y = lerp_angle(rotation.y, _facing, 1.0 - exp(-6.0 * delta))
+	# Il respire ; le reste vient d'Attention.
+	_body.scale.y = 1.0 + 0.018 * sin(_clock * 2.4)
+	_head.position.y = 1.08 + 0.02 * sin(_clock * 2.4 - 0.5)
+	_head.rotation = _look + Vector3(0, 0, 0.03 * sin(_clock * 1.3))
 
 
 ## « 2 Poissons-pierre et 1 Koï Magma ».
@@ -105,19 +154,29 @@ func talk_to() -> void:
 	var player: CharacterBody3D = world.player
 	player.set_controls_enabled(false)
 	player.stop_momentum()
-	var to := player.global_position - global_position
-	_facing = atan2(-to.x, -to.z)
 	match Game.quest:
 		0: await _meet()
 		Game.QUEST_DONE: await _say(["Les pierres tiennent bon ! Saute de l'une à l'autre, le volcan est au bout.", "Moi, je surveille d'ici. Quelqu'un doit bien prendre des notes."])
 		_: await _collect()
+	_step_back()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_controls_enabled(true)
-	_facing = PI
 	_talking = false
 
 
+## Le gros plan s'ouvre à la première réplique et reste jusqu'à la fin, ou jusqu'à la prochaine scène.
+func _step_in() -> void:
+	world.hud.set_overlay_visible(false)
+	_actor.converse()
+
+
+func _step_back() -> void:
+	_actor.release()
+	world.hud.set_overlay_visible(true)
+
+
 func _say(lines: PackedStringArray) -> void:
+	_step_in()
 	await Dialogue.say(TITLE, lines, PITCH)
 
 
@@ -135,6 +194,7 @@ func _meet() -> void:
 
 func _collect() -> void:
 	var slots := Game.quest_slots()
+	_step_in()
 	if slots.is_empty():
 		var lines: PackedStringArray = ["Il me manque encore %s. Tout ça nage dans ce lac !" % wish(Game.quest_left())]
 		if Game.quest == 2:
@@ -162,6 +222,7 @@ func _collect() -> void:
 
 func _reward() -> void:
 	await _say(["Quelles bêtes splendides ! Chose promise, chose due : à toi la pioche."])
+	_step_back()
 	await Obtained.show_off(world, "Pioche volcanique", "Elle fend la roche de lave comme du beurre.", func(root: Node3D): root.add_child(pickaxe()))
 	world.player.set_controls_enabled(false)
 	await _say([
@@ -173,6 +234,7 @@ func _wake(ford: Ford) -> void:
 	await _say([
 		"Le Cœlacanthe d'Obsidienne… Soixante millions d'années, et pas une ride !",
 		"Les anciens le rendaient au lac pour réveiller les pierres. Recule un peu, et accroche-toi à tes oreilles."])
+	_step_back()
 	await _offer_back()
 	await ford.awaken()
 	world.player.set_controls_enabled(false)

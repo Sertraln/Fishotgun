@@ -243,17 +243,17 @@ func _crash() -> void:
 	var nose: Vector3 = bus.to_global(Vector3(1.6, 0.9, 0))
 	_smoke(nose)
 	_fire(nose)
+	_gather(bus.global_position)
 	Music.play_cutscene(BUS_CRASHED)
-	# Plan aérien serré, puis la caméra recule et s'élève.
+	# Derrière le bus, assez bas pour voir la tête de ceux qui accourent ; puis la caméra recule et s'élève.
 	var focus := bus.global_position
-	cam.global_position = focus + Vector3(3.0, 9.0, 4.0)
-	cam.look_at(focus, Vector3.UP)
+	_focus = focus
+	_pull_back(0.0)
 	cam.make_current()
 	_skippable = true
 	var fade := create_tween()
 	fade.tween_property(black, "color:a", 0.0, 1.2)
 	fade.tween_callback(black.hide)
-	_focus = focus
 	# On reste quelques secondes sur l'épave avant que la caméra ne recule.
 	await get_tree().create_timer(2.5).timeout
 	var pull := create_tween()
@@ -266,6 +266,21 @@ func _crash() -> void:
 	await _roll_credits()
 
 
+## Tous les personnages du jeu, en demi-cercle autour de l'épave, affolés.
+func _gather(at: Vector3) -> void:
+	var crowd := get_tree().get_nodes_in_group(Attention.GROUP)
+	for i in crowd.size():
+		var actor: Attention = crowd[i]
+		# De part et d'autre du bus, puis derrière : jamais devant l'arbre.
+		var angle := (0.95 + 0.62 * (i / 2)) * (1.0 if i % 2 else -1.0)
+		var p := at + heading.rotated(Vector3.UP, angle) * (4.4 + 0.5 * (i % 3))
+		var way := at - p
+		p.y = _ground(p) + 0.05
+		actor.who.global_position = p
+		actor.who.rotation = Vector3(0, atan2(-way.x, -way.z), 0)
+		actor.panic(at + Vector3.UP)
+
+
 func _drive(s: float) -> void:
 	_place_bus(s)
 	if _cam_base != Vector3.ZERO:
@@ -274,8 +289,8 @@ func _drive(s: float) -> void:
 
 
 func _pull_back(t: float) -> void:
-	var up := lerpf(9.0, 26.0, t)
-	var back := lerpf(5.0, 38.0, t)
+	var up := lerpf(5.2, 26.0, t)
+	var back := lerpf(8.2, 38.0, t)
 	cam.global_position = _focus - heading * back + Vector3.UP * up
 	# En fin de mouvement, la caméra se relève pour laisser le ciel au logo.
 	cam.look_at(_focus + Vector3.UP * lerpf(0.0, 22.0, t * t), Vector3.UP)

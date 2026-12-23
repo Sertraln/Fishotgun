@@ -25,6 +25,16 @@ static func setup(keeper: Node3D) -> void:
 	player.play("respire")
 
 
+## Visages dessinés par tools/bake_moods.gd ; "" pour celui de tous les jours.
+static func wear(look: String, keeper: Node3D) -> void:
+	var head := keeper.find_child("head", true, false) as MeshInstance3D
+	if not head.has_meta("plain"):
+		# Sa matière est partagée avec le corps : la tête prend sa propre copie.
+		head.set_surface_override_material(0, head.get_active_material(0).duplicate())
+		head.set_meta("plain", head.get_active_material(0).get_shader_parameter("albedo_tex"))
+	head.get_active_material(0).set_shader_parameter("albedo_tex", load("res://assets/textures/faces/marchand_%s.png" % look) if look else head.get_meta("plain"))
+
+
 static func _breath(own: Animation, skel: Skeleton3D) -> Animation:
 	var rabbit := RABBIT.instantiate()
 	var source := rabbit.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer

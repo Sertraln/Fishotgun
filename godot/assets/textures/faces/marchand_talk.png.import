@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://uaocicp7pumx"
-path="res://.godot/imported/round.png-c0b56b0f2ef5b6df03af86e0a0ba0925.ctex"
+uid="uid://b46wx460nkxcv"
+path="res://.godot/imported/marchand_talk.png-d2da027e819e4c1c3b2caa68042f1e87.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/round.png"
-dest_files=["res://.godot/imported/round.png-c0b56b0f2ef5b6df03af86e0a0ba0925.ctex"]
+source_file="res://assets/textures/faces/marchand_talk.png"
+dest_files=["res://.godot/imported/marchand_talk.png-d2da027e819e4c1c3b2caa68042f1e87.ctex"]
 
 [params]
 

@@ -204,7 +204,12 @@ class ArmsOut extends SkeletonModifier3D:
 			var turn := Quaternion(pose.y, aim.normalized())
 			var above := skel.get_bone_global_pose(skel.get_bone_parent(b)).basis.get_rotation_quaternion()
 			var ahead := above.inverse() * turn * pose.get_rotation_quaternion()
-			skel.set_bone_pose_rotation(b, now.slerp(ahead, smoothstep(0.0, 1.0, _up)))
+			var held := smoothstep(0.0, 1.0, _up)
+			skel.set_bone_pose_rotation(b, now.slerp(ahead, held))
+			# La course balance aussi l'épaule et l'avant-bras : chargés, ils restent en place.
+			skel.set_bone_pose_position(b, skel.get_bone_pose_position(b).lerp(skel.get_bone_rest(b).origin, held))
+			var fore := skel.find_bone(side[0].replace("005", "006"))
+			skel.set_bone_pose_rotation(fore, skel.get_bone_pose_rotation(fore).slerp(skel.get_bone_rest(fore).basis.get_rotation_quaternion(), held))
 			# Bras courts, grosse tête : sans les étirer, on ne les verrait pas levés.
 			if skyward:
 				skel.set_bone_pose_scale(b, Vector3.ONE.lerp(Vector3(1.25, 2.0, 1.25), _up))

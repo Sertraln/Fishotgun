@@ -415,6 +415,31 @@ func discovery(w, game) -> void:
 	print("Découverte des lacs OK")
 
 
+## Mode photo pris en plein saut : tout se fige, le lapin s'assoit par terre, et tout revient ensuite.
+func photo(w: Node) -> void:
+	var player = w.player
+	player.global_position.y += 3.0
+	var before: Transform3D = player.model.transform
+	var eye: Camera3D = w.get_viewport().get_camera_3d()
+	var code = load("res://scripts/photo_mode.gd")
+	assert(code.allowed(w))
+	var mode = code.open(w)
+	assert(paused and Engine.time_scale == 0.0 and not w.hud.visible and not code.allowed(w))
+	mode._next_pose(2)
+	for i in 90:
+		await process_frame
+	var under: float = player.model.global_position.y - player._model_base_y + 0.34
+	assert(absf(under - mode._floor()) < 0.05 and player.global_position.y - mode._floor() > 2.0)
+	mode._next_filter(-1)
+	assert(mode.filter == mode.FILTERS.size() - 1)
+	mode.close()
+	# Tout de suite : à l'image suivante, le lapin recommence à tomber.
+	assert(player.model.transform.is_equal_approx(before) and w.get_viewport().get_camera_3d() == eye)
+	await process_frame
+	assert(not paused and Engine.time_scale == 1.0 and w.hud.visible and not w.has_node("PhotoMode"))
+	print("Mode photo OK")
+
+
 ## Réglages et triches reviennent à la partie suivante ; « speed reset » remet la vitesse normale.
 func kept(w, game) -> void:
 	var console = w.get_node("CheatConsole")
@@ -463,9 +488,12 @@ func anew(game) -> void:
 	game.pending = {"id": "", "lake": 0}
 	game.shop_gift = true
 	game.save()
+	# Le chat du fusil se rééquipe à chaque lancement.
+	var kept_file := ConfigFile.new()
+	assert(kept_file.load(game.profile) == OK and not kept_file.has_section_key("village", "cat_gun"))
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await create_timer(0.1).timeout
-	await until(func(): return current_scene and current_scene.ready_to_play, 10.0)
+	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 10.0)
 	var menu = current_scene
 	assert(game.started() and menu.restart.visible and menu.play.text == "Continuer")
 	menu._show_menu(true)
@@ -489,6 +517,131 @@ func anew(game) -> void:
 	print("Nouvelle partie OK")
 
 
+## Essai de pêche sur place : tirage, tir trop tôt, feinte, fil cassé, prise ; et rien n'est dépensé.
+func trial(w, game) -> void:
+	var db = root.get_node("FishDB")
+	var tins = load("res://scripts/baits.gd")
+	var hunt = load("res://scripts/fishing/bait_hunt.gd")
+	var weapons = load("res://scripts/weapons.gd")
+	var before := [game.scales, game.bag, game.bag_slots, game.baits, game.bait]
+	var rounds := [game.ammo, game.specials]
+	# Les appâts : achetés, gardés par la sauvegarde, et les miettes ne s'achètent pas.
+	game.baits = {}
+	game.scales = 340
+	game.buy("maki")
+	assert(game.scales == 40 and game.baits == {"maki": 5} and game.bait == "maki" and game.cost(tins.FREE) == -1)
+	game.buy("etoile")
+	assert(game.scales == 40 and not tins.owned("etoile"))
+	game.save()
+	game.baits = {}
+	game.load_profile()
+	assert(game.baits == {"maki": 5} and game.bait == "maki")
+	# Le petit menu : la touche l'ouvre et met en pause, un chiffre choisit, ce qu'on n'a pas se refuse.
+	game.new_fishing = true
+	key("bait")
+	await process_frame
+	var menu = w.hud.get_child(-1)
+	assert(paused and menu is CanvasLayer)
+	menu._pick("etoile")
+	assert(game.bait == "maki" and paused)
+	menu._pick(tins.FREE)
+	await process_frame
+	assert(game.bait == tins.FREE and not paused and not is_instance_valid(menu))
+	# Chaque appât payant attire au moins autant que le précédent, de jour et sans pluie.
+	var worth: Array = tins.LIST.keys().map(func(id): return tins.LIST[id].luck)
+	for i in range(1, worth.size()):
+		assert(worth[i] > worth[i - 1])
+	game.baits = {"ver": 1}
+	game.bait = "ver"
+	game.bag = []
+	game.bag_slots = 3
+	# Sac plein : on ne pêche plus.
+	game.bag = [{"id": "sardine", "cm": 10, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}]
+	w.start_fishing(4)
+	assert(not w.fishing)
+	game.bag = [{"id": "crabe", "cm": 30, "mut": 0}]
+	w.start_fishing(4)
+	var h = w.get_child(-1)
+	assert(h.get_script() == hunt)
+	var found := [0, 0, 0, 0, 0]
+	for i in 200000:
+		found[hunt.roll("ver")] += 1
+	print("Tirage au ver sur 200 000 : ", found)
+	assert(found[4] > 300 and found[4] < 520 * (1.0 + 0.1 * game.luck) and found[0] > 90000)
+	for i in 500:
+		assert(hunt.roll("etoile") >= 2)
+	for lake in 9:
+		h.lake = lake
+		for r in 5:
+			assert(db.get_fish(h._species(r)).name != "")
+	h.lake = 4
+	hunt.forced = 3
+	await until(func(): return h.step == h.Step.AIM, 5.0)
+	h._cast(h._landing(Vector2(640, 330)))
+	assert(game.baits.is_empty() and game.bait == tins.FREE and h.used == "ver")
+	await until(func(): return h.step == h.Step.LEAP, 20.0)
+	assert(h._shoal.size() <= 3)
+	h._fire(h._screen(h._body.global_position))
+	assert(h.tries == 0 and h.hp == h.RANKS[3].hp)
+	# Une feinte laissée passer ne coûte rien ; un second raté, et il file.
+	h._fired = false
+	h.feint = true
+	h.hops = 1
+	h._fall()
+	assert(h.tries == 0)
+	h._fired = false
+	h.feint = true
+	h._fire(h._screen(h._body.global_position))
+	assert(h.tries == -1)
+	h._fall()
+	assert(h.step == h.Step.HAUL)
+	await until(func(): return h.step == h.Step.AIM, 6.0)
+	h._cast(h._landing(Vector2(640, 330)))
+	await until(func(): return h.step == h.Step.LEAP, 20.0)
+	# Chaque touche use sa vie selon l'arme ; un tir parfait ne rend pas d'essai.
+	h.tries = 0
+	h._hit(true)
+	assert(h.tries == 0 and is_equal_approx(h.hp, h.RANKS[3].hp - weapons.punch(h.arm) * h.arm.crit))
+	assert(weapons.punch(weapons.stats("lance", 1)) * 3.0 < weapons.punch(weapons.stats("fusil", 1)))
+	await finish(h)
+	var prize: Dictionary = h.fish
+	await until(func(): return h._card._told, 6.0)
+	h._card.press()
+	await until(func(): return h.step == h.Step.AIM, 5.0)
+	assert(game.bag.size() == 2 and game.bag[1] == prize and game.pending.is_empty())
+	assert(game.unlocked[db.index_of(prize.id)])
+	# La prise qui remplit le sac met fin à la partie.
+	hunt.forced = 0
+	h._cast(h._landing(Vector2(640, 330)))
+	await until(func(): return h.step == h.Step.LEAP, 20.0)
+	await finish(h)
+	await until(func(): return h._card._told, 6.0)
+	h._card.press()
+	hunt.forced = -1
+	await until(func(): return not w.fishing, 5.0)
+	assert(game.bag.size() == 3)
+	game.new_fishing = false
+	# Pêcher ici n'use aucune cartouche ; la rare offerte toutes les trois prises reste gagnée.
+	assert(game.ammo == rounds[0] and game.specials >= rounds[1])
+	game.specials = rounds[1]
+	game.scales = before[0]
+	game.bag = before[1]
+	game.bag_slots = before[2]
+	game.baits = before[3]
+	game.bait = before[4]
+
+
+## Dernier coup au but, au sommet du bond.
+func finish(h) -> void:
+	h._fired = false
+	h.feint = false
+	h.hp = 1.0
+	h._clock = h._beat
+	h._face(h._body, h._arc(0.5), Vector2.RIGHT, h._long)
+	h._fire(h._screen(h._body.global_position))
+	await until(func(): return h.step == h.Step.PRIZE, 5.0)
+
+
 func run() -> void:
 	var game = root.get_node("Game")
 	await process_frame
@@ -498,10 +651,9 @@ func run() -> void:
 	old_save(game)
 	satchel(game)
 	change_scene_to_file("res://scenes/main_menu.tscn")
-	for i in 16:
-		await physics_frame
+	await create_timer(0.1).timeout
+	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 10.0)
 	var menu = current_scene
-	assert(menu.ready_to_play)
 	await menu._on_play_pressed()
 	var w = menu.world
 	# On entend depuis la tête du lapin dès que sa caméra filme.
@@ -521,11 +673,10 @@ func run() -> void:
 		assert(not paused)
 	# Les arrêts sont connus d'avance : sinon le Fishobus viendrait pendant les autres essais.
 	assert(game.stops.is_empty())
-	for stop in w.bus_stops.slice(0, 5):
+	for stop in w.bus_stops:
 		game.stops[stop.id] = true
 	await discovery(w, game)
 	volcano(w)
-	game.stops.volcan = true
 	await shores(w, game)
 	await splashes(w)
 	await fences(w)
@@ -571,9 +722,6 @@ func run() -> void:
 	game.sell()
 	game.arms.fusil = 3
 	game.weapon = "fusil"
-	key("weapon")
-	assert(game.weapon == "lance")
-	game.weapon = "fusil"
 	game.specials = 2
 	game.catches = 0
 	game.records = {}
@@ -584,9 +732,19 @@ func run() -> void:
 	var prey = fish._fish_layer.get_child(0)
 	prey.size = 2.0
 	prey.mut = 2
-	key("special")
-	assert(fish._special)
-	fish._shoot(prey.position)
+	# Clic gauche : seulement les tirs normaux ; clic droit : seulement les cartouches rares.
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.position = prey.position
+	click.button_index = MOUSE_BUTTON_LEFT
+	var stock: int = game.ammo
+	game.ammo = 0
+	fish._unhandled_input(click)
+	assert(game.specials == 2 and fish.target == null)
+	game.ammo = stock
+	click.button_index = MOUSE_BUTTON_RIGHT
+	fish._unhandled_input(click)
+	assert(game.ammo == stock)
 	assert(game.specials == 1 and fish.target == prey and prey.max_hp - prey.hp >= minf(prey.max_hp, 66.0))
 	for i in 160:
 		if fish.caught_index >= 0:
@@ -674,7 +832,7 @@ func run() -> void:
 	for i in 18:
 		await physics_frame
 	assert(w._current_interactable()==w.bus_stops[0])
-	game.stops.erase("sud")
+	game.stops.erase("pied")
 	game.stops.erase("volcan")
 	key("interact")
 	await create_timer(3.4).timeout
@@ -691,9 +849,10 @@ func run() -> void:
 	print("Trajet FishoBus OK")
 	game.discovered.erase(3)
 	# Approcher d'un arrêt inconnu suffit à faire venir le bus, qui raconte les environs.
-	w.player.arrive(w.bus_stops[1].arrival_point(), w.bus_stops[1].global_position)
+	var hill = w.bus_stops[4]
+	w.player.arrive(hill.arrival_point(), hill.global_position)
 	await until(func(): return w.travelling, 2.0)
-	assert(game.stops.has("sud"))
+	assert(game.stops.has("volcan"))
 	await talk_through(w, func(): return not w.travelling)
 	assert(w.player.camera.current and w.hud.visible)
 	assert(game.lake_name(3) == "Dent de lait")
@@ -714,6 +873,7 @@ func run() -> void:
 	assert(not w.swarm and w.player.global_position.distance_to(w.player.spawn_point)<1.)
 	print("Ramassage et K.-O. OK")
 	await kept(w, game)
+	await photo(w)
 	game.shaken_today["test"] = true
 	game.picked_today["test"] = true
 	var day: int = game.day
@@ -732,6 +892,7 @@ func run() -> void:
 	# La lance, elle, n'est jamais à court.
 	game.weapon = "lance"
 	assert(game.armed())
+	await trial(w, game)
 	game.buy("ammo")
 	game.buy("special")
 	game.buy("luck")

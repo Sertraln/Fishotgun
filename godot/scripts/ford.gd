@@ -143,7 +143,7 @@ static func _mesa(chance: int) -> ArrayMesh:
 		rough.append(dice.randf_range(0.86, 1.2))
 	# Hauteur sous le dessus, rayon, part des irrégularités.
 	var rings := [[-3.6, 2.5, 1.0], [-1.25, 2.0, 1.0], [-0.66, 1.82, 0.8], [-0.42, 1.76, 0.6], [0.0, FLAT, 0.25]]
-	var colors := [Color("463c48"), Color("574b59"), Color("a58d8c"), Color("6a5c69")]
+	var colors := [Color("4a414c"), Color("6b5e69"), Color("a8938f"), Color("877884")]
 	var made := ArrayMesh.new()
 	var at := func(r: int, i: int) -> Vector3:
 		var ring: Array = rings[r]
@@ -157,7 +157,7 @@ static func _mesa(chance: int) -> ArrayMesh:
 			for p: Array in [[r, i], [r + 1, i], [r + 1, i + 1], [r, i], [r + 1, i + 1], [r, i + 1]]:
 				st.add_vertex(at.call(p[0], p[1]))
 		st.generate_normals()
-		st.set_material(Props.material(colors[r]))
+		st.set_material(Props.stone(colors[r]))
 		st.commit(made)
 	var cap := SurfaceTool.new()
 	cap.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -168,5 +168,5 @@ static func _mesa(chance: int) -> ArrayMesh:
 		cap.add_vertex(at.call(rings.size() - 1, i))
 		cap.set_normal(Vector3.UP)
 		cap.add_vertex(at.call(rings.size() - 1, i + 1))
-	cap.set_material(Props.material(Color("8d7d86")))
+	cap.set_material(Props.stone(Color("9d8c92")))
 	return cap.commit(made)
