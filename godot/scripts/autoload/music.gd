@@ -354,7 +354,7 @@ func bite(rank: int) -> void:
 
 ## Le son de chaque arme : le fusil a son enregistrement, les autres sont synthétisées. La lance et
 ## le harpon finissent dans l'eau, avec le même bruit que le reste du jeu.
-func shot(weapon: String, special := false) -> void:
+func shot(weapon: String) -> void:
 	if _closing:
 		return
 	var id := "tir_" + weapon
@@ -363,7 +363,7 @@ func shot(weapon: String, special := false) -> void:
 	var voice := AudioStreamPlayer.new()
 	voice.stream = tones[id]
 	voice.bus = "Effects"
-	voice.pitch_scale = 0.8 if special else randf_range(0.95, 1.05)
+	voice.pitch_scale = randf_range(0.95, 1.05)
 	add_child(voice)
 	voice.finished.connect(voice.queue_free)
 	voice.play()

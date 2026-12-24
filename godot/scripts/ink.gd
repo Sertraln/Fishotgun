@@ -81,10 +81,6 @@ static func button(parent: Node, copy: String, cb: Callable, color := PAPER, px 
 	parent.add_child(b)
 	return b
 
-## Quantité possédée : « 26 [icône] », partout dans le jeu.
-static func stock() -> String:
-	return "%d \ue000    %d \ue001    %d \ue002" % [Game.scales, Game.ammo, Game.specials]
-
 ## Commande : « [R]   Action », partout dans le jeu.
 static func key(action: String, copy: String) -> String:
 	return "[%s]   %s" % [Game.key_name(action), copy]

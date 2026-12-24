@@ -54,9 +54,9 @@ func waters() -> void:
 	var seen := {}
 	for lake in [0, 1, 4, db.COELACAVE]:
 		seen[lake] = {}
-		for i in 1500:
-			for index in db.generate_pool(4, db.lake_zone(lake), lake):
-				seen[lake][index] = true
+		for i in db.count():
+			if db.lives_in(i, db.lake_zone(lake), lake):
+				seen[lake][i] = true
 	for i in db.count():
 		assert(db.get_fish(i).hint.length() in range(5, 60), db.get_fish(i).name)
 		var hot: bool = db.get_fish(i).category == db.Category.VOLCANIQUE
@@ -181,11 +181,19 @@ func run() -> void:
 		await physics_frame
 	assert(w.player.is_on_floor() and w.player.global_position.y > 100.0)
 	# On y pêche, et l'étang ne se traverse pas.
-	await w.start_fishing(db.COELACAVE)
+	w.start_fishing(db.COELACAVE)
 	assert(w.fishing)
-	for fish in w._fishing_screen._fish_layer.get_children():
-		assert(db.get_fish(fish.index).category == db.Category.VOLCANIQUE)
-	w._fishing_screen._finish()
+	var hunt = w.get_child(-1)
+	await until(func(): return hunt.step == hunt.Step.AIM, 5.0, "ligne prête")
+	for rank in 5:
+		assert(db.get_fish(hunt._species(rank)).category == db.Category.VOLCANIQUE)
+	# L'appât, les ombres et les bonds restent dans l'eau, où qu'on vise.
+	for aim: Vector2 in [Vector2(80, 100), Vector2(640, 330), Vector2(1200, 500)]:
+		assert(hunt._free(hunt._landing(aim)), str(aim))
+	hunt._cast(hunt._landing(Vector2(640, 330)))
+	await until(func(): return hunt.step == hunt.Step.LEAP, 20.0, "touche dans la grotte")
+	assert(hunt._free(hunt._from) and hunt._free(hunt._to))
+	hunt.stop()
 	await until(func(): return not w.fishing and not w.travelling, 8.0, "fin de pêche")
 	w.player.arrive(w.cave.global_position + Vector3(0, 0.1, 6.3), w.cave.global_position)
 	for i in 20:

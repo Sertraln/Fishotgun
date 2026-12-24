@@ -62,5 +62,5 @@ func open() -> void:
 
 func refresh() -> void:
 	var h := Game.time_of_day
-	_info.text = "Jour %d   •   %02d:%02d\n%s" % [Game.day, int(h), int(fmod(h, 1.0) * 60.0), Ink.stock()]
+	_info.text = "Jour %d   •   %02d:%02d\n%d \ue000" % [Game.day, int(h), int(fmod(h, 1.0) * 60.0), Game.scales]
 	_map.follow(world.player,world.hud.pin)

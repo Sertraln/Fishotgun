@@ -48,7 +48,7 @@ static func allowed(w: Node3D) -> bool:
 	var typing := w.get_viewport().gui_get_focus_owner() as LineEdit
 	if typing and typing.is_visible_in_tree():
 		return false
-	return not (w.preview or w.has_node("PhotoMode") or w.travelling or w.interior or w._fishing_screen or w._casino_screen or Transition.busy or Dialogue.active or is_instance_valid(w.hud.book))
+	return not (w.preview or w.has_node("PhotoMode") or w.travelling or w.interior or w._casino_screen or Transition.busy or Dialogue.active or is_instance_valid(w.hud.book))
 
 
 static func open(w: Node3D) -> PhotoMode:

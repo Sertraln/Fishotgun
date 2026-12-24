@@ -30,10 +30,9 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Naviguer dans les menus | Souris | Croix ou stick gauche, A pour valider |
 | Caméra fixe ou libre | Réglages pour choisir, souris en mode libre, molette pour zoomer | Stick droit en mode libre |
 | Avancer d’une heure en temps de jeu | N | |
-| Pêche : tirer | Clic gauche | Croix pour choisir le poisson, A pour tirer, puis QTE (A, B, X ou Y à temps) |
-| Pêche : tirer une cartouche spéciale | Clic droit (ou R) | RB pour la charger, puis le tir suivant |
+| Pêche : lancer l'appât, puis tirer | Clic gauche | A |
 | Abandonner la pêche | Échap | Menu |
-| Récupérer après le retour sur la rive | Clic sur Récupérer ou Entrée | A |
+| Mettre la prise dans le sac | Clic gauche | A |
 
 Rendu façon DS (réglages, onglet « Graphismes », jauge « Rendu DS ») : image 3D en gros pixels lus au plus proche voisin, chacun ramené à la couleur la plus proche de la palette du jeu (près de 3000 couleurs, `assets/textures/ds_palette.png`, calculée par `tools/palette.py`). Un tramage entre deux couleurs de la palette simule les nuances. Le niveau est le côté d'un gros pixel en pixels d'écran : 1 est le plus fin, le dernier dépend de la taille de la fenêtre (5 en 720p, 8 en 1080p), 0 désactive l'effet. Les textures des objets sont toujours affichées pixel par pixel, sans lissage.
 
@@ -52,21 +51,21 @@ Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle par
 - L'eau du volcan a ses propres poissons, en plus des autres. Le Cœlacanthe d'Obsidienne n'y nage pas : il ne vit que dans la Cœlacave.
 - Près du pont, Scarabert, le scarabée explorateur, propose deux missions. Trois Poissons-pierre et une Koï Magma valent sa pioche volcanique (il accepte les poissons en plusieurs fois). Contre un Cœlacanthe d'Obsidienne, il fait sortir de l'eau des pierres à sauter une à une jusqu'au volcan. Là-bas, un arrêt de FishoBus permet de revenir sans sauter, et un sentier monte à l'entrée du volcan. On peut y entrer, mais il n'y a encore rien à y faire.
 - Le chemin noir de la rive ouest finit devant une grotte bouchée par des éboulis. La pioche volcanique l'ouvre : c'est la Cœlacave, un étang où ne nagent que des poissons volcaniques.
-- Vise une des quatre ombres et tire. Suis ta cible pour maintenir la précision. En bas, la tête du lapin est calme, joyeuse (tir réussi) ou apeurée (précision basse, plus de munitions). À 80 %, les tirs deviennent critiques. À zéro, le poisson s'échappe.
-- Le premier tir révèle ce que cache l'ombre : rien pour un poisson normal, des éclats blancs pour un *Shiny* (valeur x1,5), des étoiles dorées pour un *Golden* (x2), des éclats violets et des orbites pour un *Celestial* (x3).
+- Choisis un appât (X), lance-le dans l'eau et attends : des ombres viennent tourner, l'une mord, et la couleur du remous annonce sa rareté. Elle bondit ensuite hors de l'eau : tire quand le cercle touche l'anneau doré. Laisse passer les cercles rouges, ce sont des feintes. Un raté est pardonné, au second le poisson s'échappe. On pêche sans changer d'écran, dans les lacs comme dans la Cœlacave.
+- Au premier bond, on voit si le poisson est spécial : rien pour un poisson normal, des éclats blancs pour un *Shiny* (valeur x1,5), des étoiles dorées pour un *Golden* (x2), des éclats violets et des orbites pour un *Celestial* (x3).
 - La taille n'a pas de plafond, mais chaque multiple de plus est huit fois plus rare. Les gros valent davantage et résistent mieux.
-- La lance ne coûte rien et n'a pas besoin de munitions. Le marchand vend le pistolet, le harpon et le fusil à pompe, le meilleur des quatre. Chaque arme a ses propres améliorations, et une peau spéciale au niveau 7.
+- La lance ne coûte rien. Le marchand vend le pistolet (deux tirs par bond), le harpon (il ralentit le bond suivant) et le fusil à pompe, le meilleur des quatre. Chaque arme a ses propres améliorations, et une peau spéciale au niveau 7.
 - Le sac a trois places au départ, neuf au plus. Quand il est plein, vends ou relâche une prise pour continuer. Un poisson choisi dans le sac est tenu à deux mains devant le lapin, à sa vraie taille.
-- Après le retour sur la rive, récupère ta prise. Une animation indique sa rareté. Une prise en attente reste disponible si tu quittes avant de la récupérer.
+- Une prise va dans le sac aussitôt. Si tu quittes le jeu pendant l'animation, elle t'attend à ton retour.
 - Consulte les fiches des 30 espèces, avec un petit indice pour trouver chacune, et récupère les primes de collection avec F. Les fiches restent débloquées après la vente.
-- Tu démarres avec 30 tirs. Le marchand vend 20 tirs pour 50 écailles ou 5 cartouches spéciales pour 150. Tu obtiens une cartouche spéciale toutes les trois prises. Le clic droit en tire une : dégâts triplés, et toute la précision regagnée en cas de touche. Le clic gauche n'utilise que les tirs normaux.
+- Il n'y a pas de munitions, ce sont les appâts qu'on use. Tu démarres avec 5 vers de terre, et les miettes de pain sont gratuites et sans limite. Le marchand vend six appâts : chacun change les chances de rareté, la taille ou les mutations. Il t'offre une Carotte d'or à ta première visite.
 - Il y a six arrêts de FishoBus. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.
 - Une journée dure 24 minutes. Les réglages permettent de suivre l’heure de l’ordinateur et de choisir la caméra. La météo, les coquillages et les arbres se renouvellent à minuit.
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
 - Le Fishodex complet lance la scène de fin la première fois ; ensuite elle reste disponible dans le menu pause.
 - Dix trouvailles (clins d'œil à Animal Crossing et à d'autres œuvres) sont cachées dans le village : E pour les examiner, elles s'inscrivent dans le carnet (Fishodex, bouton Trouvailles).
-- Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + V), puis « help ». Les commandes sont en anglais (`speed` enlève la limite de vitesse, `speed reset` la remet). Les triches et les réglages sont gardés d'une partie à l'autre. `quest 0` à `quest 3` choisit l'étape de la quête de Scarabert. `bait` active ou retire la nouvelle pêche sur place (appâts à acheter à la boutique, pas de munitions, prises gardées pour de vrai ; la Cœlacave garde l'ancienne pêche) ; `bait 1` à `bait 5` impose la rareté du poisson.
+- Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + V), puis « help ». Les commandes sont en anglais (`speed` enlève la limite de vitesse, `speed reset` la remet). Les triches et les réglages sont gardés d'une partie à l'autre. `quest 0` à `quest 3` choisit l'étape de la quête de Scarabert. `bait 1` à `bait 5` impose la rareté du poisson, `bait` la remet au hasard.
 - Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, le videur te jette dehors. Échap ramène dans la salle puis au village.
 
 ## Chances au casino

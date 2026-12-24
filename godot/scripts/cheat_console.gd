@@ -6,8 +6,6 @@ const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT
 const HELP := """Commandes :
   fishodex            complète le Fishodex
   scales <n>          donne n \ue000 (10000 par défaut)
-  ammo <n>            donne n munitions (100 par défaut)
-  specials <n>        donne n munitions spéciales
   day / night         midi ou 22 h
   time <h>            règle l'heure (0 à 24)
   model <nom>         rabbit, old_rabbit, shopkeeper, old_shopkeeper
@@ -18,18 +16,18 @@ const HELP := """Commandes :
   quest <n>           quête du scarabée : 0 à 3 (2 = pioche, 3 = gué)
   weapons <n>         toutes les armes au niveau n (1 à 7)
   fish <mutation> <taille>  normal, shiny, golden ou celestial ; taille en multiple (3 = x3)
-  bait                essaie la nouvelle pêche, ou revient à la normale ; bait 1 à 5 impose la rareté
+  bait <n>            impose la rareté à la pêche, de 1 à 5 ; bait : au hasard
   ending              lance la scène de fin
   help                cette liste      •      Échap pour fermer"""
 ## Commandes, et les mots que Tab propose après chacune.
 const COMMANDS := {
-	"help": [], "fishodex": [], "scales": [], "ammo": [], "specials": [], "day": [], "night": [], "time": [],
+	"help": [], "fishodex": [], "scales": [], "day": [], "night": [], "time": [],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
 	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": [],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 19
+const LINES := 17
 
 var world: Node3D
 var panel: PanelContainer
@@ -185,12 +183,6 @@ func _run(text: String) -> void:
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
 			_print("+%d \ue000 (total %d)." % [n, Game.scales])
-		"ammo":
-			Game.ammo += int(arg) if arg.is_valid_int() else 100
-			_print("Munitions : %d." % Game.ammo)
-		"specials":
-			Game.specials += int(arg) if arg.is_valid_int() else 20
-			_print("Munitions spéciales : %d." % Game.specials)
 		"weather":
 			if arg == "rain":
 				Game.set_weather("pluie", -1.0, float(words[2]) if words.size() > 2 and words[2].is_valid_float() else 2.5)
@@ -254,8 +246,7 @@ func _run(text: String) -> void:
 				_print("Usage : speed  ou  speed reset")
 		"bait":
 			BaitHunt.forced = int(arg) - 1 if arg in COMMANDS.bait else -1
-			Game.new_fishing = BaitHunt.forced >= 0 or not Game.new_fishing
-			_print("Pêche normale." if not Game.new_fishing else "Va au bord de l'eau et appuie sur %s%s." % [Game.key_name("interact"), " : que du %s" % BaitHunt.RANKS[BaitHunt.forced].name.to_lower() if BaitHunt.forced >= 0 else ""])
+			_print("Rareté au hasard." if BaitHunt.forced < 0 else "Que du %s." % BaitHunt.RANKS[BaitHunt.forced].name.to_lower())
 		"ending":
 			_toggle(false)
 			_was_paused = false

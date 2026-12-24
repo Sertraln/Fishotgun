@@ -49,7 +49,7 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.physical_keycode
 		if key != KEY_ESCAPE:
 			var busy := false
-			for action in ["special","bag","bait","fishodex","map","curios","quests","photo","interact","jump","sprint","move_forward","move_back","move_left","move_right","skip_hour"]:
+			for action in ["bag","bait","fishodex","map","curios","quests","photo","interact","jump","sprint","move_forward","move_back","move_left","move_right","skip_hour"]:
 				if action != waiting_key and InputMap.event_is_action(event,action):
 					busy = true
 			if busy:
@@ -246,9 +246,9 @@ func _switches(top: float, rows: Array) -> void:
 func _keys() -> void:
 	var how := "Les boutons de la manette sont fixes." if Pad.showing() else "Choisis une action, puis appuie sur sa nouvelle touche."
 	Ink.label(sheet,how,18,Ink.PAPER).position = Vector2(75,175)
-	for i in 9:
-		var action: String = ["interact","special","bait","bag","fishodex","map","curios","quests","photo"][i]
-		var copy := Ink.key(action, ["Agir","Tir \ue002","Appâts","Sac","Fishodex","Carte","Clins d'œil","Quêtes","Photo"][i])
+	for i in 8:
+		var action: String = ["interact","bait","bag","fishodex","map","curios","quests","photo"][i]
+		var copy := Ink.key(action, ["Agir","Appâts","Sac","Fishodex","Carte","Clins d'œil","Quêtes","Photo"][i])
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
 		Ink.place(b,75+218*(i%4),222+56*(i/4),208,48)
 	var moves := "[Stick G]   Bouger   •   [RT]   Courir   •   [A]   Sauter   •   [Stick D]   Caméra" if Pad.showing() else "[ZQSD]   Bouger   •   [Maj]   Courir   •   [Espace]   Sauter"
@@ -436,7 +436,7 @@ func _reward() -> void:
 		Ink.label(sheet, "Collection complète !", 21, Ink.GOLD).position = Vector2(35, 523)
 		return
 	Ink.label(sheet, "Objectif : %d espèce%s" % [Game.GOALS[n], "s" if Game.GOALS[n] > 1 else ""], 21).position = Vector2(34, 522)
-	var prize := Ink.button(sheet, "Prime : %d \ue000    2 \ue002" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
+	var prize := Ink.button(sheet, "Prime : %d \ue000" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
 	prize.disabled = Game.unlocked.count(true) < Game.GOALS[n]
 	Ink.place(prize, 629, 509, 358, 49)
 
@@ -454,7 +454,7 @@ func _trade(action: String) -> void:
 	Music.cue(790, 1.8)
 	_show(page)
 
-## La boutique en trois onglets pour ne pas tout afficher d'un coup.
+## La boutique en quatre onglets pour ne pas tout afficher d'un coup.
 var shop_tab := 0
 
 func _shop_tab(i: int) -> void:
@@ -467,12 +467,12 @@ func _tabs(names: Array, current: int, pick: Callable) -> void:
 		Ink.place(b, 73 + i * 200, 96, 186, 46)
 
 func _shop() -> void:
-	_tabs(["Vendre", "Armes", "Équipement"] + (["Appâts"] if Game.new_fishing else []), shop_tab, _shop_tab)
+	_tabs(["Vendre", "Armes", "Appâts", "Équipement"], shop_tab, _shop_tab)
 	match shop_tab:
 		0: _counter()
 		1: _armory()
-		2: _supplies()
-		3: _tackle()
+		2: _tackle()
+		3: _supplies()
 
 ## Le comptoir : une étiquette de prix sous chaque prise.
 func _counter() -> void:
@@ -551,20 +551,20 @@ func _armory() -> void:
 	else:
 		Ink.label(card, "Peau débloquée : %s" % info.skin_name, 18, Color("a8321f")).position = Vector2(26, 236)
 	Ink.label(card, info.name, 28, Ink.DARK).position = Vector2(344, 14)
-	Ink.label(card, info.trick if Game.new_fishing else info.pitch, 14, Ink.BLUE).position = Vector2(344, 53)
+	Ink.label(card, info.trick, 14, Ink.BLUE).position = Vector2(344, 53)
 	var now := Weapons.stats(id, maxi(level, 1))
 	var next := Weapons.stats(id, mini(maxi(level, 0) + 1, Weapons.MAX_LEVEL))
-	var rows := [["Dégâts", now.dmg, next.dmg, 45.0, str(now.dmg)], ["Cadence", 1.0 / now.delay, 1.0 / next.delay, 5.4, ("%.1f/s" % (1.0 / now.delay)).replace(".", ",")],
-		["Puissance", now.dmg / now.delay, next.dmg / next.delay, 78.0, str(roundi(now.dmg / now.delay))]]
+	# Nom, valeur, valeur au niveau suivant, plein de la jauge.
+	var rows := [["Dégâts", Weapons.punch(now), Weapons.punch(next), 78.0], ["Tir parfait", Weapons.punch(now) * now.crit, Weapons.punch(next) * next.crit, 117.0], ["Tirs par bond", now.shots, next.shots, 2.0]]
 	for i in 3:
 		var y := 84 + i * 26
 		Ink.label(card, rows[i][0], 16, Ink.DARK).position = Vector2(344, y)
-		var rail := Ink.panel(card, 444, y + 4, 330, 15, Color("cdb98f"))
-		var gain := minf(rows[i][2] / rows[i][3], 1.0) * 324.0
+		var rail := Ink.panel(card, 462, y + 4, 312, 15, Color("cdb98f"))
+		var gain := minf(rows[i][2] / rows[i][3], 1.0) * 306.0
 		if gain > 0.0 and level > 0:
 			Ink.panel(rail, 3, 3, gain, 9, Color("8fd18a"), Color("8fd18a"))
-		Ink.panel(rail, 3, 3, minf(rows[i][1] / rows[i][3], 1.0) * 324.0, 9, info.tint, info.tint)
-		Ink.label(card, rows[i][4], 16, Ink.DARK).position = Vector2(786, y)
+		Ink.panel(rail, 3, 3, minf(rows[i][1] / rows[i][3], 1.0) * 306.0, 9, info.tint, info.tint)
+		Ink.label(card, str(roundi(rows[i][1])), 16, Ink.DARK).position = Vector2(786, y)
 	for i in Weapons.MAX_LEVEL:
 		var pip := Ink.panel(card, 344 + i * 62, 170, 56, 24, info.tint if i < level else Color("cdb98f"))
 		Ink.place(Ink.label(pip, str(i + 1), 14, Ink.DARK if i < level else Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 2, 56, 20)
@@ -594,20 +594,18 @@ func _wield(id: String) -> void:
 	Music.cue(300, 1.6)
 	_show(page)
 
-## Munitions, chance et sac : quatre fiches, icône en pixel art.
+## Chance et sac : deux fiches, icône en pixel art.
 func _supplies() -> void:
 	var goods := [
-		["ammo", "Munitions", "20 tirs pour le pistolet, le harpon et le fusil.", "Tu en as %d" % Game.ammo],
-		["special", "Cartouches rares", "5 tirs : dégâts triplés, précision au maximum.", "Tu en as %d" % Game.specials],
 		["luck", "Trèfle", "Plus de poissons rares, de mutations et de gros morceaux.", "Chance %d / 5" % Game.luck],
 		["bag", "Couture du sac", "Une place de plus pour tes prises.", "%d places sur 9" % Game.bag_slots]]
-	for i in 4:
+	for i in goods.size():
 		var id: String = goods[i][0]
-		var card := _scrap(34 + i * 241, 160, 229, 380)
+		var card := _scrap(275 + i * 241, 160, 229, 380)
 		var glow := ColorRect.new()
 		var paint := ShaderMaterial.new()
 		paint.shader = preload("res://shaders/backdrop.gdshader")
-		paint.set_shader_parameter("tint", [Color("e0705a"), Color("4fc3b8"), Color("7fc25a"), Color("c98d55")][i])
+		paint.set_shader_parameter("tint", [Color("7fc25a"), Color("c98d55")][i])
 		paint.set_shader_parameter("side", Vector2(189, 138))
 		glow.material = paint
 		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -699,7 +697,7 @@ func _bag() -> void:
 		icon.position = Vector2(10, 10)
 		Ink.place(Ink.label(b, "En main" if id == Game.weapon else "Niv. %d" % at if at else "En boutique", 14, Ink.DARK if at else Ink.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 0, 92, 138, 20)
 		x += 146
-	Ink.label(sheet, "%d \ue001     %d \ue002     Chance %d/5" % [Game.ammo, Game.specials, Game.luck], 18, Ink.MINT).position = Vector2(42, 500)
+	Ink.label(sheet, "%s   •   Chance %d/5" % [Baits.LIST[Game.bait].name + ("" if Game.bait == Baits.FREE else " x%d" % Game.baits[Game.bait]), Game.luck], 18, Ink.MINT).position = Vector2(42, 500)
 	var keys := "Sans ouvrir le sac :   [%s]  poisson" % (Game.key_name("hold_next") if Pad.showing() else "1 à 9")
 	Ink.label(sheet, keys, 14, Ink.MUTED).position = Vector2(42, 532)
 	var card := _scrap(640, 95, 346, 460)

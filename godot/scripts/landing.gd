@@ -71,8 +71,6 @@ func open() -> void:
 		extra.append("Record battu")
 	if Game.lake_count(lake) == 0:
 		extra.append("Première prise du lac")
-	if (Game.catches + 1) % 3 == 0:
-		extra.append("+1 \ue002")
 	var unlock := Ink.label(stage,"   •   ".join(extra),18,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(unlock,0,476,820,33)
 	Ink.stroke(unlock)

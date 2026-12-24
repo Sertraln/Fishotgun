@@ -1,5 +1,5 @@
 class_name Baits
-## Les appâts de la nouvelle pêche : ce qu'ils coûtent et ce qu'ils changent au tirage.
+## Les appâts : ce qu'ils coûtent et ce qu'ils changent au tirage.
 ## luck : chances de rareté multipliées ; night, rain : encore multipliées la nuit, sous la pluie ;
 ## size : taille multipliée ; shine : chances de mutation multipliées ; floor : cran garanti (BaitHunt.RANKS).
 ## Prix réglés par simulation : chacun rapporte à sa façon, et les plus chers ne paient qu'avec une bonne arme.

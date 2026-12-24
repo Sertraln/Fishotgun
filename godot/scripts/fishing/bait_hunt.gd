@@ -1,10 +1,10 @@
 class_name BaitHunt
 extends Node3D
-## La nouvelle pêche, sans changer de scène, en deux temps.
+## La pêche, sans changer de scène, en deux temps.
 ## La chance : l'appât coule, deux ou trois ombres viennent tourner, l'une d'elles mord ; la couleur
 ## du remous dit sa rareté. Le combat : elle bondit, un cercle se referme sur elle, on tire quand il
 ## touche le doré. Plus elle est rare, plus elle court partout, feinte et enrage ; au second raté, elle file.
-## Pas de munitions ici : ce sont les appâts (scripts/baits.gd) qu'on achète et qu'on use.
+## Pas de munitions : ce sont les appâts (scripts/baits.gd) qu'on achète et qu'on use.
 
 signal finished
 
@@ -35,6 +35,9 @@ const ANGEL := preload("res://assets/ui/peche/coeur_aile.png")
 const TEXEL := 3
 ## Prise de l'arme, depuis les pieds du lapin : à droite, en haut, devant.
 const GRIP := Vector3(0.36, 0.78, 0.4)
+## Distance à laquelle les ombres tournent autour de l'appât : au large, et dans l'étang de la Cœlacave.
+const ORBIT := 1.9
+const CAVE_ORBIT := 1.1
 ## L'appât met ce temps à couler, en secondes.
 const SINK := 4.2
 
@@ -140,7 +143,7 @@ func start(w: Node3D, at_lake: int) -> void:
 ## Cherche le côté où l'eau est la plus libre.
 func _survey() -> void:
 	var from: Vector3 = world.player.global_position
-	level = world.fishing_spot.global_position.y
+	level = world.cave.global_position.y + Coelacave.POND.y + Coelacave.SURFACE if lake == FishDB.COELACAVE else world.fishing_spot.global_position.y
 	var most := -1.0
 	for i in 32:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 32.0)
@@ -154,6 +157,10 @@ func _survey() -> void:
 
 
 func _free(p: Vector3) -> bool:
+	if lake == FishDB.COELACAVE:
+		# De la place pour les ombres qui tournent, sinon elles passent sur les pierres.
+		var off: Vector3 = (p - world.cave.global_position - Coelacave.POND) / Vector3(Coelacave.POND_SIZE.x - CAVE_ORBIT, 1.0, Coelacave.POND_SIZE.y - CAVE_ORBIT)
+		return Vector2(off.x, off.z).length() < 1.0
 	return Trails.depth(p.x, p.z) > 1.1 and absf(world.water_level(p.x, p.z) - level) < 0.2 and Bridge.gap(p.x, p.z) > Bridge.HALF_WIDTH + 1.5
 
 
@@ -437,7 +444,10 @@ func _call_fish() -> void:
 		# Jamais depuis la berge : elles arrivent du large ou des côtés.
 		if way.dot(ahead) < -0.2:
 			way = way.bounce(ahead)
-		node.position = Vector3(bait.x, level + 0.014 + 0.004 * i, bait.z) + way * 6.0
+		var far := 6.0
+		while far > 1.5 and not _free(bait + way * far):
+			far -= 0.5
+		node.position = Vector3(bait.x, level + 0.014 + 0.004 * i, bait.z) + way * far
 		_shoal.append({"node": node, "turn": atan2(way.z, -way.x), "speed": randf_range(2.2, 2.9), "side": 1.0 if randf() < 0.5 else -1.0, "wait": i * randf_range(0.2, 0.45), "seen": 0.0})
 
 
@@ -528,7 +538,7 @@ func _swim(one: Dictionary, delta: float, rush := false, away := false) -> float
 		way = -gap
 	elif not rush and far < 2.6:
 		# En orbite : de côté, avec un rappel vers le bon rayon.
-		way = gap.rotated(Vector3.UP, PI / 2.0 * one.side).normalized() + gap.normalized() * (far - 1.9) * 0.9
+		way = gap.rotated(Vector3.UP, PI / 2.0 * one.side).normalized() + gap.normalized() * (far - (CAVE_ORBIT if lake == FishDB.COELACAVE else ORBIT)) * 0.9
 	one.turn = rotate_toward(one.turn, atan2(-way.z, way.x), delta * (9.0 if rush or away else 2.8))
 	var speed: float = 6.5 if rush else one.speed * (1.0 if away else clampf(far / 2.6, 0.62, 1.0))
 	node.position += Vector3(cos(one.turn), 0, -sin(one.turn)) * speed * delta
@@ -623,7 +633,7 @@ func _fire(mouse: Vector2) -> void:
 	_fired = _left <= 0 or feint
 	var here := _screen(_body.global_position)
 	Music.shot(Game.weapon)
-	_cross.fire(false)
+	_cross.fire()
 	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
 	fx.kind = Game.weapon
 	fx.from = _screen(_gun.global_position)

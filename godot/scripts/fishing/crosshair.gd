@@ -1,36 +1,26 @@
 class_name Crosshair
 extends Node2D
 ## Viseur en pixel art : quatre arcs, quatre repères et un point au centre.
-## Il s'ouvre au tir puis se resserre, et sa couleur suit l'état du combat :
-## crème, doré quand les dégâts sont doublés, turquoise avec une munition spéciale.
+## Il s'ouvre au tir puis se resserre.
 
 const TEXEL := 3.0
 const EDGE := Color("38253a")
 const CALM := Color("fff4d8")
-const CRIT := Color("ffcb5c")
-const CHARGED := Color("7df0dc")
 const SHOT := Color("ff7a5c")
 const SPREAD := 5.0
 
-var tint := CALM:
-	set(c):
-		if c != tint:
-			tint = c
-			queue_redraw()
-## Resserré sur la cible quand la précision est haute (0 à 1).
-var focus := 0.0
 var _kick := 0.0
 var _radius := 0
 
 
-func fire(charged: bool) -> void:
-	_kick = 1.6 if charged else 1.0
+func fire() -> void:
+	_kick = 1.0
 
 
 func _process(delta: float) -> void:
 	var before := _kick > 0.55
 	_kick = move_toward(_kick, 0.0, delta * 4.5)
-	var r := roundi(10.0 - focus * 2.0 + _kick * SPREAD)
+	var r := roundi(10.0 + _kick * SPREAD)
 	if r != _radius or before != (_kick > 0.55):
 		_radius = r
 		queue_redraw()
@@ -57,6 +47,6 @@ func _draw() -> void:
 	cells[Vector2i.ZERO] = true
 	for at: Vector2i in cells:
 		draw_rect(Rect2((Vector2(at) - Vector2.ONE * 1.5) * TEXEL, Vector2.ONE * 3 * TEXEL), EDGE)
-	var color := SHOT if _kick > 0.55 else tint
+	var color := SHOT if _kick > 0.55 else CALM
 	for at: Vector2i in cells:
 		draw_rect(Rect2((Vector2(at) - Vector2.ONE * 0.5) * TEXEL, Vector2.ONE * TEXEL), color if at.y <= 0 else color.darkened(0.14))

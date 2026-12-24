@@ -12,7 +12,6 @@ const TREES_CSV := "res://assets/data/trees.csv"
 const GROVES_CSV := "res://assets/data/groves.csv"
 ## Berges où mènent les sentiers : le guidage s'en sert. On pêche partout ailleurs aussi.
 const BANKS_CSV := "res://assets/data/pdpeche.csv"
-const FISHING_SCENE := "res://scenes/fishing.tscn"
 
 ## Facteur de relief historique réservé au terrain et au niveau de l'eau.
 const HEIGHT_SQUASH := 1.0 / 1.5
@@ -84,7 +83,6 @@ var _terrain_body: StaticBody3D
 var fishing := false
 var preview := false
 signal built
-var _fishing_screen: Node = null
 
 @onready var hud: CanvasLayer = $HUD
 @onready var prompt_label: Label = $HUD/Prompt
@@ -367,8 +365,8 @@ func _spawn_shop() -> void:
 	_shop_gift_zone(keeper.global_position)
 
 
-## Première entrée dans la boutique : le marchand offre des cartouches, une seule fois.
-const SHOP_GIFT := 20
+## Première entrée dans la boutique : le marchand offre un bel appât, une seule fois.
+const SHOP_GIFT := "carotte"
 
 func _shop_gift_zone(at: Vector3) -> void:
 	var zone := Area3D.new()
@@ -384,24 +382,26 @@ func _shop_gift_zone(at: Vector3) -> void:
 		if body != player or Game.shop_gift:
 			return
 		Game.shop_gift = true
-		Game.ammo += SHOP_GIFT
+		Game.baits[SHOP_GIFT] = int(Game.baits.get(SHOP_GIFT, 0)) + 1
 		Game.changed.emit()
 		Game.save()
 		Music.sfx("coins")
 		zone.queue_free()
-		Obtained.show_off(self, "%d cartouches" % SHOP_GIFT, "Première visite : c'est le marchand qui offre !", _shells_gift))
+		Obtained.show_off(self, Baits.LIST[SHOP_GIFT].name, "Première visite : c'est le marchand qui offre !", _bait_gift))
 
 
-## Trois cartouches rouges à culot doré.
-func _shells_gift(root: Node3D) -> void:
-	for i in 3:
-		var round_ := Node3D.new()
-		root.add_child(round_)
-		round_.position = Vector3((i - 1) * 0.42, 0.12 * (i % 2), 0.0)
-		round_.rotation.z = (1 - i) * 0.16
-		Props.part(round_, "drum", Vector3(0, 0.5, 0), Vector3(0.36, 0.7, 0.36), Color("d4453a"))
-		Props.part(round_, "drum", Vector3(0, 0.87, 0), Vector3(0.30, 0.06, 0.30), Color("8f2a26"))
-		Props.part(round_, "drum", Vector3(0, 0.1, 0), Vector3(0.39, 0.22, 0.39), Color("f2b63c"))
+## Le dessin de l'appât, des deux côtés d'une même carte.
+func _bait_gift(root: Node3D) -> void:
+	var card := MeshInstance3D.new()
+	card.mesh = QuadMesh.new()
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_texture = load(Baits.icon(SHOP_GIFT))
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	card.material_override = paint
+	root.add_child(card)
 
 
 func _spawn_banks() -> void:
@@ -513,8 +513,13 @@ func _on_player_fell_in_water() -> void:
 
 # --- Pêche -------------------------------------------------------------------
 
-## La nouvelle pêche, sur la berge même (scripts/fishing/bait_hunt.gd).
-func _hunt(lake: int) -> void:
+## On pêche sur la berge même, sans changer d'écran (scripts/fishing/bait_hunt.gd).
+func start_fishing(lake: int) -> void:
+	if fishing or Transition.busy:
+		return
+	if Game.bag_full():
+		hud.toast("Ton sac est plein ! Va vendre tes prises au marchand.")
+		return
 	fishing = true
 	player.set_controls_enabled(false)
 	player.velocity = Vector3.ZERO
@@ -531,41 +536,6 @@ func _hunt(lake: int) -> void:
 	player.set_controls_enabled(true)
 	if Game.dex_complete() and not Game.ending_seen:
 		play_ending()
-
-
-func start_fishing(lake: int) -> void:
-	if fishing or Transition.busy:
-		return
-	if Game.bag_full():
-		hud.toast("Ton sac est plein ! Va vendre tes prises au marchand.")
-		return
-	if Game.new_fishing and lake != FishDB.COELACAVE:
-		_hunt(lake)
-		return
-	if not Game.armed():
-		hud.toast("Plus de munitions ! Prends la lance dans ton sac ([%s]) ou passe à la boutique." % Game.key_name("bag"))
-		return
-	fishing = true
-	player.set_controls_enabled(false)
-	await Transition.play(func():
-		_fishing_screen = (load(FISHING_SCENE) as PackedScene).instantiate()
-		_fishing_screen.lake = lake
-		_fishing_screen.zone = FishDB.lake_zone(lake)
-		_fishing_screen.finished.connect(_on_fishing_finished)
-		add_child(_fishing_screen)
-		hud.visible = false)
-
-
-func _on_fishing_finished(caught_index: int) -> void:
-	await Transition.play(func():
-		_fishing_screen.queue_free()
-		_fishing_screen = null
-		hud.visible = true
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
-	fishing = false
-	player.set_controls_enabled(true)
-	if caught_index >= 0:
-		hud.present_catch()
 
 
 func _on_resume_pressed() -> void:

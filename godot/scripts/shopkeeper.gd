@@ -32,10 +32,10 @@ func open(world: Node3D) -> void:
 	voice.bus = "Effects"
 	voice.volume_db = -6
 	add_child(voice)
-	lines = ["Salut, grandes oreilles ! Vise une ombre, puis garde-la en joue. Je rachète tes prises !"]
+	lines = ["Salut, grandes oreilles ! Choisis bien ton appât, et je rachète tes prises !"]
 	if not Game.tutorial_done:
 		lines = [
-			"Lance un appât, attends que ça morde, et tire quand les cercles se touchent ! Des appâts, j'en ai de fameux." if Game.new_fishing else "Vise les ombres et tire au clic gauche. Au clic droit, tu lâches une cartouche rare : triple dégâts !" if not Pad.showing() else "Choisis une ombre, tire, puis appuie au bon moment ! Avec RB, tu charges une cartouche rare.",
+			"Lance un appât, attends que ça morde, et tire quand les cercles se touchent ! Des appâts, j'en ai de fameux.",
 			"Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes.",
 			"Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact"),
 		]
@@ -46,7 +46,7 @@ func open(world: Node3D) -> void:
 	elif Weapons.LIST.keys().any(func(id): return Weapons.cost(id) > 0 and Weapons.cost(id) <= Game.scales):
 		lines = ["Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?"]
 	elif Game.catches > 0:
-		lines = [["Il y en a qui brillent, une fois visés. Blanc, doré, mauve... Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]]
+		lines = [["Il y en a qui brillent, une fois hors de l'eau. Blanc, doré, mauve... Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le lac Miroir, tout au nord.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]]
 	bubble = Ink.panel(self,0,0,830,201,Ink.PAPER)
 	bubble.add_theme_stylebox_override("panel", Ink.bubble())
 	bubble.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM,PRESET_MODE_KEEP_SIZE)

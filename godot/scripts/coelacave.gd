@@ -6,6 +6,8 @@ extends Cavern
 
 const POND := Vector3(0, 0.0, -3.0)
 const POND_SIZE := Vector2(5.4, 3.1)
+## Hauteur de l'eau dans la salle.
+const SURFACE := 0.05
 
 var _debris: Node3D
 var _block: StaticBody3D

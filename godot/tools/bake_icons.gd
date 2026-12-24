@@ -5,9 +5,7 @@ extends SceneTree
 
 const OUT := "res://assets/ui/icons/"
 const INK := Color("16101a")
-const RED: Array[Color] = [Color("7e1f2b"), Color("b8322f"), Color("e0523f"), Color("f79a72")]
 const BRASS: Array[Color] = [Color("8a5a1d"), Color("c08a2c"), Color("eec04f"), Color("fff0a8")]
-const CYAN: Array[Color] = [Color("1d6f83"), Color("2fa8a9"), Color("62e2cf"), Color("d2fff0")]
 const LEAF: Array[Color] = [Color("1f6b3a"), Color("34964a"), Color("63c258"), Color("b9ec84")]
 const HIDE: Array[Color] = [Color("5d3522"), Color("8a5230"), Color("b67843"), Color("dda968")]
 const BLUE: Array[Color] = [Color("2a5a82"), Color("3f86ad"), Color("74bfd6"), Color("c9f0f2")]
@@ -26,8 +24,6 @@ var img: Image
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	_icon("ammo", 32, _ammo)
-	_icon("special", 32, _special)
 	_icon("luck", 32, _luck)
 	_icon("bag", 32, _bag)
 	for id: String in ["miettes", "ver", "luisant", "maki", "disco", "carotte", "etoile"]:
@@ -68,42 +64,6 @@ func _oval(c: Vector2, r: Vector2, ramp: Array[Color], turn := 0.0) -> void:
 func _line(a: Vector2, b: Vector2, tint: Color) -> void:
 	for i in int(a.distance_to(b)) + 1:
 		img.set_pixelv(Vector2i(a.move_toward(b, i)), tint)
-
-
-## Cartouche debout : douille de laiton, corps cannelé, sertissage.
-func _cartridge(c: Vector2, half: Vector2, body: Array[Color], turn := 0.0) -> void:
-	_fill(body, func(p: Vector2) -> float:
-		var q := (p - c).rotated(-turn)
-		if absf(q.x) > half.x or absf(q.y) > half.y or (absf(q.x) > half.x - 1.0 and q.y < -half.y + 1.0):
-			return -1.0
-		var u := q.x / half.x
-		return 0.1 if u > 0.62 else 0.8 if u < -0.25 and u > -0.62 else 0.3 if q.y < -half.y + 2.2 else 0.55)
-	_fill(BRASS, func(p: Vector2) -> float:
-		var q := (p - c).rotated(-turn)
-		var wide := half.x + (0.9 if q.y > half.y - 1.6 else 0.0)
-		if absf(q.x) > wide or q.y < half.y * 0.42 or q.y > half.y + 0.4:
-			return -1.0
-		var u := q.x / half.x
-		return 0.1 if u > 0.6 or q.y > half.y - 0.8 else 0.9 if u < -0.2 and u > -0.65 else 0.55)
-
-
-func _ammo() -> void:
-	_cartridge(Vector2(9.0, 17.5), Vector2(4.0, 9.5), RED, -0.24)
-	_cartridge(Vector2(23.0, 17.5), Vector2(4.0, 9.5), RED, 0.24)
-	# Un double noir, plus large, détache celle de devant.
-	_oval(Vector2(16.0, 27.0), Vector2(6.0, 2.0), [INK, INK, INK, INK])
-	_fill([INK, INK, INK, INK], func(p: Vector2) -> float: return 0.5 if absf(p.x - 16.0) < 5.6 and p.y > 4.0 and p.y < 27.0 else -1.0)
-	_cartridge(Vector2(16.0, 15.5), Vector2(4.4, 11.0), RED)
-
-
-func _special() -> void:
-	_cartridge(Vector2(14.0, 17.0), Vector2(5.5, 11.5), CYAN, 0.12)
-	_outline()
-	for r: Array in [[Vector2(24.5, 7.5), 6.0], [Vector2(5.5, 6.5), 3.5], [Vector2(26.5, 22.5), 3.5]]:
-		_fill(BRASS, func(p: Vector2) -> float:
-			var q: Vector2 = (p - r[0]).abs() / r[1]
-			var s := sqrt(q.x) + sqrt(q.y)
-			return -1.0 if s > 1.12 else 0.95 if s < 0.75 else 0.6)
 
 
 ## Le trait noir sépare ce qui est déjà dessiné de ce qui passera devant.

@@ -286,16 +286,12 @@ func arsenal(game, db) -> void:
 		var power := {}
 		for id in guns.LIST:
 			var s: Dictionary = guns.stats(id, level)
-			power[id] = s.dmg / s.delay
+			power[id] = guns.punch(s)
 			if level > 1:
 				var before: Dictionary = guns.stats(id, level - 1)
-				assert(s != before and s.dmg / s.delay >= before.dmg / before.delay, id)
+				assert(s != before and power[id] >= guns.punch(before), id)
 			assert(s.delay > 0.05 and s.save < 0.9)
 		assert(power.values().max() == power.fusil)
-		# Secondes de tir pour chaque rareté, tout en coups critiques et sans une faute : le mieux possible.
-		var times := range(3).map(func(r): return db.RARITY_STATS[r].hp / power.fusil / 1.5)
-		print("Fusil niv. %d : %.1f / %.1f / %.1f s" % [level, times[0], times[1], times[2]])
-		assert(times[2] > 7.0 and times[0] < 5.0)
 	for id in guns.LIST:
 		assert(guns.LIST[id].ups.size() == guns.MAX_LEVEL - 1 and guns.skin(id, 6) == 0 and guns.skin(id, 7) > 0)
 	# Tailles : chaque palier est environ huit fois plus rare que le précédent. Mutations : 8, 3 et 0,8 %.
@@ -500,12 +496,12 @@ func anew(game) -> void:
 	menu.restart.pressed.emit()
 	assert(menu.confirm.visible and not menu.choices.visible and menu.keep.has_focus())
 	menu.keep.pressed.emit()
-	assert(menu.choices.visible and not menu.confirm.visible and game.scales == 300 and game.arms.has("fusil"))
+	assert(menu.choices.visible and not menu.confirm.visible and game.scales == 500 and game.arms.has("fusil"))
 	menu.restart.pressed.emit()
 	await menu._on_play_pressed(true)
 	# Une fois à l'écran, puis une fois relu depuis le fichier.
 	for again in 2:
-		assert(not menu.world.preview and game.scales == 100 and game.ammo == 30 and game.specials == 0 and game.catches == 0)
+		assert(not menu.world.preview and game.scales == 100 and game.baits == {"ver": 5} and game.catches == 0)
 		assert(game.arms == {"lance": 1} and game.weapon == "lance" and game.bag.is_empty() and game.bag_slots == 3 and game.luck == 0)
 		assert(game.day == 1 and absf(game.time_of_day - 9.0) < 0.1 and game.unlocked.count(true) == 0 and game.claimed == 0)
 		assert(game.stops.is_empty() and game.discovered.is_empty() and game.curios.is_empty() and game.pending.is_empty())
@@ -524,7 +520,6 @@ func trial(w, game) -> void:
 	var hunt = load("res://scripts/fishing/bait_hunt.gd")
 	var weapons = load("res://scripts/weapons.gd")
 	var before := [game.scales, game.bag, game.bag_slots, game.baits, game.bait]
-	var rounds := [game.ammo, game.specials]
 	# Les appâts : achetés, gardés par la sauvegarde, et les miettes ne s'achètent pas.
 	game.baits = {}
 	game.scales = 340
@@ -537,7 +532,6 @@ func trial(w, game) -> void:
 	game.load_profile()
 	assert(game.baits == {"maki": 5} and game.bait == "maki")
 	# Le petit menu : la touche l'ouvre et met en pause, un chiffre choisit, ce qu'on n'a pas se refuse.
-	game.new_fishing = true
 	key("bait")
 	await process_frame
 	var menu = w.hud.get_child(-1)
@@ -620,10 +614,6 @@ func trial(w, game) -> void:
 	hunt.forced = -1
 	await until(func(): return not w.fishing, 5.0)
 	assert(game.bag.size() == 3)
-	game.new_fishing = false
-	# Pêcher ici n'use aucune cartouche ; la rare offerte toutes les trois prises reste gagnée.
-	assert(game.ammo == rounds[0] and game.specials >= rounds[1])
-	game.specials = rounds[1]
 	game.scales = before[0]
 	game.bag = before[1]
 	game.bag_slots = before[2]
@@ -722,42 +712,17 @@ func run() -> void:
 	game.sell()
 	game.arms.fusil = 3
 	game.weapon = "fusil"
-	game.specials = 2
 	game.catches = 0
 	game.records = {}
 	game.scales = 3500
-	game.save()
-	await w.start_fishing(4)
-	var fish = w._fishing_screen
-	var prey = fish._fish_layer.get_child(0)
-	prey.size = 2.0
-	prey.mut = 2
-	# Clic gauche : seulement les tirs normaux ; clic droit : seulement les cartouches rares.
-	var click := InputEventMouseButton.new()
-	click.pressed = true
-	click.position = prey.position
-	click.button_index = MOUSE_BUTTON_LEFT
-	var stock: int = game.ammo
-	game.ammo = 0
-	fish._unhandled_input(click)
-	assert(game.specials == 2 and fish.target == null)
-	game.ammo = stock
-	click.button_index = MOUSE_BUTTON_RIGHT
-	fish._unhandled_input(click)
-	assert(game.ammo == stock)
-	assert(game.specials == 1 and fish.target == prey and prey.max_hp - prey.hp >= minf(prey.max_hp, 66.0))
-	for i in 160:
-		if fish.caught_index >= 0:
-			break
-		fish.pressure = 1.0
-		fish._cooldown = 0.0
-		fish._shoot(prey.position)
-	assert(game.ammo < 30)
-	var prey_index: int = fish.caught_index
+	# Une prise réservée survit à un départ en pleine pêche : elle attend au retour.
+	var prey_index := 8
+	game.reserve(prey_index, 4, 2.0, 2)
 	assert(not game.pending.is_empty() and game.catches == 0)
 	game.load_profile()
-	assert(game.pending_index() >= 0 and game.scales == 3500)
-	await until(func(): return not w.fishing and paused and w.hud.book.collect.visible, 6.0)
+	assert(game.pending_index() == prey_index and game.scales == 3500)
+	w.hud.present_catch()
+	await until(func(): return paused and w.hud.book.collect.visible, 6.0)
 	await w.hud.book._take()
 	await process_frame
 	assert(not paused and game.scales == 3500 and game.lake_count(4) == 1)
@@ -882,31 +847,13 @@ func run() -> void:
 	await process_frame
 	assert(game.day == day+1 and game.shaken_today.is_empty() and game.picked_today.is_empty())
 	game.scales = 1000
-	game.ammo = 0
-	game.specials = 0
-	game.sell()
-	game.scales = 1000
-	game.weapon = "fusil"
-	await w.start_fishing(0)
-	assert(not w.fishing)
-	# La lance, elle, n'est jamais à court.
 	game.weapon = "lance"
-	assert(game.armed())
 	await trial(w, game)
-	game.buy("ammo")
-	game.buy("special")
 	game.buy("luck")
 	game.load_profile()
-	assert(game.ammo==20 and game.specials==5 and game.scales==300 and game.luck==1)
+	assert(game.scales == 500 and game.luck == 1)
 	print("Minuit, achats et sauvegarde OK")
 	await anew(game)
-	var db = root.get_node("FishDB")
-	for area in 5:
-		for i in 100:
-			var pool = db.generate_pool(4,area)
-			assert(pool.size() == 4)
-			for index in pool:
-				assert(index >= 0 and index < db.count())
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
 	assert(signed == 12)

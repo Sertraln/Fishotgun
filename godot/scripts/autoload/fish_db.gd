@@ -5,20 +5,12 @@ extends Node
 enum Rarity { ABONDANTS, DISCRETS, INSAISISSABLES }
 enum Category { COMMUN, CRUSTACE, REQUIN, MAGIQUE, VOLCANIQUE }
 
-## Statistiques de combat par rareté.
-## Réglées avec les armes (scripts/weapons.gd) : au fusil, un poisson de taille moyenne tient
-## environ 3, 10 ou 30 s au niveau 1, et moitié moins au niveau 7. tests/lake_run.gd le vérifie.
-## dash : secondes entre deux coups de queue (0 = jamais).
-## speed : vitesse de nage (unités par seconde), turn : vitesse de rotation (degrés par seconde),
-## size : taille de la silhouette (1 = taille normale).
+## Nom et prix de base de chaque rareté. Le combat se règle dans BaitHunt.RANKS.
 const RARITY_STATS := {
-	Rarity.ABONDANTS: {"label": "Abondant", "hp": 110, "speed": 4.4, "turn": 110.0, "size": 1.35, "price": 70, "dash": 3.4, "color": Color(1, 1, 1)},
-	Rarity.DISCRETS: {"label": "Discret", "hp": 320, "speed": 5.6, "turn": 160.0, "size": 1.1, "price": 220, "dash": 2.3, "color": Color(1.0, 0.84, 0.0)},
-	Rarity.INSAISISSABLES: {"label": "Insaisissable", "hp": 950, "speed": 7.6, "turn": 260.0, "size": 1.8, "price": 800, "dash": 1.6, "color": Color(0.7, 0.4, 1.0)},
+	Rarity.ABONDANTS: {"label": "Abondant", "price": 70},
+	Rarity.DISCRETS: {"label": "Discret", "price": 220},
+	Rarity.INSAISISSABLES: {"label": "Insaisissable", "price": 800},
 }
-
-## Chances de tirage de chaque rareté (comme la version Ursina : 75 %, 20 %, 5 %).
-const RARITY_WEIGHTS := {Rarity.ABONDANTS: 0.75, Rarity.DISCRETS: 0.20, Rarity.INSAISISSABLES: 0.05}
 
 const CATEGORY_SHADOWS := {
 	Category.COMMUN: "res://assets/textures/shadows/communs.png",
@@ -164,25 +156,3 @@ func lives_in(index: int, zone: int, lake := -1) -> bool:
 		return zone == Category.VOLCANIQUE
 	return lake != COELACAVE
 
-
-## Une place locale garantie. Au lac miroir et dans la grotte, la magie reste une rencontre rare.
-func generate_pool(size := 4, zone := 0, lake := -1) -> Array[int]:
-	var pool: Array[int] = []
-	for slot in size:
-		var roll := randf()
-		var rare_chance: float = 0.18 if zone == Category.MAGIQUE or lake == COELACAVE else RARITY_WEIGHTS[Rarity.INSAISISSABLES]
-		var rarity := Rarity.INSAISISSABLES
-		rare_chance += 0.015*Game.luck
-		if roll >= rare_chance:
-			rarity = Rarity.DISCRETS if roll < rare_chance + RARITY_WEIGHTS[Rarity.DISCRETS] + 0.025*Game.luck else Rarity.ABONDANTS
-		var local: Array[int] = []
-		var all: Array[int] = []
-		for i in FISH.size():
-			if FISH[i].rarity == rarity and lives_in(i, zone, lake):
-				all.append(i)
-				if FISH[i].category == zone:
-					local.append(i)
-		var choices := local if not local.is_empty() and (slot == 0 or randf() < 0.66) else all
-		var fresh := choices.filter(func(i): return i not in pool)
-		pool.append(choices.pick_random() if fresh.is_empty() else fresh.pick_random())
-	return pool

@@ -15,7 +15,7 @@ var _pin_name := ""
 var _notes: Notes
 var map_key: Label
 var bag_bar: BagBar
-var ammo_panel: AmmoPanel
+var gear: GearPanel
 ## La pioche volcanique, tant qu'on l'a sur soi.
 var pickaxe: Control
 ## Quêtes en cours, l'une sous l'autre, et ce qu'elles affichaient (pour ne les refaire que si ça change).
@@ -51,8 +51,8 @@ func setup() -> void:
 	Ink.place(_shine, -40, -8, 18, 48)
 	bag_bar = BagBar.new()
 	add_child(bag_bar)
-	ammo_panel = AmmoPanel.new()
-	add_child(ammo_panel)
+	gear = GearPanel.new()
+	add_child(gear)
 	_carry_pickaxe()
 	badge = Ink.scrap(self, 22, 20, 376, 92)
 	Ink.sticker(badge, "res://assets/textures/fish_scale.png", 17, 13, 32)
@@ -171,9 +171,8 @@ func _input(event: InputEvent) -> void:
 			open_book(page[1])
 			return
 	if event.is_action_pressed("bait"):
-		if Game.new_fishing:
-			get_viewport().set_input_as_handled()
-			BaitMenu.open(self)
+		get_viewport().set_input_as_handled()
+		BaitMenu.open(self)
 	elif event.is_action_pressed("quests"):
 		if _quests.get_child_count():
 			Game.quests_folded = not Game.quests_folded
@@ -269,7 +268,7 @@ func set_overlay_visible(on: bool) -> void:
 	badge.visible = on
 	guide.visible = on
 	bag_bar.visible = on
-	ammo_panel.visible = on
+	gear.visible = on
 	_overlay = on
 	pickaxe.visible = on and Game.has_pickaxe()
 	_notes.visible = on
