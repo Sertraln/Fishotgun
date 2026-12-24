@@ -235,8 +235,8 @@ func present_catch() -> void:
 	book.closed.connect(func():
 		set_overlay_visible(true)
 		world._set_paused(false)
-		if Game.dex_complete() and not Game.ending_seen:
-			world.play_ending()
+		if Game.dex_complete() and not Game.office_open:
+			toast("Fishodex complet ! Va montrer ça à Lionel, au casino.")
 		else:
 			toast("Dans le sac ! %d / %d" % [Game.bag.size(), Game.bag_slots] if not Game.bag_full() else "Dans le sac, et il est plein : passe voir le marchand."))
 	book.open()
@@ -279,6 +279,8 @@ func set_overlay_visible(on: bool) -> void:
 func route(lake: int) -> void:
 	pin = null
 	guide.text = ""
+	if lake <= -5 and Quests.log_book()[-5 - lake].node == "FishoBus":
+		lake = -4
 	if lake == -2:
 		return
 	if lake == -3:

@@ -1,6 +1,9 @@
 class_name CasinoBuilding
 extends Interactable
 
+## Où il est posé dans le village.
+const SPOT := Vector3(-12, 0, -23)
+
 const BERRY := Color("933653")
 const VELVET := Color("522b4a")
 const GOLD := Color("ffbf55")
@@ -44,6 +47,8 @@ func _ready() -> void:
 		Props.part(hinge,"box",Vector3(-1.25*side,1.36,.11),Vector3(.09,.8,.1),GOLD,true)
 		doors.append(hinge)
 		Props.lamp(self,Vector3(x,2.,1.5),Color("ff809e"),6.,1.5)
+	# Derrière les battants, le noir du couloir.
+	Props.part(self,"box",Vector3(0,1.47,0),Vector3(2.76,2.85,.006),Color.BLACK,true)
 	Props.part(self,"box",Vector3(0,.055,1.75),Vector3(3.4,.09,3.5),GOLD)
 	Props.part(self,"box",Vector3(0,.118,1.75),Vector3(3.15,.06,3.5),Color("cf3659"))
 	Props.part(self,"box",Vector3(0,3.35,.8),Vector3(7.5,.45,2.25),VELVET)

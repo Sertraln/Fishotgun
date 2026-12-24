@@ -216,7 +216,7 @@ signal save_failed
 var profile := "user://lake.cfg"
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","baits","bait"]
+const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait"]
 const SETTINGS := ["use_real_clock","free_camera","quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","claimed","catches","records","pending"]
@@ -263,6 +263,9 @@ var baits := {"ver": 5}
 var bait := "ver"
 ## L'entrée de la Cœlacave est dégagée.
 var cave_open := false
+## Le videur a décroché le cordon du Bureau ; le GPS du Don, qui montre le Terminus, est en poche.
+var office_open := false
+var gps := false
 var fullscreen := false
 ## Rendu façon DS : côté d'un gros pixel dans une fenêtre de 720 lignes (0 = désactivé). Voir DSScreen.
 var ds_size := 2.0
@@ -609,7 +612,7 @@ func load_profile() -> void:
 	weather = cfg.get_value("village","weather","beau")
 	rain_from = float(cfg.get_value("village","rain_from",0.0))
 	rain_hours = clampf(float(cfg.get_value("village","rain_hours",0.0)), 0.0, 6.0)
-	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","shop_gift","cave_open","quests_folded"]:
+	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","shop_gift","cave_open","office_open","gps","quests_folded"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

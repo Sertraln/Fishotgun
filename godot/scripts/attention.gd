@@ -27,6 +27,8 @@ var _open := 0.0
 var _clock := randf() * 5.0
 var _bubble: Sprite3D
 var _cam: Camera3D
+## La vue d'avant le gros plan, à rendre à la fin.
+var _before: Camera3D
 var _rest: Transform3D
 ## Hochement en cours, de 1 à 0, et temps que la bouche reste ouverte.
 var _nod := 0.0
@@ -115,6 +117,9 @@ func converse(framed := true) -> void:
 	var point := who.global_position + Vector3.UP * 1.14 * size
 	_cam = Camera3D.new()
 	_cam.fov = 52.0
+	_before = get_viewport().get_camera_3d()
+	# Une salle a son propre fond et sa propre lumière.
+	_cam.environment = _before.environment
 	world.add_child(_cam)
 	_cam.look_at_from_position(point + (front * 3.98 + front.cross(Vector3.DOWN) * 0.18 + Vector3.UP * 0.38) * size, point - Vector3.UP * 0.1)
 	_cam.make_current()
@@ -129,7 +134,7 @@ func release() -> void:
 	who.process_mode = Node.PROCESS_MODE_INHERIT
 	_wear("")
 	if _cam:
-		world.player.camera.make_current()
+		(_before if is_instance_valid(_before) else world.player.camera).make_current()
 		world.player.show()
 		_cam.queue_free()
 		_cam = null

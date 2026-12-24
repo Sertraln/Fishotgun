@@ -1,0 +1,158 @@
+extends SceneTree
+## godot --headless --script res://tests/story_run.gd
+## L'histoire du Don : Lionel, le cordon, le Bureau, le GPS, le Terminus, et la mise à la porte.
+var game
+var talk
+var quests
+var w
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func until(done: Callable, limit: float, what: String) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000.0)
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "trop long : " + what)
+		await process_frame
+
+
+func key(action: String) -> void:
+	for down in [true, false]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = down
+		root.push_input(ev)
+
+
+## Passe les répliques et donne ces réponses aux questions, jusqu'à ce que done soit vrai.
+func chat(answers: Array, done: Callable, what: String) -> void:
+	var end := Time.get_ticks_msec() + 30000
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "trop long : " + what)
+		if talk._choosing:
+			assert(not answers.is_empty(), "question en trop : " + what)
+			talk._choice_buttons[answers.pop_front()].pressed.emit()
+		elif talk.active:
+			key("interact")
+		await process_frame
+	assert(answers.is_empty(), "réponses non demandées : " + what)
+
+
+## Amène le lapin en un point de la salle, et attend que la ligne d'aide le voie.
+func stand(room: Node3D, p: Vector3) -> void:
+	w.player.arrive(room.global_position + p + Vector3.UP * 0.2, room.global_position)
+	for i in 8:
+		await physics_frame
+
+
+func run() -> void:
+	game = root.get_node("Game")
+	talk = root.get_node("Dialogue")
+	# Chargé ici : le journal a besoin des autoloads, absents quand ce script est compilé.
+	quests = load("res://scripts/quests.gd")
+	game.profile = "user://test_story_%d.cfg" % Time.get_ticks_usec()
+	game.load_profile()
+	game.motion = false
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await until(func(): return current_scene and current_scene.get("ready_to_play") and not root.get_node("Transition").busy, 40.0, "menu")
+	await current_scene._on_play_pressed()
+	w = current_scene.world
+	Engine.time_scale = 4.0
+	await bouncer()
+	await office()
+	await kicked_out()
+	await terminus()
+	for left in ["", ".bak"]:
+		DirAccess.remove_absolute(game.profile + left)
+	print("STORY RUN OK")
+	quit()
+
+
+## Fishodex incomplet : trois questions, et le cordon reste en place. Complet : il s'ouvre.
+func bouncer() -> void:
+	assert(not game.office_open and not game.gps and quests.log_book().size() == 1)
+	await w._enter_casino()
+	var hall = w.interior
+	await stand(hall, Vector3(10.9, 0, -2.4))
+	assert(hall.near == hall.BOUNCER and w.interior.hint.visible)
+	key("interact")
+	await chat([0, 1, 2, 3], func(): return not hall.lionel.talking, "les trois questions")
+	assert(not game.office_open and hall._barrier and w.player.controls_enabled)
+	assert(hall.lionel._bits.BrasCroises.visible and not hall.lionel._bits.BrasD.visible)
+	# Le cordon arrête vraiment le lapin.
+	w.player.move_and_collide(Vector3(0, 0, -4))
+	assert(hall.to_local(w.player.global_position).z > hall.ROPE_Z)
+	await stand(hall, Vector3(7.7, 0, -4.2))
+	assert(hall.near == hall.PICTURE)
+	key("interact")
+	await until(func(): return talk.active, 4.0, "tableau")
+	await chat([], func(): return not hall.busy, "tableau")
+	assert(root.get_camera_3d() == hall.eye and w.player.visible)
+	game._ensure_dex()
+	game.unlocked.fill(true)
+	game.changed.emit()
+	assert(quests.active().size() == 1)
+	await stand(hall, Vector3(10.9, 0, -2.4))
+	key("interact")
+	await chat([2], func(): return game.office_open and not hall.lionel.talking, "le cordon")
+	assert(root.get_camera_3d() == hall.eye and not hall.busy)
+
+
+## La fouille donne le GPS, une seule fois, et on ressort par où l'on est entré.
+func office() -> void:
+	var hall = w.interior
+	await stand(hall, Vector3(10.9, 0, -4.2))
+	assert(hall.near == hall.OFFICE)
+	key("interact")
+	await until(func(): return hall.office and not root.get_node("Transition").busy and w.player.controls_enabled, 6.0, "le Bureau")
+	var room = hall.office
+	for one in room.spots:
+		if one.prompt in ["Fouiller le tiroir", "Retourner au casino"]:
+			continue
+		one.act.call()
+		assert(room.busy, one.prompt)
+		await chat([], func(): return not room.busy, one.prompt)
+	await stand(room, Vector3(0, 0, 0.3))
+	assert(room._near.prompt == "Fouiller le tiroir")
+	key("interact")
+	await chat([], func(): return not room.busy, "la fouille")
+	assert(game.gps and w.player.controls_enabled and not w.travelling)
+	await stand(room, Vector3(0, 0, 3.6))
+	key("interact")
+	await until(func(): return hall.office == null and not hall.busy and w.player.controls_enabled, 6.0, "la sortie du Bureau")
+	assert(root.get_camera_3d() == hall.eye)
+
+
+## Sans une écaille : Lionel sort le lapin, le lance, rentre, et tout redevient jouable.
+func kicked_out() -> void:
+	await w._leave_casino()
+	game.scales = 0
+	w._enter_casino()
+	await until(func(): return w.casino.has_node("Lionel"), 8.0, "l'éjection")
+	await until(func(): return talk.active, 6.0, "ses excuses")
+	assert(talk._lines[0] == "Désolé mec, le boulot m'y oblige.")
+	await chat([], func(): return not talk.active, "ses excuses")
+	await until(func(): return w.player.controls_enabled and not w.casino.has_node("Lionel"), 12.0, "le retour au calme")
+	assert(not w.interior and not w.travelling and w.player.is_physics_processing() and w.player.visible)
+	assert(w.player.global_position.distance_to(w.casino.global_position) < 16.0)
+
+
+## Le GPS ajoute une ligne au FishoBus, et cette ligne mène à la scène de fin.
+func terminus() -> void:
+	assert(not game.ending_seen)
+	# Un seul arrêt connu : le Terminus reste possible.
+	game.stops["boutique"] = true
+	var stop = w.bus_stops[0]
+	w._take_bus(stop)
+	await until(func(): return talk.active, 12.0, "le bus")
+	var bus = w.get_children().filter(func(c): return "to_terminus" in c)[0]
+	var row := func() -> Button:
+		for b: Button in bus.find_children("*", "Button", true, false):
+			if "Terminus" in b.text:
+				return b
+		return null
+	await chat([], func(): return row.call() != null, "la page du bus")
+	row.call().pressed.emit()
+	await chat([], func(): return game.ending_seen, "le départ")
+	assert(quests.log_book()[-1].state == quests.State.DONE)

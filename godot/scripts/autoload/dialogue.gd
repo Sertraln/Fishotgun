@@ -91,6 +91,8 @@ func _build() -> void:
 	_choices.offset_bottom = -220
 	_choices.offset_top = -520
 	_choices.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# Une longue question s'étire vers la gauche, pas hors de l'écran.
+	_choices.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_choices.alignment = BoxContainer.ALIGNMENT_END
 	_choices.add_theme_constant_override("separation", 6)
 	_choices.visible = false

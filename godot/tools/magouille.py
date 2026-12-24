@@ -223,11 +223,9 @@ def lionel():
     parts.append(ball(pin, (0.045, 0.025, 0.028), GOLD))
     parts.append(fin([(0, 0), (-0.05, 0.035), (-0.05, -0.035)], pin + Vector((-0.03, 0, 0)), GOLD, turn_z(0.5), 0.015))
     # Bras croisés, épaules rondes prises dans la veste. Le gauche passe devant ; la patte droite ressort au-dessus et se pose sur lui.
-    claws = []
-    for s, wrist, out in ((1, Vector((-0.185, 0.445, 1.035)), 0.0), (-1, Vector((0.14, 0.525, 0.930)), 0.085)):
-        parts.append(ball((0.455 * s, -0.01, 1.175), (0.205, 0.195, 0.195), SUIT))
-        elbow = Vector((0.635 * s, 0.17, 0.87))
-        arm = curve((0.47 * s, -0.01, 1.17), (0.73 * s, -0.01, 1.03), elbow, 7) + curve(elbow, (0.42 * s, 0.50 + out, wrist.z - 0.09), wrist, 9)[1:]
+    def limb(parts, claws, arm):
+        """Une manche le long de arm, et sa patoune au bout."""
+        wrist = Vector(arm[-1])
         parts.append(tube(arm, [0.186, 0.186, 0.184, 0.180, 0.176, 0.172, 0.168, 0.164, 0.160, 0.156, 0.152, 0.147, 0.142, 0.135, 0.126], SUIT, sides=16))
         # Patoune : tout se place le long du bras (way), vers le haut (up) et vers le dehors (face).
         way = (wrist - Vector(arm[-3])).normalized()
@@ -243,7 +241,18 @@ def lionel():
             parts.append(ball(at(x, y, z), (0.076, 0.078, 0.054), FUR, turn=turn, u=18, v=12))
             # Griffe rentrée : cachée dans le doigt.
             claws.append(tube([at(x - 0.040, y + 0.012, z), at(x + 0.005, y + 0.020, z), at(x + 0.045, y + 0.004, z)], [0.017, 0.014, 0.002], WHITE, sides=8))
+    crossed, claws = [], []
+    for s, wrist, out in ((1, Vector((-0.185, 0.445, 1.035)), 0.0), (-1, Vector((0.14, 0.525, 0.930)), 0.085)):
+        parts.append(ball((0.455 * s, -0.01, 1.175), (0.205, 0.195, 0.195), SUIT))
+        elbow = Vector((0.635 * s, 0.17, 0.87))
+        limb(crossed, claws, curve((0.47 * s, -0.01, 1.17), (0.73 * s, -0.01, 1.03), elbow, 7) + curve(elbow, (0.42 * s, 0.50 + out, wrist.z - 0.09), wrist, 9)[1:])
     group("Corps", parts)
+    group("BrasCroises", crossed)
+    # Bras tendus droit devant, cachés tant que les autres sont croisés : le jeu les tourne autour de l'épaule.
+    for s, name in ((1, "BrasD"), (-1, "BrasG")):
+        free = []
+        limb(free, free, curve((0.47 * s, -0.01, 1.17), (0.60 * s, 0.34, 1.13), (0.44 * s, 0.66, 1.17), 15))
+        group(name, free, (0.47 * s, -0.01, 1.17))
     # Griffes rentrées dans les doigts ; pour les sortir, agrandir ces deux morceaux à 1.35 : leur pivot est au poignet.
     group("GriffesD", claws[:4], (-0.185, 0.445, 1.035))
     group("GriffesG", claws[4:], (0.14, 0.525, 0.930))

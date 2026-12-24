@@ -15,6 +15,8 @@ var waiting_key := ""
 var bus_stops: Array[BusStop] = []
 var bus_here: BusStop
 var bus_goal: BusStop
+## Le lapin a choisi le Terminus, que montre le GPS du Don.
+var terminus := false
 var keep_focus := ""
 
 func open(which: String) -> void:
@@ -433,7 +435,7 @@ func _select(i: int) -> void:
 func _reward() -> void:
 	var n := Game.claimed
 	if n == Game.GOALS.size():
-		Ink.label(sheet, "Collection complète !", 21, Ink.GOLD).position = Vector2(35, 523)
+		Ink.label(sheet, "Collection complète !" if Game.gps else "Collection complète ! Montre-la à Lionel, au casino.", 21, Ink.GOLD).position = Vector2(35, 523)
 		return
 	Ink.label(sheet, "Objectif : %d espèce%s" % [Game.GOALS[n], "s" if Game.GOALS[n] > 1 else ""], 21).position = Vector2(34, 522)
 	var prize := Ink.button(sheet, "Prime : %d \ue000" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
@@ -829,9 +831,18 @@ func _bus() -> void:
 					if other is Button:
 						other.scale = Vector2.ONE
 				dot.scale = Vector2.ONE * 1.35)
+	var y := 124 + bus_stops.size() * 60
+	if Game.gps:
+		var last := Ink.button(sheet, "   !    Terminus", func(): terminus = true; _close(), Ink.RED, 19)
+		last.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		Ink.place(last, 530, y, 340, 49)
+		Ink.label(sheet, "GPS du Don", 17, Ink.GOLD).position = Vector2(886, y + 14)
+		if first == null:
+			first = last
+		y += 60
 	if first:
 		first.grab_focus()
-	Ink.label(sheet, "Un arrêt se débloque en y allant à pied.", 16, Ink.PAPER).position = Vector2(531, 496)
+	Ink.label(sheet, "Un arrêt se débloque en y allant à pied.", 16, Ink.PAPER).position = Vector2(531, y + 12)
 
 func _board(stop: BusStop) -> void:
 	bus_goal = stop

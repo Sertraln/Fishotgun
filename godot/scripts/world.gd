@@ -68,7 +68,7 @@ const BUS_STOPS := [
 		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant."]]},
 ]
 var bus_stops: Array[BusStop] = []
-const CASINO_POS := Vector3(-12, 0, -23)
+const CASINO_POS := CasinoBuilding.SPOT
 const CASINO_SCENE := "res://scenes/casino.tscn"
 var casino: CasinoBuilding
 var volcano: Volcano
@@ -534,8 +534,6 @@ func start_fishing(lake: int) -> void:
 	hud.set_overlay_visible(true)
 	fishing = false
 	player.set_controls_enabled(true)
-	if Game.dex_complete() and not Game.ending_seen:
-		play_ending()
 
 
 func _on_resume_pressed() -> void:
@@ -746,6 +744,11 @@ func _take_bus(stop: BusStop) -> void:
 	add_child(bus)
 	if stop.known():
 		await bus.trip(self, stop)
+		if bus.to_terminus:
+			bus.queue_free()
+			travelling = false
+			play_ending()
+			return
 	else:
 		Game.stops[stop.id] = true
 		Game.changed.emit()
@@ -847,10 +850,13 @@ func _thrown_out() -> void:
 		Music.resume_game())
 	player.set_controls_enabled(false)
 	player.set_physics_process(false)
-	# Pas de videur visible : les portes s'ouvrent d'un coup et claquent derrière lui.
-	casino.swing_doors(0.75)
-	await get_tree().create_timer(0.12).timeout
 	var body: Node3D = player.model
+	var bouncer := Lionel.new()
+	bouncer.plant(casino, self, Vector3.ZERO)
+	await bouncer.eject(casino)
+	bouncer.go_home(casino)
+	body.rotation.z = 0.0
+	player.camera.make_current()
 	var start: Vector3 = player.global_position
 	Music.sfx("ko")
 	# Vol plané en tournoyant.
@@ -867,7 +873,6 @@ func _thrown_out() -> void:
 	slide.tween_property(player, "global_position", landing + out * 1.2 + Vector3.UP * 0.05, 0.35).set_ease(Tween.EASE_OUT)
 	slide.parallel().tween_property(player.pivot, "global_position", landing + out * 1.2 + player._pivot_offset, 0.35).set_ease(Tween.EASE_OUT)
 	await slide.finished
-	hud.toast("Derrière la porte : « Et ne reviens pas sans \ue000 ! »")
 	await get_tree().create_timer(0.7).timeout
 	# Il se relève péniblement : deux tentatives, puis debout.
 	var rise := create_tween()

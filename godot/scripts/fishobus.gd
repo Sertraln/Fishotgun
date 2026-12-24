@@ -42,6 +42,8 @@ var _slope := 0.0
 var _glide: Tween
 var _hurdles: Array[float] = []
 var _actor: Attention
+## Le lapin a demandé le Terminus : la suite est la scène de fin.
+var to_terminus := false
 
 
 func _ready() -> void:
@@ -317,12 +319,15 @@ func _hop(from: Vector3, to: Vector3, small_at_end: bool) -> void:
 func trip(w: Node3D, stop: BusStop) -> void:
 	await _arrive(w, stop)
 	var open: Array = w.bus_stops.filter(func(s): return s != stop and s.known())
-	if open.is_empty():
+	if open.is_empty() and not Game.gps:
 		await _say(["Bloup ! Tu ne connais aucun autre arrêt pour l'instant.", "Trouve-les à pied, et je t'y emmènerai quand tu veux !"])
 		await _leave()
 		return
 	await _say(["Bloup ! On va où, grandes oreilles ?"])
 	var goal: BusStop = await _pick(stop)
+	if to_terminus:
+		await _say(["Le Terminus ? Bloup… Personne ne me le demande jamais deux fois.", "Allez, monte. C'est toi le client."])
+		return
 	if goal:
 		await _ride(stop, goal)
 	await _leave()
@@ -343,6 +348,7 @@ func _pick(here: BusStop) -> BusStop:
 	await book.closed
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var goal: BusStop = book.bus_goal
+	to_terminus = book.terminus
 	layer.queue_free()
 	return goal
 
