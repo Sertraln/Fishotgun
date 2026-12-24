@@ -509,6 +509,10 @@ func anew(game) -> void:
 		assert(not game.speed_cap and game.music == 40 and game.bindings.get("interact") == KEY_P)
 		game.load_profile()
 	assert(menu.world.has_node("ShopGift"))
+	# On se réveille au terrier ; la porte donne sur le pré.
+	assert(menu.world.interior.name == "Den" and not menu.world.hud.visible)
+	await menu.world.leave_room()
+	assert(not menu.world.interior and menu.world.hud.visible and menu.world.player.global_position.distance_to(menu.world.burrow.doorstep()) < 1.0)
 	signed += 1
 	print("Nouvelle partie OK")
 
@@ -646,10 +650,8 @@ func run() -> void:
 	var menu = current_scene
 	await menu._on_play_pressed()
 	var w = menu.world
-	# Une première partie commence au terrier ; la porte donne sur le pré.
-	assert(w.interior and w.interior.name == "Den" and not w.hud.visible)
-	await w.leave_room()
-	assert(not w.interior and w.hud.visible and w.player.global_position.distance_to(w.burrow.doorstep()) < 1.0)
+	# Une partie déjà commencée reprend dehors.
+	assert(not w.interior and w.hud.visible)
 	# On entend depuis la tête du lapin dès que sa caméra filme.
 	await process_frame
 	await process_frame

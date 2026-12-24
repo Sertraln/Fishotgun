@@ -62,11 +62,12 @@ Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle par
 - Il y a six arrêts de FishoBus. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.
 - Une journée dure 24 minutes. Les réglages permettent de suivre l’heure de l’ordinateur et de choisir la caméra. La météo, les coquillages et les arbres se renouvellent à minuit.
-- Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
-- Le Fishodex complet lance la scène de fin la première fois ; ensuite elle reste disponible dans le menu pause.
+- Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, celui qui attendait derrière le sapin, puis le logo et les crédits (Échap pour passer, une fois l'accident montré).
+- Une nouvelle partie commence dans le terrier de la famille Clapier, sur deux niveaux. On y revient quand on veut par la porte ronde de la butte.
+- Au casino, Lionel garde le Bureau derrière un cordon rouge ; il répond à trois questions. Il ne l'ouvre qu'avec un Fishodex complet. En fouillant le Bureau, on trouve un GPS : le FishoBus propose alors le Terminus, qui lance la scène de fin. Ensuite elle reste disponible dans le menu pause.
 - Dix trouvailles (clins d'œil à Animal Crossing et à d'autres œuvres) sont cachées dans le village : E pour les examiner, elles s'inscrivent dans le carnet (Fishodex, bouton Trouvailles).
 - Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + V), puis « help ». Les commandes sont en anglais (`speed` enlève la limite de vitesse, `speed reset` la remet). Les triches et les réglages sont gardés d'une partie à l'autre. `quest 0` à `quest 3` choisit l'étape de la quête de Scarabert. `bait 1` à `bait 5` impose la rareté du poisson, `bait` la remet au hasard.
-- Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, le videur te jette dehors. Échap ramène dans la salle puis au village.
+- Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, Lionel te met dehors. Échap ramène dans la salle puis au village.
 
 ## Chances au casino
 
@@ -105,5 +106,7 @@ Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et text
 ## Vérification
 
 Depuis `godot/`, après import des ressources, lancer `godot --headless --script res://tests/lake_run.gd`. Le test utilise un profil distinct et affiche `LAKE RUN OK` après vérification des armes, des tailles, des mutations, du sac, de la reprise des anciennes sauvegardes, des berges, du volcan, du pont, de la découverte des lacs et des arrêts, des commandes, du dialogue, de la capture, de la sauvegarde, du commerce, du FishoBus, du casino sur 100 000 tours, des écailles et des abeilles.
+
+`res://tests/story_run.gd` joue l'histoire de bout en bout (terrier, Lionel, tableau, Bureau, GPS, Terminus, scène de fin jusqu'au menu) et affiche `STORY RUN OK`.
 
 La quête du volcan a son propre test : `godot --headless --script res://tests/quest_run.gd` la joue de bout en bout (poissons de chaque eau, missions, éboulis, grotte, gué sauté dans les deux sens, arrêt et entrée du volcan) et affiche `QUEST RUN OK`.

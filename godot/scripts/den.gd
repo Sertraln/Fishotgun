@@ -284,11 +284,12 @@ func _hearth() -> void:
 	var family: Node3D = preload("res://assets/models/tableau_parents.glb").instantiate()
 	add_child(family)
 	Toon.apply(family)
-	family.position = HEARTH + Vector3(0, 2.2, 0.46)
+	# Accroché devant la poutre de la mezzanine, sinon elle le coupe en deux.
+	family.position = HEARTH + Vector3(0, 2.2, 0.98)
 	family.rotation.y = PI
 	family.scale = Vector3.ONE * 1.62
 	Props.lamp(self, HEARTH + Vector3(0, 4.4, 2.0), Color("ffe0b0"), 3.6, 1.6)
-	var face := HEARTH + Vector3(0, 3.4, 0.4)
+	var face := HEARTH + Vector3(0, 3.4, 0.92)
 	_spot(HEARTH + Vector3(0, 0, 2.0), 1.7, "Examiner le portrait", func(): examine("Papa et Maman", [
 		"Papa et Maman, le printemps où ils ont creusé le terrier.",
 		"« Partis en voyage », dit Mamie. Quand on demande où, elle tricote plus vite."],

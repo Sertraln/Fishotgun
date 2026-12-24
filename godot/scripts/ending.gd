@@ -6,6 +6,7 @@ extends Node3D
 ## 4. plan aérien du bus encastré dans un arbre, fumée et feu ; la caméra recule
 ##    et s'élève, le logo apparaît dans le ciel et les crédits défilent dessous,
 ##    sur « The Bus Crashed ».
+## Entre l'épave et les crédits : le Don derrière l'arbre, puis l'autre terrier (epilogue.gd).
 
 signal finished
 
@@ -254,8 +255,25 @@ func _crash() -> void:
 	var fade := create_tween()
 	fade.tween_property(black, "color:a", 0.0, 1.2)
 	fade.tween_callback(black.hide)
-	# On reste quelques secondes sur l'épave avant que la caméra ne recule.
-	await get_tree().create_timer(2.5).timeout
+	# On reste quelques secondes sur l'épave avant de découvrir qui regardait.
+	await get_tree().create_timer(3.4).timeout
+	var epilogue := preload("res://scripts/epilogue.gd").new()
+	add_child(epilogue)
+	await epilogue.behind_the_tree(world, cam, tree_pos, heading)
+	await _shade(1.0, 1.1)
+	var home := epilogue.set_the_night() as Node3D
+	await get_tree().create_timer(0.8).timeout
+	_shade(0.0, 1.2)
+	await epilogue.drop_the_gift(home)
+	# La caméra recule depuis cette porte-là.
+	_focus = home.global_position + Vector3(0, 0, 4.0)
+	heading = Vector3.FORWARD
+	var view := cam.global_transform
+	_pull_back(0.0)
+	var settle := cam.global_transform
+	cam.global_transform = view
+	create_tween().tween_property(cam, "fov", 55.0, 2.0)
+	await create_tween().tween_property(cam, "global_transform", settle, 2.0).set_trans(Tween.TRANS_SINE).finished
 	var pull := create_tween()
 	pull.tween_method(_pull_back, 0.0, 1.0, 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await pull.finished
@@ -266,13 +284,20 @@ func _crash() -> void:
 	await _roll_credits()
 
 
+## Fondu au noir (1) ou retour à l'image (0).
+func _shade(to: float, time: float) -> void:
+	black.show()
+	await create_tween().tween_property(black, "color:a", to, time).finished
+	black.visible = to > 0.0
+
+
 ## Tous les personnages du jeu, en demi-cercle autour de l'épave, affolés.
 func _gather(at: Vector3) -> void:
 	var crowd := get_tree().get_nodes_in_group(Attention.GROUP)
 	for i in crowd.size():
 		var actor: Attention = crowd[i]
-		# De part et d'autre du bus, puis derrière : jamais devant l'arbre.
-		var angle := (0.95 + 0.62 * (i / 2)) * (1.0 if i % 2 else -1.0)
+		# Derrière le bus, d'un côté et de l'autre : personne n'a vu qui se tient après l'arbre.
+		var angle := (1.85 + 0.45 * (i / 2)) * (1.0 if i % 2 else -1.0)
 		var p := at + heading.rotated(Vector3.UP, angle) * (4.4 + 0.5 * (i % 3))
 		var way := at - p
 		p.y = _ground(p) + 0.05
