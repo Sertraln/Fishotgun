@@ -59,6 +59,20 @@ static func part(parent: Node3D, kind: String, p: Vector3, size: Vector3, color:
 	parent.add_child(node)
 	return node
 
+## Racine ou corde : un tube souple qui passe par tous les points, de plus en plus fin.
+static func root(parent: Node3D, points: PackedVector3Array, from: float, to: float, color: Color) -> void:
+	var trail := PackedVector3Array()
+	for i in points.size() - 1:
+		for k in 4:
+			trail.append(points[i].cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], k / 4.0))
+	trail.append(points[-1])
+	for i in trail.size() - 1:
+		var way := trail[i + 1] - trail[i]
+		var thick := lerpf(from, to, float(i) / trail.size())
+		var bit := part(parent, "drum", (trail[i] + trail[i + 1]) / 2.0, Vector3.ONE, color)
+		bit.basis = Basis(Quaternion(Vector3.UP, way.normalized())).scaled_local(Vector3(thick, way.length() * 1.12, thick))
+		part(parent, "ball", trail[i], Vector3.ONE * thick, color)
+
 static func label(parent: Node3D, copy: String, p: Vector3, height: float, color: Color) -> Label3D:
 	var l := Label3D.new()
 	l.font = preload("res://assets/font/FishoFont.ttf")

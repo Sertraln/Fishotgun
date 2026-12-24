@@ -646,6 +646,10 @@ func run() -> void:
 	var menu = current_scene
 	await menu._on_play_pressed()
 	var w = menu.world
+	# Une première partie commence au terrier ; la porte donne sur le pré.
+	assert(w.interior and w.interior.name == "Den" and not w.hud.visible)
+	await w.leave_room()
+	assert(not w.interior and w.hud.visible and w.player.global_position.distance_to(w.burrow.doorstep()) < 1.0)
 	# On entend depuis la tête du lapin dès que sa caméra filme.
 	await process_frame
 	await process_frame
@@ -791,7 +795,7 @@ func run() -> void:
 	assert(game.scales == balance-10+machine._payout())
 	machine.close()
 	await process_frame
-	await w._leave_casino()
+	await w.leave_room()
 	assert(not w.interior and here.distance_to(w.player.global_position)<.45)
 	w.player.arrive(w.bus_stops[0].arrival_point(), w.bus_stops[0].global_position)
 	for i in 18:

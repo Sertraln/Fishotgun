@@ -59,6 +59,7 @@ func run() -> void:
 	await current_scene._on_play_pressed()
 	w = current_scene.world
 	Engine.time_scale = 4.0
+	await home()
 	await bouncer()
 	await office()
 	await kicked_out()
@@ -67,6 +68,31 @@ func run() -> void:
 		DirAccess.remove_absolute(game.profile + left)
 	print("STORY RUN OK")
 	quit()
+
+
+## Le terrier : la partie y commence, on monte vraiment l'escalier, chaque objet se regarde.
+func home() -> void:
+	var den = w.interior
+	assert(den and den.name == "Den")
+	await stand(den, Vector3(7.55, 0, 4.3))
+	w.player.model.show()
+	Input.action_press("move_forward")
+	await until(func(): return den.to_local(w.player.global_position).z < den.EDGE - 0.8, 8.0, "l'escalier")
+	Input.action_release("move_forward")
+	assert(den.to_local(w.player.global_position).y > den.LOFT - 0.2)
+	for one in den.spots:
+		if one.prompt == "Sortir":
+			continue
+		one.act.call()
+		assert(den.busy, one.prompt)
+		await chat([], func(): return not den.busy, one.prompt)
+	await stand(den, Vector3(0, 0, 4.6))
+	assert(den._near.prompt == "Sortir")
+	key("interact")
+	await until(func(): return not w.interior and w.player.controls_enabled, 6.0, "la sortie du terrier")
+	await w.burrow.enter()
+	assert(w.interior and not w.hud.visible)
+	await w.leave_room()
 
 
 ## Fishodex incomplet : trois questions, et le cordon reste en place. Complet : il s'ouvre.
@@ -126,7 +152,7 @@ func office() -> void:
 
 ## Sans une écaille : Lionel sort le lapin, le lance, rentre, et tout redevient jouable.
 func kicked_out() -> void:
-	await w._leave_casino()
+	await w.leave_room()
 	game.scales = 0
 	w._enter_casino()
 	await until(func(): return w.casino.has_node("Lionel"), 8.0, "l'éjection")

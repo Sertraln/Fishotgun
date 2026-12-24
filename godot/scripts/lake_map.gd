@@ -235,6 +235,8 @@ func _draw() -> void:
 	_stamp(HUT, shop)
 	if not mini:
 		caption("Boutique", shop - Vector2(0, 21), 13, Ink.GOLD)
+		if zoom > 1.2:
+			caption("Terrier", plot(flat(Burrow.SPOT)), 13, Ink.MINT)
 	if close and not mini and Game.gps:
 		caption("Terminus", plot(flat(Quests.TERMINUS)) - Vector2(0, 21), 14, Ink.RED)
 	# Un « ! » où l'on propose une quête, un « ? » où l'on attend de tes nouvelles.

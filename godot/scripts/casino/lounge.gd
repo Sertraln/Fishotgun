@@ -411,7 +411,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if not act or near == EXIT:
 		world.player.set_process_unhandled_input(true)
-		world._leave_casino()
+		world.leave_room()
 		return
 	match near:
 		NOTHING: pass

@@ -71,6 +71,7 @@ var bus_stops: Array[BusStop] = []
 const CASINO_POS := CasinoBuilding.SPOT
 const CASINO_SCENE := "res://scenes/casino.tscn"
 var casino: CasinoBuilding
+var burrow: Burrow
 var volcano: Volcano
 
 class Bank extends Marker3D:
@@ -103,6 +104,8 @@ func _ready() -> void:
 	_spawn_bus_stops()
 	_spawn_casino()
 	volcano.dress(self)
+	burrow = Burrow.new()
+	burrow.plant(self)
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	preload("res://scripts/decor.gd").new().plant(self)
 	preload("res://scripts/fireflies.gd").new().plant(self)
@@ -771,18 +774,24 @@ func _spawn_casino() -> void:
 	casino.interacted.connect(func(_by): _enter_casino())
 
 
+## Installe une pièce (scripts/room.gd) et y pose le lapin. À appeler pendant un fondu.
+func settle_in(room: Room) -> void:
+	_outside = player.global_position
+	interior = room
+	# Pas d'ombre du soleil dans la salle : ses murs assombriraient la moitié du sol.
+	$Sun.shadow_enabled = false
+	hud.hide()
+	add_child(interior)
+	interior.open(self)
+
+
 func _enter_casino() -> void:
 	if fishing or Transition.busy or interior:
 		return
-	_outside = player.global_position
 	player.set_controls_enabled(false)
 	hud.hide()
 	await Transition.play(func():
-		interior = preload("res://scripts/casino/lounge.gd").new()
-		# Pas d'ombre du soleil dans la salle : ses murs assombriraient la moitié du sol.
-		$Sun.shadow_enabled = false
-		add_child(interior)
-		interior.open(self)
+		settle_in(preload("res://scripts/casino/lounge.gd").new())
 		Music.play_casino())
 	# Sans une écaille en poche, on ne fait que passer la porte : retour dehors aussitôt.
 	if Game.scales <= 0:
@@ -889,7 +898,8 @@ func _thrown_out() -> void:
 	hud.toast("Tu n'as plus une \ue000. Va pêcher !")
 
 
-func _leave_casino() -> void:
+## Ressort de la pièce, là où le lapin était entré, tourné vers « toward ».
+func leave_room(toward := CASINO_POS) -> void:
 	if not interior or fishing or Transition.busy:
 		return
 	player.set_controls_enabled(false)
@@ -897,9 +907,10 @@ func _leave_casino() -> void:
 		$Sun.shadow_enabled = true
 		player.camera.make_current()
 		player.set_process_unhandled_input(true)
-		player.arrive(_outside,CASINO_POS)
+		player.arrive(_outside, toward)
 		interior.queue_free()
 		interior = null
 		hud.show()
-		Music.resume_game())
+		if Music.mode == Music.Mode.CASINO:
+			Music.resume_game())
 	player.set_controls_enabled(true)

@@ -70,7 +70,7 @@ func _glide(cam: Camera3D, from: Vector3, to: Vector3, fov: float, time := 1.1) 
 # --- Ce qu'on peut toucher ------------------------------------------------------------
 
 func _spot(at: Vector3, reach: float, prompt: String, act: Callable) -> void:
-	spots.append({"at": Vector2(at.x, at.z), "reach": reach, "prompt": prompt, "act": act})
+	spots.append({"at": at, "reach": reach, "prompt": prompt, "act": act})
 
 
 ## Le plus proche des endroits à portée du lapin, annoncé dans la ligne d'aide.
@@ -79,8 +79,9 @@ func _browse() -> void:
 	_near = {}
 	var best := INF
 	for one in spots:
-		var far := Vector2(here.x, here.z).distance_to(one.at)
-		if far < one.reach and far < best:
+		var far := Vector2(here.x - one.at.x, here.z - one.at.z).length()
+		# Ce qui est à l'étage ne se touche pas du rez-de-chaussée.
+		if far < one.reach and far < best and absf(here.y - one.at.y) < 1.8:
 			best = far
 			_near = one
 	hint.visible = not (busy or Dialogue.active)
@@ -130,7 +131,8 @@ func _clad(p: Vector3, size: Vector2, turn: Vector3, cloth: String, color: Color
 	return made
 
 
-## « capiton » : losanges rembourrés et boutons dorés ; « damier » : dalles de marbre.
+## « capiton » : losanges rembourrés et boutons dorés ; « damier » : dalles de marbre ;
+## « plancher » : lames de bois ; « terre » : paroi de terre battue, piquée de cailloux.
 static func _cloth(kind: String) -> Texture2D:
 	if not _cloths.has(kind):
 		var wide := 64
@@ -138,7 +140,13 @@ static func _cloth(kind: String) -> Texture2D:
 		for y in wide:
 			for x in wide:
 				var at := Vector2(x + 0.5, y + 0.5) / wide
-				image.set_pixel(x, y, _quilt(at) if kind == "capiton" else _marble(at))
+				var c: Color
+				match kind:
+					"capiton": c = _quilt(at)
+					"damier": c = _marble(at)
+					"plancher": c = _planks(x, y)
+					_: c = _earth(at, x, y)
+				image.set_pixel(x, y, c)
 		_cloths[kind] = ImageTexture.create_from_image(image)
 	return _cloths[kind]
 
@@ -165,6 +173,31 @@ static func _marble(at: Vector2) -> Color:
 		return base * 0.72
 	var vein := absf(sin(local.x * 5.0 + sin(local.y * 7.0 + cell.x * 2.0) * 1.3 + cell.y * 3.0))
 	return base * (1.13 if vein < 0.09 else 1.0)
+
+
+## Quatre lames par motif, aux bouts décalés, veinées.
+static func _planks(x: int, y: int) -> Color:
+	var board := y / 16
+	var along := (x + board * 23) % 64
+	if y % 16 == 15 or along == 0:
+		return Color(0.56, 0.5, 0.48)
+	var tone: float = [1.0, 0.9, 0.96, 0.85][board]
+	var grain := sin(y * 2.3 + sin(along * 0.16 + board * 2.0) * 1.6)
+	if along in [2, 61] and y % 16 in [3, 11]:
+		return Color(0.5, 0.45, 0.45)
+	return Color.WHITE * (tone * (0.93 if grain > 0.72 else 1.0)) + Color(0, 0, 0, 1)
+
+
+static func _earth(at: Vector2, x: int, y: int) -> Color:
+	# Des mottes larges, raccord d'un bord à l'autre du motif.
+	var lump := sin(at.x * TAU + sin(at.y * TAU) * 1.3) * cos(at.y * TAU * 2.0 + sin(at.x * TAU) * 1.1)
+	var tone := 0.93 + 0.05 * floorf(lump * 2.0)
+	var luck := (x / 3 * 31 + y / 2 * 57 + (x / 3) * (y / 2) * 7) % 97
+	if luck == 0:
+		return Color(1.0, 0.98, 0.94)
+	if luck < 4:
+		return Color(tone * 0.84, tone * 0.82, tone * 0.82)
+	return Color(tone, tone, tone)
 
 
 ## Lourd rideau à plis, tenu par une embrasse dorée ; « p » : milieu du bas.

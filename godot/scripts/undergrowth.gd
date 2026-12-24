@@ -46,6 +46,8 @@ func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
 		return
 	if absf(x-world.casino.position.x) < 6. and absf(z-world.casino.position.z+1.) < 6.:
 		return
+	if q.distance_squared_to(Vector2(Burrow.SPOT.x, Burrow.SPOT.z + 1.0)) < 50.0:
+		return
 	for stop in world.bus_stops:
 		if q.distance_squared_to(Vector2(stop.position.x,stop.position.z+1.)) < 10.:
 			return

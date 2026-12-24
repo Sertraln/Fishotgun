@@ -263,6 +263,7 @@ func _on_play_pressed(from_zero := false) -> void:
 		return
 	active = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var first_day := from_zero or not Game.started()
 	await Transition.play(func():
 		if from_zero:
 			Game.new_game()
@@ -270,7 +271,11 @@ func _on_play_pressed(from_zero := false) -> void:
 		shot.queue_free()
 		world.player.camera.make_current()
 		world.player.arrive(world.player.spawn_point, world.SHOP_POS)
-		world.enter_game())
+		world.enter_game()
+		# Une partie toute neuve commence à la maison ; on en sort sur le seuil.
+		if first_day:
+			world.player.arrive(world.burrow.doorstep(), Burrow.SPOT)
+			world.settle_in(Den.new()))
 
 func _on_quit_pressed() -> void:
 	Music.quit_game()
