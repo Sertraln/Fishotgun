@@ -32,6 +32,41 @@ static func stone(color: Color) -> Material:
 		palette[key] = m
 	return palette[key]
 
+## Même couleur, veinée comme une planche ou un rondin.
+static func wood(color: Color) -> Material:
+	var key := color.to_html() + "wood"
+	if not palette.has(key):
+		var m := material(color).duplicate() as ShaderMaterial
+		m.set_shader_parameter("wood", true)
+		palette[key] = m
+	return palette[key]
+
+## Pièce tournée comme sur un tour de potier : « profile » donne (rayon, hauteur), de bas en haut.
+static func turned(parent: Node3D, profile: Array, p: Vector3, color: Color, sides := 32) -> MeshInstance3D:
+	var key := "turned%s%d" % [profile, sides]
+	if not forms.has(key):
+		var made := SurfaceTool.new()
+		made.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in profile.size() - 1:
+			# Arrondi tout autour, arête franche d'une moulure à l'autre.
+			made.set_smooth_group(i + 1)
+			for k in sides:
+				var a := Vector3(cos(TAU * k / sides), 0, sin(TAU * k / sides))
+				var b := Vector3(cos(TAU * (k + 1) / sides), 0, sin(TAU * (k + 1) / sides))
+				var low: Vector2 = profile[i]
+				var high: Vector2 = profile[i + 1]
+				var quad := [a * low.x + Vector3.UP * low.y, b * low.x + Vector3.UP * low.y, b * high.x + Vector3.UP * high.y, a * high.x + Vector3.UP * high.y]
+				for corner: int in [0, 1, 2, 0, 2, 3]:
+					made.add_vertex(quad[corner])
+		made.generate_normals()
+		forms[key] = made.commit()
+	var node := MeshInstance3D.new()
+	node.mesh = forms[key]
+	node.position = p
+	node.material_override = material(color)
+	parent.add_child(node)
+	return node
+
 static func part(parent: Node3D, kind: String, p: Vector3, size: Vector3, color: Color, neon := false) -> MeshInstance3D:
 	if not forms.has(kind):
 		var mesh: PrimitiveMesh

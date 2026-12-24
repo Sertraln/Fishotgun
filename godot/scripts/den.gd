@@ -31,9 +31,8 @@ const TRIFLES := [
 	"Le lit de Terrine, au carré. Elle a rangé ses chaussettes par couleur.",
 	"Le lit de Moutarde. Une truite en peluche dort à sa place."]
 
-var _flames: Array[MeshInstance3D] = []
 var _fire: OmniLight3D
-var _steam: Array[MeshInstance3D] = []
+var _stew: Stew
 var _clock := 0.0
 
 
@@ -52,6 +51,8 @@ func open(w: Node3D) -> void:
 	_fishodex()
 	_bookcase()
 	_entry()
+	_cosy()
+	_grain()
 	_hint_line()
 	_spot(Vector3(0, 0, 4.7), 1.6, "Sortir", _leave)
 	world.player.arrive(global_position + Vector3(0, 0.3, 2.9), global_position + Vector3.FORWARD * 5.0)
@@ -183,7 +184,7 @@ func _bed(i: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		var ear := Props.part(self, "ball", at + Vector3(0.2 * s, 1.62, -1.12), Vector3(0.2, 0.58, 0.1), PLANK)
 		ear.rotation.z = -0.22 * s
-	Props.label(self, KIDS[i][0], at + Vector3(0, 0.47, 1.2), 0.27, CREAM)
+	Props.label(self, KIDS[i][0], at + Vector3(0, 1.12, -1.02), 0.25, CREAM)
 	match i:
 		0: # Une canne à pêche en bois contre le mur.
 			Props.part(self, "drum", at + Vector3(1.0, 0.95, -0.95), Vector3(0.06, 1.9, 0.06), PLANK).rotation.z = 0.12
@@ -274,21 +275,34 @@ func _hearth() -> void:
 		var wood := Props.part(self, "drum", HEARTH + Vector3(-0.3 + 0.3 * i, 0.27 + 0.1 * (i % 2), 0.2), Vector3(0.2, 1.0, 0.2), DARK)
 		wood.rotation = Vector3(PI / 2, 0.6 - 0.6 * i, 0)
 	for i in 9:
-		var hot := i % 3
-		_flames.append(Props.part(self, "ball", HEARTH + Vector3(-0.42 + 0.105 * i, 0.5, 0.22 + 0.05 * hot), Vector3(0.3, 0.7, 0.2), [Color("ff7a2e"), Color("ffb03b"), Color("ffe88a")][hot], true))
+		Props.part(self, "ball", HEARTH + Vector3(-0.48 + 0.12 * i, 0.17, 0.3 + 0.1 * sin(i * 2.4)), Vector3(0.17, 0.1, 0.15), [Color("ff6a26"), Color("ffa23a"), Color("c93b1c")][i % 3], true)
+	# Les mêmes flammes que les feux de camp, une grande et une petite derrière.
+	for one: Array in [[Vector2(1.25, 1.2), Vector3(0, 0.2, 0.32), 0.0], [Vector2(0.8, 0.85), Vector3(0.32, 0.2, 0.12), 3.0]]:
+		var flame := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = one[0]
+		quad.center_offset = Vector3(0, one[0].y / 2.0, 0)
+		flame.mesh = quad
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://shaders/campfire_flame.gdshader")
+		paint.set_shader_parameter("phase", one[2])
+		flame.material_override = paint
+		flame.position = HEARTH + one[1]
+		add_child(flame)
+	var crackle := AudioStreamPlayer.new()
+	crackle.stream = Campfire._crackle_sound()
+	crackle.bus = "Effects"
+	crackle.volume_db = -15.0
+	crackle.autoplay = true
+	add_child(crackle)
 	_fire = Props.lamp(self, HEARTH + Vector3(0.2, 1.0, 1.7), Color("ff9a4a"), 7.5, 2.4)
 	# Sur le manteau : une horloge, deux bougies, un poisson en bois.
 	for x: float in [-1.25, 1.25]:
 		Props.part(self, "drum", HEARTH + Vector3(x, 2.24, 0.4), Vector3(0.14, 0.32, 0.14), CREAM)
 		Props.part(self, "ball", HEARTH + Vector3(x, 2.48, 0.4), Vector3(0.1, 0.2, 0.1), Color("ffd35e"), true)
-	var family: Node3D = preload("res://assets/models/tableau_parents.glb").instantiate()
-	add_child(family)
-	Toon.apply(family)
 	# Accroché devant la poutre de la mezzanine, sinon elle le coupe en deux.
-	family.position = HEARTH + Vector3(0, 2.2, 0.98)
-	family.rotation.y = PI
-	family.scale = Vector3.ONE * 1.62
-	Props.lamp(self, HEARTH + Vector3(0, 4.4, 2.0), Color("ffe0b0"), 3.6, 1.6)
+	_portrait(HEARTH + Vector3(0, 3.32, 0.94), 1.2, "famille", Vector2(1.6, 1.4), "Papa et Maman")
+	Props.lamp(self, HEARTH + Vector3(0, 4.4, 2.0), Color("ffe0b0"), 3.6, 1.2)
 	var face := HEARTH + Vector3(0, 3.4, 0.92)
 	_spot(HEARTH + Vector3(0, 0, 2.0), 1.7, "Examiner le portrait", func(): examine("Papa et Maman", [
 		"Papa et Maman, le printemps où ils ont creusé le terrier.",
@@ -320,7 +334,15 @@ func _armchair() -> void:
 		for z: float in [-0.45, 0.5]:
 			Props.part(seat, "drum", Vector3(0.55 * s, 0.08, z), Vector3(0.14, 0.2, 0.14), DARK)
 	# Un napperon au crochet et un plaid à carreaux.
-	Props.part(seat, "drum", Vector3(0, 1.62, -0.34), Vector3(0.66, 0.02, 0.7), CREAM).rotation.x = PI / 2 - 0.05
+	Props.part(seat, "ball", Vector3(0, 1.12, -0.36), Vector3(1.0, 0.95, 0.3), cloth.lightened(0.14))
+	for i in 3:
+		Props.part(seat, "ball", Vector3(-0.26 + 0.26 * i, 1.16 + 0.1 * (i % 2), -0.21), Vector3(0.09, 0.09, 0.05), GOLD)
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		Props.part(seat, "drum", Vector3(0.30 * cos(a), 1.82 + 0.26 * sin(a), -0.335), Vector3(0.12, 0.02, 0.12), CREAM).rotation.x = PI / 2
+	Props.part(seat, "drum", Vector3(0, 1.80, -0.345), Vector3(0.6, 0.02, 0.5), CREAM).rotation.x = PI / 2
+	Props.part(seat, "drum", Vector3(0, 1.78, -0.33), Vector3(0.36, 0.02, 0.3), Color("e9c9a0")).rotation.x = PI / 2
+	Props.part(seat, "drum", Vector3(0, 1.78, -0.32), Vector3(0.2, 0.02, 0.17), CREAM).rotation.x = PI / 2
 	Props.part(seat, "box", Vector3(0.7, 0.94, 0.1), Vector3(0.44, 0.03, 0.7), Color("c65a3c"))
 	Props.part(seat, "box", Vector3(0.92, 0.72, 0.1), Vector3(0.03, 0.44, 0.7), Color("c65a3c"))
 	for i in 3:
@@ -350,11 +372,15 @@ func _kitchen() -> void:
 	Props.part(self, "box", stove + Vector3(0.66, 0.6, -0.05), Vector3(0.03, 0.3, 0.6), Color("ff9a4a"), true)
 	Props.part(self, "box", stove + Vector3(0.7, 0.92, -0.05), Vector3(0.05, 0.05, 0.8), GOLD)
 	Props.root(self, [stove + Vector3(-0.35, 1.2, -0.4), stove + Vector3(-0.35, 4.2, -0.4), stove + Vector3(-0.7, 4.7, -0.4)], 0.3, 0.3, Color("4c4652"))
-	Props.part(self, "drum", stove + Vector3(0.12, 1.5, 0.2), Vector3(0.86, 0.6, 0.86), Color("c65a3c"))
-	Props.part(self, "drum", stove + Vector3(0.12, 1.81, 0.2), Vector3(0.92, 0.07, 0.92), Color("a84a30"))
-	Props.part(self, "drum", stove + Vector3(0.12, 1.85, 0.2), Vector3(0.74, 0.03, 0.74), Color("f0953c"), true)
-	for i in 3:
-		_steam.append(Props.part(self, "ball", stove + Vector3(0.12, 2.0, 0.2), Vector3.ONE * 0.2, Color(1, 1, 1, 0.35)))
+	_stew = Stew.new()
+	add_child(_stew)
+	_stew.position = stove + Vector3(0.1, 1.21, 0.18)
+	# La bouilloire, à côté.
+	var kettle := stove + Vector3(0.36, 1.21, -0.56)
+	Props.turned(self, [Vector2(0.12, 0), Vector2(0.19, 0.03), Vector2(0.2, 0.14), Vector2(0.13, 0.25), Vector2(0.05, 0.28), Vector2(0, 0.28)], kettle, Color("6f9fb5"))
+	Props.part(self, "ball", kettle + Vector3.UP * 0.31, Vector3.ONE * 0.08, GOLD)
+	Props.root(self, [kettle + Vector3(0.14, 0.1, 0), kettle + Vector3(0.24, 0.15, 0), kettle + Vector3(0.29, 0.26, 0)], 0.08, 0.05, Color("6f9fb5"))
+	Props.root(self, [kettle + Vector3(-0.13, 0.2, 0), kettle + Vector3(-0.08, 0.42, 0), kettle + Vector3(0.08, 0.42, 0), kettle + Vector3(0.13, 0.2, 0)], 0.04, 0.04, DARK)
 	# Le plan de travail et l'évier.
 	var bench := Vector3(wall + 0.2, 0, 2.05)
 	Props.part(self, "box", bench + Vector3(0, 0.56, 0), Vector3(1.2, 1.1, 3.1), Color("8fb0a2"))
@@ -377,22 +403,32 @@ func _kitchen() -> void:
 		Props.part(self, "box", Vector3(wall - 0.2, y, 2.05), Vector3(0.6, 0.1, 2.9), LOG)
 		for i in 6:
 			var jar := Vector3(wall - 0.15, y + 0.27, 0.92 + 0.45 * i)
-			Props.part(self, "drum", jar, Vector3(0.32, 0.42, 0.32), [Color("e8823c"), Color("9bbf5c"), Color("d9566a"), Color("f0cf6b")][(i + level * 2) % 4])
-			Props.part(self, "drum", jar + Vector3.UP * 0.24, Vector3(0.34, 0.08, 0.34), CREAM)
+			var kind := (i + level * 2) % 4
+			var jam: Color = [Color("e8823c"), Color("9bbf5c"), Color("d9566a"), Color("f0cf6b")][kind]
+			var cloth: Color = [Color("c65a3c"), CREAM, Color("6f83d6"), Color("7e9a5a")][(i * 3 + level) % 4]
+			var tall := 0.36 + 0.09 * (i % 3)
+			var foot := jar - Vector3.UP * 0.22
+			Props.turned(self, [Vector2(0.13, 0), Vector2(0.17, 0.03), Vector2(0.17, tall - 0.06), Vector2(0.12, tall)], foot, jam, 16)
+			Props.turned(self, [Vector2(0.19, tall - 0.06), Vector2(0.145, tall - 0.01), Vector2(0.15, tall + 0.05), Vector2(0, tall + 0.08)], foot, cloth, 12)
+			Props.turned(self, [Vector2(0.15, tall - 0.015), Vector2(0.165, tall), Vector2(0.15, tall + 0.015)], foot, GOLD, 12)
+			# L'étiquette, et ce qu'il y a dedans.
+			Props.part(self, "box", foot + Vector3(0.166, tall * 0.44, 0), Vector3(0.02, 0.16, 0.2), CREAM)
+			Props.part(self, "ball", foot + Vector3(0.178, tall * 0.44, 0), Vector3(0.012, 0.09, 0.09), jam.darkened(0.12))
 	for i in 3:
 		var hook := Vector3(wall - 0.1, 3.1, -0.05)
 		Props.part(self, "drum", hook + Vector3(0.05, -0.28 * i + 0.6, 0.55 - 0.02 * i), Vector3(0.52 - 0.1 * i, 0.12, 0.52 - 0.1 * i), Color("c98247")).rotation.z = PI / 2
 	Props.lamp(self, Vector3(wall + 1.4, 2.7, 1.2), Color("ffcf90"), 5.0, 1.0)
-	var pot := stove + Vector3(0.12, 1.6, 0.2)
-	_spot(stove + Vector3(1.5, 0, 0.3), 1.5, "Goûter la soupe", func(): examine("La marmite", [
-		"Soupe de carottes, encore chaude. Mamie ne doit pas être bien loin.",
-		"Il y a cinq assiettes à table. Il y en a toujours eu cinq, jamais sept."],
-		[[pot + Vector3(3.0, 1.7, 1.6), pot, 38.0], [TABLE + Vector3(0.6, 3.0, 3.8), TABLE + Vector3(0, 0.6, 0), 42.0]]))
+	var pot := _stew.position + Vector3.UP * Stew.LEVEL
+	_spot(stove + Vector3(1.5, 0, 0.3), 1.5, "Goûter la soupe", func():
+		_stew.stir()
+		examine("La marmite", [
+			"Soupe de carottes, encore bouillante. Mamie ne doit pas être bien loin.",
+			"Dans les assiettes, elle a refroidi. Pas le temps de manger : le Fishodex doit être rempli au plus vite !"],
+			[[pot + Vector3(1.25, 1.75, 0.75), pot + Vector3(0, 0.0, 0.12), 40.0], [TABLE + Vector3(0.5, 2.5, 2.2), TABLE + Vector3(0, 0.72, 0.42), 42.0]]))
 
 
 func _table() -> void:
-	for ring: Array in [[5.0, Color("8d3f3a"), 0.012], [4.7, CREAM, 0.018], [4.5, Color("b5554a"), 0.024], [3.0, CREAM, 0.03], [2.85, Color("cf7a5a"), 0.036]]:
-		Props.part(self, "drum", TABLE + Vector3(0, ring[2], 0), Vector3(ring[0], 0.02, ring[0] * 0.86), ring[1])
+	_rug(TABLE, 2.5, 0.86, [Color("8d3f3a"), CREAM, Color("b5554a"), Color("8d3f3a"), Color("d9895f"), CREAM, Color("cf7a5a")])
 	Props.pillar(self, TABLE, 1.15, 0.9)
 	Props.part(self, "drum", TABLE + Vector3(0, 0.36, 0), Vector3(0.62, 0.72, 0.62), LOG)
 	Props.part(self, "drum", TABLE + Vector3(0, 0.78, 0), Vector3(2.5, 0.14, 2.5), PLANK)
@@ -406,9 +442,7 @@ func _table() -> void:
 		Props.pillar(self, stool, 0.34, 0.5)
 		Props.part(self, "drum", stool + Vector3.UP * 0.2, Vector3(0.5, 0.4, 0.5), DARK)
 		Props.part(self, "drum", stool + Vector3.UP * 0.44, Vector3(0.68, 0.1, 0.68), KIDS[i][1] if i < 4 else Color("7e9a5a"))
-		var plate := TABLE + out * 0.86 + Vector3.UP * 0.87
-		Props.part(self, "drum", plate, Vector3(0.46, 0.04, 0.46), CREAM)
-		Props.part(self, "drum", plate + Vector3.UP * 0.025, Vector3(0.3, 0.03, 0.3), Color("f0953c"))
+		_place(TABLE + out * 0.84 + Vector3.UP * 0.86, -a, KIDS[i][1] if i < 4 else Color("7e9a5a"))
 	# Au milieu, un bouquet de fanes et une bougie.
 	Props.part(self, "drum", TABLE + Vector3(-0.1, 1.02, 0), Vector3(0.28, 0.32, 0.28), Color("6fa7b8"))
 	for i in 5:
@@ -416,13 +450,56 @@ func _table() -> void:
 		stem.rotation.z = 0.25 * (2 - i)
 	Props.part(self, "drum", TABLE + Vector3(0.28, 0.98, 0.06), Vector3(0.12, 0.24, 0.12), CREAM)
 	Props.part(self, "ball", TABLE + Vector3(0.28, 1.17, 0.06), Vector3(0.09, 0.18, 0.09), Color("ffd35e"), true)
+	_spot(TABLE + Vector3(0, 0, 1.75), 0.95, "Regarder la table", func(): examine("La table", [
+		"Cinq assiettes. Il y en a toujours eu cinq, jamais sept."],
+		[[TABLE + Vector3(0.3, 3.0, 3.0), TABLE + Vector3(0, 0.6, 0.4), 44.0]]))
+
+
+## Tapis tressé rond, un peu écrasé, ses anneaux du bord au centre et ses franges.
+func _rug(at: Vector3, radius: float, flat: float, tints: Array) -> void:
+	var rug := Node3D.new()
+	add_child(rug)
+	rug.position = at
+	rug.scale.z = flat
+	var n := tints.size()
+	for i in n:
+		var r := radius * (1.0 - float(i) / n * 0.86)
+		Props.turned(rug, [Vector2(r, 0.0), Vector2(r, 0.02 + 0.004 * i), Vector2(0, 0.02 + 0.004 * i)], Vector3.ZERO, tints[i], 64)
+		# Une maille sur deux, plus claire : le tressage.
+		var knots := int(r * 16.0)
+		for k in knots if i % 2 == 0 else 0:
+			var a := TAU * k / knots
+			var out := r - radius * 0.06
+			Props.part(rug, "box", Vector3(cos(a) * out, 0.022 + 0.004 * i, sin(a) * out), Vector3(0.05, 0.008, 0.15), tints[i].lightened(0.22)).rotation.y = -a + 0.6
+	for k in 60:
+		var a := TAU * k / 60.0
+		Props.part(rug, "box", Vector3(cos(a) * (radius + 0.05), 0.012, sin(a) * (radius + 0.05)), Vector3(0.17, 0.014, 0.05), CREAM).rotation.y = -a
+
+
+## Un couvert : l'assiette creuse bordée de couleur, la soupe figée, la cuillère, le gobelet.
+func _place(at: Vector3, turn: float, tint: Color) -> void:
+	var spot := Node3D.new()
+	add_child(spot)
+	spot.position = at
+	spot.rotation.y = turn
+	Props.turned(spot, [Vector2(0.13, 0), Vector2(0.16, 0.01), Vector2(0.27, 0.075), Vector2(0.28, 0.085), Vector2(0.21, 0.07), Vector2(0.15, 0.03)], Vector3.ZERO, CREAM)
+	Props.turned(spot, [Vector2(0.255, 0.084), Vector2(0.27, 0.087)], Vector3.ZERO, tint)
+	Stew.surface(spot, 0.2, 0.068, true)
+	var slice := Stew.carrot(spot, 0.09)
+	slice.position = Vector3(0.05, 0.062, 0.06)
+	slice.rotation = Vector3(0.12, 0.4, 0.1)
+	Props.part(spot, "ball", Vector3(-0.07, 0.07, -0.03), Vector3(0.05, 0.02, 0.035), Color("5e7d43"))
+	# La cuillère posée à droite, une serviette dessous.
+	Props.part(spot, "box", Vector3(0.03, 0.008, -0.36), Vector3(0.36, 0.012, 0.16), tint.lightened(0.3))
+	Props.part(spot, "box", Vector3(0.1, 0.022, -0.36), Vector3(0.24, 0.018, 0.035), PLANK)
+	Props.part(spot, "ball", Vector3(-0.06, 0.028, -0.36), Vector3(0.12, 0.03, 0.085), PLANK)
+	Props.turned(spot, [Vector2(0.05, 0), Vector2(0.065, 0.02), Vector2(0.075, 0.15), Vector2(0.06, 0.15), Vector2(0.055, 0.05), Vector2(0, 0.05)], Vector3(-0.3, 0, 0.27), tint, 16)
 
 
 ## Le Fishodex sur sa souche, comme une relique.
 func _fishodex() -> void:
 	Props.pillar(self, STAND, 0.55, 1.2)
-	Props.part(self, "drum", STAND + Vector3(0, 0.04, 0), Vector3(1.9, 0.08, 1.6), Color("6f83d6"))
-	Props.part(self, "drum", STAND + Vector3(0, 0.05, 0), Vector3(1.6, 0.08, 1.35), CREAM)
+	_rug(STAND, 0.98, 0.86, [Color("5468b8"), CREAM, Color("6f83d6")])
 	Props.part(self, "drum", STAND + Vector3(0, 0.5, 0), Vector3(0.86, 0.95, 0.86), LOG)
 	for i in 5:
 		var a := TAU * i / 5 + 0.3
@@ -486,6 +563,86 @@ func _entry() -> void:
 		Props.part(self, "ball", rod.position + Vector3(0.05, 0.4, 0.06), Vector3(0.14, 0.2, 0.14), KIDS[i][1])
 
 
+## Ce qui fait qu'on y habite : bouquets d'herbes, écharpes, dessins, la toise, la lumière de la lucarne.
+func _cosy() -> void:
+	# Au bord de la mezzanine, au-dessus du fourneau : herbes, ail et carottes qui sèchent.
+	Props.root(self, [Vector3(-7.75, 2.72, EDGE + 0.32), Vector3(-6.7, 2.6, EDGE + 0.34), Vector3(-5.75, 2.72, EDGE + 0.32)], 0.035, 0.035, CREAM)
+	for i in 5:
+		var at := Vector3(-7.5 + 0.4 * i, 2.62 - 0.05 * sin(i * 0.8), EDGE + 0.34)
+		Props.part(self, "drum", at + Vector3.DOWN * 0.08, Vector3(0.05, 0.16, 0.05), CREAM)
+		for k in 5:
+			var side := k - 2.0
+			match i % 3:
+				0: Props.part(self, "ball", at + Vector3(0.05 * side, -0.32 + 0.02 * absf(side), 0.02 * (k % 2)), Vector3(0.09, 0.36, 0.08), LEAF if k % 2 else Color("85bf5e")).rotation.z = 0.16 * side
+				1: Props.part(self, "ball", at + Vector3(0.06 * (k % 2) - 0.03, -0.16 - 0.1 * k, 0.03 * (k % 2)), Vector3.ONE * 0.15, Color("f6ead6") if k % 2 else Color("e5cfe0"))
+				2: Props.part(self, "ball", at + Vector3(0.05 * side, -0.32 + 0.03 * absf(side), 0), Vector3(0.09, 0.34, 0.09), Color("f08a35")).rotation.z = 0.2 * side
+	# Sous la mezzanine : quatre patères, quatre écharpes, et les dessins des petits.
+	Props.part(self, "box", Vector3(-1.75, 2.05, BACK + 0.08), Vector3(2.3, 0.16, 0.1), LOG)
+	for i in 4:
+		var peg := Vector3(-2.62 + 0.58 * i, 2.02, BACK + 0.2)
+		var wool: Color = KIDS[i][1]
+		Props.part(self, "ball", peg, Vector3.ONE * 0.12, GOLD)
+		for s: float in [-1.0, 1.0]:
+			var long := 0.78 if s > 0 else 0.6
+			for k in 5:
+				Props.part(self, "box", peg + Vector3(0.09 * s, -long * (k + 0.5) / 5.0, 0.02 * s), Vector3(0.16, long / 5.0, 0.07), wool if k % 2 else wool.lightened(0.3)).rotation.z = 0.06 * s
+		Props.part(self, "ball", peg + Vector3(0, -0.03, 0.03), Vector3(0.3, 0.16, 0.14), wool)
+	for i in 3:
+		var sheet := Vector3(-0.35 + 0.62 * i, 1.5 + 0.12 * (i % 2), BACK + 0.04)
+		Props.part(self, "box", sheet, Vector3(0.5, 0.4, 0.02), CREAM).rotation.z = 0.07 * (1 - i)
+		match i:
+			0: # Un poisson.
+				Props.part(self, "ball", sheet + Vector3(0.03, 0, 0.012), Vector3(0.26, 0.15, 0.02), Color("6f83d6"))
+				Props.part(self, "box", sheet + Vector3(-0.13, 0, 0.012), Vector3(0.09, 0.09, 0.012), Color("6f83d6")).rotation.z = PI / 4
+			1: # La maison.
+				Props.part(self, "ball", sheet + Vector3(0, -0.04, 0.012), Vector3(0.32, 0.22, 0.02), LEAF)
+				Props.part(self, "ball", sheet + Vector3(0, -0.06, 0.02), Vector3(0.12, 0.13, 0.02), Color("c65a3c"))
+			2: # Le soleil et une carotte.
+				Props.part(self, "ball", sheet + Vector3(0.13, 0.08, 0.012), Vector3(0.12, 0.12, 0.02), Color("ffcf4a"))
+				Props.part(self, "ball", sheet + Vector3(-0.08, -0.04, 0.012), Vector3(0.09, 0.22, 0.02), Color("f08a35")).rotation.z = 0.5
+	Props.lamp(self, Vector3(-0.6, 2.3, -4.0), Color("ffc98a"), 4.2, 1.1)
+	# La toise, sur le pilier : un trait par printemps, une couleur par petit.
+	for i in 12:
+		Props.part(self, "box", Vector3(0.35 + 0.05 * (i % 4 - 1.5), 0.5 + 0.105 * i + 0.03 * sin(i * 2.0), EDGE + 0.23), Vector3(0.12, 0.028, 0.02), KIDS[i % 4][1].lightened(0.15))
+	# Le jour tombe en rais de la lucarne.
+	var day := smoothstep(5.5, 8.0, Game.time_of_day) * (1.0 - smoothstep(18.0, 20.5, Game.time_of_day))
+	if day > 0.3:
+		for i in 3:
+			var ray := Props.part(self, "box", Vector3(-0.15 + 0.62 * i, 3.0, -2.9 + 0.05 * i), Vector3(0.34 - 0.07 * i, 6.6, 0.02), Color(1.0, 0.92, 0.68, 0.085), true)
+			ray.rotation = Vector3(-0.86, 0, 0.1)
+	var dust := CPUParticles3D.new()
+	dust.amount = 34
+	dust.lifetime = 11.0
+	dust.preprocess = 11.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(6.5, 2.4, 3.6)
+	dust.gravity = Vector3.ZERO
+	dust.direction = Vector3(1, 0.4, 0)
+	dust.initial_velocity_min = 0.05
+	dust.initial_velocity_max = 0.16
+	var mote := QuadMesh.new()
+	mote.size = Vector2.ONE * 0.035
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(1.0, 0.88, 0.6, 0.55)
+	glow.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mote.material = glow
+	dust.mesh = mote
+	dust.position = Vector3(0, 3.0, 0.4)
+	add_child(dust)
+
+
+## Tout ce qui est en bois prend ses veines.
+func _grain() -> void:
+	var plain := {}
+	for color: Color in [LOG, PLANK, PLANK.darkened(0.1), DARK, Color("63432f"), Color("7a5136"), Color("a8713f"), Color("e2b67c")]:
+		plain[Props.material(color)] = Props.wood(color)
+	for one: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if plain.has(one.material_override):
+			one.material_override = plain[one.material_override]
+
+
 # --- Vie de la maison ------------------------------------------------------------------
 
 func _leave() -> void:
@@ -497,24 +654,13 @@ func _leave() -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	var t := _clock if Game.motion else 0.0
-	for i in _flames.size():
-		var lick := 0.62 + 0.3 * absf(sin(t * (5.0 + i % 4) + i * 1.7))
-		_flames[i].scale.y = lick * (1.0 - 0.09 * absi(i - 4))
-		_flames[i].position.y = HEARTH.y + 0.24 + _flames[i].scale.y * 0.45
 	_fire.light_energy = 2.3 + 0.3 * sin(t * 11.0) + 0.2 * sin(t * 6.7)
-	for i in _steam.size():
-		var up := fposmod(t * 0.45 + i / 3.0, 1.0)
-		_steam[i].position = Vector3(-HALF + 0.87 + 0.1 * sin(up * 7.0 + i), 1.95 + up * 1.3, -0.25)
-		_steam[i].scale = Vector3.ONE * (0.16 + 0.3 * sin(up * PI))
 	_browse()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if busy or world.travelling or Transition.busy or Dialogue.active:
 		return
-	if event.is_action_pressed("pause"):
-		get_viewport().set_input_as_handled()
-		_leave()
-	elif event.is_action_pressed("interact") and _near:
+	if event.is_action_pressed("interact") and _near:
 		get_viewport().set_input_as_handled()
 		_near.act.call()

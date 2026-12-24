@@ -86,6 +86,7 @@ func home() -> void:
 		one.act.call()
 		assert(den.busy, one.prompt)
 		await chat([], func(): return not den.busy, one.prompt)
+	await rests(den)
 	await stand(den, Vector3(0, 0, 4.6))
 	assert(den._near.prompt == "Sortir")
 	key("interact")
@@ -93,6 +94,15 @@ func home() -> void:
 	await w.burrow.enter()
 	assert(w.interior and not w.hud.visible)
 	await w.leave_room()
+
+
+## Échap dans une pièce : la pause, son écran, et on est toujours dedans quand elle se referme.
+func rests(room: Node3D) -> void:
+	key("pause")
+	assert(paused and w.hud.visible and w.village_pause.visible)
+	key("pause")
+	await process_frame
+	assert(not paused and not w.hud.visible and w.interior and is_instance_valid(room) and w.player.controls_enabled)
 
 
 ## Fishodex incomplet : trois questions, et le cordon reste en place. Complet : il s'ouvre.
@@ -110,8 +120,12 @@ func bouncer() -> void:
 	# Le cordon arrête vraiment le lapin.
 	w.player.move_and_collide(Vector3(0, 0, -4))
 	assert(hall.to_local(w.player.global_position).z > hall.ROPE_Z)
-	await stand(hall, Vector3(hall.PAINTING.x, 0, -4.2))
+	await rests(hall)
+	await stand(hall, Vector3(hall.PAINTING.x, 0, -3.4))
 	assert(hall.near == hall.PICTURE)
+	# Il ne passe pas sous le tableau, donc jamais derrière le cadre.
+	w.player.move_and_collide(Vector3(0, 0, -4))
+	assert(hall.to_local(w.player.global_position).z > -4.6)
 	key("interact")
 	await until(func(): return talk.active, 4.0, "tableau")
 	await chat([], func(): return not hall.busy, "tableau")
@@ -140,6 +154,7 @@ func office() -> void:
 		one.act.call()
 		assert(room.busy, one.prompt)
 		await chat([], func(): return not room.busy, one.prompt)
+	await rests(room)
 	await stand(room, Vector3(0, 0, 0.3))
 	assert(room._near.prompt == "Fouiller le tiroir")
 	key("interact")

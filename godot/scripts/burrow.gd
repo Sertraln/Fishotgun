@@ -3,8 +3,8 @@ extends Node3D
 ## Le terrier familial, vu du dehors : une butte d'herbe, une porte ronde, une cheminée qui fume
 ## et un potager. mound() sert aussi à la scène de fin, qui en montre un autre.
 
-## Où il est posé, dans le pré au sud de la boutique ; la porte regarde vers +Z.
-const SPOT := Vector3(-27, 0, 7.5)
+## Où il est posé : à l'écart de la place, entre le chemin de l'ouest et le lac ; la porte regarde vers +Z.
+const SPOT := Vector3(-54.5, 0, -19.6)
 const GRASS := Color("8ad06b")
 const DARK_GRASS := Color("5fa652")
 const EARTH := Color("8a5f42")
@@ -23,6 +23,11 @@ func plant(w: Node3D) -> void:
 	global_position = SPOT
 	mound(self, Color("c65a3c"))
 	_garden()
+	# Le grand sapin dont les racines courent dans le terrier.
+	var pine := PineTree.new()
+	add_child(pine)
+	pine.position = Vector3(1.7, 2.85, -2.3)
+	pine.scale = Vector3.ONE * 0.95
 	for body: Array in [[Vector3(0, 0, -0.4), 4.1, 4.0], [Vector3(-3.0, 0, 0.6), 2.0, 3.0], [Vector3(3.0, 0, 0.6), 2.0, 3.0], [Vector3(0, 0, 2.3), 1.6, 3.6]]:
 		Props.pillar(self, body[0], body[1], body[2])
 	Props.pillar(self, Vector3(2.85, 0, 5.2), 0.2, 1.2)
@@ -188,7 +193,7 @@ static func _chimney(root: Node3D) -> void:
 
 ## Le potager de Mamie, la boîte aux lettres et la corde à linge.
 func _garden() -> void:
-	var bed := Vector3(-5.6, 0, 4.6)
+	var bed := Vector3(-6.9, 0, 3.0)
 	Props.part(self, "box", bed + Vector3(0, 0.05, 0), Vector3(3.0, 0.2, 2.3), Color("6b4530")).material_override = Props.stone(Color("6b4530"))
 	for s in [-1, 1]:
 		Props.root(self, [bed + Vector3(-1.6, 0.1, 1.2 * s), bed + Vector3(0, 0.14, 1.26 * s), bed + Vector3(1.6, 0.1, 1.2 * s)], 0.2, 0.18, PLANK)

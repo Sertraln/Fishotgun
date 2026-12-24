@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d2hniapkkg0io"
-path="res://.godot/imported/tableau_parents.glb-49d15275f58c6490f480681286a5c2a7.scn"
+uid="uid://bvntpnlsstm2q"
+path="res://.godot/imported/portrait_famille.glb-0dc490d9b372dbc34ecebd12c586ed8b.scn"
 
 [deps]
 
-source_file="res://assets/models/tableau_parents.glb"
-dest_files=["res://.godot/imported/tableau_parents.glb-49d15275f58c6490f480681286a5c2a7.scn"]
+source_file="res://assets/models/portrait_famille.glb"
+dest_files=["res://.godot/imported/portrait_famille.glb-0dc490d9b372dbc34ecebd12c586ed8b.scn"]
 
 [params]
 

@@ -111,7 +111,7 @@ func _beyond(world: Node3D, sheets: Image) -> void:
 
 
 ## Partage la carte entre les lacs (areas.png) : chaque coin va au lac le plus proche, sans passer
-## du plateau du volcan à la plaine. Autour de la boutique, c'est le village, connu dès le départ.
+## du plateau du volcan à la plaine. Autour de la place, et du terrier jusqu'à la place, c'est le village, connu dès le départ.
 func _share_out(shore: Image) -> Error:
 	const SIDE := 341
 	var owner_of := PackedInt32Array()
@@ -171,7 +171,7 @@ func _share_out(shore: Image) -> Error:
 	for i in SIDE * SIDE:
 		var at := Vector2(i % SIDE, i / SIDE) - Vector2.ONE * 170.0
 		var who := maxi(owner_of[i], 0)
-		if shore.get_pixel(i % SIDE * 2, i / SIDE * 2).r <= 0.0 and at.distance_to(Vector2(-22, -13)) < 23.0 + 6.0 * bends.get_noise_2dv(at):
+		if shore.get_pixel(i % SIDE * 2, i / SIDE * 2).r <= 0.0 and minf(at.distance_to(Vector2(-22, -9)) - 25.0, at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(-55, -17), Vector2(-30, -9))) - 11.0) < 6.0 * bends.get_noise_2dv(at):
 			who = Trails.VILLAGE
 		img.set_pixel(i % SIDE, i / SIDE, Color8(who * 25, who * 25, who * 25))
 	return img.save_png("res://assets/ui/areas.png")

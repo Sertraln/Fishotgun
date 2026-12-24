@@ -30,6 +30,7 @@ var steady := false
 var held := {}
 var _trunk: Node3D
 var _smoke: MultiMeshInstance3D
+var _shadow: Node3D
 var _look := Vector3.ZERO
 var _lids := 0.0
 var _jaw := 0.0
@@ -68,9 +69,9 @@ func _ready() -> void:
 	bits.Jeton.hide()
 	bits.Braise.material_override = Props.material(Color("ff7a2a"), true)
 	_smoke = puffs(bits.Braise, 7, Color(0.88, 0.86, 0.9, 0.62), {"period": 3.2, "rise": 0.95, "drift": 0.05, "sizes": Vector2(0.05, 0.3), "wind": Vector2(0.22, 0.1)})
-	var shadow := Toon.blob_shadow(1.9)
-	shadow.position.y = 0.05
-	add_child(shadow)
+	_shadow = Toon.blob_shadow(1.9)
+	_shadow.position.y = 0.05
+	add_child(_shadow)
 	Dialogue.syllable.connect(func(): _syllable = 0.1)
 
 
@@ -320,6 +321,27 @@ func stroll(points: Array[Vector3]) -> void:
 	_walk = 0.0
 	gesture("D", "canne", 0.3)
 	gesture("G", "ballant", 0.3)
+
+
+## Son haut-de-forme est un chapeau claque : il s'aplatit pour passer sous un toit.
+func snap_hat() -> void:
+	Music.sfx("knock")
+	gaze = Vector3(-0.2, 0, 0)
+	create_tween().tween_property(bits.Chapeau, "scale:y", 0.36, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Penché en avant de tant (0 : droit).
+func stoop(by: float, time: float) -> void:
+	create_tween().tween_property(self, "_bow", by, time).set_trans(Tween.TRANS_SINE)
+
+
+## Assis dans la voiture : les jambes devant lui, la canne couchée ; ni ombre ni fumée à travers la tôle.
+func sit(time: float) -> void:
+	_shadow.hide()
+	_smoke.hide()
+	create_tween().tween_callback(bits.Canne.hide).set_delay(time * 0.7)
+	for id: String in ["JambeD", "JambeG"]:
+		create_tween().tween_property(bits[id], "rotation:x", 1.35, time).set_trans(Tween.TRANS_SINE)
 
 
 func _legs() -> void:

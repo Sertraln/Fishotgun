@@ -115,6 +115,13 @@ func _private_corner() -> void:
 	# La petite lampe à tableau, au-dessus du cadre.
 	Props.part(self,"drum",PAINTING+Vector3(0,1.62,.42),Vector3(.16,.95,.16),GOLD,true).rotation.z = PI/2
 	Props.part(self,"box",PAINTING+Vector3(0,1.62,.2),Vector3(.08,.08,.45),GOLD)
+	# Un cordon tient le lapin à distance : sous le cadre, il passait derrière.
+	Props.solid(self,Vector3(PAINTING.x,1,-5.05),Vector3(3.5,2,1.3))
+	for s in [-1,1]:
+		_post(Vector3(PAINTING.x+1.55*s,0,-4.62))
+	for i in 25:
+		var t := i/24.
+		Props.part(self,"ball",Vector3(PAINTING.x+lerpf(-1.5,1.5,t),1.06-.3*sin(t*PI),-4.62),Vector3.ONE*.15,Color("d3283d"))
 	# Une niche : deux colonnes, un rideau de chaque côté, la double porte au fond.
 	for s in [-1,1]:
 		var x: float = DOOR.x+1.75*s
@@ -234,15 +241,10 @@ func _sofa(p: Vector3) -> void:
 
 func examine_painting() -> void:
 	var front := PAINTING+Vector3(0,-.66,0)
-	await examine("Le tableau",[
-		"Un grand portrait au cadre doré. Sur la plaque, on lit : « Gérant du Casino ».",
-		"Manteau violet, col de fourrure, haut-de-forme bien droit. Il regarde la lune se lever sur le volcan. Des nageoires orange dépassent de chaque côté de sa tête.",
-		"Dans son dos, il tient un petit carnet. Il y a un lapin sur la couverture… et ce n'est pas un Fishodex.",
-		"On ne voit pas son visage. On a quand même l'impression d'être observé."],[
-		[front+Vector3(0,0,5.6),front,42.],
-		[PAINTING+Vector3(0,.1,3.),PAINTING+Vector3(0,.05,0),36.],
-		[PAINTING+Vector3(-.2,-.45,1.9),PAINTING+Vector3(-.2,-.5,0),34.],
-		[front+Vector3(0,0,5.4),front,42.]])
+	# On le laisse regarder ; une seule bulle, sous le cadre.
+	await examine("Le tableau",["Un personnage en haut-de-forme, de dos, seul devant la lune. Il cache quelque chose derrière lui."],[
+		[front+Vector3(0,.15,5.7),front,42.],
+		[front+Vector3(0,.05,5.),front+Vector3(0,.04,0),42.]],2.2)
 
 
 func _enter_office() -> void:
@@ -401,6 +403,10 @@ func _process(delta: float) -> void:
 		BOUNCER: "[E]   Parler à " + Lionel.TITLE, OFFICE: "[E]   Entrer dans le Bureau"}.get(near, ""))
 
 
+func idle() -> bool:
+	return office.idle() if office else not (busy or lionel.talking)
+
+
 ## Ce que le lapin a sous la main : un jeu (son rang), ou l'un des autres lieux.
 func _nearest(here: Vector3) -> int:
 	var flat := Vector2(here.x, here.z)
@@ -423,11 +429,10 @@ func _nearest(here: Vector3) -> int:
 func _unhandled_input(event: InputEvent) -> void:
 	if not world or world.fishing or Transition.busy or busy or lionel.talking or Dialogue.active:
 		return
-	var act := event.is_action_pressed("interact")
-	if not act and not event.is_action_pressed("pause"):
+	if not event.is_action_pressed("interact"):
 		return
 	get_viewport().set_input_as_handled()
-	if not act or near == EXIT:
+	if near == EXIT:
 		world.player.set_process_unhandled_input(true)
 		world.leave_room()
 		return

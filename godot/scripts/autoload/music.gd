@@ -416,7 +416,7 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 	return clip
 
 
-## Bruitages de la bande du casino : griffes, plume, jeton, étoffe, souffle.
+## Bruitages : griffes, plume, jeton, étoffe, souffle, et la soupe qui bout.
 func foley(id: String, db := 0.0, pitch := 1.0) -> void:
 	if _closing:
 		return
@@ -442,7 +442,7 @@ func hear(clip: AudioStream, db := 0.0, pitch := 1.0) -> void:
 
 func _foley_clip(id: String) -> AudioStreamWAV:
 	const RATE := 22050
-	var long: float = {"griffes": 0.55, "rentre": 0.22, "plume": 0.3, "jeton": 0.6, "etoffe": 0.28, "souffle": 0.7, "lunettes": 0.12}[id]
+	var long: float = {"griffes": 0.55, "rentre": 0.22, "plume": 0.3, "jeton": 0.6, "etoffe": 0.28, "souffle": 0.7, "lunettes": 0.12, "bouillon": 3.2}[id]
 	var made := PackedFloat32Array()
 	made.resize(int(RATE * long))
 	var dice := RandomNumberGenerator.new()
@@ -475,6 +475,13 @@ func _foley_clip(id: String) -> AudioStreamWAV:
 			"jeton":
 				for ring: float in [2960.0, 4430.0, 7010.0]:
 					v += 0.24 * sin(TAU * ring * s) * exp(-s * 7.0)
+			"bouillon":
+				# De grosses bulles rondes, l'une après l'autre, jamais à la même hauteur.
+				for k in 15:
+					var b := (s - 0.2 * k - 0.05 * sin(k * 2.7)) / 0.14
+					if b > 0.0 and b < 1.0:
+						v += 0.42 * sin(TAU * (150.0 + 85.0 * absf(sin(k * 1.9))) * 0.14 * (b + 0.6 * b * b)) * sin(PI * b)
+				v = (v + 0.10 * low) * minf(1.0, minf(t, 1.0 - t) * 6.0)
 			"lunettes":
 				for tick: float in [0.0, 0.05]:
 					if s > tick:

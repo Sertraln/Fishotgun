@@ -166,8 +166,8 @@ func _gui_input(event: InputEvent) -> void:
 	focus = focus.clamp(-room, room)
 	queue_redraw()
 
-func follow(player: CharacterBody3D, destination: Node3D) -> void:
-	player_pos = flat(player.global_position)
+func follow(player: CharacterBody3D, destination: Node3D, outside: Variant = null) -> void:
+	player_pos = flat(player.global_position if outside == null else outside)
 	facing = flat(-player.pivot.global_basis.z).normalized()
 	spin = 0.0
 	var cam := player.get_viewport().get_camera_3d()

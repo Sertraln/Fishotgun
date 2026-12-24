@@ -436,9 +436,6 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if busy or world.travelling or Transition.busy or Dialogue.active:
 		return
-	if event.is_action_pressed("pause"):
-		get_viewport().set_input_as_handled()
-		_leave()
-	elif event.is_action_pressed("interact") and _near:
+	if event.is_action_pressed("interact") and _near:
 		get_viewport().set_input_as_handled()
 		_near.act.call()

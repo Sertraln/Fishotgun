@@ -42,8 +42,8 @@ const SHELL_COUNT := 25
 ## (point visé, recul de la caméra, réplique, et le lac dont le nom est révélé).
 const BUS_STOPS := [
 	{"id": "boutique", "name": "Boutique", "pos": Vector3(-20, 0, -3), "tour": [
-		[Vector3(-28, 1, -8), Vector3(9, 11, 19), "Ici, c'est la place du village ! Le marchand rachète tes prises et vend de quoi en attraper de plus grosses."],
-		[Vector3(-12, 2, -23), Vector3(-10, 9, 18), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
+		[Vector3(-23, 1, 0), Vector3(8, 12, 21), "Ici, c'est la place du village ! Le marchand rachète tes prises et vend de quoi en attraper de plus grosses."],
+		[Vector3(-13, 4, -23), Vector3(-9, 7, 21), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
 		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Et à deux sauts de lapin, un petit étang tranquille pour se faire la main.", 5],
 		[Vector3(-1, 0, -70), Vector3(16, 26, 38), "Au nord, un lac si lisse qu'on s'y voit double. La nuit, il s'y passe des choses magiques.", 7]]},
 	{"id": "est", "name": "Grand lac", "pos": Vector3(62, 0, 0), "tour": [
@@ -107,7 +107,9 @@ func _ready() -> void:
 	burrow = Burrow.new()
 	burrow.plant(self)
 	preload("res://scripts/undergrowth.gd").new().plant(self)
-	preload("res://scripts/decor.gd").new().plant(self)
+	var decor := preload("res://scripts/decor.gd").new()
+	decor.plant(self)
+	Plaza.new().plant(self, decor)
 	preload("res://scripts/fireflies.gd").new().plant(self)
 	preload("res://scripts/curios.gd").new().plant(self)
 	preload("res://scripts/fences.gd").new().plant(self)
@@ -499,6 +501,9 @@ func _set_paused(on: bool) -> void:
 	village_pause.visible = on
 	if on:
 		village_pause.open()
+	if interior:
+		# Dans une pièce le reste de l'écran est vide : on ne le montre que le temps de la pause.
+		hud.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 
@@ -566,6 +571,12 @@ func play_ending() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var ending := preload("res://scripts/ending.gd").new()
 	await Transition.play(func():
+		if interior:
+			interior.queue_free()
+			interior = null
+			$Sun.shadow_enabled = true
+			player.arrive(spot, spot + Vector3.FORWARD)
+			player.set_process_unhandled_input(true)
 		add_child(ending)
 		ending.play(self))
 	if await ending.finished:

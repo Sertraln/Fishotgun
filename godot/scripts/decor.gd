@@ -5,7 +5,7 @@ extends Node3D
 
 ## Emplacements choisis à la main, recalés ensuite sur la terre ferme.
 const TABLES := [Vector3(-19, 0, -14), Vector3(-38, 0, 6), Vector3(14, 0, 92), Vector3(60, 0, 8), Vector3(-112, 0, 44)]
-const FIRES := [Vector3(-22, 0, 4), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
+const FIRES := [Vector3(-29, 0, 14), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
 const TOILETS := [Vector3(-33, 0, -18), Vector3(26, 0, 104)]
 
 var world: Node3D

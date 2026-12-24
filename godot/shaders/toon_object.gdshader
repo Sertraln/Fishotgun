@@ -34,6 +34,16 @@ varying vec3 skin_at;
 uniform bool stone = false;
 uniform sampler2D stone_mosaic : filter_nearest, repeat_enable;
 varying vec3 stone_at;
+// Bois : des veines dans le sens le plus long de la pièce.
+uniform bool wood = false;
+varying vec3 wood_at;
+
+vec3 wood_color(vec3 col, vec3 p) {
+	p = floor(p * 24.0) / 24.0;
+	float vein = sin((p.y + p.z * 0.8) * 27.0 + 1.3 * sin(p.x * 1.9 + p.z * 4.0) + 0.6 * sin(p.x * 5.3));
+	float slow = sin((p.y - p.z) * 5.0 + p.x * 0.7);
+	return col * (vein > 0.8 ? 0.80 : vein < -0.86 ? 1.10 : 1.0) * (1.0 + 0.05 * floor(slow * 2.0));
+}
 
 vec3 stone_color(vec3 col, vec3 p) {
 	vec3 side = abs(cross(dFdx(p), dFdy(p)));
@@ -63,6 +73,11 @@ uniform bool breeze = false;
 void vertex() {
 	skin_at = VERTEX;
 	stone_at = mat3(MODEL_MATRIX) * VERTEX;
+	if (wood) {
+		vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+		// Chaque pièce commence ailleurs dans le bois : deux planches n'ont pas les mêmes veines.
+		wood_at = (big.y >= max(big.x, big.z) ? (VERTEX * big).yxz : big.x >= big.z ? VERTEX * big : (VERTEX * big).zyx) + fract(MODEL_MATRIX[3].xyz * 0.37) * 9.0;
+	}
 	UV = UV * uv_scale.xy + uv_offset.xy;
 	if (breeze) {
 		VERTEX.x += 0.024 * sin(TIME * 1.63 + MODEL_MATRIX[3].x * 0.63 + VERTEX.y * 0.47) * max(VERTEX.y - 0.12, 0.0);
@@ -80,6 +95,9 @@ void fragment() {
 	}
 	if (stone) {
 		c.rgb = stone_color(c.rgb, stone_at);
+	}
+	if (wood) {
+		c.rgb = wood_color(c.rgb, wood_at);
 	}
 	if (see_through && !IN_SHADOW_PASS) {
 		vec3 rabbit = (VIEW_MATRIX * vec4(player_focus, 1.0)).xyz;

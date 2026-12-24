@@ -156,14 +156,16 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		PhotoMode.open(world)
 		return
-	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or world.interior or Dialogue.active:
+	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or Dialogue.active:
+		return
+	if world.interior and not world.interior.idle():
 		return
 	# B sert de retour dans les menus, mais n'ouvre pas la pause en jeu (Start le fait).
 	if event.is_action_pressed("pause") and (Pad.face_button(event) != JOY_BUTTON_B or get_tree().paused):
 		# B referme la pause (comme toutes les interfaces), mais ne l'ouvre pas en jeu.
 		get_viewport().set_input_as_handled()
 		world._set_paused(not get_tree().paused)
-	if get_tree().paused:
+	if get_tree().paused or world.interior:
 		return
 	for page: Array in [["fishodex", "dex"], ["map", "map"], ["curios", "finds"], ["bag", "bag"]]:
 		if event.is_action_pressed(page[0]):
@@ -219,6 +221,8 @@ func open_book(which: String) -> void:
 	book = preload("res://scripts/logbook.gd").new()
 	add_child(book)
 	book.explorer = world.player
+	if world.interior:
+		book.outside = world._outside
 	book.marker = pin
 	book.waypoint.connect(route)
 	book.closed.connect(func():

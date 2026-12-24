@@ -1,7 +1,8 @@
-"""Peint le portrait du Don, de dos, accroché dans le casino. Ses modèles (don_magouille, lapinodex) sont
-photographiés par Cycles, avec de vraies matières, puis repassés à la brosse, au vernis et aux craquelures.
-Après tools/magouille.py et tools/carnets.py. À relancer depuis godot/ si un modèle change :
-blender --background --python tools/portrait.py"""
+"""Peint les deux tableaux du jeu : le Don, de dos, dans le casino, et la famille Clapier au-dessus de la cheminée.
+Les modèles sont photographiés par Cycles, avec de vraies matières, puis repassés à la brosse, au vernis et aux craquelures.
+Après tools/magouille.py, tools/carnets.py et tools/famille.py. À relancer depuis godot/ si un modèle change :
+blender --background --python tools/portrait.py [-- don] [-- famille]
+« don » : son bras gauche est en trois morceaux depuis scripts/limb.gd, sa pose de dos est à refaire avant de le repeindre."""
 import bpy, math, os, sys
 import numpy as np
 from mathutils import Vector, Matrix, Euler
@@ -11,8 +12,8 @@ from scarabee import reset, tube, ball, patch, group, export, OUT
 from magouille import slab
 
 W, H = 720, 960            # la photo ; le tableau en garde la moitié
+FAMILY = (880, 770)
 RAW = os.path.join(bpy.app.tempdir, "portrait_brut.png")
-ART = os.path.join(OUT, "portrait_don.png")
 hexa = lambda c: [((int(c[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)] + [1]
 
 
@@ -188,20 +189,133 @@ def shoot():
     world.color = (0.004, 0.004, 0.008)
     eye = bpy.data.cameras.new("oeil")
     eye.lens = 62
+    develop(eye, Vector((0.25, -5.6, 1.55)) * k, Vector((0.05, 0, 1.24)) * k, W, H)
+
+
+def develop(eye, at, to, w, h):
     cam = bpy.data.objects.new("oeil", eye)
-    cam.location = Vector((0.25, -5.6, 1.55)) * k
-    cam.rotation_euler = (Vector((0.05, 0, 1.24)) * k - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = at
+    cam.rotation_euler = (Vector(to) - cam.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(cam)
     sc = bpy.context.scene
     sc.camera = cam
     sc.render.engine = "CYCLES"
     sc.cycles.samples = 40
     sc.cycles.use_denoising = True
-    sc.render.resolution_x, sc.render.resolution_y = W, H
+    sc.render.resolution_x, sc.render.resolution_y = w, h
     sc.view_settings.view_transform = "AgX"
     sc.view_settings.exposure = 0.55
     sc.render.filepath = RAW
     bpy.ops.render.render(write_still=True)
+
+
+# --- La famille --------------------------------------------------------------------
+
+def spring():
+    """Par le hublot : le pré, un pommier en fleur, le premier matin du terrier."""
+    n = 512
+    y, x = np.mgrid[0:n, 0:n].astype(float) / n
+    sky = np.array([0.36, 0.62, 0.86])[None, None] * (1 - y[..., None]) + np.array([0.98, 0.86, 0.62])[None, None] * y[..., None]
+    d = np.hypot(x - 0.70, y - 0.30)
+    sky += np.exp(-d * 7)[..., None] * np.array([0.5, 0.42, 0.2])
+    sky[d < 0.07] = np.array([1.6, 1.45, 1.0])
+    for edge, col in ((0.60 - 0.05 * np.sin(x * 7 + 1), (0.20, 0.42, 0.24)), (0.72 + 0.05 * np.sin(x * 5), (0.30, 0.55, 0.18))):
+        sky[y > edge] = np.array(col)
+    rng = np.random.default_rng(3)
+    sky[(np.abs(x - 0.27 + 0.03 * np.sin(y * 9)) < 0.022) & (y > 0.40) & (y < 0.76)] = np.array([0.18, 0.10, 0.07])
+    for _ in range(150):
+        a, r = rng.random() * math.tau, 0.19 * rng.random() ** 0.5
+        spot = np.hypot(x - 0.27 - r * math.cos(a) * 1.2, y - 0.36 - r * math.sin(a)) < 0.030
+        sky[spot] = np.array([1.0, 0.70, 0.76]) * (0.72 + 0.4 * rng.random())
+    im = bpy.data.images.new("printemps", n, n, float_buffer=True)
+    im.pixels = np.dstack([sky, np.ones((n, n))])[::-1].astype("f4").ravel()
+    return im
+
+
+def rabbit(name, at, size, turn=0.0, nod=0.0):
+    """Un lapin du jeu, en vraie fourrure ; ses gros pixels sont fondus."""
+    made = bring(name)
+    for extra in ("Icosphere", "Shotgun"):
+        if extra in made:
+            bpy.data.objects.remove(made.pop(extra))
+    rig = next(o for o in made.values() if o.type == "ARMATURE")
+    # Au repos, les bras le long du corps.
+    rig.animation_data.action = next(a for a in bpy.data.actions if a.name.split(".")[0] == "reste")
+    for track in list(rig.animation_data.nla_tracks):
+        rig.animation_data.nla_tracks.remove(track)
+    for o in rig.children:
+        for m in o.data.materials:
+            for n in m.node_tree.nodes:
+                if n.type == "TEX_IMAGE":
+                    n.interpolation = "Cubic"
+            s = m.node_tree.nodes.get("Principled BSDF")
+            s.inputs["Roughness"].default_value, s.inputs["Sheen Weight"].default_value = 0.75, 0.5
+            grain(m, 70, 0.35)
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    rig.parent = root
+    root.matrix_world = Matrix.Translation(at) @ Euler((nod, 0, turn)).to_matrix().to_4x4() @ Matrix.Scale(size, 4)
+
+
+def family():
+    reset()
+    w, h = FAMILY
+    # On les regarde de face : la droite de l'image est vers -X.
+    rabbit("papa", (0.60, 0, 0.02), 1.0, 0.16)
+    rabbit("maman", (-0.60, 0.05, 0), 0.97, -0.18)
+    for i, (who, lean) in enumerate((("player_rounded", 0.20), ("civet", 0.05), ("terrine", -0.06), ("moutarde", -0.22))):
+        rabbit(who, (0.69 - 0.46 * i, 0.98 + (0.05 if i in (1, 2) else 0), 0.09 + (0.05 if i in (1, 2) else 0)), 0.42, lean, -0.05)
+    earth = matter("terre", "4a2c20", 0.95)
+    grain(earth, 7, 0.9)
+    wood, gold = matter("bois", "4a2817", 0.4), matter("or", "c98f2e", 0.28, 1.0)
+    grain(wood, 14, 0.4)
+    quad("mur", [(3, -1.5, -0.5), (-3, -1.5, -0.5), (-3, -1.5, 4), (3, -1.5, 4)], earth)
+    view = matter("vue", "ffffff")
+    t = view.node_tree
+    pic, emit = t.nodes.new("ShaderNodeTexImage"), t.nodes.new("ShaderNodeEmission")
+    pic.image = spring()
+    emit.inputs["Strength"].default_value = 1.0
+    t.links.new(pic.outputs["Color"], emit.inputs["Color"])
+    t.links.new(emit.outputs["Emission"], t.nodes["Material Output"].inputs["Surface"])
+    c, r = Vector((0.0, -1.44, 2.20)), 0.80
+    quad("vue", [c + Vector((sx * r, 0, sz * r)) for sx, sz in ((1, -1), (-1, -1), (-1, 1), (1, 1))], view)
+    def turned(line, thick, mat, sides=10):
+        o = tube(line, thick, "ffffff", sides=sides)
+        o.data.materials[0] = mat
+    # Un gros cadre rond de bois qui mange les coins du carré, et ses croisillons.
+    for rad, thick, y in ((r + 0.16, 0.24, -1.40), (r - 0.02, 0.055, -1.30)):
+        turned([c + Vector((math.cos(a) * rad, y - c.y, math.sin(a) * rad)) for a in [math.tau * i / 48 for i in range(49)]], thick, wood)
+    turned([c + Vector((0, 0.05, -r)), c + Vector((0, 0.05, r))], 0.028, wood)
+    turned([c + Vector((-r, 0.05, 0)), c + Vector((r, 0.05, 0))], 0.028, wood)
+    # Des racines aux murs, une étagère à bougie de chaque côté.
+    rng = np.random.default_rng(4)
+    for s in (-1, 1):
+        turned([(s * 1.05, -1.42, 3.4), (s * 1.28, -1.36, 2.7), (s * 1.20, -1.40, 2.0), (s * 1.48, -1.36, 1.2), (s * 1.40, -1.42, 0.2)], [0.16, 0.13, 0.11, 0.10, 0.12], wood)
+        turned([(s * 1.24, -1.38, 2.4), (s * 1.62, -1.34, 2.55), (s * 1.95, -1.40, 2.95)], [0.09, 0.06, 0.03], wood)
+    # Le panier : un tressage serré, une anse, un linge clair.
+    straw, straw2, linen = matter("osier", "b9793f", 0.6), matter("osier2", "8a5226", 0.6), matter("linge", "f4e4c4", 0.9, sheen=0.4)
+    for j in range(8):
+        z = 0.10 + j * 0.055
+        line = []
+        for i in range(97):
+            a = math.tau * i / 96
+            wave = 0.018 * math.sin(a * 24 + j * math.pi)
+            line.append((math.cos(a) * (0.92 + 0.012 * j + wave), 1.02 + math.sin(a) * (0.36 + 0.008 * j + wave), z))
+        turned(line, 0.040, straw if j % 2 else straw2, 7)
+    turned([(math.cos(a) * 1.04, 1.02 + math.sin(a) * 0.44, 0.565 + 0.015 * math.sin(a * 9)) for a in [math.tau * i / 60 for i in range(61)]], 0.050, linen, 8)
+    table = matter("table", "3a2016", 0.35)
+    grain(table, 14, 0.3)
+    o = slab((5, 1.6, 0.1), (0, 1.0, -0.08), "ffffff")
+    o.data.materials[0] = table
+    lamp((2.8, 2.6, 2.7), (0, 0, 1.4), 118, "ffb468", 0.8)
+    lamp((-2.6, 2.4, 1.6), (0, 0, 1.3), 13, "c9d4ff", 2.0)
+    lamp((0, -1.2, 3.0), (0, 0.2, 1.6), 75, "ffe9b8", 0.9)
+    sky = bpy.data.worlds.new("w")
+    bpy.context.scene.world = sky
+    sky.color = (0.012, 0.009, 0.008)
+    eye = bpy.data.cameras.new("oeil")
+    eye.lens = 66
+    develop(eye, Vector((0, 6.4, 1.72)), (0, 0, 1.55), w, h)
 
 
 def brush(c, r):
@@ -223,7 +337,8 @@ def brush(c, r):
     return out
 
 
-def paint_over():
+def paint_over(name, W, H, dim=0.85):
+    """« dim » : ce que l'ombre mange des bords."""
     im = bpy.data.images.load(RAW)
     c = np.array(im.pixels[:]).reshape(H, W, 4)[::-1, :, :3]
     rng = np.random.default_rng(5)
@@ -236,7 +351,7 @@ def paint_over():
     # Vernis jauni, bords mangés par l'ombre.
     c = c * np.array([1.04, 0.97, 0.90]) + np.array([0.022, 0.014, 0.010])
     edge = np.hypot((x / W - 0.5) * 1.5, (y / H - 0.47) * 1.45)
-    c *= np.clip(1.22 - 0.85 * edge ** 2.2, 0.28, 1.2)[..., None]
+    c *= np.clip(1.22 - dim * edge ** 2.2, 0.28, 1.2)[..., None]
     # Craquelures : les frontières entre des centres semés au hasard.
     seeds = rng.random((420, 2)) * [W, H]
     wx = x + 7 * np.sin(y / 23) + 5 * np.sin(x / 11 + y / 31)
@@ -251,18 +366,17 @@ def paint_over():
     # La toile, dessous.
     c *= (1 + 0.035 * np.sin(x * math.pi / 2) * np.sin(y * math.pi / 2))[..., None]
     c = np.clip(c[0::2, 0::2] + c[1::2, 0::2] + c[0::2, 1::2] + c[1::2, 1::2], 0, 4) / 4
-    out = bpy.data.images.new("portrait_don", W // 2, H // 2)
+    out = bpy.data.images.new(name, W // 2, H // 2)
     out.pixels = np.dstack([c, np.ones(c.shape[:2])])[::-1].astype("f4").ravel()
-    out.filepath_raw = ART
+    out.filepath_raw = os.path.join(OUT, name + ".png")
     out.file_format = "PNG"
     out.save()
 
 
-def frame():
-    """Le cadre : moulure dorée à trois rangs, écoinçons en coquille, plaque de laiton."""
+def frame(name, w, h, carrot=False):
+    """Le cadre : moulure dorée à trois rangs, écoinçons en coquille, plaque de laiton. w, h : demi-côtés de la toile, en unités de 1,33 m."""
     reset()
     DARK, GOLD, PALE = "8a5a1d", "d99a2b", "ffd873"
-    w, h = 0.75, 1.0        # demi-côtés de la toile, en unités de 1,33 m
     parts = [slab((2 * w + 0.30, 0.10, 2 * h + 0.30), (0, -0.02, 0), DARK, 0.02)]
     for out, r, y, color in ((0.17, 0.055, 0.05, GOLD), (0.10, 0.040, 0.075, PALE), (0.035, 0.026, 0.06, GOLD)):
         a, b = w + out, h + out
@@ -275,19 +389,33 @@ def frame():
                 a = math.atan2(sz, sx) + (i - 3) * 0.36
                 parts.append(tube([at, at + Vector((math.cos(a) * 0.24, 0.02, math.sin(a) * 0.24))], [0.030, 0.052], PALE if i % 2 else GOLD, sides=8))
             parts.append(ball(at + Vector((0, 0.045, 0)), (0.070, 0.045, 0.070), PALE))
-    # Un poisson en fronton, l'enseigne de la maison.
+    # Un poisson en fronton, l'enseigne de la maison ; chez les Clapier, une carotte.
     crest = Vector((0, 0.10, h + 0.26))
+    if carrot:
+        parts.append(tube([crest + Vector((x, 0, 0)) for x in (-0.30, -0.16, 0.02, 0.16, 0.20)], [0.012, 0.055, 0.088, 0.075, 0.02], GOLD, sides=12))
+        for k in (-1, 0, 1):
+            parts.append(tube([crest + Vector((0.17, 0, 0)), crest + Vector((0.28, 0, 0.05 * k)), crest + Vector((0.40, 0, 0.13 * k))], [0.018, 0.034, 0.006], PALE, sides=6))
+        parts.append(slab((0.78, 0.05, 0.17), (0, 0.10, -h - 0.20), PALE, 0.02))
+        group("Cadre", parts)
+        export(name)
+        return
     parts.append(ball(crest, (0.22, 0.06, 0.105), GOLD))
     parts.append(tube([crest + Vector((-0.17, 0, 0)), crest + Vector((-0.36, 0, 0.11))], [0.03, 0.055], PALE, sides=6))
     parts.append(tube([crest + Vector((-0.17, 0, 0)), crest + Vector((-0.36, 0, -0.09))], [0.03, 0.055], PALE, sides=6))
     parts.append(ball(crest + Vector((0.11, 0.055, 0.025)), (0.022, 0.012, 0.022), "1a1520"))
     parts.append(slab((0.78, 0.05, 0.17), (0, 0.10, -h - 0.20), PALE, 0.02))
     group("Cadre", parts)
-    export("portrait_don.glb")
+    export(name)
 
 
 BOOK_TURN = math.pi
 if __name__ == "__main__":
-    shoot()
-    paint_over()
-    frame()
+    asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["don", "famille"]
+    if "don" in asked:
+        shoot()
+        paint_over("portrait_don", W, H)
+        frame("portrait_don.glb", 0.75, 1.0)
+    if "famille" in asked:
+        family()
+        paint_over("portrait_famille", *FAMILY, 0.6)
+        frame("portrait_famille.glb", 0.80, 0.70, True)

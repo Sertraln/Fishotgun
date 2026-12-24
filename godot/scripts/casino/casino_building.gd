@@ -1,19 +1,25 @@
 class_name CasinoBuilding
 extends Interactable
+## Le casino, à l'image de son gérant : un haut-de-forme pour toit, deux yeux ronds dont un sous
+## monocle, des nageoires, et des dents au bord de l'auvent. Mêmes étoffes qu'à l'intérieur (room.gd).
+## La tour de droite est le Bureau : la nuit, on y voit parfois passer un chapeau.
 
 ## Où il est posé dans le village.
-const SPOT := Vector3(-12, 0, -23)
+const SPOT := Vector3(-13, 0, -23)
 
-const BERRY := Color("933653")
-const VELVET := Color("522b4a")
-const GOLD := Color("ffbf55")
-const MINT := Color("59efd4")
-const ROSE := Color("ff6995")
+const QUILT := Color("7a47ab")
+const PURPLE := Color("5d3580")
+const ORANGE := Color("e8692c")
+const GOLD := Room.GOLD
+const PLUM := Room.PLUM
+const IVORY := Color("fff2d8")
+const TOWER := Vector3(6.35, 0, -2.3)
 var bulbs: Array[MeshInstance3D] = []
 var pulse := 0.0
 var step := -1
 ## Battants de la porte, montés sur leurs gonds (gauche, droite).
 var doors: Array[Node3D] = []
+var _shade: Node3D
 
 func _ready() -> void:
 	prompt = "[E]   Entrer"
@@ -21,57 +27,236 @@ func _ready() -> void:
 	super._ready()
 	# Le centre de l'interaction est la porte, la salle se prolonge derrière.
 	get_child(0).position.z = 1.65
-	Props.solid(self,Vector3(0,2,-2.62),Vector3(10.3,4.2,5.25))
-	Props.part(self,"box",Vector3(0,1.98,-2.7),Vector3(10.4,4.,5.4),BERRY)
-	for y in [.23,3.54,4.02]:
-		Props.part(self,"box",Vector3(0,y,-2.64),Vector3(10.8,.22,5.6),GOLD)
-	for side in [-1,1]:
-		var x: float = side*4.35
-		Props.part(self,"drum",Vector3(x,2.4,-.54),Vector3(2.,4.8,2.),VELVET)
-		Props.pillar(self,Vector3(x,0,-.54),1.,4.8)
-		for y in [.32,3.8,4.22,4.66]:
-			Props.part(self,"drum",Vector3(x,y,-.54),Vector3(2.16,.13,2.16),GOLD,true)
-		for j in 3:
-			Props.part(self,"box",Vector3(x+.39*(j-1),2.,.49),Vector3(.13,2.86-absf(j-1)*.52,.13),MINT,true)
-		Props.part(self,"ball",Vector3(x,4.94,-.54),Vector3(1.92,1.06,1.92),ROSE,true)
-		Props.part(self,"box",Vector3(x,5.78,-.54),Vector3(.64,.64,.64),GOLD,true).rotation.z = PI/4
-		for j in 3:
-			var pillar: float = side*(1.9+j*.45)
-			Props.part(self,"box",Vector3(pillar,1.8,.14),Vector3(.23,3.5,.32),VELVET)
-			Props.part(self,"box",Vector3(pillar,1.87,.32),Vector3(.08,3.24,.05),ROSE,true)
+	Props.solid(self, Vector3(0, 2, -2.72), Vector3(9.7, 4.2, 5.4))
+	_walls()
+	_doors()
+	_awning()
+	_face()
+	_hat()
+	_office()
+	_front()
+
+
+func _walls() -> void:
+	Props.part(self, "box", Vector3(0, 2.0, -2.75), Vector3(9.6, 4.0, 5.4), PLUM)
+	Props.part(self, "box", Vector3(0, 5.2, -2.6), Vector3(7.7, 2.6, 4.6), PLUM)
+	for s: float in [-1.0, 1.0]:
+		Room.panel(self, Vector3(2.95 * s, 2.2, -0.03), Vector2(3.7, 3.5), Vector3.ZERO, "capiton", QUILT, 1.45)
+		Room.panel(self, Vector3(4.82 * s, 2.2, -2.75), Vector2(5.4, 3.5), Vector3(0, PI / 2 * s, 0), "capiton", QUILT, 1.45)
+		Room.panel(self, Vector3(3.87 * s, 5.2, -2.6), Vector2(4.6, 2.4), Vector3(0, PI / 2 * s, 0), "capiton", QUILT, 1.45)
+		# Colonnes violettes à bagues d'or, comme celles du salon privé.
+		var foot := Vector3(4.8 * s, 0, 0.0)
+		Props.pillar(self, foot, 0.42, 4.2)
+		Props.turned(self, [Vector2(0.52, 0), Vector2(0.52, 0.3), Vector2(0.4, 0.42), Vector2(0.34, 0.6), Vector2(0.32, 3.4), Vector2(0.4, 3.6), Vector2(0.52, 3.75), Vector2(0.52, 4.05), Vector2(0, 4.05)], foot, PURPLE)
+		for y: float in [0.46, 3.62]:
+			Props.part(self, "drum", foot + Vector3.UP * y, Vector3(0.86, 0.14, 0.86), GOLD, true)
+		bulbs.append(Props.part(self, "ball", foot + Vector3.UP * 4.35, Vector3.ONE * 0.62, GOLD, true))
+	Room.panel(self, Vector3(0, 5.25, -0.28), Vector2(7.7, 2.5), Vector3.ZERO, "capiton", QUILT, 1.45)
+	# Soubassement prune, plinthe et corniches dorées.
+	Props.part(self, "box", Vector3(0, 0.25, -2.7), Vector3(9.9, 0.5, 5.6), Color("3c2130"))
+	for one: Array in [[0.54, 9.9, 5.6, -2.7], [4.02, 9.95, 5.7, -2.7], [6.45, 8.0, 4.8, -2.6]]:
+		Props.part(self, "box", Vector3(0, one[0], one[3]), Vector3(one[1], 0.16, one[2]), GOLD)
+	# Deux affiches encadrées : ce qui se joue dedans.
+	for one: Array in [[-3.45, "ROULETTE", 4], [3.45, "COURSES", 0]]:
+		var at := Vector3(one[0], 2.05, 0.02)
+		Props.part(self, "box", at, Vector3(1.5, 2.1, 0.12), GOLD)
+		Props.part(self, "box", at + Vector3(0, 0, 0.05), Vector3(1.3, 1.9, 0.08), IVORY)
+		Props.part(self, "box", at + Vector3(0, 0.12, 0.06), Vector3(1.14, 1.2, 0.08), ORANGE if one[2] else Color("3f7fa8"))
+		Props.part(self, "drum", at + Vector3(0, 0.12, 0.08), Vector3(0.98, 0.1, 0.98), Color("ffd98a")).rotation.x = PI / 2
+		var star := Sprite3D.new()
+		star.texture = load(FishDB.image_path(one[2]))
+		star.pixel_size = 1.02 / star.texture.get_width()
+		star.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		star.position = at + Vector3(0, 0.12, 0.16)
+		star.rotation.z = 0.2 * signf(one[0])
+		add_child(star)
+		CurveFollow.attach(star)
+		var title := Props.label(self, one[1], at + Vector3(0, -0.72, 0.13), 0.25, PLUM)
+		title.outline_size = 0
+		# Sa petite lampe.
+		Props.part(self, "drum", at + Vector3(0, 1.24, 0.24), Vector3(0.14, 0.9, 0.14), GOLD, true).rotation.z = PI / 2
+
+
+func _doors() -> void:
+	for side: float in [-1.0, 1.0]:
 		# Battant monté sur un gond côté extérieur, pour pouvoir s'ouvrir vers la rue.
 		var hinge := Node3D.new()
 		add_child(hinge)
-		hinge.position = Vector3(1.41*side,0,.07)
-		Props.part(hinge,"box",Vector3(-.69*side,1.47,0),Vector3(1.38,2.85,.13),Color("27364a"))
-		Props.part(hinge,"box",Vector3(-1.25*side,1.36,.11),Vector3(.09,.8,.1),GOLD,true)
+		hinge.position = Vector3(1.41 * side, 0, 0.07)
+		Props.part(hinge, "box", Vector3(-0.69 * side, 1.47, 0), Vector3(1.38, 2.85, 0.13), Color("3c2130"))
+		for y: float in [0.82, 2.08]:
+			Props.part(hinge, "box", Vector3(-0.69 * side, y, 0.06), Vector3(1.04, 1.08, 0.04), GOLD)
+			Props.part(hinge, "box", Vector3(-0.69 * side, y, 0.07), Vector3(0.94, 0.98, 0.05), Color("7c2f63"))
+			Props.part(hinge, "box", Vector3(-0.69 * side, y, 0.09), Vector3(0.34, 0.34, 0.04), GOLD, true).rotation.z = PI / 4
+		Props.part(hinge, "ball", Vector3(-1.22 * side, 1.45, 0.16), Vector3.ONE * 0.2, GOLD, true)
 		doors.append(hinge)
-		Props.lamp(self,Vector3(x,2.,1.5),Color("ff809e"),6.,1.5)
+		# Le chambranle.
+		Props.part(self, "box", Vector3(1.55 * side, 1.55, 0.08), Vector3(0.24, 3.1, 0.3), GOLD)
+	Props.part(self, "box", Vector3(0, 3.02, 0.08), Vector3(3.34, 0.24, 0.3), GOLD)
 	# Derrière les battants, le noir du couloir.
-	Props.part(self,"box",Vector3(0,1.47,0),Vector3(2.76,2.85,.006),Color.BLACK,true)
-	Props.part(self,"box",Vector3(0,.055,1.75),Vector3(3.4,.09,3.5),GOLD)
-	Props.part(self,"box",Vector3(0,.118,1.75),Vector3(3.15,.06,3.5),Color("cf3659"))
-	Props.part(self,"box",Vector3(0,3.35,.8),Vector3(7.5,.45,2.25),VELVET)
-	Props.part(self,"box",Vector3(0,3.62,.8),Vector3(7.64,.12,2.32),MINT,true)
-	for side in [-1,1]:
-		for i in 4:
-			var foot := Vector3(side*1.91,.02,.65+i*.93)
-			Props.pillar(self,foot,.16,1.)
-			Props.part(self,"drum",foot+Vector3.UP*.43,Vector3(.09,.86,.09),GOLD)
-			Props.part(self,"drum",foot+Vector3.UP*.055,Vector3(.36,.11,.36),VELVET)
-			bulbs.append(Props.part(self,"ball",foot+Vector3.UP*.88,Vector3.ONE*.28,GOLD,true))
-	for j in 22:
-		bulbs.append(Props.part(self,"ball",Vector3(-3.52+.335*j,3.36,1.95),Vector3.ONE*.2,GOLD,true))
-	for i in 3:
-		Props.part(self,"ball",Vector3(0,5.06,.18+i*.105),Vector3(8.42-i*.34,3.38-i*.31,.58),[GOLD,ROSE,VELVET][i],true)
-	Props.label(self,"CASINO",Vector3(0,5.36,.74),1.02,GOLD)
-	Props.label(self,"Magouilles",Vector3(0,4.48,.76),.47,MINT)
-	for i in 34:
-		var a := i*TAU/34.
-		bulbs.append(Props.part(self,"ball",Vector3(3.97*cos(a),5.06+1.5*sin(a),.54),Vector3.ONE*.16,Color.WHITE,true))
-	for i in 3:
-		Props.part(self,"box",Vector3((i-1)*.95,6.85-absf(i-1)*.34,.3),Vector3.ONE*.69,GOLD,true).rotation.z = PI/4
-	Props.lamp(self,Vector3(0,3,2.),Color("ffb55e"),6.,2.)
+	Props.part(self, "box", Vector3(0, 1.47, 0), Vector3(2.76, 2.85, 0.006), Color.BLACK, true)
+
+
+## L'auvent : un drapé en festons bordé de dents, comme une mâchoire au-dessus de la porte.
+func _awning() -> void:
+	Props.part(self, "box", Vector3(0, 3.62, 1.0), Vector3(4.9, 0.62, 2.3), PURPLE)
+	Props.part(self, "box", Vector3(0, 3.96, 1.0), Vector3(5.06, 0.12, 2.42), GOLD, true)
+	for i in 7:
+		var x := -2.1 + 0.7 * i
+		Props.part(self, "ball", Vector3(x, 3.42, 2.16), Vector3(0.78, 0.72, 0.22), PURPLE if i % 2 else Room.VELVET)
+		Props.turned(self, [Vector2(0, -0.44), Vector2(0.05, -0.3), Vector2(0.13, -0.06), Vector2(0.14, 0.06)], Vector3(x, 3.12, 2.12), IVORY, 10)
+		if i:
+			Props.part(self, "ball", Vector3(x - 0.35, 3.24, 2.24), Vector3(0.11, 0.3, 0.11), GOLD, true)
+	for i in 15:
+		bulbs.append(Props.part(self, "ball", Vector3(-2.38 + 0.34 * i, 3.97, 2.22), Vector3.ONE * 0.2, GOLD, true))
+	for s: float in [-1.0, 1.0]:
+		for i in 3:
+			Props.part(self, "ball", Vector3(2.46 * s, 3.42, 0.3 + 0.7 * i), Vector3(0.22, 0.72, 0.78), PURPLE if i % 2 else Room.VELVET)
+	Props.lamp(self, Vector3(0, 2.9, 1.9), Color("ffb55e"), 6.0, 2.0)
+
+
+## Une forme plate découpée dans une feuille, posée face à la rue.
+func _cut(points: PackedVector2Array, at: Vector3, color: Color) -> void:
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	made.set_normal(Vector3.BACK)
+	for i in Geometry2D.triangulate_polygon(points):
+		made.add_vertex(Vector3(points[i].x, points[i].y, 0))
+	var view := MeshInstance3D.new()
+	view.mesh = made.commit()
+	view.material_override = Props.material(color)
+	view.position = at
+	add_child(view)
+
+
+func _face() -> void:
+	for s: float in [-1.0, 1.0]:
+		var eye := Vector3(1.75 * s, 5.3, -0.2)
+		var ring := func(size: float, z: float, color: Color, neon := false):
+			Props.part(self, "drum", eye + Vector3(0, 0, z), Vector3(size, 0.12, size), color, neon).rotation.x = PI / 2
+		ring.call(2.1, 0.02, Color("3c2130"))
+		ring.call(1.86, 0.08, Color("ffdf7e"), true)
+		ring.call(1.5, 0.1, Color("fff0b0"), true)
+		Props.part(self, "ball", eye + Vector3(-0.12, -0.1, 0.16), Vector3(0.5, 0.92, 0.1), Color("241226"))
+		Props.part(self, "ball", eye + Vector3(0.02, 0.16, 0.2), Vector3(0.2, 0.24, 0.06), Color.WHITE, true)
+		# La paupière lourde, penchée vers le milieu : on le reconnaît.
+		var lid := PackedVector2Array()
+		for i in 13:
+			lid.append(Vector2.from_angle(0.30 * s + PI * i / 12.0) * 1.06)
+		_cut(lid, eye + Vector3(0, 0, 0.21), PURPLE)
+		# Les nageoires de chaque côté de la tête.
+		var fan := PackedVector2Array([Vector2(0, -0.7)])
+		for i in 9:
+			var a := lerpf(-0.75, 1.1, i / 8.0)
+			fan.append(Vector2(cos(a), sin(a)) * (1.35 if i % 2 else 2.15))
+		fan.append(Vector2(0, 0.95))
+		for i in fan.size():
+			fan[i].x *= s
+		var root := Vector3(3.78 * s, 5.05, -0.7)
+		_cut(fan, root, ORANGE)
+		for i in 5:
+			var a := lerpf(-0.75, 1.1, i / 4.0)
+			var tip := root + Vector3(cos(a) * 2.1 * s, sin(a) * 2.1, 0.03)
+			Props.root(self, [root + Vector3(0, 0.1 + 0.12 * (i - 2), 0.03), root.lerp(tip, 0.5) + Vector3(0, 0, 0.05), tip], 0.17, 0.07, Color("b8431c"))
+	# Le monocle et sa chaînette.
+	var glass := Vector3(-1.75, 5.3, 0.06)
+	for i in 28:
+		var a := TAU * i / 28.0
+		Props.part(self, "ball", glass + Vector3(cos(a), sin(a), 0) * 1.12, Vector3.ONE * 0.27, GOLD, true)
+	for i in 12:
+		var t := i / 11.0
+		bulbs.append(Props.part(self, "ball", glass + Vector3(-1.1 - 0.5 * sin(t * PI) - 0.5 * t, -0.35 - 1.05 * t, 0.05), Vector3.ONE * 0.13, GOLD, true))
+
+
+func _hat() -> void:
+	var hat := Node3D.new()
+	add_child(hat)
+	hat.position = Vector3(0, 6.5, -2.2)
+	hat.rotation.z = -0.045
+	var wide := Vector3(1, 1, 0.72)
+	Props.turned(hat, [Vector2(0, 0), Vector2(4.35, 0.1), Vector2(4.5, 0.24), Vector2(4.35, 0.36), Vector2(2.6, 0.34), Vector2(2.5, 0.6), Vector2(2.62, 2.2), Vector2(2.95, 3.9), Vector2(3.0, 4.1), Vector2(2.85, 4.2), Vector2(0, 4.2)], Vector3.ZERO, PURPLE, 48).scale = wide
+	Props.turned(hat, [Vector2(2.53, 0.42), Vector2(2.6, 0.46), Vector2(2.68, 1.72), Vector2(2.6, 1.76)], Vector3.ZERO, GOLD, 48).scale = wide
+	Props.turned(hat, [Vector2(2.6, 0.62), Vector2(2.67, 0.63), Vector2(2.73, 1.56), Vector2(2.66, 1.57)], Vector3.ZERO, Room.VELVET, 48).scale = wide
+	Props.label(hat, "CASINO", Vector3(0, 1.06, 2.16), 1.12, GOLD)
+	Props.label(hat, "Magouilles", Vector3(0.1, 2.72, 2.24), 0.7, Color("ffe9b8"))
+	for i in 31:
+		var a := lerpf(-0.1, PI + 0.1, i / 30.0)
+		bulbs.append(Props.part(hat, "ball", Vector3(cos(a) * 4.45, 0.26, sin(a) * 4.45 * 0.72), Vector3.ONE * 0.24, Color.WHITE, true))
+	for i in 19:
+		var a := lerpf(0.05, PI - 0.05, i / 18.0)
+		bulbs.append(Props.part(hat, "ball", Vector3(cos(a) * 3.0, 4.1, sin(a) * 3.0 * 0.72), Vector3.ONE * 0.2, GOLD, true))
+	# Un as glissé dans le ruban.
+	var card := Node3D.new()
+	hat.add_child(card)
+	card.position = Vector3(2.15, 2.0, 1.5)
+	card.rotation = Vector3(0, 0.55, -0.22)
+	Props.part(card, "box", Vector3.ZERO, Vector3(0.96, 1.36, 0.05), IVORY)
+	for one: Array in [[Vector3(0, -0.06, 0.03), Vector3(0.36, 0.36, 0.02), PI / 4], [Vector3(0, -0.36, 0.03), Vector3(0.08, 0.3, 0.02), 0.0]]:
+		Props.part(card, "box", one[0], one[1], PLUM).rotation.z = one[2]
+	for s: float in [-1.0, 1.0]:
+		Props.part(card, "ball", Vector3(0.15 * s, -0.16, 0.03), Vector3(0.32, 0.32, 0.03), PLUM)
+	Props.label(card, "A", Vector3(-0.31, 0.44, 0.05), 0.34, PLUM).outline_size = 0
+
+
+## La tour du Bureau : une fenêtre toujours allumée, et un cigare en guise de cheminée.
+func _office() -> void:
+	Props.pillar(self, TOWER, 1.5, 6.0)
+	Props.turned(self, [Vector2(1.62, 0), Vector2(1.62, 0.5), Vector2(1.46, 0.56), Vector2(1.42, 3.3), Vector2(1.7, 3.6), Vector2(1.7, 6.0), Vector2(1.55, 6.1)], TOWER, PURPLE)
+	for one: Array in [[0.52, 3.3], [3.62, 3.54], [6.0, 3.6]]:
+		Props.part(self, "drum", TOWER + Vector3.UP * one[0], Vector3(one[1], 0.16, one[1]), GOLD, true)
+	for i in 9:
+		var a := lerpf(-0.25, PI + 0.25, i / 8.0)
+		Props.part(self, "drum", TOWER + Vector3(cos(a) * 1.44, 1.92, sin(a) * 1.44), Vector3(0.16, 2.6, 0.16), Room.VELVET)
+	Props.turned(self, [Vector2(1.95, 0), Vector2(1.98, 0.12), Vector2(1.5, 0.5), Vector2(0.8, 0.95), Vector2(0.55, 1.2), Vector2(0, 1.3)], TOWER + Vector3.UP * 6.1, PLUM)
+	var cigar := Node3D.new()
+	add_child(cigar)
+	cigar.position = TOWER + Vector3(0.1, 7.1, 0)
+	cigar.rotation = Vector3(0.12, 0, -0.3)
+	Props.turned(cigar, [Vector2(0.2, 0), Vector2(0.3, 0.2), Vector2(0.33, 1.7), Vector2(0.3, 1.8)], Vector3.ZERO, Color("6b3a22"), 14)
+	Props.part(cigar, "drum", Vector3.UP * 0.55, Vector3(0.7, 0.26, 0.7), GOLD, true)
+	Props.part(cigar, "drum", Vector3.UP * 1.86, Vector3(0.58, 0.16, 0.58), Color("9d9298"))
+	Props.part(cigar, "drum", Vector3.UP * 1.95, Vector3(0.46, 0.05, 0.46), Color("ff7a2a"), true)
+	Don.puffs(cigar, 9, Color(0.9, 0.88, 0.93, 0.75), {"period": 5.5, "rise": 3.4, "drift": 0.2, "sizes": Vector2(0.4, 1.5), "wind": Vector2(1.1, 0.3)}).position.y = 2.0
+	# La fenêtre ronde, et la silhouette derrière le carreau.
+	var pane := TOWER + Vector3(0, 4.8, 1.6)
+	Props.part(self, "drum", pane, Vector3(1.86, 0.3, 1.86), GOLD).rotation.x = PI / 2
+	Props.part(self, "drum", pane + Vector3(0, 0, 0.1), Vector3(1.6, 0.14, 1.6), Color("ffcf73"), true).rotation.x = PI / 2
+	_shade = Node3D.new()
+	add_child(_shade)
+	_shade.position = pane + Vector3(0, 0, 0.18)
+	var dark := Color("3a2140")
+	Props.part(_shade, "ball", Vector3(0, -0.24, 0), Vector3(0.62, 0.46, 0.02), dark, true)
+	Props.part(_shade, "box", Vector3(0, 0.0, 0), Vector3(0.74, 0.07, 0.02), dark, true)
+	Props.part(_shade, "box", Vector3(0, 0.22, 0), Vector3(0.44, 0.42, 0.02), dark, true)
+	Props.part(_shade, "ball", Vector3(0, -0.6, 0), Vector3(0.96, 0.4, 0.02), dark, true)
+	Props.part(self, "box", pane + Vector3(0, 0, 0.21), Vector3(0.08, 1.62, 0.05), GOLD)
+	Props.part(self, "box", pane + Vector3(0, 0, 0.21), Vector3(1.62, 0.08, 0.05), GOLD)
+	Props.lamp(self, pane + Vector3(0, -0.2, 1.4), Color("ffc46b"), 5.0, 1.2)
+
+
+## Le même tapis que dans la salle, ses cordons, et deux buis taillés en boule.
+func _front() -> void:
+	Props.part(self, "box", Vector3(0, 0.055, 1.95), Vector3(3.4, 0.09, 3.9), GOLD)
+	Props.part(self, "box", Vector3(0, 0.118, 1.95), Vector3(3.12, 0.06, 3.9), Color("5b2c86"))
+	for i in 4:
+		Props.part(self, "box", Vector3(0, 0.135, 0.65 + i * 0.95), Vector3(0.42, 0.04, 0.42), Color("e0782f")).rotation.y = PI / 4
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			var foot := Vector3(side * 1.95, 0.02, 1.0 + i * 1.35)
+			Props.pillar(self, foot, 0.16, 1.0)
+			Props.part(self, "drum", foot + Vector3.UP * 0.055, Vector3(0.46, 0.11, 0.46), GOLD)
+			Props.part(self, "drum", foot + Vector3.UP * 0.5, Vector3(0.1, 0.95, 0.1), GOLD)
+			bulbs.append(Props.part(self, "ball", foot + Vector3.UP * 1.06, Vector3.ONE * 0.27, GOLD, true))
+			for k in 11 if i < 2 else 0:
+				var t := (k + 0.5) / 11.0
+				Props.part(self, "ball", foot + Vector3(0, 0.9 - 0.26 * sin(t * PI), 1.35 * t), Vector3.ONE * 0.14, Color("d3283d"))
+		var pot := Vector3(side * 4.75, 0, 1.25)
+		Props.pillar(self, pot, 0.45, 1.6)
+		Props.turned(self, [Vector2(0.3, 0), Vector2(0.44, 0.55), Vector2(0.5, 0.6), Vector2(0.5, 0.7), Vector2(0.4, 0.7), Vector2(0.38, 0.6)], pot, GOLD, 20)
+		Props.part(self, "drum", pot + Vector3.UP * 0.95, Vector3(0.12, 0.8, 0.12), Color("6b4027"))
+		Props.part(self, "ball", pot + Vector3.UP * 1.5, Vector3.ONE * 1.02, Color("3f7f4a")).material_override = Props.stone(Color("3f7f4a"))
+		Props.part(self, "ball", pot + Vector3.UP * 2.15, Vector3.ONE * 0.6, Color("4f955a")).material_override = Props.stone(Color("4f955a"))
+		Props.lamp(self, Vector3(3.4 * side, 1.8, 1.7), Color("c98aff"), 5.0, 1.0)
 
 ## Les deux battants s'ouvrent vers l'extérieur, restent ouverts « hold » secondes puis claquent.
 func swing_doors(hold := 0.9) -> void:
@@ -88,9 +273,12 @@ func swing_doors(hold := 0.9) -> void:
 
 func _process(delta: float) -> void:
 	pulse += delta
+	# Le soir, il va et vient derrière sa fenêtre, et s'arrête pour regarder dehors.
+	_shade.visible = Game.time_of_day > 19.0 or Game.time_of_day < 5.5
+	_shade.position.x = TOWER.x + 0.42 * clampf(1.8 * sin(pulse * 0.35), -1.0, 1.0)
 	var next := int(pulse*5.0) if Game.motion else 0
 	if step == next:
 		return
 	step = next
 	for i in bulbs.size():
-		bulbs[i].material_override = Props.material([Color("fff7c0"),GOLD,Color("d7604f"),Color("fff7c0")][(i+step)%4],true)
+		bulbs[i].material_override = Props.material([Color("fff7c0"),GOLD,ORANGE,Color("fff7c0")][(i+step)%4],true)

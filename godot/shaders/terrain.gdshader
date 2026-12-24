@@ -29,7 +29,7 @@ uniform highp sampler2D stones : filter_nearest, repeat_disable;
 uniform highp sampler2D stone_cells : filter_nearest, repeat_disable;
 // Pavés, et surfaces à paver (centre et demi-côtés, en mètres).
 uniform sampler2D paving_mosaic : filter_nearest, repeat_enable;
-uniform vec4 paved[4];
+uniform vec4 paved[5];
 uniform float water_level = -0.333;
 // Hauteur (en mètres) sous laquelle on met du sable.
 uniform float sand_height = 0.4;
@@ -118,7 +118,11 @@ vec3 rock_color(vec3 p) {
 // Distance au bord de la surface pavée la plus proche, en mètres (positive à l'intérieur).
 float paved_at(vec2 at) {
 	float best = -99.0;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 5; i++) {
+		if (paved[i].w == 0.0) {
+			best = max(best, paved[i].z - length(at - paved[i].xy));
+			continue;
+		}
 		vec2 d = abs(at - paved[i].xy) - paved[i].zw + 0.8;
 		best = max(best, 0.8 - length(max(d, 0.0)) - min(max(d.x, d.y), 0.0));
 	}
@@ -295,11 +299,11 @@ void fragment() {
 		col = beach ? bare : scorched(world_pos, n, COLOR.r, COLOR.g, trail.r, bare, fire);
 	}
 	float light = .8+.22*max(0.,dot(n,normalize(vec3(.56,1.,.25))));
-	// Reflets roses et turquoise sur le parvis du casino.
+	// Reflets violets et dorés sur le parvis du casino.
 	vec2 porch = p-marquee;
 	porch.x=abs(porch.x);
 	float pink=1.-smoothstep(.2,4.6,length(porch-vec2(2.7,.6)));
 	float blue=1.-smoothstep(.3,3.8,length(porch-vec2(4.5,1.)));
-	vec3 glow=vec3(.54,.075,.14)*pink+vec3(.0,.32,.38)*blue;
+	vec3 glow=vec3(.40,.24,.06)*pink+vec3(.24,.10,.42)*blue;
 	ALBEDO = col*light*day_tint.rgb+glow*night_amount+fire;
 }

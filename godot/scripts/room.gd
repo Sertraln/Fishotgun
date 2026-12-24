@@ -67,6 +67,11 @@ func _glide(cam: Camera3D, from: Vector3, to: Vector3, fov: float, time := 1.1) 
 	return tw
 
 
+## Rien en cours : on peut ouvrir la pause (hud.gd). On ne sort d'une pièce que par sa porte.
+func idle() -> bool:
+	return not busy
+
+
 # --- Ce qu'on peut toucher ------------------------------------------------------------
 
 func _spot(at: Vector3, reach: float, prompt: String, act: Callable) -> void:
@@ -89,7 +94,8 @@ func _browse() -> void:
 
 
 ## Décrit quelque chose : la caméra s'approche, et suit une vue [d'où, vers quoi, angle] par réplique.
-func examine(title: String, lines: PackedStringArray, views: Array) -> void:
+## Une vue de plus que de répliques : elle y glisse tout doucement. « admire » : secondes avant la première.
+func examine(title: String, lines: PackedStringArray, views: Array, admire := 0.9) -> void:
 	busy = true
 	var player: CharacterBody3D = world.player
 	player.set_controls_enabled(false)
@@ -100,9 +106,11 @@ func examine(title: String, lines: PackedStringArray, views: Array) -> void:
 	var follow := func(_copy: String):
 		if line[0] > 0 and line[0] < views.size():
 			_glide(close, views[line[0]][0], views[line[0]][1], views[line[0]][2], 1.3)
+		elif line[0] == 0 and views.size() > lines.size():
+			_glide(close, views[-1][0], views[-1][1], views[-1][2], 9.0)
 		line[0] += 1
 	Dialogue.spoke.connect(follow)
-	await get_tree().create_timer(0.9).timeout
+	await get_tree().create_timer(admire).timeout
 	await Dialogue.say(title, lines, 0.8)
 	Dialogue.spoke.disconnect(follow)
 	eye.make_current()
@@ -116,6 +124,11 @@ func examine(title: String, lines: PackedStringArray, views: Array) -> void:
 
 ## Panneau tendu de motif, « turn » en radians ; « tile » : largeur d'un motif en mètres.
 func _clad(p: Vector3, size: Vector2, turn: Vector3, cloth: String, color: Color, tile: float) -> MeshInstance3D:
+	return panel(self, p, size, turn, cloth, color, tile)
+
+
+## Le même, sur n'importe quel décor (la façade du casino).
+static func panel(parent: Node3D, p: Vector3, size: Vector2, turn: Vector3, cloth: String, color: Color, tile: float) -> MeshInstance3D:
 	var made := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = size
@@ -127,7 +140,7 @@ func _clad(p: Vector3, size: Vector2, turn: Vector3, cloth: String, color: Color
 	m.set_shader_parameter("use_tex", true)
 	m.set_shader_parameter("uv_scale", Vector3(size.x / tile, size.y / tile, 1))
 	made.material_override = m
-	add_child(made)
+	parent.add_child(made)
 	return made
 
 
@@ -274,27 +287,27 @@ func _smoke(p: Vector3, spread: Vector3, count: int, size := 2.2) -> void:
 	add_child(haze)
 
 
-## Le tableau du Don, de dos : cadre du modèle, toile peinte à part.
-func _portrait(p: Vector3, scale_by := 1.0) -> Node3D:
+## Une peinture à l'huile (tools/portrait.py) : cadre du modèle, toile à part, nom sur la plaque.
+func _portrait(p: Vector3, scale_by := 1.0, of := "don", canvas_size := Vector2(1.5, 2.0), title := "Gérant du Casino") -> Node3D:
 	var made := Node3D.new()
 	add_child(made)
 	made.position = p
 	made.scale = Vector3.ONE * scale_by
-	var frame: Node3D = preload("res://assets/models/portrait_don.glb").instantiate()
+	var frame: Node3D = load("res://assets/models/portrait_%s.glb" % of).instantiate()
 	made.add_child(frame)
 	# Le modèle montre son endroit vers -Z.
 	frame.rotation.y = PI
 	Toon.apply(frame)
 	var canvas := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.5, 2.0)
+	quad.size = canvas_size
 	canvas.mesh = quad
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/portrait.gdshader")
-	paint.set_shader_parameter("art", preload("res://assets/models/portrait_don.png"))
+	paint.set_shader_parameter("art", load("res://assets/models/portrait_%s.png" % of))
 	canvas.material_override = paint
 	canvas.position.z = 0.045
 	made.add_child(canvas)
-	var plate := Props.label(made, "Gérant du Casino", Vector3(0, -1.2, 0.17), 0.085, Color("4a2c12"))
+	var plate := Props.label(made, title, Vector3(0, -canvas_size.y / 2.0 - 0.2, 0.17), 0.066, Color("4a2c12"))
 	plate.outline_size = 0
 	return made

@@ -1,7 +1,7 @@
-"""Fabrique le Fishodex, le Lapinodex et le tableau des parents : les images sont peintes pixel par pixel ici,
+"""Fabrique le Fishodex et le Lapinodex : les images sont peintes pixel par pixel ici,
 avec les poissons (assets/textures/fish) et les têtes (assets/ui) du jeu, puis posées sur des livres en 3D.
 Après tools/famille.py, qui dessine les portraits. À relancer depuis godot/ si un dessin change :
-blender --background --python tools/carnets.py -- fishodex lapinodex tableau
+blender --background --python tools/carnets.py -- fishodex lapinodex
 La couverture tourne sur l'objet Couverture ; les croix du Lapinodex sont des objets Barre_<nom>, à montrer une par une."""
 import bpy, bmesh, math, os, sys
 import numpy as np
@@ -748,67 +748,7 @@ def lapinodex():
     book("lapinodex", "4a2a78", "2c1a49", lapinodex_cover(), lapinodex_done(), lapinodex_next(), "ffc93c", False, quill)
 
 
-# --- Le tableau des parents --------------------------------------------------------------------------------------
-
-def tableau():
-    reset()
-    s = Sheet(196, 172)
-    everywhere = np.ones((s.h, s.w), bool)
-    s.bands(everywhere, 1.05 - np.hypot((s.xs - 98) / 150, (s.ys - 70) / 130), ["7a4a3a", "a5664a", "c98a5c", "e5b27a", "f3cf98"])
-    s.put((s.blobs(5, 3) > 0.74) & (s.blobs(9, 8) > 0.5), "d9a06a")
-    def bust(cx, fur, light, dark):
-        m = s.disc(cx, 158, 37, 74) & (s.ys > 80)
-        s.put(grow(m, 2), "43282f"); s.put(m, fur); s.put(s.disc(cx, 158, 21, 60) & m, light); s.put(m & (s.xs > cx + 27), dark)
-    bust(58, "a9744c", "fbf3e4", "8a5a38"); bust(139, "fbe7b8", "fffdf6", "e6cd94")
-    # Cravate et perles.
-    tie = s.poly([(54, 100), (62, 100), (66, 122), (58, 131), (50, 122)])
-    s.put(grow(tie, 1), "43282f"); s.put(tie, "4f78bf"); s.put(tie & ((s.xs + s.ys) % 9 < 3), "8fb0e6")
-    for k in range(9):
-        a = math.pi * (0.12 + 0.76 * k / 8)
-        x, y = 139 + 24 * math.cos(a), 97 + 13 * math.sin(a)
-        s.put(s.disc(x, y, 3.6), "43282f"); s.put(s.disc(x, y, 2.6), "fffaf0")
-    s.paste(sprite("ui/portraits/papa.png"), 22, 8); s.paste(sprite("ui/portraits/maman.png"), 104, 10)
-    # Le panier et la portée.
-    cx, cy = 98, 158
-    for i, fur in enumerate(("fffdf6", "8a5638", "8798b8", "e6b23c")):
-        x = cx - 39 + 26 * i
-        y = cy - 15 - (3 if i in (1, 2) else 0)
-        ears = s.line([(x - 5, y - 6), (x - 7, y - 19)], 6) | s.line([(x + 5, y - 6), (x + 7, y - 19)], 6)
-        head = s.disc(x, y, 13, 11)
-        s.put(grow(ears | head, 2, True), "43282f"); s.put(ears | head, fur)
-        s.put(s.line([(x - 5.4, y - 8), (x - 7, y - 18)], 2) | s.line([(x + 5.4, y - 8), (x + 7, y - 18)], 2), "f0a9a0")
-        for q in (-5, 5):
-            s.put(s.line([(x + q - 2.6, y + 1.6), (x + q, y - 0.8), (x + q + 2.6, y + 1.6)], 1.8), "3b3336")
-        s.put(s.disc(x, y + 4, 1.6, 1.2), "e58a8a"); s.put(s.disc(x - 9, y + 4, 2, 1.4) | s.disc(x + 9, y + 4, 2, 1.4), "f3a9a4")
-    basket = s.disc(cx, cy - 4, 56, 24) & (s.ys > cy - 6)
-    s.put(grow(basket, 2), "43282f"); s.put(basket, "c98a4f")
-    s.put(basket & ((s.xs // 7 + s.ys // 5) % 2 == 0), "a96c38"); s.put(basket & (s.ys < cy - 1), "e3ac6c")
-    art = s.save("tableau_parents")
-    k = 0.0062
-    w, h = s.w * k, s.h * k
-    parts = [slab((w + 0.05, 0.03, h + 0.05), (0, 0, 0.09 + h / 2), "5f3b2c"), sheet((w, h), (0, 0.022, 0.09), art)]
-    # Cadre de rondins, comme celui de la minicarte, noué aux coins.
-    x, z0, z1 = w / 2 + 0.035, 0.055, 0.125 + h
-    for a, b in (((-x - 0.09, z0), (x + 0.09, z0)), ((-x - 0.09, z1), (x + 0.09, z1)), ((-x, z0 - 0.09), (-x, z1 + 0.09)), ((x, z0 - 0.09), (x, z1 + 0.09))):
-        flat = a[1] == b[1]
-        n = 7
-        line = [(a[0] + (b[0] - a[0]) * i / n, 0.030 + (0.018 if flat else 0), a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
-        parts.append(tube(line, [0.050, 0.054, 0.051, 0.055, 0.052, 0.054, 0.051, 0.050], "a86a45" if flat else "96593a", sides=9))
-        for e_, f in ((line[0], line[1]), (line[-1], line[-2])):
-            way = (Vector(e_) - Vector(f)).normalized()
-            parts.append(tube([Vector(e_) - way * 0.002, Vector(e_) + way * 0.006], [0.042, 0.038], "e9bd82", sides=9))
-    for sx in (-1, 1):
-        for z in (z0, z1):
-            for q in (-0.028, 0.0, 0.028):
-                parts.append(tube([(sx * x - 0.055, 0.060 + 0.0, z - 0.055 + q), (sx * x, 0.112, z + q), (sx * x + 0.055, 0.060, z + 0.055 + q)], 0.013, "f0d9a0", sides=6))
-    # Cordon et clou.
-    top = z1 + 0.26
-    parts += [tube([(-x * 0.55, 0.02, z1 + 0.04), (0, 0.0, top), (x * 0.55, 0.02, z1 + 0.04)], 0.012, "f0d9a0", sides=6), ball((0, 0.01, top), (0.032, 0.032, 0.032), GOLD)]
-    group("Tableau", parts)
-    export("tableau_parents.glb")
-
-
-MADE = {"fishodex": fishodex, "lapinodex": lapinodex, "tableau": tableau}
+MADE = {"fishodex": fishodex, "lapinodex": lapinodex}
 if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for what in asked or MADE:

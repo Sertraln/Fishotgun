@@ -253,6 +253,9 @@ func _crash() -> void:
 	_fire(nose)
 	_gather(bus.global_position)
 	Music.play_cutscene(BUS_CRASHED)
+	epilogue = preload("res://scripts/epilogue.gd").new()
+	add_child(epilogue)
+	epilogue.lie_in_wait(world, cam, tree_pos, heading)
 	# Derrière le bus, assez bas pour voir la tête de ceux qui accourent.
 	var focus := bus.global_position
 	_focus = focus
@@ -266,9 +269,7 @@ func _crash() -> void:
 	await get_tree().create_timer(3.4).timeout
 	if _done:
 		return
-	epilogue = preload("res://scripts/epilogue.gd").new()
-	add_child(epilogue)
-	await epilogue.behind_the_tree(world, cam, tree_pos, heading, focus)
+	await epilogue.behind_the_tree(focus)
 	await _shade(1.0, 1.1)
 	if _done:
 		return

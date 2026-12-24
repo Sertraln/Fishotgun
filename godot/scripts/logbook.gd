@@ -9,6 +9,8 @@ var selected := 0
 var focus_before: Control
 var message := ""
 var explorer: CharacterBody3D
+## Où il est entré, quand il est dans une pièce : c'est là que la carte le montre.
+var outside: Variant = null
 var marker: Node3D
 var waiting_key := ""
 ## Page du Fishobus : tous les arrêts, celui où l'on attend, puis celui qui a été choisi.
@@ -744,7 +746,7 @@ func _quest_list() -> void:
 func _map() -> void:
 	var chart := preload("res://scripts/lake_map.gd").framed(sheet)
 	chart.mouse_filter = Control.MOUSE_FILTER_STOP
-	chart.follow(explorer, marker)
+	chart.follow(explorer, marker, outside)
 	var names: Array[Button] = []
 	var open := Quests.log_book().filter(func(q): return q.state != Quests.State.DONE).size()
 	for i in 2:
@@ -797,7 +799,7 @@ func _map() -> void:
 func _bus() -> void:
 	var chart := preload("res://scripts/lake_map.gd").framed(sheet)
 	chart.show_stops = false
-	chart.follow(explorer, null)
+	chart.follow(explorer, null, outside)
 	chart.frame()
 	Ink.label(sheet, "ARRÊTS", 22, Ink.MINT).position = Vector2(531, 85)
 	var first: Button

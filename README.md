@@ -63,11 +63,11 @@ Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle par
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.
 - Une journée dure 24 minutes. Les réglages permettent de suivre l’heure de l’ordinateur et de choisir la caméra. La météo, les coquillages et les arbres se renouvellent à minuit.
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, celui qui attendait derrière le sapin, l'autre terrier, puis le logo et les crédits (Échap pour passer, une fois l'accident montré). À la fin, « Continuer à jouer » reprend la partie juste avant le départ du bus.
-- Une nouvelle partie commence dans le terrier de la famille Clapier, sur deux niveaux. On y revient quand on veut par la porte ronde de la butte.
+- Une nouvelle partie commence dans le terrier de la famille Clapier, sur deux niveaux. On y revient quand on veut par la porte ronde de la butte, au bord du chemin de l'ouest, à trente pas de la place du village. Dans une pièce (terrier, casino, Bureau), Échap met en pause ; on sort par la porte.
 - Au casino, Lionel garde le Bureau derrière un cordon rouge ; il répond à trois questions. Il ne l'ouvre qu'avec un Fishodex complet. En fouillant le Bureau, on trouve un GPS : le FishoBus propose alors le Terminus, qui lance la scène de fin. Ensuite elle reste disponible dans le menu pause.
 - Dix trouvailles (clins d'œil à Animal Crossing et à d'autres œuvres) sont cachées dans le village : E pour les examiner, elles s'inscrivent dans le carnet (Fishodex, bouton Trouvailles).
 - Console de triche : ↑ ↑ ↓ ↓ ← → ← → B A (ou Ctrl + Maj + V), puis « help ». Les commandes sont en anglais (`speed` enlève la limite de vitesse, `speed reset` la remet). Les triches et les réglages sont gardés d'une partie à l'autre. `quest 0` à `quest 3` choisit l'étape de la quête de Scarabert. `bait 1` à `bait 5` impose la rareté du poisson, `bait` la remet au hasard.
-- Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, Lionel te met dehors. Échap ramène dans la salle puis au village.
+- Au Casino Magouilles, entre avec E puis approche-toi d’un des trois jeux : machine à sous (Espace lance un tour), roulette et course de poissons (mise libre). À 0 écaille, Lionel te met dehors. Échap ramène du jeu à la salle ; on en ressort par le tapis.
 
 ## Chances au casino
 

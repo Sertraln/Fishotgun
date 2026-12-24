@@ -14,6 +14,7 @@ var world: Node
 var _map: Control
 var _info: Label
 var _first: Button
+var _photo_button: Button
 
 
 func _init(w: Node) -> void:
@@ -47,6 +48,8 @@ func _ready() -> void:
 		Ink.place(b, 540, 216 + i * 58, 430, 47)
 		if i == 0:
 			_first = b
+		elif i == 2:
+			_photo_button = b
 	Ink.wear(sheet)
 
 
@@ -63,4 +66,6 @@ func open() -> void:
 func refresh() -> void:
 	var h := Game.time_of_day
 	_info.text = "Jour %d   •   %02d:%02d\n%d \ue000" % [Game.day, int(h), int(fmod(h, 1.0) * 60.0), Game.scales]
-	_map.follow(world.player,world.hud.pin)
+	_map.follow(world.player, world.hud.pin, world._outside if world.interior else null)
+	# On ne photographie que dehors.
+	_photo_button.disabled = world.interior != null

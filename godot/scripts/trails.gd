@@ -19,10 +19,12 @@ const STONE_CELLS := preload("res://assets/textures/terrain/stone_cells.res")
 ## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
 const SPAN := 341.0
 
-## Sols pavés sous la boutique, le casino et les deux toilettes : centre (x, z) et demi-côtés, en mètres.
+## Sols pavés sous la boutique, le casino, les deux toilettes et la place du village : centre (x, z) et
+## demi-côtés, en mètres. Un second demi-côté nul : un rond de ce rayon (lu aussi par terrain.gdshader).
 const PAVED: Array[Vector4] = [
 	Vector4(-28.0, -9.3, 6.2, 5.3), Vector4(-12.0, -23.4, 7.2, 6.4),
 	Vector4(-33.0, -17.7, 2.1, 2.3), Vector4(26.0, 104.3, 2.1, 2.3),
+	Vector4(-22.4, 3.6, 8.0, 0.0),
 ]
 
 ## À quel lac appartient chaque coin de la carte (tools/bake_atlas.gd) : numéro du lac x 25, 225 = village.
@@ -68,6 +70,6 @@ static func worn(x: float, z: float) -> float:
 ## Vrai si (x, z) est sur un sol pavé, à « margin » mètres près.
 static func on_paving(x: float, z: float, margin := 0.0) -> bool:
 	for p in PAVED:
-		if absf(x - p.x) < p.z + margin and absf(z - p.y) < p.w + margin:
+		if Vector2(x - p.x, z - p.y).length() < p.z + margin if p.w == 0.0 else absf(x - p.x) < p.z + margin and absf(z - p.y) < p.w + margin:
 			return true
 	return false

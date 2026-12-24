@@ -655,15 +655,30 @@ def don():
 
 # --- La voiture --------------------------------------------------------------------
 
+def carve(o, cuts, gone):
+    """Coupe net selon ces plans (axe, valeur), puis retire les faces dont le centre convient."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    for axis, value in cuts:
+        way = Vector([1.0 if i == axis else 0.0 for i in range(3)])
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=way * value, plane_no=way)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if gone(f.calc_center_median())], context="FACES")
+    bm.to_mesh(o.data)
+    bm.free()
+
+
 def car():
     reset()
-    PAINT, WING, SHINE, CHROME, CHROME2, GLASS, GLARE, TYRE, LEATHER = "2d2938", "1c1924", "565070", "dfe3ea", "9aa0b2", "39425f", "8fa0c8", "17151c", "7a4a2f"
+    PAINT, WING, SHINE, CHROME, CHROME2, GLASS, GLARE, TYRE, LEATHER = "2d2938", "1c1924", "565070", "dfe3ea", "9aa0b2", "39425f8c", "8fa0c8", "17151c", "7a4a2f"
     R, FRONT, REAR, TRACK = 0.44, 1.42, -1.36, 0.80
     def rounded(w, h, k, e):
         """Point d'un carré arrondi (demi-côtés w, h)."""
         c, s = math.cos(k), math.sin(k)
         return math.copysign(abs(c) ** (2 / e), c) * w, math.copysign(abs(s) ** (2 / e), s) * h
     parts = []
+    # La portière avant droite s'ouvre (scripts/epilogue.gd) : ses pièces vont à part, sur leurs gonds.
+    BACK, HINGE, SILL, LINTEL = -0.39, 0.34, 0.50, 1.67
+    door = []
     # Caisse, du coffre arrondi à la calandre.
     keys = [(-2.12, 0.36, 0.62, 0.42), (-1.98, 0.52, 0.86, 0.36), (-1.70, 0.62, 1.10, 0.34), (-1.15, 0.68, 1.16, 0.34), (0.30, 0.68, 1.16, 0.34), (0.62, 0.62, 1.15, 0.34), (1.30, 0.47, 1.10, 0.36), (1.86, 0.37, 1.05, 0.40), (1.93, 0.34, 1.02, 0.43)]
     def hull(y, k, puff=0.0):
@@ -672,6 +687,8 @@ def car():
         return Vector((x, y, (top + low) / 2 + z))
     ys = [-2.12 + 4.05 * i / 44 for i in range(45)]
     parts.append(loft([[hull(y, math.tau * k / 36) for k in range(36)] for y in ys], PAINT))
+    doorway = lambda c: c.x > 0.3 and BACK < c.y < HINGE and SILL < c.z < LINTEL
+    carve(parts[-1], [(1, BACK), (1, HINGE), (1, -1.05), (1, 0.42), (2, SILL), (2, 1.07)], lambda c: doorway(c) or (-1.05 < c.y < 0.42 and c.z > 1.07))
     # Habitacle : des tranches horizontales, plus étroites vers le toit.
     #           z     demi-largeur, arrière, avant
     cabin = [(1.05, 0.665, -1.48, 0.62), (1.22, 0.655, -1.42, 0.56), (1.60, 0.600, -1.24, 0.36), (1.74, 0.550, -1.10, 0.24), (1.82, 0.42, -0.90, 0.06), (1.85, 0.20, -0.62, -0.20)]
@@ -684,6 +701,7 @@ def car():
         return Vector((x, (front + back) / 2 + y, z))
     zs = [1.05, 1.12, 1.22, 1.34, 1.46, 1.60, 1.67, 1.74, 1.78, 1.82, 1.85]
     parts.append(loft([[ring(z, math.tau * k / 48) for k in range(48)] for z in zs], PAINT))
+    carve(parts[-1], [(1, BACK), (1, HINGE), (2, LINTEL)], lambda c: doorway(c) or c.z < 1.051)
     def side(s, y, z, puff):
         w, back, front = slice_(z)
         q = min(1.0, abs((y - (front + back) / 2) / ((front - back) / 2)))
@@ -693,27 +711,57 @@ def car():
         q = min(1.0, abs(x / w))
         return Vector((x, (front + back) / 2 + f * ((front - back) / 2 * (1 - q ** E) ** (1 / E) + puff), z))
     Z0, Z1 = 1.25, 1.62
-    def pane(at, u0, u1, streaks):
+    def pane(at, u0, u1, streaks, parts=parts):
         parts.append(patch(lambda u, v: at(u0 + (u1 - u0) * u, Z0 + (Z1 - Z0) * v, 0.010), GLASS, 14, 8))
         edge = [at(u0 + (u1 - u0) * u, Z0, 0.012) for u in [i / 10 for i in range(11)]] + [at(u1, Z0 + (Z1 - Z0) * v, 0.012) for v in [i / 5 for i in range(1, 6)]] + [at(u1 + (u0 - u1) * u, Z1, 0.012) for u in [i / 10 for i in range(1, 11)]] + [at(u0, Z1 + (Z0 - Z1) * v, 0.012) for v in [i / 5 for i in range(1, 6)]]
         parts.append(tube(edge, 0.014, CHROME, sides=5))
         for m, w in streaks:
             parts.append(patch(lambda u, v: at(u0 + (u1 - u0) * (m + w * u + 0.16 * v), Z0 + 0.03 + (Z1 - Z0 - 0.06) * v, 0.018), GLARE, 2, 6))
     for s in (-1, 1):
-        pane(lambda y, z, p, s=s: side(s, y, z, p), -0.34, 0.22, ((0.30, 0.12), (0.52, 0.04)))
+        leaf = door if s > 0 else parts
+        pane(lambda y, z, p, s=s: side(s, y, z, p + (0.012 if s > 0 else 0)), -0.34, 0.22, ((0.30, 0.12), (0.52, 0.04)), leaf)
         pane(lambda y, z, p, s=s: side(s, y, z, p), -1.00, -0.44, ((0.42, 0.12),))
         # Portières, poignées et le filet violet de la maison.
         for y in (-0.39, 0.34):
             parts.append(tube([side(s, y, 1.22, 0.004)] + [hull(y, math.asin(min(1.0, q)) if s > 0 else math.pi - math.asin(min(1.0, q)), 0.004) for q in (0.75, 0.3, 0.0)], 0.008, BLACK, sides=4))
         for y in (-0.30, -0.50):
-            p = hull(y, 0.52 if s > 0 else math.pi - 0.52, 0.02)
-            parts.append(tube([p + Vector((0, -0.06, 0)), p + Vector((0.02 * s, 0, 0.004)), p + Vector((0, 0.06, 0))], 0.016, CHROME, sides=6))
+            p = hull(y, 0.52 if s > 0 else math.pi - 0.52, 0.032)
+            (leaf if y == -0.30 else parts).append(tube([p + Vector((0, -0.06, 0)), p + Vector((0.02 * s, 0, 0.004)), p + Vector((0, 0.06, 0))], 0.016, CHROME, sides=6))
         k = 0.30 if s > 0 else math.pi - 0.30
-        parts.append(tube([hull(y, k, 0.004) for y in [-1.70 + 3.50 * i / 24 for i in range(25)]], 0.011, VIOLET3, sides=5))
+        for y0, y1, into, out in ((-1.70, BACK, parts, 0.004), (BACK, HINGE, leaf, 0.018 if s > 0 else 0.004), (HINGE, 1.80, parts, 0.004)):
+            into.append(tube([hull(y0 + (y1 - y0) * i / 10, k, out) for i in range(11)], 0.011, VIOLET3, sides=5))
         # Ouïes du capot.
         for i in range(7):
             y = 0.86 + 0.105 * i
             parts.append(tube([hull(y, (0.62 if s > 0 else math.pi - 0.62), 0.004), hull(y + 0.035, (0.12 if s > 0 else math.pi - 0.12), 0.006)], 0.013, SHINE, sides=5))
+    # La portière : une tôle qui suit la caisse puis l'habitacle, son revers de velours, et le tour de l'ouverture.
+    def skin(y, z, puff):
+        w = 0.68 * (1 - min(1.0, abs((z - 0.75) / 0.41)) ** 3.4) ** (1 / 3.4) if z < 1.12 else 0.0
+        return Vector((max(w, side(1, y, max(z, 1.05), 0).x if z > 1.0 else 0.0) + puff, y, z))
+    high = [SILL + (Z0 - 0.02 - SILL) * i / 9 for i in range(10)]
+    span = lambda a, b, n=8: [a + (b - a) * i / n for i in range(n + 1)]
+    for puff, col in ((0.012, PAINT), (-0.022, "6b2c55")):
+        door.append(patch(lambda u, v: skin(BACK + (HINGE - BACK) * u, high[round(v * 9)], puff), col, 8, 9))
+        # Les montants et le haut, autour de la vitre.
+        for y0, y1, z0, z1 in ((BACK, -0.335, Z0 - 0.02, LINTEL), (0.215, HINGE, Z0 - 0.02, LINTEL), (-0.335, 0.215, Z1 - 0.005, LINTEL)):
+            door.append(patch(lambda u, v: skin(y0 + (y1 - y0) * u, z0 + (z1 - z0) * v, puff), PAINT, 6, 6))
+    edge = [(BACK, z) for z in span(SILL, LINTEL, 14)] + [(y, LINTEL) for y in span(BACK, HINGE)[1:]] + [(HINGE, z) for z in span(LINTEL, SILL, 14)[1:]] + [(y, SILL) for y in span(HINGE, BACK)[1:]]
+    door.append(tube([skin(y, z, -0.005) for y, z in edge], 0.018, PAINT, sides=6))
+    parts.append(tube([skin(y, z, -0.012) for y, z in edge], 0.016, BLACK, sides=6))
+    door.append(tube([skin(-0.24, 0.98, -0.045), skin(-0.05, 0.98, -0.055)], 0.014, GOLD, sides=6))
+    # Dedans : plancher, banquette capitonnée, tableau de bord et volant.
+    parts.append(slab((1.00, 1.62, 0.05), (0, -0.30, 0.40), "241a30"))
+    for y, z, deep, tall, turn in ((-0.40, 0.45, 0.56, 0.12, None), (-0.74, 0.76, 0.14, 0.60, turn_x(0.14))):
+        for i in range(5):
+            parts.append(slab((0.205, deep, tall), (-0.42 + 0.21 * i, y, z), "8d2b56" if i % 2 else "a03a66", 0.035, turn))
+    parts.append(slab((1.04, 0.14, 0.24), (0, 0.38, 1.00), "4a2b1e", 0.03))
+    for x in (-0.36, -0.20):
+        parts.append(lathe([(0.0, 0.0), (0.060, 0.0), (0.066, 0.012)], (x, 0.308, 1.03), "f3ecdc", turn_x(math.pi / 2), 14))
+    wheel_at, tilt = Vector((-0.28, 0.17, 0.98)), turn_x(1.05)
+    parts.append(tube([wheel_at + tilt @ Vector((0.17 * math.cos(a), 0.17 * math.sin(a), 0)) for a in [math.tau * i / 24 for i in range(25)]], 0.016, GOLD, sides=6))
+    for a in (0.5, 2.6, 4.7):
+        parts.append(tube([wheel_at, wheel_at + tilt @ Vector((0.17 * math.cos(a), 0.17 * math.sin(a), 0))], 0.010, CHROME, sides=5))
+    parts.append(tube([wheel_at, wheel_at + Vector((0, 0.24, -0.14))], 0.020, BLACK, sides=6))
     pane(lambda x, z, p: nose(1, x, z, p), -0.44, 0.44, ((0.22, 0.10), (0.42, 0.03)))
     parts.append(tube([nose(1, 0, Z0, 0.016), nose(1, 0, Z1, 0.016)], 0.014, CHROME, sides=5))
     # Lunette arrière minuscule, rideau violet tiré.
@@ -797,6 +845,7 @@ def car():
     parts.append(slab((0.53, 0.018, 0.175), (0, -2.250, 0.585), BLACK))
     parts.append(text("BR-0CH-ET", 0.080, VIOLET, (0, -2.271, 0.585), turn_x(math.pi / 2)))
     group("Caisse", parts)
+    group("Portiere", door, (skin(HINGE, 0.9, 0.0).x, HINGE, 0.0))
 
     # Roues : flanc blanc, rayons, moyeu doré.
     def wheel(name, x, y, s):
