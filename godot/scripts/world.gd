@@ -554,6 +554,9 @@ func play_ending() -> void:
 		return
 	Game.ending_seen = true
 	Game.save()
+	# De quoi reprendre la partie juste avant le départ.
+	var spot := _outside if interior else player.global_position
+	var hour := Game.time_of_day
 	travelling = true
 	get_tree().paused = false
 	village_pause.hide()
@@ -565,8 +568,11 @@ func play_ending() -> void:
 	await Transition.play(func():
 		add_child(ending)
 		ending.play(self))
-	await ending.finished
-	Transition.to_menu()
+	if await ending.finished:
+		Transition.back_to_village(spot, hour)
+	else:
+		Game.time_of_day = hour
+		Transition.to_menu()
 
 
 func _on_quit_pressed() -> void:

@@ -26,10 +26,15 @@ var _lines: PackedStringArray
 var _line := 0
 var _shown := 0.0
 var _last_count := 0
+var _waited := 0.0
+var _blip: AudioStreamWAV
 var _base_pitch := 1.0
 var _choices: VBoxContainer
 var _choice_buttons: Array[Button] = []
 var _choosing := false
+## Réplique de cinématique : elle passe toute seule après ce temps (0 : on attend le joueur).
+var _hold := 0.0
+var _voice_of := {}
 
 
 func _ready() -> void:
@@ -38,7 +43,8 @@ func _ready() -> void:
 	_build()
 	_voice = AudioStreamPlayer.new()
 	_voice.bus = "Effects"
-	_voice.stream = _make_blip()
+	_blip = _make_blip()
+	_voice.stream = _blip
 	_voice.volume_db = -10.0
 	_voice.max_polyphony = 3
 	add_child(_voice)
@@ -99,11 +105,15 @@ func _build() -> void:
 	add_child(_choices)
 
 
-## Affiche les répliques une par une ; E, Espace ou clic pour avancer.
-func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
+## Affiche les répliques une par une ; E, Espace ou clic pour avancer. Lionel et le Don ont leur voix
+## (scripts/voice.gd), les autres se règlent avec « pitch ».
+func say(speaker: String, lines: PackedStringArray, pitch := 1.0, hold := 0.0) -> void:
 	if active:
 		return
 	active = true
+	_hold = hold
+	_voice_of = Voice.of(speaker)
+	_voice.volume_db = _voice_of.get("db", -10.0)
 	_base_pitch = pitch
 	_lines = lines
 	_line = 0
@@ -145,6 +155,18 @@ func ask(speaker: String, question: String, options: PackedStringArray, pitch :=
 	return idx
 
 
+## Fait taire la réplique en cours : la scène est passée.
+func hush() -> void:
+	if active and not _choosing:
+		_close()
+
+
+func _close() -> void:
+	_panel.visible = false
+	active = false
+	finished.emit()
+
+
 func _choose(i: int) -> void:
 	if not _choosing:
 		return
@@ -161,6 +183,7 @@ func _show_line() -> void:
 	_text.visible_characters = 0
 	_shown = 0.0
 	_last_count = 0
+	_waited = 0.0
 	_arrow.visible = false
 	spoke.emit(_text.text)
 
@@ -174,15 +197,29 @@ func _process(delta: float) -> void:
 		var n := mini(int(_shown), total)
 		if n != _last_count:
 			# Une syllabe toutes les deux lettres, hauteur selon la lettre.
+			var every: int = _voice_of.get("every", 2)
 			for i in range(_last_count, n):
 				var ch := _text.text.unicode_at(i)
-				if i % 2 == 0 and String.chr(ch).strip_edges() != "" and ch > 64:
-					_voice.pitch_scale = _base_pitch * (0.85 + float(ch % 7) * 0.07)
+				if i % every == 0 and String.chr(ch).strip_edges() != "" and ch > 64:
+					if _voice_of:
+						# La phrase chante, et monte sur la fin quand c'est une question.
+						var tune: float = _voice_of.swing * sin(i * 0.33) + 0.02 * (ch % 5 - 2)
+						if _text.text.ends_with("?"):
+							tune += 0.25 * smoothstep(0.7, 1.0, float(i) / total)
+						_voice.stream = Voice.syllable(_name.text, ch)
+						_voice.pitch_scale = 1.0 + tune
+					else:
+						_voice.stream = _blip
+						_voice.pitch_scale = _base_pitch * (0.85 + float(ch % 7) * 0.07)
 					_voice.play()
-					if i % 4 == 0:
+					if i % 4 == 0 or _voice_of:
 						syllable.emit()
 			_last_count = n
 		_text.visible_characters = n
+	elif _hold > 0.0:
+		_waited += delta
+		if _waited > _hold:
+			_next()
 	else:
 		_arrow.visible = true
 		_arrow.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
@@ -207,11 +244,13 @@ func _input(event: InputEvent) -> void:
 		_shown = _text.text.length()
 		_last_count = int(_shown)
 		return
+	_next()
+
+
+func _next() -> void:
 	_line += 1
 	if _line >= _lines.size():
-		_panel.visible = false
-		active = false
-		finished.emit()
+		_close()
 	else:
 		_show_line()
 

@@ -100,16 +100,17 @@ func bouncer() -> void:
 	assert(not game.office_open and not game.gps and quests.log_book().size() == 1)
 	await w._enter_casino()
 	var hall = w.interior
-	await stand(hall, Vector3(10.9, 0, -2.4))
+	await stand(hall, Vector3(hall.DOOR.x, 0, -2.4))
 	assert(hall.near == hall.BOUNCER and w.interior.hint.visible)
 	key("interact")
 	await chat([0, 1, 2, 3], func(): return not hall.lionel.talking, "les trois questions")
 	assert(not game.office_open and hall._barrier and w.player.controls_enabled)
-	assert(hall.lionel._bits.BrasCroises.visible and not hall.lionel._bits.BrasD.visible)
+	# Il recroise les bras en douceur : chaque patte finit de l'autre côté.
+	await until(func(): return hall.lionel._arms.D.now.wrist.x < 0.0 and hall.lionel._arms.G.now.wrist.x > 0.0, 4.0, "les bras croisés")
 	# Le cordon arrête vraiment le lapin.
 	w.player.move_and_collide(Vector3(0, 0, -4))
 	assert(hall.to_local(w.player.global_position).z > hall.ROPE_Z)
-	await stand(hall, Vector3(7.7, 0, -4.2))
+	await stand(hall, Vector3(hall.PAINTING.x, 0, -4.2))
 	assert(hall.near == hall.PICTURE)
 	key("interact")
 	await until(func(): return talk.active, 4.0, "tableau")
@@ -119,7 +120,7 @@ func bouncer() -> void:
 	game.unlocked.fill(true)
 	game.changed.emit()
 	assert(quests.active().size() == 1)
-	await stand(hall, Vector3(10.9, 0, -2.4))
+	await stand(hall, Vector3(hall.DOOR.x, 0, -2.4))
 	key("interact")
 	await chat([2], func(): return game.office_open and not hall.lionel.talking, "le cordon")
 	assert(root.get_camera_3d() == hall.eye and not hall.busy)
@@ -128,7 +129,7 @@ func bouncer() -> void:
 ## La fouille donne le GPS, une seule fois, et on ressort par où l'on est entré.
 func office() -> void:
 	var hall = w.interior
-	await stand(hall, Vector3(10.9, 0, -4.2))
+	await stand(hall, Vector3(hall.DOOR.x, 0, -4.2))
 	assert(hall.near == hall.OFFICE)
 	key("interact")
 	await until(func(): return hall.office and not root.get_node("Transition").busy and w.player.controls_enabled, 6.0, "le Bureau")
@@ -170,6 +171,9 @@ func terminus() -> void:
 	# Un seul arrêt connu : le Terminus reste possible.
 	game.stops["boutique"] = true
 	var stop = w.bus_stops[0]
+	w.player.arrive(stop.global_position + Vector3(1.5, 0.3, 1.5), stop.global_position)
+	var spot: Vector3 = w.player.global_position
+	var hour: float = game.time_of_day
 	w._take_bus(stop)
 	await until(func(): return talk.active, 12.0, "le bus")
 	var bus = w.get_children().filter(func(c): return "to_terminus" in c)[0]
@@ -182,7 +186,7 @@ func terminus() -> void:
 	row.call().pressed.emit()
 	await chat([], func(): return game.ending_seen, "le départ")
 	assert(quests.log_book()[-1].state == quests.State.DONE)
-	# La scène va jusqu'au bout : l'arbre, l'autre terrier, les crédits, puis le menu.
+	# La scène va jusqu'au bout : l'arbre, l'autre terrier, les crédits, puis le choix du joueur.
 	var ending := func() -> Node:
 		for one in w.get_children():
 			if "crash_tree" in one:
@@ -192,8 +196,24 @@ func terminus() -> void:
 	var scene: Node = ending.call()
 	var id := scene.get_instance_id()
 	Engine.time_scale = 8.0
-	await until(func(): return scene.logo.visible, 25.0, "le logo")
+	await until(func(): return scene.logo.visible, 30.0, "le logo")
 	assert(scene.get_children().any(func(c): return c.has_method("drop_the_gift")))
 	assert(not scene.black.visible)
+	# Les crédits n'apparaissent jamais en haut de l'écran avant de défiler.
+	var clip: Control = scene.roll.get_parent()
+	await until(func(): return clip.visible, 5.0, "les crédits")
+	assert(scene.roll.position.y >= clip.size.y - 40.0)
 	key("pause")
-	await until(func(): return not is_instance_id_valid(id) and current_scene and current_scene.get("ready_to_play"), 20.0, "le retour au menu")
+	Engine.time_scale = 1.0
+	var stay := func() -> Button:
+		for b: Button in scene.ui.find_children("*", "Button", true, false):
+			if b.text == "Continuer à jouer":
+				return b
+		return null
+	await until(func(): return stay.call() != null, 3.0, "le choix")
+	stay.call().pressed.emit()
+	await until(func(): return not is_instance_id_valid(id) and current_scene and current_scene.get("active"), 30.0, "le retour au village")
+	await until(func(): return not root.get_node("Transition").busy, 5.0, "l'iris")
+	var again = current_scene.world
+	assert(again != w and again.player.controls_enabled and not again.travelling and again.player.visible and game.gps)
+	assert(again.player.global_position.distance_to(spot) < 3.0 and absf(game.time_of_day - hour) < 0.5)

@@ -3,14 +3,18 @@ extends Room
 ## réservé : le portrait du Don, et la porte de son Bureau derrière un cordon que garde Lionel.
 
 const LEFT := -8.1
-const RIGHT := 14.6
+const RIGHT := 21.0
 const MIDDLE := (LEFT + RIGHT) / 2.0
 const WIDE := RIGHT - LEFT
-const PAINTING := Vector3(7.75, 3.15, -5.62)
+const PAINTING := Vector3(9.6, 3.15, -5.62)
 ## Porte du Bureau, au fond de sa niche ; le cordon la barre.
-const DOOR := Vector3(10.9, 0, -5.7)
+const DOOR := Vector3(13.6, 0, -5.7)
 const ROPE_Z := -3.35
 const REACH := 1.25
+## Entre deux jeux.
+const GAP := 5.2
+## La caméra suit le lapin de gauche à droite, entre ces deux bornes.
+const PAN := Vector2(0.6, 12.2)
 
 enum { NOTHING = -1, EXIT = -2, CURIO = -3, PICTURE = -4, BOUNCER = -5, OFFICE = -6 }
 
@@ -33,16 +37,17 @@ func open(w: Node3D) -> void:
 	world = w
 	position = Vector3(0,145,0)
 	_shell()
-	_machine(Vector3(-4.75,0,-3.6),Color("ec6a2e"))
+	_machine(Vector3(-GAP,0,-3.6),Color("ec6a2e"))
 	_roulette(Vector3(0,0,-3.3))
-	_race_board(Vector3(4.75,0,-3.6))
+	_race_board(Vector3(GAP,0,-3.6))
 	_plant(Vector3(-7.3,0,4.75))
-	_plant(Vector3(13.7,0,4.75))
+	_plant(Vector3(20.1,0,4.75))
+	_plant(Vector3(20.2,0,-1.0))
 	_hide_curio()
 	_private_corner()
 	_hint_line()
 	world.player.arrive(global_position+Vector3(0,.35,2.7),global_position+Vector3.FORWARD)
-	_open_eye(Vector3(2.9,9.5,13.9),Vector3(2.9,1.2,-.4),51.5)
+	_open_eye(Vector3(PAN.x,8.6,13.),Vector3(PAN.x,1.3,-.9),46)
 	world.player.set_view(Vector3(-34.4,0,0))
 	world.player.set_process_unhandled_input(false)
 
@@ -72,7 +77,7 @@ func _shell() -> void:
 	Props.part(self,"box",Vector3(MIDDLE,.64,-5.75),Vector3(WIDE,.1,.26),GOLD,true)
 	Props.part(self,"box",Vector3(MIDDLE,5.95,-5.6),Vector3(WIDE,.24,.8),GOLD)
 	# Cantonnière en festons, avec un gland doré à chaque attache.
-	var swags := 14
+	var swags := 18
 	for i in swags:
 		var x := LEFT+(i+.5)*WIDE/swags
 		Props.part(self,"ball",Vector3(x,5.82,-5.42),Vector3(WIDE/swags*1.08,1.15,.3),VELVET if i%2 else Color("5d3580"))
@@ -88,10 +93,11 @@ func _shell() -> void:
 		Props.part(self,"box",Vector3(0,.03,-.6+i*1.18),Vector3(.42,.022,.42),Color("e0782f")).rotation.y=PI/4
 	Props.part(self,"box",Vector3(0,.04,5.55),Vector3(3.6,.05,1.),Color("e0782f"))
 	Props.label(self,"SORTIE",Vector3(0,.1,5.55),.40,Color.WHITE).rotation.x = -PI/2
-	for x: float in [-4.75,4.75]:
+	for x: float in [-GAP,GAP,18.9]:
 		glow.append_array(_chandelier(Vector3(x,5.35,-1.2),1.35))
 	_smoke(Vector3(MIDDLE,3.2,-2.5),Vector3(WIDE*.45,1.4,2.2),16)
-	Props.lamp(self,Vector3(MIDDLE,5.4,1.4),Color("ffd9a8"),17,1.35)
+	for x: float in [0.,13.]:
+		Props.lamp(self,Vector3(x,5.4,1.4),Color("ffd9a8"),13,1.2)
 
 
 ## Applique : un losange d'or, un cœur orange.
@@ -137,12 +143,15 @@ func _private_corner() -> void:
 	if not Game.office_open:
 		_barrier = Props.solid(self,Vector3(DOOR.x,1,ROPE_Z),Vector3(2.9,2,.3))
 	lionel = Lionel.new()
-	lionel.plant(self,world,Vector3(13.35,0,-2.75),PI+.12)
+	lionel.plant(self,world,Vector3(16.1,0,-2.75),PI+.12)
 	lionel.unhook = _unhook
 	lionel.listen()
 	Props.pillar(self,lionel.position,.95,3.)
-	Props.lamp(self,Vector3(11.6,3.6,-.6),Color("ffb878"),6.5,1.5)
-	_sofa(Vector3(13.45,0,1.3))
+	Props.lamp(self,Vector3(14.6,3.6,-.4),Color("ffb878"),6.5,1.5)
+	# On sait dès l'entrée qu'il y a quelque chose à droite.
+	Props.label(self,"Salon privé →",Vector3(PAINTING.x-.35,5.2,-5.2),.46,Color("ff9ec4"))
+	_sofa(Vector3(18.9,0,-4.35))
+	Props.lamp(self,Vector3(18.9,3.2,-1.6),Color("ffc98a"),6.,1.4)
 
 
 ## Un poteau doré à boule.
@@ -172,12 +181,10 @@ func _unhook() -> void:
 	busy = true
 	var close := _approach(Vector3(DOOR.x-.6,3.4,3.6),Vector3(DOOR.x+.5,1.7,-4),46,.9)
 	await get_tree().create_timer(1.).timeout
-	lionel.free_arms(true)
-	await lionel.raise(-.35,.35).finished
+	await lionel.grab(to_global(Vector3(DOOR.x+REACH,1.15,ROPE_Z)),.6).finished
 	Music.sfx("lever")
-	lionel.raise(Lionel.HANGING,.5)
+	lionel.gesture("D","croises",.7)
 	await create_tween().tween_method(_hang,0.,1.,.55).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).finished
-	lionel.free_arms(false)
 	Music.sfx("catch")
 	Game.office_open = true
 	Game.save()
@@ -192,28 +199,35 @@ func _unhook() -> void:
 
 ## Banquette de velours et table basse, où quelqu'un a oublié son cigare.
 func _sofa(p: Vector3) -> void:
-	Props.solid(self,p+Vector3(.45,.5,0),Vector3(1.3,1.,3.))
-	Props.part(self,"box",p+Vector3(.4,.34,0),Vector3(1.2,.46,2.9),Color("8d2b3f"))
-	Props.part(self,"box",p+Vector3(.98,.95,0),Vector3(.34,1.3,2.9),Color("7a2438"))
+	# Un tapis rond, puis la banquette dos au mur du fond.
+	Props.part(self,"drum",p+Vector3(0,.012,1.3),Vector3(5.,.024,3.6),GOLD)
+	Props.part(self,"drum",p+Vector3(0,.02,1.3),Vector3(4.76,.03,3.36),Color("5b2c86"))
+	var seat := Node3D.new()
+	add_child(seat)
+	seat.position = p
+	seat.rotation.y = PI/2
+	Props.solid(seat,Vector3(.45,.5,0),Vector3(1.3,1.,3.))
+	Props.part(seat,"box",Vector3(.4,.34,0),Vector3(1.2,.46,2.9),Color("8d2b3f"))
+	Props.part(seat,"box",Vector3(.98,.95,0),Vector3(.34,1.3,2.9),Color("7a2438"))
 	for i in 3:
-		Props.part(self,"ball",p+Vector3(.32,.6,(i-1)*.92),Vector3(1.05,.34,.96),Color("a8364c"))
-		Props.part(self,"ball",p+Vector3(.8,1.08,(i-1)*.92),Vector3(.34,.96,.96),Color("a8364c"))
+		Props.part(seat,"ball",Vector3(.32,.6,(i-1)*.92),Vector3(1.05,.34,.96),Color("a8364c"))
+		Props.part(seat,"ball",Vector3(.8,1.08,(i-1)*.92),Vector3(.34,.96,.96),Color("a8364c"))
 	for s in [-1,1]:
-		Props.part(self,"drum",p+Vector3(.42,.62,1.5*s),Vector3(.44,1.2,.44),Color("8d2b3f")).rotation.z = PI/2
-		Props.part(self,"ball",p+Vector3(-.2,.62,1.5*s),Vector3(.1,.38,.38),GOLD,true)
-	var table := p+Vector3(-1.25,0,0)
-	Props.pillar(self,table,.5,.6)
-	Props.part(self,"drum",table+Vector3.UP*.3,Vector3(.16,.6,.16),GOLD)
-	Props.part(self,"drum",table+Vector3.UP*.04,Vector3(.6,.08,.6),GOLD)
-	Props.part(self,"drum",table+Vector3.UP*.62,Vector3(1.1,.08,1.1),PLUM)
-	Props.part(self,"drum",table+Vector3.UP*.6,Vector3(1.18,.05,1.18),GOLD,true)
-	Props.part(self,"drum",table+Vector3(.18,.69,.1),Vector3(.32,.07,.32),Color("d9d2ea"))
-	Props.part(self,"drum",table+Vector3(.32,.76,.16),Vector3(.07,.34,.07),Color("6b4027")).rotation = Vector3(0,.4,1.2)
-	Props.part(self,"ball",table+Vector3(.47,.82,.1),Vector3.ONE*.08,Color("ff7b2e"),true)
+		Props.part(seat,"drum",Vector3(.42,.62,1.5*s),Vector3(.44,1.2,.44),Color("8d2b3f")).rotation.z = PI/2
+		Props.part(seat,"ball",Vector3(-.2,.62,1.5*s),Vector3(.1,.38,.38),GOLD,true)
+	var table := Vector3(-1.4,0,0)
+	Props.pillar(seat,table,.5,.6)
+	Props.part(seat,"drum",table+Vector3.UP*.3,Vector3(.16,.6,.16),GOLD)
+	Props.part(seat,"drum",table+Vector3.UP*.04,Vector3(.6,.08,.6),GOLD)
+	Props.part(seat,"drum",table+Vector3.UP*.62,Vector3(1.1,.08,1.1),PLUM)
+	Props.part(seat,"drum",table+Vector3.UP*.6,Vector3(1.18,.05,1.18),GOLD,true)
+	Props.part(seat,"drum",table+Vector3(.18,.69,.1),Vector3(.32,.07,.32),Color("d9d2ea"))
+	Props.part(seat,"drum",table+Vector3(.32,.76,.16),Vector3(.07,.34,.07),Color("6b4027")).rotation = Vector3(0,.4,1.2)
+	Props.part(seat,"ball",table+Vector3(.47,.82,.1),Vector3.ONE*.08,Color("ff7b2e"),true)
 	for i in 4:
-		var card := Props.part(self,"box",table+Vector3(-.3+.13*i,.672+.004*i,-.14+.05*i),Vector3(.16,.012,.24),Color("fff4d6"))
+		var card := Props.part(seat,"box",table+Vector3(-.3+.13*i,.672+.004*i,-.14+.05*i),Vector3(.16,.012,.24),Color("fff4d6"))
 		card.rotation.y = .3-.25*i
-	_smoke(table+Vector3(.4,1.3,0),Vector3(.12,.5,.12),7,.55)
+	_smoke(p+Vector3(0,1.3,1.),Vector3(.12,.5,.12),7,.55)
 
 
 # --- Le tableau -------------------------------------------------------------------
@@ -343,9 +357,11 @@ func _hide_curio() -> void:
 	curio_spot = entry.pos
 	curio = Node3D.new()
 	add_child(curio)
-	curio.position = curio_spot
-	# Face à la caméra, caché derrière la plante de droite.
-	curio.rotation.y = 0.0
+	# Sur son petit socle, bien dégagé, à côté de la plante du salon.
+	Props.pillar(self,curio_spot,.55,.5)
+	Props.part(self,"drum",curio_spot+Vector3.UP*.2,Vector3(1.05,.4,1.05),PLUM)
+	Props.part(self,"drum",curio_spot+Vector3.UP*.4,Vector3(1.15,.06,1.15),GOLD,true)
+	curio.position = curio_spot+Vector3.UP*.43
 	curio.scale = Vector3.ONE * 1.3
 	var look := Node3D.new()
 	look.name = "Look"
@@ -373,7 +389,9 @@ func _process(delta: float) -> void:
 		for i in glow.size():
 			glow[i].material_override = Props.material(Color("fff7c0") if (i+step)%3 else Color("ffaa5f"),true)
 	hint.visible = not (world.fishing or busy or lionel.talking or Dialogue.active)
-	near = _nearest(to_local(world.player.global_position))
+	var here := to_local(world.player.global_position)
+	near = _nearest(here)
+	eye.position.x = lerpf(eye.position.x,clampf(here.x,PAN.x,PAN.y),1.-exp(-4.*delta))
 	_flash_left -= delta
 	if _flash_left > 0.0:
 		Ink.button_prompt(hint, _flash)

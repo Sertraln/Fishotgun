@@ -8,13 +8,18 @@ extends Node3D
 ##    sur « The Bus Crashed ».
 ## Entre l'épave et les crédits : le Don derrière l'arbre, puis l'autre terrier (epilogue.gd).
 
-signal finished
+## Rend vrai si le joueur veut continuer sa partie.
+signal finished(stay: bool)
 
 const ROAD_STORY := "res://assets/music/road_story.mp3"
 const BUS_CRASHED := "res://assets/music/the_bus_crashed.mp3"
 const RABBIT := "res://assets/models/player_rounded.glb"
 const MOTOR := "res://assets/sfx/bus_motor.mp3"
 const CRASH := "res://assets/sfx/bus_crash.mp3"
+## Vitesse de la caméra pendant le générique (m/s), et son altitude quand il commence.
+const LIFT := 2.95
+const LOW := 5.2
+const HIGH := 26.0
 ## Hauteur entre le centre du bus et le bas des roues.
 const RIDE_HEIGHT := 1.18
 
@@ -45,15 +50,17 @@ var heading: Vector3
 var crash_tree: Node3D
 var _skippable := false
 var _done := false
-var _saved_hour := 0.0
 var _focus := Vector3.ZERO
 var _cam_base := Vector3.ZERO
+var epilogue: Node3D
+## Départ du dernier plan : la caméra quitte peu à peu ce cadre-là (0 : elle y est encore).
+var _view := Transform3D()
+var _leaving := 1.0
 var _motor: AudioStreamPlayer
 
 
 func play(w: Node3D) -> void:
 	world = w
-	_saved_hour = Game.time_of_day
 	Game.time_of_day = 17.4
 	_build_ui()
 	cam = Camera3D.new()
@@ -246,10 +253,10 @@ func _crash() -> void:
 	_fire(nose)
 	_gather(bus.global_position)
 	Music.play_cutscene(BUS_CRASHED)
-	# Derrière le bus, assez bas pour voir la tête de ceux qui accourent ; puis la caméra recule et s'élève.
+	# Derrière le bus, assez bas pour voir la tête de ceux qui accourent.
 	var focus := bus.global_position
 	_focus = focus
-	_pull_back(0.0)
+	_rise(LOW)
 	cam.make_current()
 	_skippable = true
 	var fade := create_tween()
@@ -257,31 +264,39 @@ func _crash() -> void:
 	fade.tween_callback(black.hide)
 	# On reste quelques secondes sur l'épave avant de découvrir qui regardait.
 	await get_tree().create_timer(3.4).timeout
-	var epilogue := preload("res://scripts/epilogue.gd").new()
+	if _done:
+		return
+	epilogue = preload("res://scripts/epilogue.gd").new()
 	add_child(epilogue)
-	await epilogue.behind_the_tree(world, cam, tree_pos, heading)
+	await epilogue.behind_the_tree(world, cam, tree_pos, heading, focus)
 	await _shade(1.0, 1.1)
+	if _done:
+		return
 	var home := epilogue.set_the_night() as Node3D
 	await get_tree().create_timer(0.8).timeout
+	if _done:
+		return
 	_shade(0.0, 1.2)
-	await epilogue.drop_the_gift(home)
-	# La caméra recule depuis cette porte-là.
+	epilogue.drop_the_gift(home)
+	await epilogue.found
+	# Pendant que le voisin ramasse le livre, la caméra s'élève, et ne s'arrêtera plus avant la fin du générique.
 	_focus = home.global_position + Vector3(0, 0, 4.0)
 	heading = Vector3.FORWARD
-	var view := cam.global_transform
-	_pull_back(0.0)
-	var settle := cam.global_transform
-	cam.global_transform = view
-	create_tween().tween_property(cam, "fov", 55.0, 2.0)
-	await create_tween().tween_property(cam, "global_transform", settle, 2.0).set_trans(Tween.TRANS_SINE).finished
-	var pull := create_tween()
-	pull.tween_method(_pull_back, 0.0, 1.0, 11.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await pull.finished
+	_view = cam.global_transform
+	_fill_the_sky()
+	create_tween().tween_property(cam, "fov", 55.0, 4.0).set_trans(Tween.TRANS_SINE)
+	create_tween().tween_property(self, "_leaving", 1.0, 5.5).from(0.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Ce départ doux finit exactement à la vitesse LIFT, sans à-coup.
+	await create_tween().tween_method(_rise, LOW, HIGH, (HIGH - LOW) * PI / 2.0 / LIFT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).finished
+	var climb := create_tween()
+	climb.tween_method(_rise, HIGH, HIGH + LIFT * 300.0, 300.0)
 	logo.show()
-	logo.modulate.a = 0.0
-	create_tween().tween_property(logo, "modulate:a", 1.0, 1.5)
+	create_tween().tween_property(logo, "modulate:a", 1.0, 1.5).from(0.0)
 	await get_tree().create_timer(1.0).timeout
 	await _roll_credits()
+	climb.kill()
+	var top := cam.global_position.y - _focus.y
+	create_tween().tween_method(_rise, top, top + LIFT * 4.0, 2.0 * PI).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## Fondu au noir (1) ou retour à l'image (0).
@@ -313,38 +328,124 @@ func _drive(s: float) -> void:
 		cam.position = _cam_base + Vector3(0, 0.006 * sin(s * 11.0) + 0.004 * sin(s * 27.0), 0)
 
 
-func _pull_back(t: float) -> void:
-	var up := lerpf(5.2, 26.0, t)
-	var back := lerpf(8.2, 38.0, t)
-	cam.global_position = _focus - heading * back + Vector3.UP * up
-	# En fin de mouvement, la caméra se relève pour laisser le ciel au logo.
-	cam.look_at(_focus + Vector3.UP * lerpf(0.0, 22.0, t * t), Vector3.UP)
+## La caméra à cette altitude au-dessus de la scène : elle recule, puis lève les yeux vers le ciel.
+func _rise(high: float) -> void:
+	var back := lerpf(8.2, 38.0, smoothstep(LOW, 40.0, high))
+	var from := _focus - heading * back + Vector3.UP * high
+	var goal := Transform3D(Basis.IDENTITY, from).looking_at(_focus + Vector3.UP * (high + lerpf(-LOW, 15.0, smoothstep(LOW, 110.0, high))))
+	cam.global_transform = _view.interpolate_with(goal, _leaving) if _leaving < 1.0 else goal
+
+
+## Ce que la caméra dépasse en montant : un banc de nuages-poissons, puis les étoiles.
+func _fill_the_sky() -> void:
+	var eye := _focus - heading * 38.0
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	var add := func(node: Node3D, high: float, near: float, aside: float):
+		add_child(node)
+		node.global_position = eye + heading * near + Vector3(aside, high, 0)
+	for i in 16:
+		var fish := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(2, 1)
+		fish.mesh = quad
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://shaders/cloud_fish.gdshader")
+		paint.set_shader_parameter("clouds", preload("res://assets/textures/sky/sky_clouds.png"))
+		paint.set_shader_parameter("cell", float(i % 4))
+		paint.set_shader_parameter("beat", dice.randf() * TAU)
+		fish.material_override = paint
+		fish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fish.scale = Vector3.ONE * dice.randf_range(6.0, 11.0)
+		# D'un côté puis de l'autre, le milieu reste aux noms.
+		var side := 1.0 if i % 2 else -1.0
+		var near := dice.randf_range(38.0, 75.0)
+		add.call(fish, 40.0 + 4.4 * i, near, side * near * dice.randf_range(0.42, 0.85))
+		if Game.motion:
+			fish.create_tween().tween_property(fish, "position:x", fish.position.x + dice.randf_range(5.0, 11.0) * signf(dice.randf() - 0.5), 60.0)
+	for i in 90:
+		var star := Sprite3D.new()
+		star.texture = preload("res://assets/ui/eclat.png")
+		star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		star.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		star.modulate = [Color("fff6d8"), Color("ffe08a"), Color("cfe0ff"), Color("ffc9e6")][i % 4]
+		star.pixel_size = dice.randf_range(1.0, 3.4) / star.texture.get_width()
+		var near := dice.randf_range(40.0, 90.0)
+		# De plus en plus serrées à mesure qu'on monte.
+		add.call(star, lerpf(75.0, 215.0, sqrt(dice.randf())), near, near * dice.randf_range(-1.0, 1.0))
+		if Game.motion:
+			var beat := dice.randf_range(0.5, 1.4)
+			var twinkle := star.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			twinkle.tween_property(star, "scale", Vector3.ONE * 0.45, beat)
+			twinkle.tween_property(star, "scale", Vector3.ONE, beat)
 
 
 func _roll_credits() -> void:
 	var clip: Control = roll.get_parent()
+	# Hors du cadre tant que sa hauteur n'est pas connue : sinon le texte apparaît une image en haut.
+	roll.position.y = 9999.0
 	clip.show()
 	await get_tree().process_frame
 	roll.position.y = clip.size.y
 	var travel := clip.size.y + roll.size.y
 	var tw := create_tween()
-	tw.tween_property(roll, "position:y", -roll.size.y, travel / 38.0)
+	tw.tween_method(func(y: float):
+		roll.position.y = y
+		# Les noms s'effacent sous le logo et naissent en bas, sans être coupés net.
+		for line: Control in roll.get_children():
+			var at := y + line.position.y
+			line.modulate.a = smoothstep(0.0, 46.0, at) * smoothstep(0.0, 46.0, clip.size.y - at - line.size.y), clip.size.y, -roll.size.y, travel / 38.0)
 	await tw.finished
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(0.8).timeout
+
+
+## Le mot de la fin est au joueur : reprendre sa partie, ou l'écran d'accueil.
+func _choose() -> void:
+	roll.get_parent().hide()
+	logo.show()
+	logo.modulate.a = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var column := VBoxContainer.new()
+	ui.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	column.offset_left = -190
+	column.offset_right = 190
+	column.offset_top = -270
+	column.add_theme_constant_override("separation", 14)
+	for one: Array in [["Continuer à jouer", true], ["Écran d'accueil", false]]:
+		var b := Ink.button(column, one[0], func():
+			# Un seul choix, même en appuyant deux fois.
+			if column.modulate.a == 1.0:
+				column.modulate.a = 0.99
+				finished.emit(one[1]), Ink.PAPER, 28)
+		b.custom_minimum_size = Vector2(380, 66)
+		if one[1]:
+			b.grab_focus()
+	Ink.pop(column)
 
 
 func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	Game.time_of_day = _saved_hour
-	finished.emit()
+	_choose()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Échap passe directement à la fin, une fois le crash montré.
 	if _skippable and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
+		if _done:
+			return
+		Dialogue.hush()
+		if epilogue:
+			epilogue.queue_free()
+		# Un noir à part : l'autre est peut-être en plein fondu.
+		var curtain := ColorRect.new()
+		curtain.color = Color.BLACK
+		curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ui.add_child(curtain)
+		ui.move_child(curtain, logo.get_index())
 		_finish()
 
 

@@ -3,7 +3,8 @@ Mêmes formes simples et couleurs unies que Scarabert (tools/scarabee.py).
 À relancer depuis godot/ si un modèle change :
 blender --background --python tools/magouille.py
 Tout regarde vers +Y ici, donc vers -Z dans Godot. Les morceaux à animer sont des objets à part,
-posés sur leur pivot : Tete (qui porte Lunettes ou Chapeau), Queue, BrasG, BrasD, GriffesG, GriffesD, Roue*."""
+posés sur leur pivot : Tete (qui porte Machoire, Paupieres, Lunettes ou Chapeau, Cigare), Queue, Jambes, Roue*.
+Un bras est fait de Bras, AvantBras et Main, chacun droit devant sur son pivot : scripts/limb.gd les replie."""
 import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -156,8 +157,9 @@ def cap(c, r, out, wide, color, thin=1.0):
     return patch(at, color, 24, 5)
 
 
-def globe(parts, c, out, s, r, skin, skin2, white, iris, top=(-0.34, 0.30), low=0.62, pupil=0.40):
-    """Œil en relief : tout est posé sur la même boule, rien ne peut traverser la tête."""
+def globe(parts, lid, c, out, s, r, skin, skin2, white, iris, top=(-0.34, 0.30), low=0.62, pupil=0.40):
+    """Œil en relief : tout est posé sur la même boule, rien ne peut traverser la tête. « lid » reçoit la paupière du haut,
+    à part : elle glisse sur l'œil en tournant autour de c."""
     out = Vector(out).normalized()
     parts.append(ball(c, (r, r, r), white, u=28, v=18))
     parts.append(cap(c, r * 1.010, out, 0.62, iris))
@@ -168,14 +170,24 @@ def globe(parts, c, out, s, r, skin, skin2, white, iris, top=(-0.34, 0.30), low=
         turn = way.normalized().to_track_quat("Z", "Y").to_matrix()
         rim = math.acos(edge)
         shell = lambda q, k: c + turn @ Vector((math.sin(k) * math.cos(q), math.sin(k) * math.sin(q), math.cos(k))) * r * puff
-        parts.append(patch(lambda u, v: shell(math.tau * u, rim * v), col, 28, 8))
-        parts.append(tube([shell(math.tau * i / 28, rim) for i in range(29)], 0.012 if way.z > 0 else 0.007, BLACK, sides=6))
+        into = lid if way.z > 0 else parts
+        into.append(patch(lambda u, v: shell(math.tau * u, rim * v), col, 28, 8))
+        into.append(tube([shell(math.tau * i / 28, rim) for i in range(29)], 0.012 if way.z > 0 else 0.007, BLACK, sides=6))
 
 
 def hold(child, parent):
     """Attache un morceau à un autre : le chapeau et les lunettes suivent la tête."""
     child.parent = parent
     child.location -= parent.location
+
+
+def segment(name, parts, start, end, up=(0, 0, 1)):
+    """Un os : modelé droit devant (+Y) depuis son pivot, puis posé de start vers end."""
+    o = group(name, parts)
+    way = (Vector(end) - Vector(start)).normalized()
+    side = way.cross(Vector(up)).normalized()
+    o.matrix_world = Matrix.Translation(start) @ Matrix((side, way, side.cross(way))).transposed().to_4x4()
+    return o
 
 
 def ring(parts, at, way, r, out, gem):
@@ -208,9 +220,10 @@ def lionel():
     FUR, FUR2, MUZZLE, MANE, MANE2, MANE3, SUIT, SUIT2, RED = "eda640", "d98a2b", "fde6b5", "8a3d22", "b9582c", "a04a28", "2c2a3c", "45425c", "b8493f"
     chest = Skin((0, 0, 0.92), (0.54, 0.36, 0.52), -0.20)
     parts = []
-    for s in (-1, 1):
-        parts.append(tube([(0.20 * s, 0, 0.62), (0.205 * s, 0, 0.15)], [0.165, 0.135], SUIT, sides=14))
-        shoe(parts, s, 0.215, "57303a", big=1.12)
+    for s, name in ((1, "JambeD"), (-1, "JambeG")):
+        leg = [tube([(0.20 * s, 0, 0.66), (0.205 * s, 0, 0.15)], [0.165, 0.135], SUIT, sides=14)]
+        shoe(leg, s, 0.215, "57303a", big=1.12)
+        group(name, leg, (0.20 * s, 0, 0.62))
     parts.append(chest.ball(SUIT))
     # Chemise, revers et cravate rouge trop courte pour lui.
     parts.append(patch(lambda u, v: chest.round((u - 0.5) * 2 * (0.03 + 0.46 * v), 0.86 + 0.50 * v, 0.008), WHITE, 12, 10))
@@ -222,40 +235,26 @@ def lionel():
     pin = chest.front(-0.25, 1.265, 0.030)
     parts.append(ball(pin, (0.045, 0.025, 0.028), GOLD))
     parts.append(fin([(0, 0), (-0.05, 0.035), (-0.05, -0.035)], pin + Vector((-0.03, 0, 0)), GOLD, turn_z(0.5), 0.015))
-    # Bras croisés, épaules rondes prises dans la veste. Le gauche passe devant ; la patte droite ressort au-dessus et se pose sur lui.
-    def limb(parts, claws, arm):
-        """Une manche le long de arm, et sa patoune au bout."""
-        wrist = Vector(arm[-1])
-        parts.append(tube(arm, [0.186, 0.186, 0.184, 0.180, 0.176, 0.172, 0.168, 0.164, 0.160, 0.156, 0.152, 0.147, 0.142, 0.135, 0.126], SUIT, sides=16))
-        # Patoune : tout se place le long du bras (way), vers le haut (up) et vers le dehors (face).
-        way = (wrist - Vector(arm[-3])).normalized()
-        face = Vector((0, 1, 0)) - way * way.y
-        face.normalize()
-        up = way.cross(face) if way.cross(face).z > 0 else face.cross(way)
-        turn = Matrix((way, face, up)).transposed()
-        at = lambda x, y, z: wrist + turn @ Vector((x, y, z))
-        parts.append(tube([at(-0.012, 0, 0), at(0.050, 0, 0)], 0.133, WHITE, sides=16))
-        parts.append(ball(at(0.020, 0.112, -0.070), (0.018, 0.018, 0.018), GOLD, u=10, v=8))
-        parts.append(ball(at(0.140, 0.012, 0), (0.145, 0.125, 0.158), FUR, turn=turn, u=24, v=16))
-        for x, y, z in ((0.215, 0.032, 0.108), (0.255, 0.050, 0.038), (0.255, 0.050, -0.038), (0.215, 0.032, -0.108)):
-            parts.append(ball(at(x, y, z), (0.076, 0.078, 0.054), FUR, turn=turn, u=18, v=12))
-            # Griffe rentrée : cachée dans le doigt.
-            claws.append(tube([at(x - 0.040, y + 0.012, z), at(x + 0.005, y + 0.020, z), at(x + 0.045, y + 0.004, z)], [0.017, 0.014, 0.002], WHITE, sides=8))
-    crossed, claws = [], []
-    for s, wrist, out in ((1, Vector((-0.185, 0.445, 1.035)), 0.0), (-1, Vector((0.14, 0.525, 0.930)), 0.085)):
+    for s in (-1, 1):
         parts.append(ball((0.455 * s, -0.01, 1.175), (0.205, 0.195, 0.195), SUIT))
-        elbow = Vector((0.635 * s, 0.17, 0.87))
-        limb(crossed, claws, curve((0.47 * s, -0.01, 1.17), (0.73 * s, -0.01, 1.03), elbow, 7) + curve(elbow, (0.42 * s, 0.50 + out, wrist.z - 0.09), wrist, 9)[1:])
     group("Corps", parts)
-    group("BrasCroises", crossed)
-    # Bras tendus droit devant, cachés tant que les autres sont croisés : le jeu les tourne autour de l'épaule.
-    for s, name in ((1, "BrasD"), (-1, "BrasG")):
-        free = []
-        limb(free, free, curve((0.47 * s, -0.01, 1.17), (0.60 * s, 0.34, 1.13), (0.44 * s, 0.66, 1.17), 15))
-        group(name, free, (0.47 * s, -0.01, 1.17))
-    # Griffes rentrées dans les doigts ; pour les sortir, agrandir ces deux morceaux à 1.35 : leur pivot est au poignet.
-    group("GriffesD", claws[:4], (-0.185, 0.445, 1.035))
-    group("GriffesG", claws[4:], (0.14, 0.525, 0.930))
+    # Bras articulés. Pose de départ : croisés, le gauche devant.
+    UPPER, FORE = 0.42, 0.50
+    for s, side, wrist, bend in ((1, "D", (-0.10, 0.50, 1.06), (0.60, 0.20, 0.86)), (-1, "G", (0.10, 0.60, 0.93), (-0.62, 0.24, 0.82))):
+        shoulder = (0.47 * s, -0.01, 1.17)
+        segment("Bras" + side, [tube([(0, 0, 0), (0, UPPER * 0.5, 0), (0, UPPER, 0)], [0.184, 0.180, 0.170], SUIT, sides=16), ball((0, 0, 0), (0.186, 0.186, 0.186), SUIT), ball((0, UPPER, 0), (0.172, 0.172, 0.172), SUIT)], shoulder, bend)
+        segment("AvantBras" + side, [tube([(0, 0, 0), (0, FORE * 0.5, 0), (0, FORE, 0)], [0.168, 0.152, 0.130], SUIT, sides=16), tube([(0, FORE - 0.012, 0), (0, FORE + 0.050, 0)], 0.133, WHITE, sides=16),
+            ball((0.112 * s, FORE + 0.020, -0.070), (0.018, 0.018, 0.018), GOLD, u=10, v=8)], bend, wrist)
+        # Patoune ; ses griffes sont rentrées dans les doigts, le jeu les fait glisser dehors.
+        paw, claws = [ball((0.012 * s, 0.140, 0), (0.125, 0.145, 0.158), FUR, u=24, v=16)], []
+        for x, y, z in ((0.215, 0.032, 0.108), (0.255, 0.050, 0.038), (0.255, 0.050, -0.038), (0.215, 0.032, -0.108)):
+            paw.append(ball((y * s, x, z), (0.078, 0.076, 0.054), FUR, u=18, v=12))
+            claws.append(tube([((y + 0.016) * s, x - 0.075, z), ((y + 0.022) * s, x - 0.030, z), ((y + 0.010) * s, x + 0.018, z), ((y - 0.016) * s, x + 0.052, z)], [0.020, 0.021, 0.015, 0.002], WHITE, sides=9))
+        # Coussinets, côté paume.
+        paw.append(ball((-0.088 * s, 0.150, 0), (0.040, 0.070, 0.085), "c9785c", u=16, v=10))
+        hand = segment("Main" + side, paw, wrist, Vector(wrist) + (Vector(wrist) - Vector(bend)))
+        nails = group("Griffes" + side, claws)
+        nails.parent = hand
 
     # Queue : elle part de l'intérieur de la veste, remonte sur le côté, et finit en flamme.
     line = curve((0, -0.14, 0.68), (0.02, -0.58, 0.46), (0.17, -0.76, 0.58), 8) + curve((0.17, -0.76, 0.58), (0.30, -0.88, 0.67), (0.33, -0.80, 0.86), 7)[1:]
@@ -301,7 +300,10 @@ def lionel():
     def cheek(s, a, e, puff=1.0):
         """Point de la joue : a tourne vers l'extérieur, e monte."""
         return Vector((0.125 * s + 0.175 * puff * math.sin(a) * math.cos(e) * s, 0.455 + 0.135 * puff * math.cos(a) * math.cos(e), 1.675 + 0.120 * puff * math.sin(e)))
-    parts.append(ball((0, 0.430, 1.562), (0.150, 0.118, 0.080), MUZZLE))
+    # Le menton descend quand il parle, et découvre la gueule.
+    chin = [ball((0, 0.430, 1.562), (0.150, 0.118, 0.080), MUZZLE)]
+    parts.append(ball((0, 0.430, 1.600), (0.112, 0.105, 0.050), "4a1424"))
+    parts.append(ball((0, 0.455, 1.578), (0.060, 0.085, 0.022), "d4614f"))
     for s in (-1, 1):
         parts.append(ball((0.125 * s, 0.455, 1.675), (0.175, 0.135, 0.120), MUZZLE, u=26, v=18))
         # La lèvre : un trait net sous la joue, qui remonte au coin.
@@ -314,8 +316,11 @@ def lionel():
     parts.append(ball((-0.030, 0.618, 1.787), (0.022, 0.010, 0.009), "b07a86", u=10, v=6))
     parts.append(tube([(0, 0.605, 1.722), (0, 0.560, 1.690), (0, 0.532, 1.628)], 0.012, BLACK, sides=6))
     # Yeux en relief, paupières à mi-hauteur et sourcils hauts : tranquille, pas méchant.
-    for s in (-1, 1):
-        globe(parts, head.front(0.200 * s, 1.88, -0.045), (0.16 * s, 1, 0.02), s, 0.116, FUR, FUR2, WHITE, "b8762a", (0.03, 0.34), 0.90, 0.48)
+    lids = []
+    for s, name in ((1, "PaupiereD"), (-1, "PaupiereG")):
+        middle, lid = head.front(0.200 * s, 1.88, -0.045), []
+        globe(parts, lid, middle, (0.16 * s, 1, 0.02), s, 0.116, FUR, FUR2, WHITE, "b8762a", (0.03, 0.34), 0.90, 0.48)
+        lids.append(group(name, lid, middle))
         parts.append(tube([head.front(x * s, z, 0.018) for x, z in ((0.105, 2.052), (0.175, 2.078), (0.255, 2.066), (0.325, 2.015))], [0.014, 0.030, 0.028, 0.010], MANE, sides=9))
     # Oreillette : le bouton est dans l'oreille, le fil en tire-bouchon descend devant la crinière jusqu'au col.
     plug = Vector((-0.440, 0.262, 2.120))
@@ -328,6 +333,8 @@ def lionel():
         coil.append(p + (Vector((1, 0, 0)) * math.cos(i * 1.15) + Vector((0, 1, 0)) * math.sin(i * 1.15)) * 0.019 * k)
     parts.append(tube(coil, 0.0095, "f2efe6", sides=5))
     face = group("Tete", parts, (0, 0, 1.40))
+    for one in lids + [group("Machoire", chin, (0, 0.43, 1.562))]:
+        hold(one, face)
 
     # Lunettes noires : à part, il les soulève quand il dit la vérité. Tout est posé sur la même courbe autour du visage.
     parts = []
@@ -364,16 +371,17 @@ def don():
     trunk = Skin((0, 0, 0.86), (0.46, 0.42, 0.50), 0.16)
     parts = []
     # Petites jambes, guêtres blanches et souliers vernis.
-    for s in (-1, 1):
-        parts.append(tube([(0.17 * s, 0, 0.55), (0.175 * s, 0, 0.14)], [0.130, 0.105], "332447", sides=12))
-        shoe(parts, s, 0.18, BLACK, "332447")
-        parts.append(lathe([(0.118, 0.24), (0.128, 0.19), (0.150, 0.115)], (0.18 * s, 0.015, 0), WHITE, n=14))
+    for s, name in ((1, "JambeD"), (-1, "JambeG")):
+        leg = [tube([(0.17 * s, 0, 0.60), (0.175 * s, 0, 0.14)], [0.130, 0.105], "332447", sides=12)]
+        shoe(leg, s, 0.18, BLACK, "332447")
+        leg.append(lathe([(0.118, 0.24), (0.128, 0.19), (0.150, 0.115)], (0.18 * s, 0.015, 0), WHITE, n=14))
         # Dessus de guêtre : il épouse le soulier un rien plus large, donc ne le traverse pas.
         def spat(u, v):
             q, e = math.tau * u, v * (1.20 - 0.22 * math.cos(math.tau * u))
             return Vector((0.18 * s + 0.146 * math.sin(e) * math.sin(q), 0.055 + 0.216 * math.sin(e) * math.cos(q), 0.095 + 0.126 * math.cos(e)))
-        parts.append(patch(spat, WHITE, 28, 8))
-        parts.append(ball((0.31 * s, 0.03, 0.17), (0.014, 0.018, 0.018), GOLD))
+        leg.append(patch(spat, WHITE, 28, 8))
+        leg.append(ball((0.31 * s, 0.03, 0.17), (0.014, 0.018, 0.018), GOLD))
+        group(name, leg, (0.17 * s, 0, 0.55))
     # Bedaine sous un gilet doré, puis le grand manteau violet ouvert.
     parts.append(trunk.ball(VEST))
     parts.append(patch(lambda u, v: trunk.round((u - 0.5) * 2 * (0.02 + 0.50 * v), 1.00 + 0.34 * v, 0.012), WHITE, 10, 8))
@@ -458,61 +466,43 @@ def don():
     sail(tail, (0, -0.66, 0.585), turn_z(-math.pi / 2), rays, TAIL, RAY, 0.030)
     group("Queue", tail, (0, -0.30, 0.52))
 
-    # Bras, chacun sur son épaule : la main gauche tient le revers du manteau (les doigts passent dessous), la droite serre la canne.
+    # Bras articulés, deux poings : tout ce qu'il tient (canne, plume, chapeau, livre) passe dans l'anneau des doigts,
+    # à GRIP devant le poignet, le long du pouce (+Z).
     RUBY, JADE, SKY = "d8344a", "3fbf86", "6fc3f0"
+    UPPER, FORE, GRIP = 0.34, 0.34, 0.19
     def digit(line, r):
         return tube(line, [r * q for q in ([0.95] + [1.0] * (len(line) - 3) + [0.88, 0.40])], SCALE, sides=10)
-    for name, s, elbow, hand in (("BrasG", -1, (-0.74, 0.12, 0.88), (-0.47, 0.375, 0.975)), ("BrasD", 1, (0.80, 0.02, 0.90), (0.676, 0.276, 0.812))):
+    for s, side, bend, wrist, gems in ((1, "D", (0.66, 0.02, 0.98), (0.62, 0.28, 0.80), (RUBY, SKY, None)), (-1, "G", (-0.68, 0.02, 0.98), (-0.62, 0.22, 0.72), (JADE, None, RUBY))):
         shoulder = (0.38 * s, 0, 1.17)
-        line = curve(shoulder, elbow, hand, 9)
-        way = (line[-1] - line[-2]).normalized()
-        arm = [tube(line, [0.128, 0.138, 0.140, 0.138, 0.134, 0.130, 0.130, 0.132, 0.134], VIOLET, sides=14)]
-        arm.append(tube([line[-1] - way * 0.02, line[-1] + way * 0.045], 0.146, FURRY, sides=14))
-        arm.append(tube([line[-1] + way * 0.03, line[-1] + way * 0.075], 0.092, WHITE, sides=14))
-        if s < 0:
-            palm, along, up = line[-1] + way * 0.125, Vector((0.97, -0.06, 0.10)).normalized(), Vector((-0.10, 0.10, 1)).normalized()
-            back = up.cross(along)
-            arm.append(ball(palm, (0.090, 0.056, 0.086), SCALE, turn=Matrix((along, back, up)).transposed()))
-            for k, gem in ((-1, JADE), (0, None), (1, RUBY)):
-                root = palm + along * 0.045 + up * 0.055 * k
-                joint = [root + along * q + up * h * k + back * b for q, h, b in ((0, 0, 0), (0.045, 0.004, 0.012), (0.090, 0.004, 0.010), (0.128, 0.002, -0.014), (0.138, 0.0, -0.052), (0.126, 0.0, -0.085))]
-                arm.append(digit(joint, 0.031))
-                if gem:
-                    ring(arm, joint[2], joint[3] - joint[1], 0.031, back, gem)
-            arm.append(digit([palm + up * 0.04 + along * -0.01, palm + up * 0.090 + along * 0.020 + back * 0.012, palm + up * 0.122 + along * 0.046 + back * 0.030, palm + up * 0.142 + along * 0.082 + back * 0.030], 0.032))
-            # Entre le pouce et l'index, un jeton du casino.
-            coin = palm + up * 0.150 + along * 0.108 + back * 0.004
-            flat = back.to_track_quat("Z", "Y").to_matrix()
-            arm.append(lathe([(0.0, -0.010), (0.066, -0.010), (0.066, 0.010), (0.0, 0.010)], coin, "c2333a", flat, 24))
-            for q in [math.tau * i / 6 for i in range(6)]:
-                arm.append(slab((0.024, 0.016, 0.0225), coin + flat @ Vector((0.0585 * math.sin(q), 0.0585 * math.cos(q), 0)), WHITE, turn=flat @ turn_z(-q)))
-            arm.append(lathe([(0.0, -0.013), (0.036, -0.013), (0.036, 0.013), (0.0, 0.013)], coin, GOLD, flat, 18))
-        else:
-            # La canne passe dans le poing : chaque doigt est un arc enroulé autour du manche.
-            grip, foot = Vector((0.600, 0.440, 0.800)), Vector((0.630, 0.500, 0.015))
-            up = (grip - foot).normalized()
-            back = -way - up * up.dot(-way)
-            back.normalize()
-            side = up.cross(back)
-            side = side if side.x > 0 else -side
-            around = lambda deg, h, q=0.056: grip + (back * math.cos(math.radians(deg)) + side * math.sin(math.radians(deg))) * q + up * h
-            arm.append(ball(grip + back * 0.066 + up * 0.008, (0.078, 0.062, 0.094), SCALE, turn=Matrix((side, back, up)).transposed()))
-            for h, gem in ((0.056, RUBY), (0.0, SKY), (-0.056, None)):
-                joint = [around(25 + 225 * i / 10, h) for i in range(11)]
-                arm.append(digit(joint, 0.031))
-                if gem:
-                    ring(arm, joint[4], joint[5] - joint[3], 0.031, joint[4] - around(0, h, 0), gem)
-            arm.append(digit([around(-20 - 125 * i / 6, 0.096 + 0.012 * math.sin(math.pi * i / 6)) for i in range(7)], 0.032))
-            top = grip + up * 0.215
-            arm.append(tube([foot, top], [0.022, 0.027], BLACK, sides=12))
-            arm.append(tube([foot, foot + up * 0.075], [0.030, 0.034], GOLD, sides=12))
-            arm.append(tube([top - up * 0.045, top - up * 0.010], 0.038, GOLD, sides=12))
-            # Pommeau : un hameçon en or.
-            swing = Vector((0.80, 0.60, 0))
-            hook = [top + swing * (0.105 * (1 - math.cos(q))) + Vector((0, 0, 0.06 + 0.105 * math.sin(q))) for q in [math.pi * 1.25 * i / 14 for i in range(15)]]
-            arm.append(tube([top - up * 0.02] + hook, [0.032] * 13 + [0.028, 0.020, 0.010], GOLD, sides=10))
-            arm.append(tube([hook[-1], hook[-1] + swing * 0.055 + Vector((0, 0, 0.035))], [0.022, 0.002], GOLD, sides=8))
-        group(name, arm, shoulder)
+        segment("Bras" + side, [tube([(0, 0, 0), (0, UPPER * 0.5, 0), (0, UPPER, 0)], [0.130, 0.138, 0.132], VIOLET, sides=14), ball((0, 0, 0), (0.132, 0.132, 0.132), VIOLET), ball((0, UPPER, 0), (0.133, 0.133, 0.133), VIOLET)], shoulder, bend)
+        segment("AvantBras" + side, [tube([(0, 0, 0), (0, FORE, 0)], [0.130, 0.132], VIOLET, sides=14), tube([(0, FORE - 0.065, 0), (0, FORE - 0.005, 0)], 0.146, FURRY, sides=14),
+            tube([(0, FORE - 0.02, 0), (0, FORE + 0.025, 0)], 0.092, WHITE, sides=14)], bend, wrist)
+        grip = Vector((0, GRIP, 0))
+        around = lambda deg, h, q=0.056: grip + Vector((s * math.sin(math.radians(deg)), -math.cos(math.radians(deg)), 0)) * q + Vector((0, 0, h))
+        fist = [tube([(0, -0.01, 0), (0, 0.08, 0)], 0.066, SCALE, sides=12), ball(grip + Vector((0, -0.066, 0.008)), (0.078, 0.062, 0.094), SCALE)]
+        for h, gem in zip((0.056, 0.0, -0.056), gems):
+            joint = [around(25 + 225 * i / 10, h) for i in range(11)]
+            fist.append(digit(joint, 0.031))
+            if gem:
+                ring(fist, joint[4], joint[5] - joint[3], 0.031, joint[4] - around(0, h, 0), gem)
+        fist.append(digit([around(-20 - 125 * i / 6, 0.096 + 0.012 * math.sin(math.pi * i / 6)) for i in range(7)], 0.032))
+        segment("Main" + side, fist, wrist, Vector(wrist) + Vector((0, 1, 0)))
+    # La canne, à part : son pivot est là où il la tient.
+    foot, top = Vector((0, 0, -0.785)), Vector((0, 0, 0.215))
+    cane = [tube([foot, top], [0.022, 0.027], BLACK, sides=12), tube([foot, foot + Vector((0, 0, 0.075))], [0.030, 0.034], GOLD, sides=12), tube([top - Vector((0, 0, 0.045)), top - Vector((0, 0, 0.010))], 0.038, GOLD, sides=12)]
+    # Pommeau : un hameçon en or.
+    swing = Vector((0.0, 1.0, 0))
+    hook = [top + swing * (0.105 * (1 - math.cos(q))) + Vector((0, 0, 0.06 + 0.105 * math.sin(q))) for q in [math.pi * 1.25 * i / 14 for i in range(15)]]
+    cane.append(tube([top - Vector((0, 0, 0.02))] + hook, [0.032] * 13 + [0.028, 0.020, 0.010], GOLD, sides=10))
+    cane.append(tube([hook[-1], hook[-1] + swing * 0.055 + Vector((0, 0, 0.035))], [0.022, 0.002], GOLD, sides=8))
+    group("Canne", cane).location = (0.62, 0.28 + GRIP, 0.80)
+    # Le jeton du casino, qu'il lance en l'air.
+    flat = turn_x(math.pi / 2)
+    coin = [lathe([(0.0, -0.010), (0.066, -0.010), (0.066, 0.010), (0.0, 0.010)], (0, 0, 0), "c2333a", flat, 24)]
+    for q in [math.tau * i / 6 for i in range(6)]:
+        coin.append(slab((0.024, 0.016, 0.0225), flat @ Vector((0.0585 * math.sin(q), 0.0585 * math.cos(q), 0)), WHITE, turn=flat @ turn_z(-q)))
+    coin.append(lathe([(0.0, -0.013), (0.036, -0.013), (0.036, 0.013), (0.0, 0.013)], (0, 0, 0), GOLD, flat, 18))
+    group("Jeton", coin).location = (-0.62, 0.22 + GRIP, 0.85)
 
     # --- Tête : long bec de brochet, mâchoire du bas qui avance ---
     #         y      demi-largeur, dessus, dessous (hauteurs)
@@ -525,7 +515,10 @@ def don():
         mid, high = (top + low) / 2, (top - low) / 2
         return Vector((math.sin(a) * (w + puff), y, mid + math.cos(a) * (high + puff)))
     rings = lambda keys, n=26, sides=28: [[shell(keys, keys[0][0] + (keys[-1][0] - keys[0][0]) * i / n, math.tau * k / sides) for k in range(sides)] for i in range(n + 1)]
-    parts = [loft(rings(upper, 34), SCALE), loft(rings(lower, 22), BELLY)]
+    parts, jaw, lids = [loft(rings(upper, 34), SCALE)], [loft(rings(lower, 22), BELLY)], []
+    # L'intérieur de la gueule, qu'on découvre quand il rit.
+    parts.append(patch(lambda u, v: shell(upper, 0.16 + 0.66 * v, math.pi + (u - 0.5) * 2.5, 0.004), "7a2238", 12, 14))
+    jaw.append(patch(lambda u, v: shell(lower, 0.14 + 0.70 * v, (u - 0.5) * 2.5, 0.004), "7a2238", 12, 14))
     # Dos plus sombre, joues claires et taches pâles.
     parts.append(patch(lambda u, v: shell(upper, -0.38 + 1.18 * v, (u - 0.5) * 2 * (0.60 - 0.20 * v), 0.006), SCALE2, 14, 30))
     for s in (-1, 1):
@@ -535,7 +528,9 @@ def don():
         # Ouïe : un grand arc.
         parts.append(tube([shell(upper, -0.17 + 0.10 * math.sin(math.pi * i / 10), s * (0.85 + 1.35 * i / 10), 0.008) for i in range(11)], 0.014, SCALE2, sides=6))
         parts.append(ball(shell(upper, 0.79, 0.42 * s, -0.004), (0.020, 0.028, 0.012), BLACK, u=10, v=8))
-        globe(parts, Vector((0.272 * s, 0.275, 1.925)), (0.20 * s, 1, 0.10), s, 0.160, SCALE, SCALE2, "ffe58a", "f0a52e")
+        lid, middle = [], Vector((0.272 * s, 0.275, 1.925))
+        globe(parts, lid, middle, (0.20 * s, 1, 0.10), s, 0.160, SCALE, SCALE2, "ffe58a", "f0a52e")
+        lids.append(group("PaupiereD" if s > 0 else "PaupiereG", lid, middle))
         # Nageoires de joue, en éventail : de face, on voit tout de suite un poisson.
         rays = [(0.0, 0.10, 0.22, 0.31), (0.02, 0.055, 0.37, 0.25), (0.03, 0.0, 0.44, 0.07), (0.02, -0.055, 0.39, -0.11), (0.0, -0.10, 0.23, -0.20)]
         sail(parts, shell(upper, -0.06, 1.62 * s, -0.03), turn_z(-0.42 * s), [(a * s, b, x * s, z) for a, b, x, z in rays], TAIL, RAY, 0.026)
@@ -572,12 +567,13 @@ def don():
         n = Vector((b.y - a.y, a.x - b.x, 0)).normalized() * s
         return p + n * (puff + 0.016 * chew), n
     walk = [(1 if i > 24 else -1, 1 - abs(i / 24 - 1)) for i in range(49)]
-    parts.append(patch(lambda u, v: lip(*walk[round(u * 48)], v, 0.004 + 0.055 * walk[round(u * 48)][1] ** 6 * math.sin(math.pi * v))[0], "2a1220", 48, 4))
+    # Le noir entre les lèvres closes : le jeu le cache dès que la mâchoire s'ouvre.
+    shut = group("Fond", [patch(lambda u, v: lip(*walk[round(u * 48)], v, 0.004 + 0.055 * walk[round(u * 48)][1] ** 6 * math.sin(math.pi * v))[0], "2a1220", 48, 4)], (0, 0, 1.36))
     # La langue, posée dans le fond.
-    parts.append(patch(lambda u, v: lip(1 if u > 0.5 else -1, 1 - 0.42 * abs(2 * u - 1), v * 0.46 * math.sqrt(max(0.0, 1 - (2 * u - 1) ** 2)), 0.014 + 0.055 * (1 - 0.42 * abs(2 * u - 1)) ** 6 * math.sin(math.pi * v * 0.46))[0], "c4566a", 24, 4))
+    jaw.append(patch(lambda u, v: lip(1 if u > 0.5 else -1, 1 - 0.42 * abs(2 * u - 1), v * 0.46 * math.sqrt(max(0.0, 1 - (2 * u - 1) ** 2)), 0.014 + 0.055 * (1 - 0.42 * abs(2 * u - 1)) ** 6 * math.sin(math.pi * v * 0.46))[0], "c4566a", 24, 4))
     thick = lambda t, r: r * min(1.0, 0.75 + 2.5 * t)
     parts.append(tube([lip(s, t, 1, 0.006)[0] for s, t in walk], [thick(t, 0.019) for s, t in walk], SCALE2, sides=8))
-    parts.append(tube([lip(s, t, 0, 0.006)[0] for s, t in walk], [thick(t, 0.021) for s, t in walk], "d8c688", sides=8))
+    jaw.append(tube([lip(s, t, 0, 0.006)[0] for s, t in walk], [thick(t, 0.021) for s, t in walk], "d8c688", sides=8))
     for s in (-1, 1):
         # Dents régulières le long du bec : celles du bas tombent entre celles du haut, et deux crocs dépassent.
         far = [0.0]
@@ -593,18 +589,21 @@ def don():
             fall = Vector((0, 0, (-h if up else h) * min(1.0, 0.45 + 1.3 * t)))
             # Le fond noir se bombe au bout du bec : les dents avancent d'autant.
             swell = n * (0.012 + 0.050 * t ** 6)
-            parts.append(tube([root + n * 0.006, root + fall * 0.5 + swell, root + fall + swell * 1.15], [r, r * 0.66, 0.002], WHITE, sides=9))
+            (parts if up else jaw).append(tube([root + n * 0.006, root + fall * 0.5 + swell, root + fall + swell * 1.15], [r, r * 0.66, 0.002], WHITE, sides=9))
         # Pli du sourire au coin de la gueule.
         parts.append(tube([Vector((half(y, z) * s + 0.006 * s, y, z)) for y, z in ((0.285, 1.725), (0.262, 1.700), (0.256, 1.665), (0.268, 1.632))], [0.004, 0.012, 0.012, 0.004], BLACK, sides=6))
-    # Cigare bien calé entre les lèvres.
+    # Cigare bien calé entre les lèvres ; la braise, à part, rougeoie quand il tire dessus.
+    weed = []
     a, n = lip(-1, BITE, 0.5)
     way = (n * 1.05 + Vector((0, 0.30, 0.17))).normalized()
     at = lambda q: a + way * q
-    parts.append(tube([at(-0.10), at(0.03), at(0.20), at(0.42)], [0.044, 0.050, 0.055, 0.050], "7a4a2b", sides=14))
-    parts.append(tube([at(0.105), at(0.165)], 0.059, GOLD, sides=14))
-    parts.append(tube([at(0.122), at(0.148)], 0.062, "b8493f", sides=14))
-    parts.append(tube([at(0.42), at(0.445)], [0.052, 0.050], "ff7a2a", sides=14))
-    parts.append(tube([at(q) for q in (0.445, 0.458, 0.466, 0.480, 0.488, 0.502, 0.514)], [0.049, 0.051, 0.044, 0.049, 0.040, 0.041, 0.020], "a9a29e", sides=11, flat=True))
+    weed.append(tube([at(-0.10), at(0.03), at(0.20), at(0.42)], [0.044, 0.050, 0.055, 0.050], "7a4a2b", sides=14))
+    weed.append(tube([at(0.105), at(0.165)], 0.059, GOLD, sides=14))
+    weed.append(tube([at(0.122), at(0.148)], 0.062, "b8493f", sides=14))
+    weed.append(tube([at(q) for q in (0.445, 0.458, 0.466, 0.480, 0.488, 0.502, 0.514)], [0.049, 0.051, 0.044, 0.049, 0.040, 0.041, 0.020], "a9a29e", sides=11, flat=True))
+    ember = group("Braise", [tube([at(0.42), at(0.445)], [0.0525, 0.0505], "ff7a2a", sides=14)], at(0.445))
+    weed = group("Cigare", weed, a)
+    hold(ember, weed)
     # Monocle : un verre à peine bleuté devant l'œil, deux petits éclats, et sa chaîne qui file dans la fourrure.
     # Le verre est une bulle centrée sur l'œil : il l'épouse sans pouvoir le toucher, et le cercle repose sur la joue.
     out, eyeball = Vector((0.27, 1, 0.26)).normalized(), Vector((0.272, 0.275, 1.925))
@@ -630,6 +629,8 @@ def don():
     parts.append(ball(clip, (0.042, 0.018, 0.024), GOLD, turn=turn))
     parts.append(fin([(0, 0), (0.036, 0.028), (0.036, -0.028)], clip + turn @ Vector((0.034, 0, 0)), GOLD, turn, 0.010))
     face = group("Tete", parts, (0, 0, 1.36))
+    for one in lids + [shut, weed, group("Machoire", jaw, (0, 0.12, 1.62))]:
+        hold(one, face)
 
     # Haut-de-forme violet, sa signature : il dépasse de tous ses cachettes.
     tilt = turn_y(0.16) @ turn_x(0.20)

@@ -262,20 +262,26 @@ func _on_play_pressed(from_zero := false) -> void:
 	if not ready_to_play or Transition.busy or active:
 		return
 	active = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var first_day := from_zero or not Game.started()
 	await Transition.play(func():
 		if from_zero:
 			Game.new_game()
-		front.queue_free()
-		shot.queue_free()
-		world.player.camera.make_current()
-		world.player.arrive(world.player.spawn_point, world.SHOP_POS)
-		world.enter_game()
+		resume(world.player.spawn_point)
 		# Une partie toute neuve commence à la maison ; on en sort sur le seuil.
 		if first_day:
 			world.player.arrive(world.burrow.doorstep(), Burrow.SPOT)
 			world.settle_in(Den.new()))
+
+## L'accueil s'efface et la partie reprend à cet endroit. À appeler pendant un fondu.
+func resume(spot: Vector3) -> void:
+	active = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	front.queue_free()
+	shot.queue_free()
+	world.player.camera.make_current()
+	world.player.arrive(spot, world.SHOP_POS)
+	world.enter_game()
+
 
 func _on_quit_pressed() -> void:
 	Music.quit_game()

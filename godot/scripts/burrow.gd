@@ -96,7 +96,17 @@ static func _door(root: Node3D, paint: Color) -> void:
 	disc.call(3.0, -0.12, 0.36, BARK)
 	disc.call(2.72, 0.0, 0.3, Color("8f5c36"))
 	disc.call(2.46, 0.06, 0.26, Color("3b2320"))
-	disc.call(2.34, 0.1, 0.24, paint)
+	# Derrière le battant, la lumière de la maison ; on ne la voit que porte ouverte.
+	Props.part(root, "drum", middle + Vector3(0, 0, 0.17), Vector3(2.3, 0.06, 2.3), Color("ffb75e"), true).rotation.x = PI / 2
+	Props.part(root, "drum", middle + Vector3(0, -0.25, 0.185), Vector3(1.7, 0.06, 1.7), Color("ffdf9a"), true).rotation.x = PI / 2
+	# Le battant : tout ce qui tourne avec la porte, gonds à gauche (epilogue.gd l'ouvre).
+	var leaf := Node3D.new()
+	leaf.name = "Battant"
+	root.add_child(leaf)
+	leaf.position = middle + Vector3(-1.17, 0, 0.2)
+	root = leaf
+	middle = Vector3(1.17, 0, -0.17)
+	Props.part(root, "drum", middle + Vector3(0, 0, 0.13), Vector3(2.34, 0.18, 2.34), paint).rotation.x = PI / 2
 	# Les planches, le hublot, la poignée au milieu comme chez tous les lapins sérieux.
 	for i in 5:
 		var x := -0.78 + 0.39 * i
@@ -105,11 +115,12 @@ static func _door(root: Node3D, paint: Color) -> void:
 		Props.part(root, "box", middle + Vector3(0, y, 0.235), Vector3(1.9, 0.15, 0.03), Color("4a3a3c"))
 		for x: float in [-0.75, 0.0, 0.75]:
 			Props.part(root, "ball", middle + Vector3(x, y, 0.25), Vector3.ONE * 0.09, Color("d8a24a"))
-	disc.call(0.62, 0.16, 0.2, Color("d8a24a"))
+	Props.part(root, "drum", middle + Vector3(0, 0, 0.16), Vector3(0.62, 0.2, 0.62), Color("d8a24a")).rotation.x = PI / 2
 	Props.part(root, "drum", middle + Vector3(0, 0, 0.262), Vector3(0.46, 0.02, 0.46), Color("ffe08a"), true).rotation.x = PI / 2
 	for turn: float in [0.0, PI / 2]:
 		Props.part(root, "box", middle + Vector3(0, 0, 0.28), Vector3(0.46, 0.05, 0.02), Color("8f5c36")).rotation.z = turn
 	Props.part(root, "ball", middle + Vector3(0.82, -0.1, 0.3), Vector3.ONE * 0.2, Color("ffcc66"), true)
+	root = leaf.get_parent()
 	# Le seuil, puis des pierres plates jusqu'au pré.
 	Props.part(root, "box", Vector3(0, 0.07, DOOR + 0.3), Vector3(2.1, 0.16, 0.9), Color("a58f7c")).material_override = Props.stone(Color("a58f7c"))
 	for i in 5:

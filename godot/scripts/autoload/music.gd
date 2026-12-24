@@ -416,6 +416,75 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 	return clip
 
 
+## Bruitages de la bande du casino : griffes, plume, jeton, étoffe, souffle.
+func foley(id: String, db := 0.0, pitch := 1.0) -> void:
+	if _closing:
+		return
+	var key := "foley_" + id
+	if not tones.has(key):
+		tones[key] = _foley_clip(id)
+	hear(tones[key], db, pitch)
+
+
+## Joue un son déjà prêt, sans place dans le décor.
+func hear(clip: AudioStream, db := 0.0, pitch := 1.0) -> void:
+	if _closing:
+		return
+	var voice := AudioStreamPlayer.new()
+	voice.stream = clip
+	voice.bus = "Effects"
+	voice.volume_db = db
+	voice.pitch_scale = pitch
+	add_child(voice)
+	voice.finished.connect(voice.queue_free)
+	voice.play()
+
+
+func _foley_clip(id: String) -> AudioStreamWAV:
+	const RATE := 22050
+	var long: float = {"griffes": 0.55, "rentre": 0.22, "plume": 0.3, "jeton": 0.6, "etoffe": 0.28, "souffle": 0.7, "lunettes": 0.12}[id]
+	var made := PackedFloat32Array()
+	made.resize(int(RATE * long))
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(id)
+	var low := 0.0
+	var band := 0.0
+	for i in made.size():
+		var s := float(i) / RATE
+		var t := s / long
+		var hiss := dice.randf_range(-1.0, 1.0)
+		var tone: float = {"griffes": 3200.0 + 2600.0 * t, "rentre": 3600.0 - 2400.0 * t, "plume": 2700.0 + 700.0 * sin(s * 90.0), "etoffe": 700.0 + 500.0 * sin(PI * t), "souffle": 520.0 + 260.0 * sin(PI * t)}.get(id, 3000.0)
+		var f := 2.0 * sin(PI * minf(tone, 3600.0) / RATE)
+		low += f * band
+		band += f * (hiss - low - 0.5 * band)
+		var v := 0.0
+		match id:
+			"griffes":
+				# Quatre lames qui jaillissent l'une après l'autre, et tintent.
+				for k in 4:
+					var at := s - 0.028 * k
+					if at > 0.0:
+						for ring: float in [2140.0, 3290.0, 4870.0, 6120.0]:
+							v += 0.085 * sin(TAU * ring * (1.0 + 0.035 * k) * at) * exp(-at * (11.0 + ring * 0.002))
+						v += band * 0.5 * exp(-at * 60.0)
+			"rentre":
+				v = band * 0.6 * sin(PI * t) + 0.2 * sin(TAU * 2600.0 * s) * exp(-s * 40.0)
+			"plume":
+				# Le bec gratte le papier par à-coups.
+				v = band * 0.8 * (0.45 + 0.55 * absf(sin(s * 150.0))) * sin(PI * t)
+			"jeton":
+				for ring: float in [2960.0, 4430.0, 7010.0]:
+					v += 0.24 * sin(TAU * ring * s) * exp(-s * 7.0)
+			"lunettes":
+				for tick: float in [0.0, 0.05]:
+					if s > tick:
+						v += (0.5 * sin(TAU * 1900.0 * (s - tick)) + 0.3 * hiss) * exp(-(s - tick) * 130.0)
+			_:
+				v = band * 0.9 * pow(sin(PI * t), 1.5)
+		made[i] = tanh(v * 1.4) * minf(1.0, (1.0 - t) * 20.0)
+	return Voice.wav(made)
+
+
 # Synthèse à enveloppe courte. Les échantillons sont réutilisés à chaque lecture.
 const SOUNDS := {
 	"step":[146,70,.105,.62,.08], "jump":[290,815,.22,.02,.28],

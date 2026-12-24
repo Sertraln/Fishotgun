@@ -1,22 +1,32 @@
 extends Node3D
-## La fin de la fin. Derrière l'arbre de l'accident, le Don barre un nom dans son Lapinodex, sourit
-## et referme le livre ; puis, une nuit, il laisse tomber un Fishodex devant un autre terrier.
+## La fin de la fin. Derrière l'arbre de l'accident, le Don barre un nom dans son Lapinodex, ricane
+## et referme le livre ; puis, une nuit, il laisse tomber un Fishodex devant un autre terrier,
+## et quelqu'un le ramasse.
 
-const DON := preload("res://assets/models/don_magouille.glb")
 const LAPINODEX := preload("res://assets/models/lapinodex.glb")
 const FISHODEX := preload("res://assets/models/fishodex.glb")
 const CAR := preload("res://assets/models/voiture_don.glb")
+const NEIGHBOUR := preload("res://assets/models/player_rounded.glb")
 ## Où l'on cherche la place de l'autre terrier, loin du premier.
 const ELSEWHERE := Vector3(-122, 0, 20)
-## Assez près pour que le Fishodex tombe sur le seuil.
-const AT_DOOR := Vector3(0.95, 0, 6.0)
+## À côté du paillasson, de profil pour la caméra ; le livre tombe juste devant la porte.
+const AT_DOOR := Vector3(1.75, 0, 5.15)
+const ON_MAT := Vector3(0.5, 0.2, 5.55)
+## Les deux traits de la croix dans son image (tools/carnets.py, cross()).
+const STROKES := [[Vector2(0.10, 0.12), Vector2(0.90, 0.90)], [Vector2(0.88, 0.09), Vector2(0.11, 0.87)]]
+
+## Le voisin a vu le livre : la caméra peut s'en aller.
+signal found
 
 var world: Node3D
 var cam: Camera3D
-var don: Node3D
+var don: Don
 var book: Node3D
-var _bits := {}
-var _clock := 0.0
+var _cover: Node3D
+var _cross: MeshInstance3D
+var _ink: ShaderMaterial
+## La pointe de la plume, vue de la main qui la tient.
+var _nib := Vector3.ZERO
 
 
 ## Un modèle du jeu, avec sa matière et son contour.
@@ -33,28 +43,17 @@ func _pause(time: float) -> void:
 	await get_tree().create_timer(time).timeout
 
 
-func _process(delta: float) -> void:
-	_clock += delta
-	if don and Game.motion:
-		_bits.Corps.scale.y = 1.0 + 0.014 * sin(_clock * 2.1)
-		_bits.Queue.rotation.y = 0.3 * sin(_clock * 1.6)
-
-
 func _make_don(at: Vector3, toward: Vector3) -> void:
-	don = _cast(DON, self)
-	for id in ["Corps", "Queue", "BrasG", "BrasD", "Tete", "Chapeau"]:
-		_bits[id] = don.find_child(id, true, false)
-	var shadow := Toon.blob_shadow(1.9)
-	shadow.position.y = 0.05
-	don.add_child(shadow)
+	don = Don.new()
+	add_child(don)
 	don.global_position = at
 	don.look_at(Vector3(toward.x, at.y, toward.z))
 
 
 # --- Derrière l'arbre ----------------------------------------------------------------------
 
-## La caméra quitte l'épave, contourne le tronc et le trouve là.
-func behind_the_tree(w: Node3D, camera: Camera3D, tree: Vector3, heading: Vector3) -> void:
+## La caméra quitte l'épave, contourne le tronc et le trouve là. « focus » : ce qu'elle regardait.
+func behind_the_tree(w: Node3D, camera: Camera3D, tree: Vector3, heading: Vector3, focus: Vector3) -> void:
 	world = w
 	cam = camera
 	var side := heading.cross(Vector3.UP)
@@ -63,12 +62,9 @@ func behind_the_tree(w: Node3D, camera: Camera3D, tree: Vector3, heading: Vector
 		return Vector3(p.x, h if h != null else tree.y, p.z)
 	_clear_view(tree)
 	_make_don(ground.call(tree + heading * 1.75), tree + heading * 8.0 + side * 2.4)
-	book = _cast(LAPINODEX, don)
-	for one in ["pruneau", "civet", "terrine", "moutarde"]:
-		book.find_child("Barre_" + one, true, false).hide()
 	_open_book()
-	_bits.Tete.rotation.x = -0.3
 	var from := cam.global_position
+	var fov := cam.fov
 	var start := Vector2(from.x - tree.x, from.z - tree.z)
 	var last := Vector2(heading.x, heading.z).normalized().rotated(0.32)
 	var sweep := start.angle_to(last)
@@ -80,8 +76,10 @@ func behind_the_tree(w: Node3D, camera: Camera3D, tree: Vector3, heading: Vector
 		var p := Vector3(tree.x + flat.x, 0, tree.z + flat.y)
 		p.y = lerpf(from.y, ground.call(p).y + 1.75, smoothstep(0.0, 1.0, t))
 		cam.global_position = p
-		cam.look_at(tree.lerp(don.global_position, smoothstep(0.5, 1.0, t)) + Vector3.UP * lerpf(1.2, 1.4, t))
-		cam.fov = lerpf(55.0, 44.0, t)
+		# Elle part exactement du plan de l'épave, puis son regard glisse vers le tronc, et vers lui.
+		var aim := focus.lerp(tree + Vector3.UP * 1.2, smoothstep(0.0, 0.45, t))
+		cam.look_at(aim.lerp(don.global_position + Vector3.UP * 1.4, smoothstep(0.45, 1.0, t)))
+		cam.fov = lerpf(fov, 44.0, t)
 		# Les témoins s'en vont dès qu'ils sortent du champ, ou que le sapin les cache : il est seul quand on le découvre.
 		for one: Attention in get_tree().get_nodes_in_group(Attention.GROUP):
 			var feet := one.who.global_position
@@ -90,11 +88,11 @@ func behind_the_tree(w: Node3D, camera: Camera3D, tree: Vector3, heading: Vector
 			if masked or not (cam.is_position_in_frustum(feet) or cam.is_position_in_frustum(feet + Vector3.UP * 1.6)):
 				one.who.hide()
 	var turn := create_tween()
-	turn.tween_method(circle, 0.0, 1.0, 5.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	turn.tween_method(circle, 0.0, 1.0, 5.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await turn.finished
-	await _pause(0.9)
+	await don.speak("Et un de plus…", 0.7)
 	await _strike(tree)
-	await _grin()
+	await _gloat()
 
 
 ## Les autres sapins ne doivent pas passer entre la caméra et lui.
@@ -106,80 +104,152 @@ func _clear_view(tree: Vector3) -> void:
 				one.hide()
 
 
-## Ouvert devant lui, les pages de son côté.
+## Ouvert à plat devant lui, dos du livre sur sa paume gauche, les pages vers ses yeux.
 func _open_book() -> void:
-	book.position = Vector3(-0.3, 0.72, -0.86)
-	book.rotation = Vector3(-0.35, PI, 0)
-	book.scale = Vector3.ONE * 0.8
-	book.find_child("Couverture", true, false).rotation.y = -2.5
+	book = LAPINODEX.instantiate()
+	_cross = book.find_child("Barre_pruneau", true, false)
+	_ink = ShaderMaterial.new()
+	_ink.shader = preload("res://shaders/ink_stroke.gdshader")
+	_ink.set_shader_parameter("ink", (_cross.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
+	for i in 2:
+		_ink.set_shader_parameter(["first", "second"][i], Vector4(STROKES[i][0].x, STROKES[i][0].y, STROKES[i][1].x, STROKES[i][1].y))
+	don.carry(book)
+	Toon.apply(book)
+	Toon.as_character(book)
+	Toon.outline(book)
+	_cross.material_override = _ink
+	for one in ["civet", "terrine", "moutarde"]:
+		book.find_child("Barre_" + one, true, false).hide()
+	book.transform = Transform3D(Basis.from_euler(Vector3(0.9, PI, 0)).scaled(Vector3.ONE * 0.8), Vector3(0.264, 0.6, -0.62))
+	_cover = book.find_child("Couverture", true, false)
+	_cover.rotation.y = -2.75
+	var way := Vector3(0.35, 0.1, -1.0).normalized()
+	don.arms.G.now = Limb.Pose.new(_leaf(0.318, 0.36, -0.2) - way * 0.12, way, Vector3.LEFT, Vector3(-1, -0.6, 0.3))
+	don.gaze = Vector3(-0.16, 0, 0)
+	don.squint = 0.35
+	don.steady = true
 
 
-## Par-dessus son museau : la plume fait deux traits sur le portrait du lapin.
+## Un point du livre, « high » mètres au-dessus de la page (repère du buste du Don).
+func _leaf(x: float, y: float, high := 0.0) -> Vector3:
+	return book.transform * Vector3(x, y, -0.0665) - book.basis.z.normalized() * high
+
+
+## Un point de la croix, donné dans son image.
+func _mark(p: Vector2, high := 0.0) -> Vector3:
+	var box := _cross.get_aabb()
+	return _leaf(_cross.position.x + box.end.x - p.x * box.size.x, _cross.position.y + box.end.y - p.y * box.size.y, high)
+
+
+## La main droite quand la pointe de la plume est en « at » : toujours du même angle, sous la pointe, pour voir l'encre.
+func _writing(at: Vector3) -> Limb.Pose:
+	var made := Limb.Pose.new(at, Vector3(-0.6, 0.85, -0.03), Vector3(0.6, 0.44, 0.67), Vector3(1, -0.2, 0.5))
+	made.wrist = at - Basis(made.turn) * _nib
+	return made
+
+
+## Par-dessus son épaule : il décroche la plume du livre et raye le portrait, d'un trait puis de l'autre.
 func _strike(tree: Vector3) -> void:
 	# Ses branches basses passeraient devant les pages.
 	var trunk: Array = world.get_node("Trees").get_children().filter(func(t): return t.global_position.distance_to(tree) < 1.0)
 	for one: Node3D in trunk:
 		one.hide()
-	var pen: Node3D = book.find_child("Plume", true, false)
-	var cross: Node3D = book.find_child("Barre_pruneau", true, false)
 	var before := cam.global_transform
 	var fov := cam.fov
-	for id in ["Corps", "Queue", "BrasG", "BrasD", "Tete"]:
-		_bits[id].hide()
-	cam.fov = 34.0
-	var look := book.to_global(Vector3(0.0, 0.44, 0))
-	cam.look_at_from_position(book.to_global(Vector3(-0.02, 0.5, -2.15)), look)
-	var closer := book.to_global(Vector3(0.09, 0.56, -1.15))
-	var goal := Transform3D(Basis.IDENTITY, closer).looking_at(book.to_global(Vector3(0.1, 0.53, 0)))
-	await _pause(1.3)
-	create_tween().tween_property(cam, "global_transform", goal, 1.2).set_trans(Tween.TRANS_SINE)
-	var middle := Vector3(0.13, 0.585, -0.1)
-	await create_tween().tween_property(pen, "position", middle + Vector3(0.1, 0.11, 0), 1.2).set_trans(Tween.TRANS_SINE).finished
-	await _pause(0.5)
-	for stroke in 2:
-		var away := 1.0 if stroke == 0 else -1.0
-		pen.position = middle + Vector3(0.1 * away, 0.11, 0)
-		Music.sfx("lever")
-		await create_tween().tween_property(pen, "position", middle + Vector3(-0.1 * away, -0.11, 0), 0.17).finished
-		cross.show()
-		# Un trait puis l'autre : la croix se remplit en deux fois.
-		cross.scale = Vector3(0.45, 1, 1) if stroke == 0 else Vector3.ONE
-		await _pause(0.24)
+	don.bits.Tete.hide()
+	var body: Node3D = book.get_parent()
+	var up := (body.global_basis * book.basis.y).normalized()
+	var view := func(at: Vector3, from: Vector3) -> Transform3D:
+		return Transform3D(Basis.IDENTITY, body.to_global(from)).looking_at(body.to_global(at), up)
+	cam.fov = 36.0
+	cam.global_transform = view.call(_leaf(0.06, 0.48), _leaf(0.06, 0.46, 1.25))
+	var near: Transform3D = view.call(_leaf(0.06, 0.55), _leaf(0.06, 0.52, 0.95))
+	create_tween().tween_property(cam, "global_transform", near, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Il prend la plume dans son étui, au bord du livre.
+	var pen: Node3D = book.find_child("Plume", true, false)
+	var slot := pen.transform
+	var arm: Limb = don.arms.D
+	var tall := book.basis.y.normalized()
+	var taking := Don.holding(book.transform * pen.position + tall * 0.32, Vector3(-1, 0, 0), tall, Vector3(1, -0.4, 0.4))
+	don.cane_held = false
+	await arm.to(don, taking, 0.8, Vector3(0.1, 0.12, 0.05)).finished
+	await get_tree().process_frame
+	don.grip(pen, "D")
+	_nib = (don.held[pen][1] as Transform3D) * Vector3(0, -0.05, 0)
+	Music.foley("etoffe", -14.0, 1.5)
+	await arm.to(don, _writing(_mark(STROKES[0][0], 0.07)), 0.9, book.basis.z.normalized() * -0.16).finished
+	await _pause(0.25)
+	for i in 2:
+		var a: Vector2 = STROKES[i][0]
+		var b: Vector2 = STROKES[i][1]
+		if i:
+			await arm.to(don, _writing(_mark(a, 0.05)), 0.34, book.basis.z.normalized() * -0.05).finished
+		await arm.to(don, _writing(_mark(a, 0.004)), 0.12).finished
+		Music.foley("plume", 0.0, 1.0 - 0.12 * i)
+		# L'encre sort exactement sous la pointe.
+		await create_tween().tween_method(func(t: float):
+			arm.now = _writing(_mark(a.lerp(b, t), 0.004))
+			_ink.set_shader_parameter("drawn", i + t), 0.0, 1.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT).finished
+	create_tween().tween_method(func(v: float): _ink.set_shader_parameter("drawn", v), 2.0, 2.4, 0.5)
+	await arm.to(don, _writing(_mark(STROKES[1][1], 0.12)), 0.3).finished
+	await _pause(0.45)
+	await arm.to(don, taking, 0.6, book.basis.z.normalized() * -0.14).finished
+	don.held.erase(pen)
+	pen.transform = slot
 	Music.sfx("knock")
-	await create_tween().tween_property(pen, "position", middle + Vector3(-0.42, 0.16, -0.05), 0.5).set_trans(Tween.TRANS_SINE).finished
-	await _pause(1.1)
-	for id in ["Corps", "Queue", "BrasG", "BrasD", "Tete"]:
-		_bits[id].show()
+	_take_the_cane()
+	await _pause(0.35)
+	don.bits.Tete.show()
 	for one: Node3D in trunk:
 		one.show()
 	cam.global_transform = before
 	cam.fov = fov
 
 
-## Il relève la tête, sourit de toutes ses dents, et claque le livre.
-func _grin() -> void:
+func _take_the_cane() -> void:
+	await don.gesture("D", "canne", 0.7, Vector3(0.12, 0.05, 0.05)).finished
+	don.cane_held = true
+
+
+## Il relève la tête, promet le paradis, ricane, et claque le livre d'une seule main.
+func _gloat() -> void:
 	var front := -don.global_basis.z.normalized()
 	var face := don.global_position + Vector3.UP * 1.72
-	var near := Transform3D(Basis.IDENTITY, face + front * 3.7 + Vector3.UP * 0.12).looking_at(face - Vector3.UP * 0.1)
-	create_tween().tween_property(cam, "global_transform", near, 1.5).set_trans(Tween.TRANS_SINE)
-	create_tween().tween_property(cam, "fov", 36.0, 1.5)
-	await create_tween().tween_property(_bits.Tete, "rotation", Vector3(0.12, 0, 0.1), 0.9).set_trans(Tween.TRANS_SINE).finished
+	var near := Transform3D(Basis.IDENTITY, face + front * 3.9 + Vector3.UP * 0.1).looking_at(face - Vector3.UP * 0.22)
+	create_tween().tween_property(cam, "global_transform", near, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	create_tween().tween_property(cam, "fov", 36.0, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await _pause(0.5)
+	don.gaze = Vector3(0.10, 0, 0.07)
+	don.squint = 0.4
+	await _pause(0.7)
+	await don.speak("Le paradis vous attend au Terminus…", 0.5)
 	_glint()
 	Music.cue(1320, 1.2)
-	# Trois petits rires, épaules comprises.
-	for i in 3:
-		var laugh := create_tween()
-		laugh.tween_property(_bits.Tete, "position:y", _bits.Tete.position.y + 0.05, 0.08)
-		laugh.tween_property(_bits.Tete, "position:y", _bits.Tete.position.y, 0.1)
-		await laugh.finished
-	await _pause(0.9)
-	await create_tween().tween_property(book.find_child("Couverture", true, false), "rotation:y", 0.0, 0.24).set_ease(Tween.EASE_IN).finished
-	Music.sfx("slam")
 	await _pause(0.35)
+	don.steady = false
+	await don.laugh(8)
+	await _pause(0.3)
+	don.gaze = Vector3(-0.1, 0, 0.03)
+	var closing := create_tween()
+	closing.tween_property(_cover, "rotation:y", -2.95, 0.16).set_ease(Tween.EASE_OUT)
+	closing.tween_property(_cover, "rotation:y", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await closing.finished
+	Music.sfx("slam")
+	await _pause(0.3)
 	# Sous le manteau, et on n'en parle plus.
-	await create_tween().tween_property(book, "scale", Vector3.ONE * 0.02, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN).finished
+	don.grip(book, "G")
+	Music.foley("etoffe", -4.0)
+	var place: Transform3D = don.held[book][1]
+	var tuck := create_tween()
+	tuck.tween_interval(0.25)
+	tuck.tween_method(func(k: float): don.held[book][1] = Transform3D(place.basis * k, place.origin * k), 1.0, 0.03, 0.45)
+	await don.gesture("G", "revers", 0.75).finished
+	don.held.erase(book)
 	book.queue_free()
-	await _pause(0.8)
+	don.gaze = Vector3.ZERO
+	await _pause(0.2)
+	don.flip_coin()
+	await _pause(0.95)
 
 
 ## L'éclat du monocle.
@@ -189,8 +259,8 @@ func _glint() -> void:
 	star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	star.no_depth_test = true
 	star.pixel_size = 0.6 / star.texture.get_width()
-	don.add_child(star)
-	star.position = Vector3(0.42, 1.98, -0.95)
+	don.bits.Tete.add_child(star)
+	star.position = Vector3(0.42, 1.98, -0.95) - Vector3(0, don.bits.Tete.position.y, don.bits.Tete.position.z)
 	var flash := create_tween()
 	flash.tween_property(star, "scale", Vector3.ONE, 0.16).from(Vector3.ONE * 0.05)
 	flash.tween_property(star, "scale", Vector3.ONE * 0.05, 0.4)
@@ -198,6 +268,26 @@ func _glint() -> void:
 
 
 # --- L'autre terrier ---------------------------------------------------------------------
+
+## Un plan sur l'autre terrier, dans son repère.
+func _shot(home: Node3D, from: Vector3, at: Vector3) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, home.to_global(from)).looking_at(home.to_global(at))
+
+
+func _glide(to: Transform3D, time: float) -> Tween:
+	var tw := create_tween()
+	tw.tween_property(cam, "global_transform", to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return tw
+
+
+## La poussière qu'un choc ou une roue soulève.
+func _dust(home: Node3D, at: Vector3, count: int, size := 0.6, time := 1.1) -> void:
+	var spot := Node3D.new()
+	home.add_child(spot)
+	spot.position = at
+	Don.puffs(spot, count, Color(1.25, 0.98, 0.62, 0.7), {"rise": 0.35 * size, "drift": 1.9 * size, "sizes": Vector2(0.4, 1.15) * size}, Vector3(0.3, 0, 0.3) * size, time)
+	get_tree().create_timer(time + 0.1).timeout.connect(spot.queue_free)
+
 
 ## Pendant que l'écran est noir : le décor, la nuit, la voiture qui attend. Rend le terrier.
 func set_the_night() -> Node3D:
@@ -210,74 +300,144 @@ func set_the_night() -> Node3D:
 	_clear_view(home.global_position)
 	var car := _cast(CAR, home)
 	car.name = "Voiture"
-	car.position = Vector3(6.6, 0, 6.2)
+	car.position = Vector3(6.9, 0, 6.3)
 	car.rotation.y = -PI / 2.0 + 0.25
 	for s: float in [-0.8, 0.8]:
 		Props.part(car, "ball", Vector3(s, 1.15, -3.0), Vector3.ONE * 0.42, Color("fff2c0"), true)
 	Props.lamp(car, Vector3(0, 1.4, -4.6), Color("ffe9b0"), 9.0, 2.2)
-	Props.lamp(home, Vector3(0.4, 3.2, 7.4), Color("aebcff"), 8.0, 0.9)
-	_make_don(home.to_global(AT_DOOR), home.global_position)
+	Props.lamp(home, Vector3(-0.6, 3.2, 8.0), Color("aebcff"), 8.0, 1.0)
+	_make_don(home.to_global(AT_DOOR), home.to_global(Vector3(-1, 0, 5.4)))
+	don.arms.G.now = Don.pose("offre", "G")
+	don.arms.G.settle()
+	don.gaze = Vector3(-0.1, 0.25, 0)
+	# Le livre tenu par la tranche, la couverture vers nous.
 	var gift := _cast(FISHODEX, home)
 	gift.name = "Cadeau"
-	gift.position = AT_DOOR + Vector3(-0.42, 0.95, -0.55)
-	gift.rotation.y = PI
-	gift.scale = Vector3.ONE * 0.85
+	var hand: Transform3D = don.arms.G.hand.global_transform
+	gift.global_transform = Transform3D(don.global_basis * Basis.from_euler(Vector3(0, PI / 2.0, 0)).scaled(Vector3.ONE * 0.85), hand * (Don.GRIP + Vector3(0, -0.36, -0.28)))
+	don.grip(gift, "G")
 	cam.fov = 46.0
-	cam.look_at_from_position(home.to_global(Vector3(-3.4, 1.5, 11.6)), home.to_global(Vector3(1.0, 1.35, 4.6)))
+	cam.global_transform = _shot(home, Vector3(-3.4, 1.5, 11.4), Vector3(1.0, 1.3, 4.6))
 	return home
 
 
 func drop_the_gift(home: Node3D) -> void:
 	var gift: Node3D = home.get_node("Cadeau")
 	var car: Node3D = home.get_node("Voiture")
-	await _pause(1.7)
+	_glide(_shot(home, Vector3(-2.7, 1.45, 10.7), Vector3(1.0, 1.25, 4.7)), 5.0)
+	await _pause(1.3)
+	await don.speak("Bonne pêche, petit lapin.", 0.5)
 	# Il ouvre simplement la main.
-	var fall := create_tween()
-	fall.tween_property(gift, "position", Vector3(gift.position.x, 0.2, gift.position.z), 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	fall.parallel().tween_property(gift, "rotation", Vector3(PI / 2.0, PI, 0.35), 0.34)
+	don.held.erase(gift)
+	don.gesture("G", "ballant", 0.7)
+	don.gaze = Vector3(-0.3, 0.2, 0)
+	Music.foley("souffle", -16.0, 1.6)
+	var fall := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD)
+	fall.tween_property(gift, "position:y", ON_MAT.y, 0.36).set_ease(Tween.EASE_IN)
+	fall.tween_property(gift, "position:x", ON_MAT.x, 0.36).set_trans(Tween.TRANS_LINEAR)
+	fall.tween_property(gift, "position:z", ON_MAT.z, 0.36).set_trans(Tween.TRANS_LINEAR)
+	fall.tween_property(gift, "quaternion", Quaternion.from_euler(Vector3(PI / 2.0, PI, 0.35)), 0.36).set_trans(Tween.TRANS_LINEAR)
 	await fall.finished
-	Music.sfx("knock")
+	Music.sfx("slam")
+	_dust(home, ON_MAT - Vector3(0, 0.12, 0), 16, 0.68, 1.2)
 	var bounce := create_tween()
-	bounce.tween_property(gift, "position:y", 0.38, 0.1).set_ease(Tween.EASE_OUT)
-	bounce.tween_property(gift, "position:y", 0.2, 0.12).set_ease(Tween.EASE_IN)
+	bounce.tween_property(gift, "position:y", ON_MAT.y + 0.16, 0.11).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	bounce.tween_property(gift, "position:y", ON_MAT.y, 0.12).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	bounce.tween_callback(func(): _dust(home, ON_MAT - Vector3(0, 0.12, 0), 6, 0.35, 0.8))
 	await _pause(0.9)
-	# Un coup de chapeau à la porte close.
-	var hat: Node3D = _bits.Chapeau
-	var up := hat.position.y
-	var salute := create_tween()
-	salute.tween_property(hat, "position:y", up + 0.3, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	salute.tween_interval(0.35)
-	salute.tween_property(hat, "position:y", up, 0.2)
-	await salute.finished
-	await _walk(home, car.position + Vector3(-1.2, 0, 1.6))
+	await don.salute()
+	# Il contourne sa voiture ; la caméra le suit des yeux.
+	_glide(_shot(home, Vector3(-2.2, 1.6, 11.2), Vector3(4.4, 1.2, 5.2)), 4.2)
+	await don.stroll([home.to_global(Vector3(3.0, 0, 4.4)), home.to_global(Vector3(7.4, 0, 3.7))] as Array[Vector3])
+	# Sa voiture le cache tout entier.
 	don.hide()
 	Music.sfx("slam")
-	await _pause(0.5)
+	await _pause(0.55)
 	Music.sfx("bus")
-	await _drive_off(car)
-	# Une lumière s'allume : quelqu'un a entendu.
-	Props.lamp(home, Vector3(0, 1.6, 5.2), Color("ffd27a"), 6.0, 2.6)
-	await _pause(1.6)
+	_drive_off(home, car)
+	await _pause(1.5)
+	_glide(_shot(home, Vector3(-2.5, 1.5, 11.0), Vector3(0.7, 1.2, 4.6)), 1.8)
+	await _pause(1.5)
+	await _someone_wakes(home, gift)
 
 
-func _walk(home: Node3D, to: Vector3) -> void:
-	var from := don.position - home.position
-	var way := to - from
-	await create_tween().tween_property(don, "rotation:y", atan2(-way.x, -way.z), 0.35).finished
-	var steps := roundi(way.length() / 0.62)
-	var stride := func(t: float):
-		don.position = home.position + from.lerp(to, t) + Vector3.UP * 0.07 * absf(sin(t * PI * steps))
-		don.rotation.z = 0.07 * sin(t * PI * steps)
-	await create_tween().tween_method(stride, 0.0, 1.0, way.length() / 2.3).finished
-
-
-func _drive_off(car: Node3D) -> void:
+func _drive_off(home: Node3D, car: Node3D) -> void:
 	var from := car.position
 	var ahead := -car.basis.z.normalized()
 	var wheels := car.find_children("Roue*", "MeshInstance3D", true, false)
+	var puffed := [0]
 	var roll := func(way: float):
 		car.position = from + ahead * way + Vector3.UP * 0.02 * sin(way * 9.0)
 		for wheel: Node3D in wheels:
 			wheel.rotation.x = -way / 0.62
-	await create_tween().tween_method(roll, 0.0, 26.0, 2.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).finished
+		if way < 15.0 and way > puffed[0] * 1.1 + 0.05:
+			puffed[0] += 1
+			for s: float in [-1.16, 1.16]:
+				_dust(home, car.position + car.basis * Vector3(s, 0.1, 2.4), 3, 0.7, 1.3)
+	await create_tween().tween_method(roll, 0.0, 30.0, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).finished
 	car.hide()
+
+
+## Quelqu'un a entendu : la lumière s'allume, la porte s'ouvre, un lapin trouve le Fishodex.
+func _someone_wakes(home: Node3D, gift: Node3D) -> void:
+	var glow := Props.lamp(home, Vector3(0, 1.6, 5.0), Color("ffd27a"), 6.5, 0.0)
+	Music.sfx("lever")
+	create_tween().tween_property(glow, "light_energy", 1.5, 0.15)
+	await _pause(0.7)
+	# Un voisin qui n'est pas de la famille : même coupe, autre pelage.
+	var rabbit := _cast(NEIGHBOUR, home)
+	rabbit.name = "Voisin"
+	rabbit.scale = Vector3.ONE * 0.85
+	rabbit.position = Vector3(0, 0.12, 3.0)
+	rabbit.rotation.y = PI
+	rabbit.find_child("Shotgun", true, false).hide()
+	for mesh: MeshInstance3D in rabbit.find_children("*", "MeshInstance3D", true, false):
+		for s in mesh.mesh.get_surface_count():
+			var fur := mesh.get_active_material(s).duplicate() as ShaderMaterial
+			fur.set_shader_parameter("albedo_col", Color("b9c6dc"))
+			mesh.set_surface_override_material(s, fur)
+	var anim: AnimationPlayer = rabbit.find_children("*", "AnimationPlayer", true, false)[0]
+	for id in ["reste", "walk"]:
+		anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR
+	var arms := preload("res://scripts/player.gd").ArmsOut.new()
+	rabbit.find_children("*", "Skeleton3D", true, false)[0].add_child(arms)
+	var neck := Attention.neck(rabbit)
+	var look := func(yaw: float, pitch: float, time: float):
+		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+		tw.tween_property(neck, "yaw", yaw, time)
+		tw.tween_property(neck, "pitch", pitch, time)
+	var leaf: Node3D = home.find_child("Battant", true, false)
+	Music.sfx("knock")
+	create_tween().tween_property(leaf, "rotation:y", -1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await _pause(0.45)
+	anim.play("walk")
+	anim.speed_scale = 0.8
+	await create_tween().tween_property(rabbit, "position", Vector3(0.12, 0.12, 4.75), 1.25).finished
+	anim.play("reste", 0.2)
+	# Personne à gauche, personne à droite… et par terre ?
+	look.call(0.6, 0.0, 0.3)
+	await _pause(0.6)
+	look.call(-0.6, 0.0, 0.4)
+	await _pause(0.75)
+	look.call(0.1, -0.5, 0.3)
+	Music.cue(880, 1.3)
+	await _pause(0.5)
+	found.emit()
+	arms.wanted = 1.0
+	await create_tween().tween_property(rabbit, "rotation:x", -0.3, 0.3).set_trans(Tween.TRANS_SINE).finished
+	Music.foley("etoffe", -8.0)
+	create_tween().tween_property(rabbit, "rotation:x", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var lift := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	lift.tween_property(gift, "position", rabbit.position + Vector3(0, 0.2, 0.7), 0.55)
+	lift.tween_property(gift, "quaternion", Quaternion.from_euler(Vector3(-0.35, PI, 0)), 0.55)
+	await lift.finished
+	await _pause(0.7)
+	# Un petit bond de joie, le livre serré devant lui.
+	var feet := rabbit.position.y
+	var hands := gift.position.y
+	Music.sfx("jump")
+	get_tree().create_timer(0.35).timeout.connect(Music.sfx.bind("jump"))
+	await create_tween().tween_method(func(t: float):
+		var hop := 0.28 * absf(sin(t * TAU))
+		rabbit.position.y = feet + hop
+		gift.position.y = hands + hop, 0.0, 1.0, 0.7).finished

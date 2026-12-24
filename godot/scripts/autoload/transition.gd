@@ -55,10 +55,22 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 func to_menu() -> void:
 	await play(func():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
-		await get_tree().scene_changed
-		await get_tree().current_scene.until_ready())
+		await _rebuild())
+
+
+## Après la fin : un monde tout neuf, et le lapin là où il était avant de partir, à la même heure.
+func back_to_village(spot: Vector3, hour: float) -> void:
+	await play(func():
+		Game.time_of_day = hour
+		await _rebuild()
+		get_tree().current_scene.resume(spot))
+
+
+func _rebuild() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	await get_tree().scene_changed
+	await get_tree().current_scene.until_ready()
 
 
 func _set_radius(r: float) -> void:
