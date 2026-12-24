@@ -101,7 +101,7 @@ La quête du volcan tient dans `scripts/beetle.gd` (Scarabert), `scripts/ford.gd
 
 La progression et les réglages sont enregistrés dans `user://lake.cfg`, avec une copie de secours `lake.cfg.bak`. Les espèces sont enregistrées par identifiant.
 
-Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et textures des modèles d'origine. Pour les reconstruire après une modification des modèles sources, lancer `python tools/characters.py` depuis `godot/`, puis laisser Godot réimporter les fichiers.
+Les variantes de personnages `*_rounded.glb` réutilisent les squelettes et textures des modèles d'origine. Pour les reconstruire après une modification des modèles sources, lancer `python tools/characters.py` depuis `godot/`, puis laisser Godot réimporter les fichiers. Pour le lapin, lancer plutôt `blender --background --python tools/couture.py` (il recoud aussi les raccords du corps), puis `tools/famille.py` de la même façon : la famille est habillée à partir de lui.
 
 ## Vérification
 

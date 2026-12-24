@@ -32,11 +32,17 @@ static func apply(root: Node) -> void:
 
 
 static func to_toon(src: Material) -> Material:
-	if src is ShaderMaterial and (src as ShaderMaterial).shader == _shader:
+	if src is ShaderMaterial and (src as ShaderMaterial).shader in [_shader, preload("res://shaders/glass.gdshader")]:
 		return src
 	if _cache.has(src):
 		return _cache[src]
 	var m := ShaderMaterial.new()
+	# Couleur transparente : du vrai verre (la découpe nette du toon l'effacerait).
+	if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_color.a < 0.99:
+		m.shader = preload("res://shaders/glass.gdshader")
+		m.set_shader_parameter("tint", (src as BaseMaterial3D).albedo_color)
+		_cache[src] = m
+		return m
 	m.shader = _shader
 	if src is BaseMaterial3D:
 		var b := src as BaseMaterial3D

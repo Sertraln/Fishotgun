@@ -1,0 +1,519 @@
+"""Habille le lapin du jeu pour en faire toute la famille : Civet, Terrine, Moutarde, Mamie Clapier, Papa et Maman.
+Squelette et animations restent ceux de player_rounded.glb : seuls le pelage, les oreilles et les accessoires changent.
+Chaque lapin a aussi son icône de profil (assets/ui/portraits/), du même dessin que assets/ui/peche/lapin_calme.png.
+À relancer depuis godot/ si un modèle change (un ou plusieurs noms après -- pour ne refaire que ceux-là) :
+blender --background --python tools/famille.py -- civet mamie"""
+import bpy, math, os, sys
+import numpy as np
+from mathutils import Vector, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scarabee import materials, ball, tube, curve, lathe, patch, OUT
+from magouille import Skin, fin, turn_x, turn_y, turn_z
+
+UI = os.path.join(OUT, "..", "ui", "portraits")
+DARK, WHITE, PINK = "3b3336", "fffdf6", "d0b4c0"
+HEAD = Skin((0, 0, 1.515), (0.57, 0.52, 0.505))
+BELLY = Skin((0, 0, 0.78), (0.31, 0.30, 0.47), 0.1)
+rgb = lambda code: np.array([int(code[i:i + 2], 16) for i in (0, 2, 4)], float)
+
+
+# --- Le lapin de base ----------------------------------------------------------------
+
+def load(gun):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    materials.clear()
+    bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, "player_rounded.glb"))
+    for o in list(bpy.data.objects):
+        if o.name in ("Icosphere", "Objet vide", "vide") or (o.name == "Shotgun" and not gun):
+            bpy.data.objects.remove(o)
+    rig = bpy.data.objects["Armature"]
+    if rig.animation_data:
+        rig.animation_data.action = None
+        for track in rig.animation_data.nla_tracks:
+            track.mute = True
+    for b in rig.pose.bones:
+        b.matrix_basis = Matrix()
+    return rig
+
+
+def base():
+    """La texture d'origine, ligne 0 en haut."""
+    im = next(i for i in bpy.data.images if "default_texture" in i.name)
+    return np.array(im.pixels[:]).reshape(512, 512, 4)[::-1, :, :3] * 255
+
+
+def paint_mesh(o, coat, features):
+    """Peint la texture d'un morceau d'après la place de chaque point sur le corps, puis repose le visage dessus."""
+    N = 512
+    me = o.data
+    uv = me.uv_layers[0].data
+    at = [o.matrix_world @ v.co for v in me.vertices]
+    if o.name == "ears":
+        # Le dos des oreilles n'a pas de place à lui dans la texture : on lui donne le bas, resté libre.
+        for f in me.polygons:
+            q = [uv[l].uv for l in f.loop_indices]
+            if abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))) < 1e-5:
+                for l in f.loop_indices:
+                    p = at[me.loops[l].vertex_index]
+                    uv[l].uv = (0.02 + (p.x + 0.62) * 0.55, 0.02 + (p.z - 1.85) * 0.70)
+    me.calc_loop_triangles()
+    out = np.tile(coat(o.name, np.array([sum(at, Vector()) / len(at)]))[0], (N, N, 1))
+    seen = np.zeros((N, N), bool)
+    # Le visage en dernier : là où deux faces se partagent un pixel, c'est lui qui compte.
+    for t in sorted(me.loop_triangles, key=lambda t: t.normal.y if o.name == "head" else 0):
+        q = np.array([[uv[l].uv[0] % 1.0001 * N, (1 - uv[l].uv[1] % 1.0001) * N] for l in t.loops])
+        p = np.array([at[v] for v in t.vertices])
+        x0, y0 = np.floor(q.min(0)).astype(int) - 1
+        x1, y1 = np.ceil(q.max(0)).astype(int) + 1
+        xs, ys = np.meshgrid(np.arange(max(x0, 0), min(x1, N)), np.arange(max(y0, 0), min(y1, N)))
+        if xs.size == 0:
+            continue
+        a, b, c = q
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(area) < 1e-9:
+            continue
+        px, py = xs + 0.5, ys + 0.5
+        u = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / area
+        v = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / area
+        # Un pixel de marge : pas de couture claire entre deux morceaux.
+        far = 1.5 / max(1e-6, math.sqrt(abs(area)))
+        inside = (u > -far) & (v > -far) & (u + v < 1 + far)
+        core = (u >= 0) & (v >= 0) & (u + v <= 1)
+        inside &= core | ~seen[ys, xs]
+        if not inside.any():
+            continue
+        w = np.stack([1 - u - v, u, v], -1)[inside]
+        out[ys[inside], xs[inside]] = coat(o.name, w @ p)
+        seen[ys[inside], xs[inside]] |= core[inside]
+    if features is not None:
+        mask, colors = features
+        out[mask] = colors[mask]
+    # La peinture déborde autour de chaque morceau : vue de loin, la découpe ne laisse plus de fil clair.
+    for _ in range(24):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near = np.roll(seen, step, axis) & ~seen
+            out[near] = np.roll(out, step, axis)[near]
+            seen |= near
+    im = bpy.data.images.new(o.name, N, N)
+    im.pixels = np.concatenate([out[::-1] / 255, np.ones((N, N, 1))], -1).ravel()
+    im.pack()
+    m = bpy.data.materials.new(o.name)
+    m.use_nodes = True
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image, tex.interpolation = im, "Closest"
+    shader = m.node_tree.nodes["Principled BSDF"]
+    m.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+    shader.inputs["Roughness"].default_value = 1
+    me.materials.clear()
+    me.materials.append(m)
+    while me.color_attributes:
+        me.color_attributes.remove(me.color_attributes[0])
+
+
+def stroke(img, mask, points, width, color):
+    """Trait rond sur la texture du visage (x, y en pixels, y vers le bas)."""
+    ys, xs = np.mgrid[0:512, 0:512]
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        dx, dy = bx - ax, by - ay
+        k = np.clip(((xs - ax) * dx + (ys - ay) * dy) / max(1e-6, dx * dx + dy * dy), 0, 1)
+        hit = np.hypot(xs - ax - k * dx, ys - ay - k * dy) <= width / 2
+        img[hit], mask[hit] = rgb(color), True
+
+
+def oval(img, mask, x, y, rx, ry, color):
+    ys, xs = np.mgrid[0:512, 0:512]
+    hit = ((xs - x) / rx) ** 2 + ((ys - y) / ry) ** 2 <= 1
+    img[hit], mask[hit] = rgb(color), True
+
+
+def visage(src, look):
+    """Yeux et bouche d'origine, avec les petites différences de chacun. Milieu du visage : x = 381."""
+    img, mask = src.copy(), np.zeros((512, 512), bool)
+    differs = np.abs(src - src[400, 50]).sum(-1) > 24
+    mask[232:345, 290:475] = differs[232:345, 290:475]
+    dark = mask & (src.sum(-1) < 330)
+    img[dark] = rgb(DARK)
+    if look.get("eyes") == "shut":
+        mask[232:304, 290:475] = False
+        for x in (329, 436):
+            stroke(img, mask, [(x + 25 * math.cos(a), 286 - 22 * math.sin(a)) for a in [math.pi * i / 12 for i in range(13)]], 7, DARK)
+    if look.get("lashes"):
+        for x, s in ((329, -1), (436, 1)):
+            for dx, dy in ((26, -20), (31, -6)):
+                stroke(img, mask, [(x + 19 * s, 262 + dy * 0.4), (x + dx * s, 254 + dy)], 6, DARK)
+    if look.get("lids"):
+        # Paupière à moitié baissée.
+        for x in (329, 436):
+            ys, xs = np.mgrid[0:512, 0:512]
+            hit = (np.abs(xs - x) < 27) & (ys < 264) & (ys > 238)
+            mask[hit] = False
+            stroke(img, mask, [(x - 26, 266), (x, 262), (x + 26, 266)], 7, DARK)
+    for (x0, y0), (x1, y1) in look.get("brows", []):
+        stroke(img, mask, [(381 + x0, y0), (381 + x1, y1)], 9, look.get("brow", DARK))
+        stroke(img, mask, [(381 - x0, y0), (381 - x1, y1)], 9, look.get("brow", DARK))
+    mouth = look.get("mouth")
+    if mouth:
+        mask[316:345, 340:425] = False
+    if mouth == "teeth":
+        stroke(img, mask, [(381 + 30 * math.sin(a), 317 + 17 * math.cos(a)) for a in [-1.45 + 2.9 * i / 12 for i in range(13)]], 6, DARK)
+        for x in (374, 388):
+            oval(img, mask, x, 341, 10, 12, DARK)
+            oval(img, mask, x, 340, 6.5, 9, WHITE)
+    elif mouth == "grin":
+        ys, xs = np.mgrid[0:512, 0:512]
+        for r, col in ((1.0, DARK), (0.78, "b5555a")):
+            hit = (((xs - 381) / (33 * r)) ** 2 + ((ys - 318) / (30 * r)) ** 2 <= 1) & (ys > 318 + 5 * (1 - r))
+            img[hit], mask[hit] = rgb(col), True
+        oval(img, mask, 381, 324, 9, 6, WHITE)
+    elif mouth == "smirk":
+        stroke(img, mask, [(352, 328), (372, 334), (394, 332), (412, 318)], 6, DARK)
+    elif mouth == "small":
+        stroke(img, mask, [(366, 324), (374, 331), (381, 325), (388, 331), (396, 324)], 6, DARK)
+    for dx, dy in look.get("freckles", []):
+        for s in (-1, 1):
+            oval(img, mask, 381 + dx * s, dy, 4, 4, look["freckle"])
+    if look.get("blush"):
+        for s in (-1, 1):
+            oval(img, mask, 381 + 92 * s, 318, 17, 9, look["blush"])
+    return mask, img
+
+
+def fold(rig, side, start, end, angle, twist=0.0):
+    """Plie une oreille : side = -1 ou 1, start et end sont des parts de sa longueur."""
+    o = bpy.data.objects["ears"]
+    root, tip = Vector((0.23 * side, 0, 1.87)), Vector((0.47 * side, 0, 2.53))
+    along = (tip - root).normalized()
+    long = (tip - root).length
+    inv = o.matrix_world.inverted()
+    n = 24
+    # La ligne pliée, pas à pas.
+    line, dirs = [root.copy()], []
+    for i in range(n * 2):
+        t = (i + 0.5) / n
+        k = max(0.0, min(1.0, (t - start) / (end - start)))
+        turn = turn_y(angle * side * k * k * (3 - 2 * k)) @ turn_x(twist * k)
+        dirs.append(turn)
+        line.append(line[-1] + turn @ along * (long / n))
+    for v in o.data.vertices:
+        p = o.matrix_world @ v.co
+        if p.x * side < 0:
+            continue
+        t = (p - root).dot(along) / long
+        if t <= 0:
+            continue
+        i = min(int(t * n), n * 2 - 1)
+        across = p - (root + along * (t * long))
+        v.co = inv @ (line[i] + dirs[i] @ along * (t * long - i * long / n) + dirs[i] @ across)
+
+
+def stretch(name, pivot, scale):
+    o = bpy.data.objects[name]
+    inv = o.matrix_world.inverted()
+    for v in o.data.vertices:
+        p = o.matrix_world @ v.co
+        v.co = inv @ Vector([c + (a - c) * s for a, c, s in zip(p, pivot, scale)])
+
+
+def wear(rig, name, parts, bone):
+    """Accroche des morceaux à un os : ils suivent toutes les animations."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for p in parts:
+        p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = name
+    o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+    o.modifiers.new("Armature", "ARMATURE").object = rig
+    o.parent = rig
+    o.matrix_parent_inverse = rig.matrix_world.inverted()
+
+
+# --- Accessoires ------------------------------------------------------------------------
+
+def neck(color, thick=0.075, z=1.045, r=0.245, sides=10):
+    return tube([(r * math.cos(a), r * 0.95 * math.sin(a), z - 0.015 * math.sin(a)) for a in [math.tau * i / 22 for i in range(23)]], thick, color, sides=sides)
+
+
+def daisy(at, out, petal, heart, size):
+    out = Vector(out).normalized()
+    flat = out.to_track_quat("Z", "Y").to_matrix()
+    parts = []
+    for k in range(6):
+        a = math.tau * k / 6
+        parts.append(ball(Vector(at) + flat @ Vector((size * 0.62 * math.cos(a), size * 0.62 * math.sin(a), 0)), (size * 0.44, size * 0.34, size * 0.17), petal, turn=flat @ turn_z(a), u=12, v=8))
+    parts.append(ball(Vector(at) + out * size * 0.14, (size * 0.34, size * 0.34, size * 0.24), heart, turn=flat, u=12, v=8))
+    return parts
+
+
+def bow(at, color, dark, size, turn=None):
+    turn = turn or Matrix.Identity(3)
+    parts = [ball(Vector(at) + turn @ Vector((size * 0.62 * s, 0, 0)), (size * 0.62, size * 0.26, size * 0.44), color, turn=turn, bend=lambda p, s=s: Vector((p.x, p.y, p.z * (0.55 + 0.5 * p.x * s)))) for s in (-1, 1)]
+    return parts + [ball(Vector(at) + turn @ Vector((0, size * 0.10, 0)), (size * 0.22, size * 0.24, size * 0.26), dark, turn=turn)]
+
+
+def lock(points, radii, color):
+    return tube(curve(*points, len(radii)), radii, color, sides=9, squash=0.75)
+
+
+# --- Pelages ----------------------------------------------------------------------------------
+
+def coat(fur, light, socks=0.0, mitts=0.0, muzzle=None, blaze=None, tips=None, patches=(), belly=(0.215, 0.34), stripes=None):
+    """Rend la fonction qui donne la couleur du poil en un point du corps."""
+    def color(part, p):
+        x, y, z = p[:, 0], p[:, 1], p[:, 2]
+        out = np.tile(rgb(fur), (len(p), 1))
+        def put(where, code):
+            out[where] = rgb(code)
+        if part == "head":
+            for (px, py, pz), r, code in patches:
+                put((x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2 < r * r, code)
+            if blaze:
+                put((y > -0.1) & (np.abs(x) < 0.055 + 0.30 * np.clip((1.62 - z) / 0.32, 0, 1) ** 1.4), blaze)
+            if muzzle:
+                put((y > 0) & ((x / 0.31) ** 2 + ((z - 1.285) / 0.175) ** 2 < 1), muzzle)
+            if stripes:
+                put((y < 0.25) & (np.abs(x) < 0.17) & (np.sin(z * 26 + np.abs(x) * 9) > 0.45) & (z > 1.45), stripes)
+        elif part == "body":
+            put((y > 0) & ((x / belly[0]) ** 2 + ((z - 0.72) / belly[1]) ** 2 < 1), light)
+            # Les jambes font partie du corps (tools/couture.py).
+            if socks:
+                put(z < socks + 0.018 * np.sin(np.arctan2(y, np.abs(x) - 0.11) * 5), light)
+        elif part == "arms" and mitts:
+            put(np.abs(x) > mitts + 0.014 * np.sin(np.arctan2(y, z - 0.94) * 5), light)
+        elif part == "ears" and tips:
+            put(z > 2.28 + 0.03 * np.sin(x * 60), tips)
+        elif part == "tail":
+            put(np.ones(len(p), bool), light)
+        return out
+    return color
+
+
+def dress(name, fur, look, inner=PINK, gun=True, size=1.0, ears=(), plump=1.0, stuff=None):
+    rig = load(gun)
+    src = base()
+    face = visage(src, look)
+    pink = np.zeros((512, 512), bool)
+    pink[0:190, 400:492] = np.abs(src[0:190, 400:492] - src[400, 50]).sum(-1) > 24
+    for part in ("head", "body", "arms", "tail", "ears"):
+        o = bpy.data.objects[part]
+        paint_mesh(o, fur, face if part == "head" else (pink, np.tile(rgb(inner), (512, 512, 1))) if part == "ears" else None)
+    if plump != 1.0:
+        stretch("body", (0, 0, 0.75), (plump, plump, 1.0))
+    for bend in ears:
+        fold(rig, *bend)
+    if stuff:
+        for label, (bone, parts) in stuff().items():
+            wear(rig, label, parts, bone)
+    if size != 1.0:
+        rig.scale *= size
+    if rig.animation_data:
+        for track in rig.animation_data.nla_tracks:
+            track.mute = False
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_yup=True, export_animation_mode="NLA_TRACKS" if rig.animation_data and rig.animation_data.nla_tracks else "ACTIONS")
+    portrait(name, rig, size)
+
+
+# --- Icône ---------------------------------------------------------------------------------------
+
+def portrait(name, rig, size):
+    """La tête de face, à plat, un pixel de texture par pixel : 69 x 90, contour sombre de 2 pixels."""
+    os.makedirs(UI, exist_ok=True)
+    if rig.animation_data:
+        for track in rig.animation_data.nla_tracks:
+            track.mute = True
+    for b in rig.pose.bones:
+        b.matrix_basis = Matrix()
+    scene = bpy.context.scene
+    W, H = 72, 96
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    scene.collection.objects.link(cam)
+    cam.data.type, cam.data.ortho_scale = "ORTHO", 1.80 * size * H / 96
+    cam.location, cam.rotation_euler = (0, 6, 1.76 * size), (math.pi / 2, 0, math.pi)
+    scene.camera = cam
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.resolution_x, scene.render.resolution_y = W, H
+    scene.render.film_transparent = True
+    scene.display.render_aa = "OFF"
+    scene.display.shading.light = "FLAT"
+    scene.display.shading.color_type = "TEXTURE"
+    scene.view_settings.view_transform = "Standard"
+    # Le rendu lit la couleur « viewport » des matières unies.
+    for m in bpy.data.materials:
+        if m.use_nodes and "Principled BSDF" in m.node_tree.nodes:
+            m.diffuse_color = m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value
+    def shot(names):
+        for o in bpy.data.objects:
+            if o.type == "MESH":
+                o.hide_render = o.name not in names
+        path = os.path.join(bpy.app.tempdir, "p.png")
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(path)
+        im.colorspace_settings.name = "Non-Color"
+        px = np.array(im.pixels[:]).reshape(H, W, 4)[::-1].copy()
+        bpy.data.images.remove(im)
+        px[..., 3] = px[..., 3] > 0.5
+        return px
+    def grow(m):
+        out = m.copy()
+        out[1:] |= m[:-1]; out[:-1] |= m[1:]; out[:, 1:] |= m[:, :-1]; out[:, :-1] |= m[:, 1:]
+        return out
+    extra = [o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Tete")]
+    ink = np.array([*(rgb("43282f") / 255), 1])
+    page = np.zeros((H, W, 4))
+    layers = [["ears"], ["head"]] + [[n] for n in sorted(extra)]
+    for i, layer in enumerate(layers):
+        px = shot(layer)
+        full = px[..., 3] > 0
+        # Les accessoires cachés derrière la tête ne passent pas devant.
+        if i > 1:
+            both = shot(["head"] + layer)
+            full &= np.abs(both - px).sum(-1) < 0.02
+        rim = grow(full) & ~full
+        if i < 2:
+            rim |= grow(rim | full) & ~full
+        page[rim] = ink
+        page[full] = px[full]
+    # Un petit menton d'ombre, comme un vrai dessin.
+    im = bpy.data.images.new(name, W, H, alpha=True)
+    im.pixels = page[::-1].ravel()
+    im.filepath_raw, im.file_format = os.path.join(UI, name + ".png"), "PNG"
+    im.save()
+
+
+# --- La famille --------------------------------------------------------------------------------------
+
+def civet():
+    """Le gourmand : chocolat, une oreille qui tombe, foulard rouge."""
+    def stuff():
+        parts = [neck("b8493f")]
+        parts.append(patch(lambda u, v: BELLY.round((u - 0.5) * 1.75 * (1 - v), 1.02 - 0.27 * v, 0.045 - 0.02 * v), "b8493f", 10, 8))
+        for a, z in ((-0.42, 0.965), (0.0, 0.965), (0.42, 0.965), (-0.20, 0.895), (0.20, 0.895), (0.0, 0.825)):
+            parts.append(ball(BELLY.round(a, z, 0.052), (0.022, 0.012, 0.022), "fbe3b0", u=10, v=6))
+        parts += [ball((0.0, -0.27, 1.04), (0.06, 0.05, 0.05), "d4614f")]
+        for s in (-1, 1):
+            parts.append(lock(((0, -0.29, 1.03), (0.10 * s, -0.40, 0.98), (0.13 * s, -0.36, 0.84)), [0.03, 0.05, 0.06, 0.055, 0.01], "d4614f"))
+        return {"Foulard": ("Os.007", parts)}
+    dress("civet", coat("8a5638", "f6e2c2", socks=0.15, mitts=0.585, muzzle="f6e2c2", tips="5e3826"), {"mouth": "teeth", "brows": [((40, 226), (66, 222))], "brow": "5e3826"},
+          inner="e2a992", ears=[(1, 0.42, 0.72, 2.25)], plump=1.10, stuff=stuff)
+
+
+def terrine():
+    """La futée : gris-bleu à liste blanche, une fleur à l'oreille."""
+    def stuff():
+        flower = daisy((-0.335, 0.20, 1.985), (-0.45, 1, 0.45), "ff9fb0", "ffd257", 0.155)
+        flower.append(ball((-0.44, 0.13, 1.91), (0.085, 0.03, 0.045), "6fae5a", turn=turn_y(-0.7)))
+        return {"Tete_fleur": ("Os", flower), "Noeud": ("Os.007", [neck("3e7167", 0.045)] + bow((0, 0.315, 1.0), "4f9486", "3e7167", 0.125))}
+    dress("terrine", coat("8798b8", "fffaf0", socks=0.20, mitts=0.55, blaze="fffaf0", tips="5f6f92"), {"mouth": "smirk", "lashes": True, "blush": "f0b3b8"},
+          inner="f0b3b8", stuff=stuff)
+
+
+def moutarde():
+    """Le casse-cou : jaune moutarde, un épi, une écharpe verte et un grand sourire."""
+    def stuff():
+        tuft = []
+        for x, lean, h in ((-0.10, -0.20, 0.20), (0.0, 0.02, 0.29), (0.10, 0.24, 0.21), (0.03, 0.42, 0.13)):
+            root = Vector((x * 0.6, 0.10, 1.97))
+            tuft.append(lock((root, root + Vector((x * 0.4 + lean * 0.10, 0.05, h * 0.6)), root + Vector((lean * 0.8, 0.16, h * 0.95))), [0.062, 0.068, 0.056, 0.036, 0.004], "b87a1f"))
+        scarf = [neck("4f8f4a", 0.082)]
+        for k in range(8):
+            a = math.tau * k / 8 + 0.2
+            c = Vector((0.245 * math.cos(a), 0.233 * math.sin(a), 1.045 - 0.015 * math.sin(a)))
+            along = Vector((-math.sin(a), math.cos(a), 0))
+            scarf.append(tube([c - along * 0.026, c + along * 0.026], 0.0865, "d9e8a0", sides=10))
+        for x, dx, y in ((0.13, 0.12, 0.0), (0.19, 0.24, -0.04)):
+            line = curve((x, 0.235 + y, 1.03), (x + dx * 0.4, 0.40 + y, 0.90), (x + dx * 0.7, 0.33 + y, 0.70), 9)
+            scarf.append(tube(line, [0.05, 0.062, 0.066, 0.068, 0.068, 0.068, 0.068, 0.068, 0.066], "4f8f4a", sides=10, squash=0.42))
+            for i in (5, 7):
+                scarf.append(tube([line[i], line[i] + (line[i + 1] - line[i]) * 0.6], 0.0715, "d9e8a0", sides=10, squash=0.45))
+        return {"Tete_epi": ("Os", tuft), "Echarpe": ("Os.007", scarf)}
+    dress("moutarde", coat("e6b23c", "fff0bf", socks=0.12, mitts=0.60, muzzle="fff0bf", tips="b87a1f", patches=[((-0.40, 0.33, 1.63), 0.23, "c98f2a")]), {"mouth": "grin", "freckles": [(76, 312), (90, 306), (88, 322)], "freckle": "b87a1f"},
+          inner="f0a878", ears=[(-1, 0.80, 1.05, 0.9)], stuff=stuff)
+
+
+def mamie():
+    """Mamie Clapier : gris perle, oreilles tombantes, lunettes, chignon piqué d'aiguilles à tricoter."""
+    def stuff():
+        gold, wool, hair = "e0b04a", "b5524a", "f7f2ea"
+        glasses = []
+        for s in (-1, 1):
+            c = HEAD.front(0.195 * s, 1.515, 0.045)
+            out = Vector((0.42 * s, 1, 0.0)).normalized()
+            flat = out.to_track_quat("Z", "Y").to_matrix()
+            glasses.append(tube([c + flat @ Vector((0.142 * math.cos(a), 0.142 * math.sin(a), 0)) for a in [math.tau * i / 24 for i in range(25)]], 0.017, gold, sides=7))
+            glasses.append(tube([c + flat @ Vector((0.142 * s, 0.03, 0)), HEAD.round(1.15 * s, 1.56, 0.03), HEAD.round(1.55 * s, 1.60, 0.01)], 0.014, gold, sides=6))
+        glasses.append(tube([HEAD.front(-0.058, 1.53, 0.055), HEAD.front(0, 1.548, 0.062), HEAD.front(0.058, 1.53, 0.055)], 0.015, gold, sides=6))
+        bun = [ball((0, -0.03, 2.10), (0.185, 0.175, 0.155), hair), ball((0, -0.02, 1.99), (0.30, 0.27, 0.08), hair)]
+        for k in range(5):
+            bun.append(tube([(0.187 * math.sin(a) * math.cos(k * 0.63), -0.03 + 0.177 * math.sin(a) * math.sin(k * 0.63), 2.10 + 0.157 * math.cos(a)) for a in [math.pi * i / 10 for i in range(-10, 11)]], 0.010, "d9cfc4", sides=5))
+        needles = []
+        for s in (-1, 1):
+            a, b = Vector((-0.30 * s, 0.02, 2.00)), Vector((0.31 * s, 0.05, 2.27))
+            needles += [tube([a, b], [0.006, 0.016], "c98f5a", sides=7), ball(b, (0.040, 0.040, 0.040), "e8743a" if s > 0 else "4f9486")]
+        # Mèches sur le front.
+        for s in (-1, 1):
+            bun.append(lock((HEAD.front(0.02 * s, 1.985, 0.0), HEAD.front(0.16 * s, 1.93, 0.05), HEAD.front(0.29 * s, 1.82, 0.015)), [0.03, 0.055, 0.058, 0.045, 0.006], hair))
+        # Châle au crochet, épinglé d'une carotte.
+        shawl = [neck(wool, 0.082, 1.05, 0.27)]
+        def cape(u, v):
+            a = 0.16 + (math.tau - 0.32) * u
+            wave = 0.018 * math.cos(a * 11) * v
+            deep = 0.30 + 0.05 * math.cos(a)
+            q = BELLY.round(a, 1.03 - deep * v, 0.075 + 0.055 * v)
+            return Vector((q.x * 1.12, q.y * 1.12, q.z + wave))
+        shawl.append(patch(cape, wool, 66, 8))
+        for v, col in ((0.42, "f2d9a8"), (0.98, "f2d9a8")):
+            shawl.append(tube([cape(i / 66, v) * 1.0 + Vector((0, 0, 0)) for i in range(67)], 0.016, col, sides=5))
+        for i in range(0, 33):
+            p = cape(i / 32, 1.0)
+            shawl.append(ball(p + Vector((0, 0, -0.022)), (0.020, 0.020, 0.026), "f2d9a8", u=8, v=6))
+        pin = Vector((0, 0.375, 0.985))
+        shawl += [tube([pin + Vector((0, 0, 0.045)), pin, pin + Vector((0, 0.005, -0.085))], [0.038, 0.036, 0.005], "f08a35", sides=9)]
+        for k in (-1, 0, 1):
+            shawl.append(tube([pin + Vector((0, 0, 0.04)), pin + Vector((0.030 * k, 0, 0.10))], [0.013, 0.004], "6fae5a", sides=5))
+        # Tablier à poche.
+        apron = [patch(lambda u, v: BELLY.round((u - 0.5) * (1.7 + 0.3 * v), 0.80 - 0.38 * v, 0.055 + 0.02 * v), "f7ecd2", 14, 10)]
+        apron.append(patch(lambda u, v: BELLY.round((u - 0.5) * 0.85, 0.66 - 0.13 * v, 0.080), "4f9486", 8, 4))
+        apron.append(tube([BELLY.round((u - 0.5) * 2.0, 0.425, 0.075) for u in [i / 14 for i in range(15)]], 0.014, "4f9486", sides=5))
+        return {"Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": ("Os.007", shawl), "Tablier": ("Os.007", apron)}
+    dress("mamie_clapier", coat("cfc3c0", "f7f2ea", socks=0.10, muzzle="f7f2ea", tips="b3a5a6"), {"eyes": "shut", "blush": "eab0a8"},
+          inner="e8bdb8", gun=False, size=0.93, plump=1.12, ears=[(-1, 0.02, 0.62, 2.35), (1, 0.02, 0.62, 2.35)], stuff=stuff)
+
+
+def papa():
+    """Papa : le brun de Civet, le blanc de Pruneau, casquette et moustache."""
+    def stuff():
+        tweed, dark = "6f8a78", "4d6557"
+        tilt = turn_x(0.16)
+        at = Vector((0, 0.10, 1.93))
+        cap = [ball(at + Vector((0, -0.02, 0.055)), (0.335, 0.335, 0.115), tweed, turn=tilt)]
+        cap.append(ball(at + Vector((0, 0.29, -0.015)), (0.235, 0.145, 0.032), dark, turn=turn_x(-0.30)))
+        cap.append(ball(at + Vector((0, -0.05, 0.165)), (0.034, 0.034, 0.022), dark))
+        for k in range(4):
+            a = math.pi * k / 4
+            cap.append(tube([at + Vector((0, -0.02, 0.055)) + tilt @ Vector((0.338 * math.cos(a) * math.sin(q), 0.338 * math.sin(a) * math.sin(q), 0.118 * math.cos(q))) for q in [-1.45 + 2.9 * i / 12 for i in range(13)]], 0.007, dark, sides=5))
+        must = []
+        for s in (-1, 1):
+            must.append(tube([HEAD.front(x * s, z, 0.035) for x, z in ((0.008, 1.335), (0.075, 1.350), (0.150, 1.325), (0.215, 1.300), (0.262, 1.330))], [0.028, 0.046, 0.042, 0.026, 0.006], "5e3826", sides=9))
+        tie = [neck("fffdf6", 0.05), ball((0, 0.30, 1.0), (0.045, 0.035, 0.04), "3f5f9a")]
+        tie.append(patch(lambda u, v: BELLY.front((u - 0.5) * (0.06 + 0.11 * math.sin(min(1.0, v * 1.12) * math.pi * 0.92)), 0.985 - 0.33 * v, 0.030), "4f78bf", 6, 10))
+        return {"Tete_2casquette": ("Os", cap), "Tete_1moustache": ("Os", must), "Cravate": ("Os.007", tie)}
+    dress("papa", coat("a9744c", "fbf3e4", socks=0.14, mitts=0.57, blaze="fbf3e4", tips="5e3826"), {"brows": [((38, 228), (68, 226))], "brow": "5e3826", "mouth": "hidden"}, inner="e2a992", gun=False, size=1.06, stuff=stuff)
+
+
+def maman():
+    """Maman : crème et moutarde, une tache gris-bleu, un nœud et des perles."""
+    def stuff():
+        beads = [ball((0.262 * math.sin(a), 0.255 * math.cos(a) + 0.02, 1.025 - 0.03 * math.cos(a)), (0.036, 0.036, 0.036), "fffaf0", u=12, v=8) for a in [math.tau * k / 20 for k in range(20)]]
+        beads.append(ball((0, 0.30, 0.955), (0.042, 0.030, 0.050), "ff9fb0"))
+        return {"Tete_noeud": ("Os", bow((0.33, 0.17, 1.985), "e5647a", "b8475f", 0.175, turn_z(-0.35) @ turn_y(0.45))), "Perles": ("Os.007", beads)}
+    dress("maman", coat("fbe7b8", "fffdf6", socks=0.12, muzzle="fffdf6", tips="e6b23c", patches=[((-0.36, 0.36, 1.66), 0.25, "a9b6cf")]), {"lashes": True, "blush": "f3a9a4"},
+          inner="f3b8b0", gun=False, size=1.0, ears=[(1, 0.86, 1.12, 0.7)], stuff=stuff)
+
+
+FAMILY = {"civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman}
+if __name__ == "__main__":
+    asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for who in asked or FAMILY:
+        FAMILY[who]()

@@ -16,6 +16,7 @@ def reset():
 
 
 def paint(code):
+    """Couleur unie RRVVBB, ou RRVVBBAA pour du verre."""
     if code not in materials:
         m = bpy.data.materials.new(code)
         m.use_nodes = True
@@ -24,6 +25,9 @@ def paint(code):
         shader = m.node_tree.nodes["Principled BSDF"]
         shader.inputs["Base Color"].default_value = (*linear, 1)
         shader.inputs["Roughness"].default_value = 1
+        if len(code) > 6:
+            shader.inputs["Alpha"].default_value = int(code[6:], 16) / 255
+            m.surface_render_method = "BLENDED"
         materials[code] = m
     return materials[code]
 
@@ -103,6 +107,8 @@ def patch(at, color, nu, nv):
     for a, b in zip(rows, rows[1:]):
         for i in range(nu):
             bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    # Points confondus (centre d'un disque, tour complet) : soudés, sinon le contour noir y perce.
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     return obj(bm, color)
 
 
@@ -321,5 +327,7 @@ def pickaxe():
     export("pioche_volcanique.glb")
 
 
-beetle()
-pickaxe()
+
+if __name__ == "__main__":
+    beetle()
+    pickaxe()

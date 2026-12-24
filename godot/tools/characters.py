@@ -7,7 +7,7 @@ import struct
 MODELS = Path(__file__).resolve().parents[1] / "assets/models"
 # Cosine of the angle beyond which an edge stays sharp (60 degrees).
 SHARP = 0.5
-SOFT = ("head", "body", "legs", "arms", "ears")
+SOFT = ("head", "body", "legs", "arms", "ears", "tail")
 
 
 def soften(doc, data, prim):
