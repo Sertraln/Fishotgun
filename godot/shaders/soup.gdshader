@@ -1,9 +1,8 @@
-// La soupe de Mamie, vue de dessus, en gros pixels : elle frémit et tourne avec la louche.
+// La soupe de Mamie, vue de dessus, en gros pixels : elle frémit.
 // cold = 1 : la même, oubliée dans une assiette, terne et figée sous sa peau.
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 #include "res://shaders/curve.gdshaderinc"
-uniform float turn = 0.0;
 uniform float cold = 0.0;
 uniform float grain = 46.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -19,8 +18,8 @@ void fragment() {
 	float r = length(q);
 	if (r > 1.0) { discard; }
 	float t = TIME * (1.0 - cold);
-	// Le milieu tourne plus vite que le bord : les traînées s'enroulent.
-	float a = turn * (1.25 - 0.45 * r) + 0.5 * r;
+	// Les traînées s'enroulent un peu autour du milieu.
+	float a = 0.5 * r;
 	vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q;
 	float n = noise(p * 3.2 + vec2(t * 0.22, -t * 0.16)) + 0.45 * noise(p * 7.0 - vec2(t * 0.4, 0.0));
 	vec3 c = mix(vec3(0.80, 0.33, 0.09), vec3(0.93, 0.47, 0.13), step(0.52, n));

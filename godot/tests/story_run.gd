@@ -64,16 +64,52 @@ func run() -> void:
 	await office()
 	await kicked_out()
 	await terminus()
+	await commands()
 	for left in ["", ".bak"]:
 		DirAccess.remove_absolute(game.profile + left)
 	print("STORY RUN OK")
 	quit()
 
 
+## La console : remplir et vider le Fishodex, se téléporter, entrer au Bureau, voler.
+func commands() -> void:
+	w = current_scene.world
+	var console = w.get_node("CheatConsole")
+	console._run("fishodex 5")
+	assert(game.unlocked.count(true) == 5 and game.totals.size() >= 5)
+	console._run("fishodex 0")
+	assert(not game.unlocked.has(true))
+	console._run("all")
+	assert(game.dex_complete() and game.office_open and game.gps and game.cave_open and game.bag_slots == 9 and game.stops.size() == w.BUS_STOPS.size())
+	console._run("tp terrier")
+	assert(w.player.global_position.distance_to(w.burrow.doorstep()) < 1.0)
+	console._run("enter bureau")
+	await until(func(): return w.interior and w.interior.get("office") and not root.get_node("Transition").busy, 10.0, "le Bureau par la console")
+	console._run("tp 30 -8")
+	await until(func(): return not w.interior and Vector2(w.player.global_position.x - 30.0, w.player.global_position.z + 8.0).length() < 1.0, 10.0, "sortir par la console")
+	console._run("fly")
+	var before: float = w.player.global_position.y
+	Input.action_press("photo_up")
+	await until(func(): return w.player.global_position.y > before + 4.0, 5.0, "le vol")
+	Input.action_release("photo_up")
+	console._run("fly")
+	assert(not w.player.flying)
+
+
 ## Le terrier : la partie y commence, on monte vraiment l'escalier, chaque objet se regarde.
 func home() -> void:
 	var den = w.interior
 	assert(den and den.name == "Den")
+	# La caméra de la pièce ne bouge pas : la souris ne doit pas dévier la marche.
+	game.free_camera = true
+	await stand(den, Vector3(0, 0, 3.6))
+	w.player.set_view(Vector3(-29, 70, 0))
+	var foot: Vector3 = w.player.global_position
+	Input.action_press("move_right")
+	await until(func(): return w.player.global_position.x > foot.x + 1.0, 5.0, "marcher à droite")
+	Input.action_release("move_right")
+	assert(absf(w.player.global_position.z - foot.z) < 0.3)
+	game.free_camera = false
 	await stand(den, Vector3(7.55, 0, 4.3))
 	w.player.model.show()
 	Input.action_press("move_forward")
@@ -213,6 +249,8 @@ func terminus() -> void:
 	Engine.time_scale = 8.0
 	await until(func(): return scene.logo.visible, 30.0, "le logo")
 	assert(scene.get_children().any(func(c): return c.has_method("drop_the_gift")))
+	# Le voisin est sorti par sa porte à lui, ouverte vers la rue.
+	assert(scene.epilogue.get_node("Garenne/Battant").rotation.y < -1.5)
 	assert(not scene.black.visible)
 	# Les crédits n'apparaissent jamais en haut de l'écran avant de défiler.
 	var clip: Control = scene.roll.get_parent()

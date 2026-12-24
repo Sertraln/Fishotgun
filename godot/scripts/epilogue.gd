@@ -1,14 +1,12 @@
 extends Node3D
 ## La fin de la fin. Derrière l'arbre de l'accident, où il attendait depuis le début, le Don barre un nom
-## dans son Lapinodex, ricane et referme le livre ; puis, une nuit, il laisse tomber un Fishodex devant
-## un autre terrier, remonte dans sa voiture, et quelqu'un ramasse le livre.
+## dans son Lapinodex, ricane et referme le livre ; puis, une nuit, dans une autre ville (garenne.gd), il
+## laisse tomber un Fishodex devant un terrier, remonte dans sa voiture, et quelqu'un ramasse le livre.
 
 const LAPINODEX := preload("res://assets/models/lapinodex.glb")
 const FISHODEX := preload("res://assets/models/fishodex.glb")
 const CAR := preload("res://assets/models/voiture_don.glb")
 const NEIGHBOUR := preload("res://assets/models/player_rounded.glb")
-## Où l'on cherche la place de l'autre terrier, loin du premier.
-const ELSEWHERE := Vector3(-122, 0, 20)
 ## À côté du paillasson, de profil pour la caméra ; le livre tombe juste devant la porte.
 const AT_DOOR := Vector3(1.75, 0, 5.15)
 const ON_MAT := Vector3(0.5, 0.2, 5.55)
@@ -293,12 +291,12 @@ func _glide(to: Transform3D, time: float) -> Tween:
 	return tw
 
 
-## La poussière qu'un choc ou une roue soulève.
+## La neige qu'un choc ou une roue soulève.
 func _dust(home: Node3D, at: Vector3, count: int, size := 0.6, time := 1.1) -> void:
 	var spot := Node3D.new()
 	home.add_child(spot)
 	spot.position = at
-	Don.puffs(spot, count, Color(1.25, 0.98, 0.62, 0.7), {"rise": 0.35 * size, "drift": 1.9 * size, "sizes": Vector2(0.4, 1.15) * size}, Vector3(0.3, 0, 0.3) * size, time)
+	Don.puffs(spot, count, Color(1.5, 1.6, 1.75, 0.8), {"rise": 0.35 * size, "drift": 1.9 * size, "sizes": Vector2(0.4, 1.15) * size}, Vector3(0.3, 0, 0.3) * size, time)
 	get_tree().create_timer(time + 0.1).timeout.connect(spot.queue_free)
 
 
@@ -306,11 +304,9 @@ func _dust(home: Node3D, at: Vector3, count: int, size := 0.6, time := 1.1) -> v
 func set_the_night() -> Node3D:
 	don.queue_free()
 	Game.time_of_day = 22.5
-	var home := Node3D.new()
+	var home := Garenne.new()
 	add_child(home)
-	home.global_position = world._nearest_land(ELSEWHERE)
-	Burrow.mound(home, Color("3f7fb5"))
-	_clear_view(home.global_position)
+	home.global_position = Garenne.FAR
 	var car := _cast(CAR, home)
 	car.name = "Voiture"
 	car.position = Vector3(6.9, 0, 4.9)
@@ -319,6 +315,7 @@ func set_the_night() -> Node3D:
 		Props.part(car, "ball", Vector3(s, 1.15, -3.0), Vector3.ONE * 0.42, Color("fff2c0"), true)
 	Props.lamp(car, Vector3(0, 1.4, -4.6), Color("ffe9b0"), 9.0, 2.2)
 	Props.lamp(home, Vector3(-0.6, 3.2, 8.0), Color("aebcff"), 8.0, 1.0)
+	_tracks(home, car)
 	_make_don(home.to_global(AT_DOOR), home.to_global(Vector3(-1, 0, 5.4)))
 	don.arms.G.now = Don.pose("offre", "G")
 	don.arms.G.settle()
@@ -330,15 +327,31 @@ func set_the_night() -> Node3D:
 	gift.global_transform = Transform3D(don.global_basis * Basis.from_euler(Vector3(0, PI / 2.0, 0)).scaled(Vector3.ONE * 0.85), hand * (Don.GRIP + Vector3(0, -0.36, -0.28)))
 	don.grip(gift, "G")
 	cam.fov = 46.0
-	cam.global_transform = _shot(home, Vector3(-3.4, 1.5, 11.4), Vector3(1.0, 1.3, 4.6))
+	# D'abord la ville entière, pour comprendre qu'on est ailleurs.
+	cam.global_transform = _shot(home, Vector3(-11.5, 6.4, 23.0), Vector3(3.5, 2.4, -2.0))
 	return home
+
+
+## Par où il est arrivé : deux ornières, puis ses pas de la portière à la porte.
+func _tracks(home: Node3D, car: Node3D) -> void:
+	var dent := Color("8fa6cc")
+	for s: float in [-1.12, 1.12]:
+		for i in 24:
+			Props.part(home, "box", car.position + car.basis * Vector3(s, 0.04, 1.2 + 1.5 * i), Vector3(1.5, 0.02, 0.3), dent).rotation.y = car.rotation.y - PI / 2.0
+	var from := car.transform * Vector3(2.0, 0, 0.35)
+	for i in 11:
+		var t := i / 10.0
+		var at := from.lerp(AT_DOOR, t) + Vector3(0, 0, 1.3 * sin(t * PI) + 0.16 * (1.0 if i % 2 else -1.0))
+		Props.part(home, "ball", Vector3(at.x, 0.04, at.z), Vector3(0.42, 0.02, 0.2), dent)
 
 
 func drop_the_gift(home: Node3D) -> void:
 	var gift: Node3D = home.get_node("Cadeau")
 	var car: Node3D = home.get_node("Voiture")
-	_glide(_shot(home, Vector3(-2.7, 1.45, 10.7), Vector3(1.0, 1.25, 4.7)), 5.0)
-	await _pause(1.3)
+	await _pause(1.6)
+	await _glide(_shot(home, Vector3(-3.4, 1.5, 11.4), Vector3(1.0, 1.3, 4.6)), 3.4).finished
+	_glide(_shot(home, Vector3(-2.8, 1.45, 10.8), Vector3(0.6, 1.25, 4.7)), 5.0)
+	await _pause(0.5)
 	await don.speak("Bonne pêche, petit lapin.", 0.5)
 	# Il ouvre simplement la main.
 	don.held.erase(gift)
@@ -381,7 +394,8 @@ func _climb_in(car: Node3D) -> void:
 	await don.gesture("G", "offre", 0.45).finished
 	Music.sfx("lever")
 	don.gesture("G", "ballant", 0.7, Vector3(-0.25, 0.1, 0))
-	await create_tween().tween_property(door, "rotation:y", -1.25, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).finished
+	# Vers lui : gonds à l'avant, le bord libre passe par l'extérieur.
+	await create_tween().tween_property(door, "rotation:y", 1.4, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).finished
 	await _pause(0.15)
 	don.snap_hat()
 	await _pause(0.3)
@@ -457,7 +471,7 @@ func _someone_wakes(home: Node3D, gift: Node3D) -> void:
 		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 		tw.tween_property(neck, "yaw", yaw, time)
 		tw.tween_property(neck, "pitch", pitch, time)
-	var leaf: Node3D = home.find_child("Battant", true, false)
+	var leaf: Node3D = home.get_node("Battant")
 	Music.sfx("knock")
 	create_tween().tween_property(leaf, "rotation:y", -1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await _pause(0.45)

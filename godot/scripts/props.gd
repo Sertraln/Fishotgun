@@ -22,12 +22,13 @@ static func material(color: Color, neon := false) -> Material:
 		palette[key] = m
 	return palette[key]
 
-## Même couleur unie, mais taillée en plaques comme la roche du décor.
-static func stone(color: Color) -> Material:
-	var key := color.to_html() + "stone"
+## Même couleur unie, mais taillée en plaques comme la roche du décor ; « depth » : leur contraste.
+static func stone(color: Color, depth := 1.0) -> Material:
+	var key := color.to_html() + "stone%.2f" % depth
 	if not palette.has(key):
 		var m := material(color).duplicate() as ShaderMaterial
 		m.set_shader_parameter("stone", true)
+		m.set_shader_parameter("stone_depth", depth)
 		m.set_shader_parameter("stone_mosaic", Trails.GRASS_MOSAIC)
 		palette[key] = m
 	return palette[key]
@@ -121,6 +122,38 @@ static func label(parent: Node3D, copy: String, p: Vector3, height: float, color
 	parent.add_child(l)
 	CurveFollow.attach(l)
 	return l
+
+## Regroupe les pièces immobiles d'un décor : une seule passe d'affichage par forme et par matière.
+## Ce qui bouge reste à part : tout ce qui est sous un nœud de « keep ».
+static func batch(root: Node3D, keep: Array[String] = ["Battant"]) -> void:
+	var lots := {}
+	var walk := func(node: Node, pose: Transform3D, again: Callable) -> void:
+		for one in node.get_children():
+			if not one is Node3D or one.name in keep:
+				continue
+			var at: Transform3D = pose * one.transform
+			if one is MeshInstance3D and one.material_override and one.get_child_count() == 0:
+				var key := [one.mesh, one.material_override, one.cast_shadow]
+				if not lots.has(key):
+					lots[key] = []
+				lots[key].append(at)
+				one.queue_free()
+			elif one.get_script() == null:
+				again.call(one, at, again)
+	walk.call(root, Transform3D.IDENTITY, walk)
+	for key: Array in lots:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = key[0]
+		many.instance_count = lots[key].size()
+		for i in many.instance_count:
+			many.set_instance_transform(i, lots[key][i])
+		var view := MultiMeshInstance3D.new()
+		view.multimesh = many
+		view.material_override = key[1]
+		view.cast_shadow = key[2]
+		view.extra_cull_margin = 4.0
+		root.add_child(view)
 
 ## Rocher taillé en facettes, d'un mètre de rayon environ ; chance choisit sa forme.
 static func rock(chance: int) -> Mesh:

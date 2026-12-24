@@ -1,33 +1,29 @@
 extends CanvasLayer
 ## Console de triche cachée. S'ouvre avec le code ↑ ↑ ↓ ↓ ← → ← → B A
-## (ou Ctrl + Maj + V). « help » liste les commandes.
+## (ou Ctrl + Maj + V ; ou F1 quand le jeu est lancé depuis Godot). « help » liste les commandes.
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
-const HELP := """Commandes :
-  fishodex            complète le Fishodex
-  scales <n>          donne n \ue000 (10000 par défaut)
-  day / night         midi ou 22 h
-  time <h>            règle l'heure (0 à 24)
-  model <nom>         rabbit, old_rabbit, shopkeeper, old_shopkeeper
-  finds               débloque toutes les trouvailles
-  weather <rain|sun>  lance une averse ou ramène le soleil
-  speed               enlève la limite de vitesse du bhop
-  speed reset         remet la vitesse normale
-  quest <n>           quête du scarabée : 0 à 3 (2 = pioche, 3 = gué)
-  weapons <n>         toutes les armes au niveau n (1 à 7)
-  fish <mutation> <taille>  normal, shiny, golden ou celestial ; taille en multiple (3 = x3)
-  bait <n>            impose la rareté à la pêche, de 1 à 5 ; bait : au hasard
-  ending              lance la scène de fin
-  help                cette liste      •      Échap pour fermer"""
+const HELP := """ALLER          tp <lieu> ou tp <x> <z>      enter <terrier / casino / bureau>      fly : vole à travers tout (Espace, Ctrl, Maj)
+DÉBLOQUER      all : tout d'un coup      fishodex <n> : n espèces (rien : complet ; 0 : vide)      finds : trouvailles
+               map : arrêts et lacs      cave : Cœlacave      office : Bureau et GPS      quest <0 à 3> : Scarabert
+SAC            scales <n> : écailles      bag <n> : places du sac, bag empty le vide      baits <n> : n de chaque appât
+               weapons <1 à 7>      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
+TEMPS          time <h>, time stop, time go      day      night      weather <rain / sun>      slow <x> : 0.2 ralentit, 3 accélère
+LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit / shopkeeper / old_shopkeeper>
+SCÈNES         ending : la fin entière      ending tree : derrière l'arbre      ending town : l'autre ville      ending credits
+OUTILS         info : images/s, position, état      hud : cache l'écran de jeu      reset yes : efface la partie
+Tab complète la commande. Échap ferme."""
 ## Commandes, et les mots que Tab propose après chacune.
 const COMMANDS := {
-	"help": [], "fishodex": [], "scales": [], "day": [], "night": [], "time": [],
+	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "est", "ouest", "prairie", "volcan", "pied"], "enter": ["terrier", "casino", "bureau"], "fly": [],
+	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [],
+	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": [],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "town", "credits"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 17
+const LINES := 13
 
 var world: Node3D
 var panel: PanelContainer
@@ -53,12 +49,12 @@ func _ready() -> void:
 	st.set_content_margin_all(14)
 	panel.add_theme_stylebox_override("panel", st)
 	panel.anchor_right = 1.0
-	panel.offset_bottom = 330
+	panel.offset_bottom = 360
 	add_child(panel)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 	log_label = Label.new()
-	log_label.custom_minimum_size.y = 250
+	log_label.custom_minimum_size.y = 280
 	log_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	log_label.add_theme_color_override("font_color", Color("b9ffe9"))
 	log_label.add_theme_font_size_override("font_size", 15)
@@ -88,11 +84,11 @@ func _input(event: InputEvent) -> void:
 		return
 	var key: int = event.keycode
 	if panel.visible:
-		if key == KEY_ESCAPE:
+		if key == KEY_ESCAPE or key == KEY_F1:
 			get_viewport().set_input_as_handled()
 			_toggle(false)
 		return
-	if key == KEY_V and event.ctrl_pressed and event.shift_pressed:
+	if key == KEY_V and event.ctrl_pressed and event.shift_pressed or key == KEY_F1 and OS.is_debug_build():
 		get_viewport().set_input_as_handled()
 		_toggle(true)
 		return
@@ -174,11 +170,69 @@ func _run(text: String) -> void:
 		"help":
 			_print(HELP)
 		"fishodex":
+			var n := clampi(int(arg), 0, FishDB.count()) if arg.is_valid_int() else FishDB.count()
 			for i in FishDB.count():
-				if not Game.unlocked[i]:
-					Game.unlocked[i] = true
-					Game.totals[FishDB.get_fish(i).id] = maxi(1, int(Game.totals.get(FishDB.get_fish(i).id, 0)))
-			_print("Fishodex complet (%d/%d)." % [FishDB.count(), FishDB.count()])
+				var id: String = FishDB.get_fish(i).id
+				Game.unlocked[i] = i < n
+				# La fiche se débloque avec au moins une prise ; en la retirant, on oublie aussi ses records.
+				if i < n:
+					Game.totals[id] = maxi(1, int(Game.totals.get(id, 0)))
+				else:
+					Game.totals.erase(id)
+					Game.best.erase(id)
+			_print("Fishodex : %d/%d." % [n, FishDB.count()])
+		"all":
+			for one in ["fishodex", "finds", "map", "cave", "office", "weapons", "bag 9", "baits 50", "scales 50000"]:
+				_run(one)
+		"map":
+			for one in world.BUS_STOPS:
+				Game.stops[one.id] = true
+			for i in FishDB.LAKES.size():
+				Game.discovered[i] = true
+			_print("Tous les arrêts et tous les lacs sont sur la carte.")
+		"cave":
+			Game.cave_open = true
+			_print("La Cœlacave est ouverte.")
+		"office":
+			Game.office_open = true
+			Game.gps = true
+			_print("Le Bureau est ouvert, le GPS est en poche.")
+		"bag":
+			if arg == "empty":
+				Game.bag.clear()
+				Game.held = -1
+			else:
+				Game.bag_slots = clampi(int(arg) if arg.is_valid_int() else 9, maxi(3, Game.bag.size()), 9)
+			_print("Sac : %d/%d." % [Game.bag.size(), Game.bag_slots])
+		"baits":
+			var n := maxi(0, int(arg)) if arg.is_valid_int() else 50
+			for id: String in Baits.LIST:
+				if id != Baits.FREE:
+					Game.baits[id] = n
+			_print("%d de chaque appât." % n)
+		"tp", "enter":
+			_travel(words)
+			return
+		"fly":
+			world.player.flying = not world.player.flying
+			_print("Vol : Espace monte, Ctrl descend, Maj accélère. « fly » pour redescendre." if world.player.flying else "Les pattes sur terre.")
+		"slow":
+			Engine.time_scale = clampf(float(arg), 0.05, 8.0) if arg.is_valid_float() else 1.0
+			_print("Vitesse du jeu : x%.2f." % Engine.time_scale)
+		"hud":
+			world.hud.visible = not world.hud.visible
+			_print("Écran de jeu %s." % ("affiché" if world.hud.visible else "caché"))
+		"info":
+			var at: Vector3 = world.player.global_position
+			_print("%d images/s, %d appels de dessin, %d nœuds" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+			_print("x %.1f   y %.1f   z %.1f   %s   jour %d, %02d h %02d, %s" % [at.x, at.y, at.z, "dans : " + world.interior.name if world.interior else "dehors", Game.day, int(Game.time_of_day), int(fmod(Game.time_of_day, 1.0) * 60.0), "pluie" if Game.is_raining() else "sec"])
+			_print("Fishodex %d/%d   quête %d   grotte %s   Bureau %s   GPS %s" % [Game.unlocked.count(true), FishDB.count(), Game.quest, Game.cave_open, Game.office_open, Game.gps])
+		"reset":
+			if arg != "yes":
+				_print("Efface toute la partie. Pour de bon : reset yes")
+				return
+			Game.new_game()
+			_print("Partie effacée. Reviens à l'accueil pour repartir du terrier.")
 		"scales":
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
@@ -199,11 +253,14 @@ func _run(text: String) -> void:
 			Game.time_of_day = 22.0
 			_print("Il est 22 h.")
 		"time":
-			if arg.is_valid_float():
+			if arg in COMMANDS.time:
+				Game.day_length_seconds = INF if arg == "stop" else 1440.0
+				_print("L'heure est figée." if arg == "stop" else "L'heure repart.")
+			elif arg.is_valid_float():
 				Game.time_of_day = fposmod(float(arg), 24.0)
 				_print("Il est %02d h %02d." % [int(Game.time_of_day), int(fmod(Game.time_of_day, 1.0) * 60.0)])
 			else:
-				_print("Usage : time 18.5")
+				_print("Usage : time 18.5, time stop ou time go")
 		"model":
 			if arg in COMMANDS.model:
 				Game.skin = arg
@@ -250,9 +307,40 @@ func _run(text: String) -> void:
 		"ending":
 			_toggle(false)
 			_was_paused = false
-			world.play_ending()
+			world.play_ending(arg if arg in COMMANDS.ending else "")
 			return
 		_:
 			_print("Commande inconnue. Tape « help ».")
 	# Tout ce que la console change est gardé pour la partie suivante.
 	Game.save()
+
+
+## « tp » et « enter » : la console se ferme, et on sort d'abord de la pièce où l'on est.
+func _travel(words: PackedStringArray) -> void:
+	var places := {"terrier": world.burrow.doorstep(), "place": Plaza.SPOT + Vector3(0, 0, 3.6), "casino": world.CASINO_POS + Vector3(0, 0, 5.5), "shop": world.SHOP_POS + Vector3(0, 0, 4.5)}
+	for one in world.bus_stops:
+		places[one.id] = one.global_position + Vector3(1.5, 0, 1.5)
+	var where := words[1] if words.size() > 1 else ""
+	var goal: Variant = places.get(where)
+	if words.size() > 2 and where.is_valid_float() and words[2].is_valid_float():
+		goal = Vector3(float(where), 0, float(words[2]))
+	var inside: bool = words[0] == "enter"
+	if inside and not where in COMMANDS.enter or not inside and goal == null:
+		_print("Usage : enter " + " | ".join(COMMANDS.enter) if inside else "Usage : tp <x> <z>  ou  tp " + " | ".join(places.keys()))
+		return
+	if world.fishing or world.travelling or world.cave or Transition.busy or Dialogue.active or world.interior and not world.interior.idle():
+		_print("Pas maintenant : finis d'abord ce que tu fais (pêche, trajet, grotte, scène).")
+		return
+	_was_paused = false
+	_toggle(false)
+	if world.interior:
+		await world.leave_room()
+	if not inside:
+		var high: Variant = world.ground_height(goal.x, goal.z)
+		world.player.arrive(Vector3(goal.x, (high if high != null else world.WATER_LEVEL) + 0.3, goal.z), goal + Vector3(0, 0, -5))
+	elif where == "terrier":
+		await world.burrow.enter()
+	else:
+		await world._enter_casino()
+		if where == "bureau" and world.interior:
+			await world.interior._enter_office()

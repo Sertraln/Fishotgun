@@ -554,7 +554,8 @@ func _on_menu_pressed() -> void:
 
 
 ## Scène de fin avec crédits, lancée depuis le menu pause.
-func play_ending() -> void:
+## « from » : où commencer (ending.gd), pour la console.
+func play_ending(from := "") -> void:
 	if travelling or Transition.busy:
 		return
 	Game.ending_seen = true
@@ -570,6 +571,7 @@ func play_ending() -> void:
 	player.velocity = Vector3.ZERO
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var ending := preload("res://scripts/ending.gd").new()
+	ending.from = from
 	await Transition.play(func():
 		if interior:
 			interior.queue_free()

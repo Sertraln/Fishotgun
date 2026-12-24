@@ -44,6 +44,8 @@ const MAX_CHAIN := 5
 @export var fixed_pitch := -35.0
 ## Orientation de la caméra fixe (degrés), réglée par le monde au départ.
 var camera_yaw := 0.0
+## Commande « fly » de la console : il vole à travers tout.
+var flying := false
 ## Hauteur minimale de la caméra au-dessus de l'eau calme : la houle monte de 9 cm.
 @export var water_clearance := 0.3
 ## Vitesse à laquelle la caméra rattrape le lapin.
@@ -338,6 +340,15 @@ func _physics_process(delta: float) -> void:
 			_update_camera(delta)
 			_update_shadow()
 			return
+	if flying and controls_enabled:
+		var push := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var way := get_viewport().get_camera_3d().global_basis * Vector3(push.x, 0, push.y) + Vector3.UP * Input.get_axis("photo_down", "photo_up")
+		global_position += way * (48.0 if Input.is_action_pressed("sprint") else 14.0) * delta
+		velocity = Vector3.ZERO
+		_update_model(Vector3(way.x, 0, way.z), delta)
+		_update_camera(delta)
+		_update_shadow()
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
@@ -357,8 +368,8 @@ func _physics_process(delta: float) -> void:
 				_jump_spot = global_position
 				_from_jump = true
 
-	# Direction relative à la caméra, à plat (vecteur normalisé : pas plus rapide en diagonale).
-	var yaw := pivot.global_basis.get_euler().y
+	# Direction relative à la caméra qui filme (fixe dans les salles), à plat ; pas plus rapide en diagonale.
+	var yaw := get_viewport().get_camera_3d().global_basis.get_euler().y
 	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, yaw)
 	if dir.length() > 1.0:
 		dir = dir.normalized()

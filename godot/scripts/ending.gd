@@ -38,6 +38,8 @@ const CREDITS := [
 	["Merci d'avoir joué !", ""],
 ]
 
+## Où commencer : « » au début, « tree » à l'épave, « town » à l'autre ville, « credits » au générique.
+var from := ""
 var world: Node3D
 var bus: Node3D
 var cam: Camera3D
@@ -67,9 +69,17 @@ func play(w: Node3D) -> void:
 	cam.fov = 55
 	add_child(cam)
 	_pick_route()
-	await _arrival()
-	await _ride()
-	await _blackout()
+	bus = preload("res://scripts/fishobus.gd").new()
+	add_child(bus)
+	cam.make_current()
+	world.player.hide()
+	if from == "":
+		await _arrival()
+		await _ride()
+		await _blackout()
+	else:
+		black.color = Color.BLACK
+		black.show()
 	await _crash()
 	_finish()
 
@@ -125,10 +135,6 @@ func _place_bus(s: float) -> void:
 
 func _arrival() -> void:
 	Music.play_cutscene(ROAD_STORY)
-	bus = preload("res://scripts/fishobus.gd").new()
-	add_child(bus)
-	cam.make_current()
-	world.player.hide()
 	# Plan large de côté : le bus arrive de derrière et s'arrête devant l'arrêt.
 	# Côté de la route le plus dégagé (loin de la boutique et du casino).
 	var side := Vector3(heading.z, 0, -heading.x)
@@ -262,24 +268,24 @@ func _crash() -> void:
 	_rise(LOW)
 	cam.make_current()
 	_skippable = true
-	var fade := create_tween()
-	fade.tween_property(black, "color:a", 0.0, 1.2)
-	fade.tween_callback(black.hide)
-	# On reste quelques secondes sur l'épave avant de découvrir qui regardait.
-	await get_tree().create_timer(3.4).timeout
-	if _done:
-		return
-	await epilogue.behind_the_tree(focus)
-	await _shade(1.0, 1.1)
-	if _done:
-		return
+	if from in ["", "tree"]:
+		_shade(0.0, 1.2)
+		# On reste quelques secondes sur l'épave avant de découvrir qui regardait.
+		await get_tree().create_timer(3.4).timeout
+		if _done:
+			return
+		await epilogue.behind_the_tree(focus)
+		await _shade(1.0, 1.1)
+		if _done:
+			return
 	var home := epilogue.set_the_night() as Node3D
 	await get_tree().create_timer(0.8).timeout
 	if _done:
 		return
 	_shade(0.0, 1.2)
-	epilogue.drop_the_gift(home)
-	await epilogue.found
+	if from != "credits":
+		epilogue.drop_the_gift(home)
+		await epilogue.found
 	# Pendant que le voisin ramasse le livre, la caméra s'élève, et ne s'arrêtera plus avant la fin du générique.
 	_focus = home.global_position + Vector3(0, 0, 4.0)
 	heading = Vector3.FORWARD

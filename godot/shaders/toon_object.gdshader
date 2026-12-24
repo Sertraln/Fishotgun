@@ -32,11 +32,16 @@ varying vec3 skin_at;
 
 // Roche : plaques de la mosaïque du sol, posées sur chaque face (même dessin que le volcan).
 uniform bool stone = false;
+// Contraste des plaques : 1 pour la roche, presque rien pour la neige.
+uniform float stone_depth = 1.0;
 uniform sampler2D stone_mosaic : filter_nearest, repeat_enable;
 varying vec3 stone_at;
 // Bois : des veines dans le sens le plus long de la pièce.
 uniform bool wood = false;
 varying vec3 wood_at;
+
+// Neige posée sur ce qui regarde le ciel (0 : aucune ; plus c'est haut, plus elle s'étale).
+uniform float snow = 0.0;
 
 vec3 wood_color(vec3 col, vec3 p) {
 	p = floor(p * 24.0) / 24.0;
@@ -53,8 +58,9 @@ vec3 stone_color(vec3 col, vec3 p) {
 	float edge = m.r * 12.75;
 	float luck = fract(m.g * 11.7);
 	// Teintes tirées par plaque, du froid au chaud, joint sombre et arête claire.
-	col *= mix(vec3(0.90, 0.89, 0.96), vec3(1.10, 1.05, 1.01), floor(luck * 5.0) / 4.0);
-	return col * (edge < 0.7 ? 0.78 : edge < 1.6 && fract(luck * 7.3) < 0.45 ? 1.09 : 1.0);
+	vec3 tint = mix(vec3(0.90, 0.89, 0.96), vec3(1.10, 1.05, 1.01), floor(luck * 5.0) / 4.0);
+	tint *= edge < 0.7 ? 0.78 : edge < 1.6 && fract(luck * 7.3) < 0.45 ? 1.09 : 1.0;
+	return col * mix(vec3(1.0), tint, stone_depth);
 }
 
 // Sapins : ils s'effacent en trame quand ils passent entre la caméra et le lapin.
@@ -98,6 +104,12 @@ void fragment() {
 	}
 	if (wood) {
 		c.rgb = wood_color(c.rgb, wood_at);
+	}
+	if (snow > 0.0) {
+		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+		vec3 lump = floor(stone_at * 7.0);
+		up += 0.3 * (fract(sin(dot(lump, vec3(12.9, 78.2, 37.7))) * 43758.5) - 0.5);
+		c.rgb = up > 1.0 - snow ? vec3(0.93, 0.96, 1.0) : c.rgb * vec3(0.82, 0.90, 1.0);
 	}
 	if (see_through && !IN_SHADOW_PASS) {
 		vec3 rabbit = (VIEW_MATRIX * vec4(player_focus, 1.0)).xyz;

@@ -1,7 +1,7 @@
 class_name Stew
 extends Node3D
 ## La marmite de Mamie : la soupe bout, les légumes flottent, la brume traîne au-dessus.
-## stir() : un tour de louche, et tout ce qui flotte suit. Posée par son fond.
+## stir() : une petite vague, et tout ce qui flotte se dandine plus fort. Posée par son fond.
 
 const LEVEL := 0.53
 const ENAMEL := Color("c9462f")
@@ -12,11 +12,9 @@ const WOOD := Color("c78d55")
 ## Ce qui flotte : [objet, rayon, angle, grain de hasard].
 var _bits: Array[Array] = []
 var _bubbles: Array[MeshInstance3D] = []
-var _ladle: Node3D
-var _soup: ShaderMaterial
 var _clock := 0.0
-var _turn := 0.0
-var _spin := 0.0
+## Force de la vague : 0 au repos, 1 quand on vient de s'en approcher.
+var _wave := 0.0
 
 
 func _ready() -> void:
@@ -29,12 +27,10 @@ func _ready() -> void:
 		Props.part(self, "ball", Vector3(cos(a), 0, sin(a)) * 0.528 + Vector3.UP * 0.34, Vector3.ONE * 0.065, CREAM)
 	for s: float in [-1.0, 1.0]:
 		Props.root(self, [Vector3(-0.15, 0.44, 0.51 * s), Vector3(-0.13, 0.47, 0.64 * s), Vector3(0, 0.49, 0.68 * s), Vector3(0.13, 0.47, 0.64 * s), Vector3(0.15, 0.44, 0.51 * s)], 0.06, 0.06, IRON)
-	_soup = surface(self, 0.505, LEVEL)
+	surface(self, 0.505, LEVEL)
 	_ingredients()
-	_ladle = Node3D.new()
-	add_child(_ladle)
-	Props.root(_ladle, [Vector3(0.24, 0.36, 0), Vector3(0.40, 0.68, 0), Vector3(0.56, 1.02, 0), Vector3(0.66, 1.2, 0)], 0.05, 0.075, WOOD)
-	Props.part(_ladle, "ball", Vector3(0.67, 1.22, 0), Vector3.ONE * 0.1, WOOD)
+	Props.root(self, [Vector3(0.24, 0.36, 0), Vector3(0.40, 0.68, 0), Vector3(0.56, 1.02, 0), Vector3(0.66, 1.2, 0)], 0.05, 0.075, WOOD)
+	Props.part(self, "ball", Vector3(0.67, 1.22, 0), Vector3.ONE * 0.1, WOOD)
 	for i in 11:
 		_bubbles.append(Props.part(self, "ball", Vector3.ZERO, Vector3.ONE * 0.1, Color("ffc066"), true))
 	# Une nappe qui rampe sur la soupe, et des volutes qui montent.
@@ -43,7 +39,7 @@ func _ready() -> void:
 
 
 ## Un disque de soupe de ce rayon, à cette hauteur.
-static func surface(parent: Node3D, radius: float, high: float, cold := false) -> ShaderMaterial:
+static func surface(parent: Node3D, radius: float, high: float, cold := false) -> void:
 	var disc := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * radius * 2.0
@@ -55,7 +51,6 @@ static func surface(parent: Node3D, radius: float, high: float, cold := false) -
 	disc.material_override = paint
 	disc.position.y = high
 	parent.add_child(disc)
-	return paint
 
 
 static func carrot(parent: Node3D, wide := 0.17) -> Node3D:
@@ -100,26 +95,22 @@ func _ingredients() -> void:
 func stir() -> void:
 	Music.foley("bouillon", -7.0)
 	var tw := create_tween()
-	tw.tween_property(self, "_spin", 2.7, 0.9).set_trans(Tween.TRANS_SINE)
-	tw.tween_interval(1.6)
-	tw.tween_property(self, "_spin", 0.0, 2.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "_wave", 1.0, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "_wave", 0.0, 4.5).set_trans(Tween.TRANS_SINE)
 
 
 func _process(delta: float) -> void:
 	if not Game.motion:
 		delta = 0.0
 	_clock += delta
-	_turn += _spin * delta
-	_soup.set_shader_parameter("turn", _turn)
-	_ladle.rotation = Vector3(0.05 * _spin * sin(_clock * 5.0), -_turn, 0)
 	for one in _bits:
 		var luck: float = one[3]
-		# Au repos ils se dandinent ; sous la louche ils suivent le tourbillon et roulent.
-		var a: float = one[2] + _turn + 0.09 * sin(_clock * 0.8 + luck)
+		# Chacun se dandine autour de sa place, plus fort quand la vague passe.
+		var a: float = one[2] + 0.09 * sin(_clock * 0.8 + luck)
 		var r: float = one[1] + 0.012 * sin(_clock * 1.1 + luck * 2.0)
-		var roll := 0.10 + 0.09 * _spin
-		one[0].position = Vector3(cos(a) * r, LEVEL + 0.012 + (0.010 + 0.006 * _spin) * sin(_clock * 3.1 + luck), sin(a) * r)
-		one[0].rotation = Vector3(roll * sin(_clock * 2.3 + luck), luck - _turn * 1.6, roll * cos(_clock * 2.7 + luck))
+		var roll := 0.10 + 0.16 * _wave
+		one[0].position = Vector3(cos(a) * r, LEVEL + 0.012 + (0.010 + 0.016 * _wave) * sin(_clock * 3.1 + luck), sin(a) * r)
+		one[0].rotation = Vector3(roll * sin(_clock * 2.3 + luck), luck, roll * cos(_clock * 2.7 + luck))
 	for i in _bubbles.size():
 		var beat := _clock * (0.75 + 0.05 * i) + i * 0.37
 		var k := fmod(beat, 1.0)
