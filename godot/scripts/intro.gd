@@ -262,7 +262,7 @@ func _album() -> void:
 	_growing()
 	_photo("De deux à neuf ans")
 	await _pause(1.0)
-	await _tell(Mamie.TITLE, ["Chaque année, un trait de plus sur le pilier.", "J'ai dû changer de crayon trois fois."])
+	await _tell(Mamie.TITLE, ["Chaque année, un trait de plus sur la toise.", "J'ai dû changer de crayon trois fois."])
 	await _by_the_lake()
 	await _shade(1.0, 0.9)
 	_frame.hide()
@@ -324,16 +324,17 @@ func _growing() -> void:
 	den.mamie.put_down(true)
 	var row: Array[Node3D] = []
 	for i in 4:
-		row.append(_kid(i, Vector3(0.35 + [-0.65, -1.95, 0.65, 1.95][i], 0, Den.EDGE + 0.6), PI + [0.08, 0.2, -0.08, -0.2][i], AGES[0], 1.22))
-	_cut(_shot(den, Vector3(0.45, 1.9, 1.35), Vector3(0.45, 0.55, Den.EDGE + 0.5)), 58.0)
+		row.append(_kid(i, Vector3(0.35 + [-0.72, -1.95, 0.72, 1.95][i], 0, Den.EDGE + 0.6), PI + [0.08, 0.2, -0.08, -0.2][i], AGES[0], 1.22))
+	_cut(_shot(den, Vector3(0.48, 1.8, 0.85), Vector3(0.40, 0.55, Den.EDGE + 0.5)), 63.0)
 	var grow := _set.create_tween()
+	for i in den.notches.size():
+		den.notches[i].visible = i == 0
 	for step in range(1, AGES.size()):
 		grow.tween_interval(0.95)
 		grow.tween_callback(func():
 			Music.cue(520 + 130 * step, 1.25)
+			den.notches[step].show()
 			for i in 4:
-				# Un trait au ras de son crâne, de sa couleur.
-				Props.part(_set, "box", Vector3(0.35 + 0.09 * (i - 1.5), 1.52 * AGES[step] + 0.03 * i, Den.EDGE + 0.235), Vector3(0.16, 0.03, 0.02), Den.KIDS[i][1].lightened(0.2))
 				(row[i].get_meta("head") as BigHead).by = lerpf(1.22, 1.0, step / 3.0))
 		for i in 4:
 			var pop := grow.parallel() if i else grow
@@ -928,8 +929,12 @@ func _build_ui() -> void:
 		_frame.draw_rect(all, Color("8a6a4a"), false, 88.0)
 		_frame.draw_rect(all, Color("fdf6e3"), false, 80.0)
 		var tape: Texture2D = preload("res://scripts/logbook.gd").TAPE
-		for x: float in [_frame.size.x * 0.12, _frame.size.x * 0.88]:
-			_frame.draw_texture(tape, Vector2(x - tape.get_width() / 2.0, 6)))
+		# Un morceau en travers de chaque coin de l'image, comme dans un vrai album.
+		for i in 4:
+			var corner := Vector2(42, 42) + (_frame.size - Vector2(84, 84)) * Vector2(i % 2, i / 2)
+			_frame.draw_set_transform(corner, PI / 4 * (1 if i in [1, 2] else -1))
+			_frame.draw_texture(tape, -tape.get_size() / 2.0)
+		_frame.draw_set_transform(Vector2.ZERO))
 	_caption = Ink.label(_frame, "", 28, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.tag(_caption)
 	_frame.hide()
@@ -1000,6 +1005,8 @@ func close() -> void:
 	den.posy.show()
 	den.mamie.show()
 	den.book.show()
+	for line in den.notches:
+		line.show()
 	den.eye.make_current()
 	den.busy = false
 	world.travelling = false

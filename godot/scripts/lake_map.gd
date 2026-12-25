@@ -4,14 +4,60 @@ const ATLAS := preload("res://assets/ui/atlas.png")
 ## Les alentours, plus grossiers : le terrain continue bien après les lacs.
 const BEYOND := preload("res://assets/ui/atlas_far.png")
 const BEYOND_SPAN := 1200.0
-const SHOP := Vector2(-28, -10)
+## Ce que la carte sait dessiner, en gros pixels. Chaque lettre est une couleur de TONES.
+const TONES := {"k": "2b1a14", "r": "d8483f", "w": "fff4d8", "g": "7fb94e", "d": "4f8a3c", "b": "8a5530", "y": "ffc66a", "o": "f08a35", "s": "6fc3d6"}
+const ICONS := {
+	"casino": [
+		".kkkkkkk.",
+		"kwwwwwwrk",
+		"kwkwwkwrk",
+		"kwwwwwwrk",
+		"kwwwkwwrk",
+		"kwwwwwwrk",
+		"kwkwwkwrk",
+		"krrrrrrrk",
+		".kkkkkkk."],
+	"terrier": [
+		"....kkk....",
+		"..kkgggkk..",
+		".kgggggggk.",
+		"kggkkkkkggk",
+		"kgkbbbbbkgk",
+		"kgkbbbbbkgk",
+		"kdkbbbybkdk",
+		"kdkbbbbbkdk",
+		"kkkkkkkkkkk"],
+	# Un cabas de courses, pas une maison : c'est là qu'on achète.
+	"boutique": [
+		"...kkkkk...",
+		"..k.....k..",
+		"..k.....k..",
+		"kkkkkkkkkkk",
+		"krrwrrwrrrk",
+		"kyyyyyyyyyk",
+		"kyyyyyyyyyk",
+		"kyykyyykyyk",
+		"kyyykkkyyyk",
+		"kyyyyyyyyyk",
+		"kkkkkkkkkkk"],
+	# Le FishoBus, de profil : une nageoire et des hublots.
+	"bus": [
+		".....kk......",
+		"....kook.....",
+		"kk.kkkkkkkk..",
+		"kokoooooooook",
+		"kookskskskook",
+		"kookskskskook",
+		"kokoooooooook",
+		"kk.kyyyyyyyk.",
+		"...kkkkkkkk..",
+		"....kk..kk..."]}
+static var _icons := {}
 ## Taille d'un gros pixel de la minimap, en pixels d'interface.
 const TEXEL := 2.0
 ## Un gros pixel couvre 1 m, soit exactement 2 pixels de l'atlas : le terrain ne scintille pas en marchant.
 const MINI_SCALE := 1.0
 const BUNNY := preload("res://assets/ui/minimap/repere_lapin.png")
-const HUT := preload("res://assets/ui/minimap/repere_boutique.png")
-const STOP := preload("res://assets/ui/minimap/repere_arret.png")
 const GOAL := preload("res://assets/ui/minimap/repere_cible.png")
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
@@ -21,8 +67,13 @@ var scale_m := 1.0
 var center := Vector2.ZERO
 ## Rotation de la minimap : la direction de la caméra pointe vers le haut.
 var spin := 0.0
-## Part découverte de chaque zone (les neuf lacs, puis le village), lue par le shader.
-var seen := PackedFloat32Array()
+## Les nuages du volcan, de 1 (couvert) à 0 (dissipés).
+var veil := 1.0
+## Ce qu'on peut montrer et désigner : {at, icon, tint, name, note, go}. « go » lance le guidage.
+var places: Array[Dictionary] = []
+## Le lieu choisi sur la grande carte.
+var chosen := ""
+signal picked(place: Dictionary)
 var land: Control
 ## Les arrêts sont dessinés par la page du bus, qui en fait des boutons.
 var show_stops := true
@@ -91,14 +142,8 @@ func _ready() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/atlas.gdshader")
 	paint.set_shader_parameter("areas", Trails.AREAS)
-	paint.set_shader_parameter("blocks", 170.0 if mini else 114.0)
-	paint.set_shader_parameter("crisp", true)
 	paint.set_shader_parameter("wide", BEYOND_SPAN / Trails.SPAN)
-	var hearts := PackedVector2Array()
-	for lake in FishDB.LAKES:
-		hearts.append(lake[2] / Trails.SPAN + Vector2.ONE * 0.5)
-	hearts.append(Vector2.ONE * 0.5)
-	paint.set_shader_parameter("heart", hearts)
+	paint.set_shader_parameter("ring", not mini)
 	land.material = paint
 	if mini:
 		land.show_behind_parent = true
@@ -132,38 +177,74 @@ func _pixelate() -> void:
 	get_viewport().size_changed.connect(fit)
 	tree_exiting.connect(func(): get_viewport().size_changed.disconnect(fit))
 
-## Un lac révélé reste gris tant que le joueur n'a pas ouvert la grande carte.
+## Les nuages restent sur la grande carte tant qu'on ne les a pas vus partir ; la minimap les perd en y entrant.
 func _recall() -> void:
-	seen.resize(FishDB.LAKES.size() + 1)
-	for i in FishDB.LAKES.size():
-		seen[i] = 1.0 if Game.discovered.get(i, false) else 0.0
-	seen[Trails.VILLAGE] = 1.0
-	land.material.set_shader_parameter("seen", seen)
+	var known: Variant = Game.discovered.get(FishDB.CLOUDED)
+	if known == true:
+		veil = 0.0
+	elif known == false and mini and veil == 1.0:
+		lift()
+	land.material.set_shader_parameter("veil", veil)
 
-## Les couleurs gagnent les zones de ces lacs. Renvoie quand c'est fini.
-func uncover(lakes: Array) -> void:
-	var spread := create_tween()
-	spread.tween_method(func(t: float):
-		for i in lakes:
-			seen[i] = t
-		land.material.set_shader_parameter("seen", seen)
-		queue_redraw(), 0.0, 1.0, 3.0 if Game.motion else 0.01).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await spread.finished
+## Le vent les chasse, à partir du lapin. Renvoie quand c'est fini.
+func lift() -> void:
+	land.material.set_shader_parameter("gust", player_pos)
+	var blow := create_tween()
+	blow.tween_method(func(t: float):
+		veil = t
+		land.material.set_shader_parameter("veil", t)
+		queue_redraw(), 0.999, 0.0, 3.4 if Game.motion else 0.01).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await blow.finished
+	places = _places()
+	queue_redraw()
 
-## Zoom et déplacement de la grande carte, à la molette et au glisser.
+## Zoom et déplacement de la grande carte : la molette, ou maintenir et glisser. Un clic sans bouger désigne un lieu.
+const NEAR := 4.5
+const FAR := 0.75
 var zoom := 1.0
 var focus := Vector2.ZERO
+var _drag := 0.0
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		zoom = clampf(zoom * (1.25 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), Trails.SPAN / BEYOND_SPAN, 4.0)
+		zoom_by(1.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2, event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		mouse_default_cursor_shape = CURSOR_DRAG if event.pressed else CURSOR_ARROW
+		if event.pressed:
+			_drag = 0.0
+		elif _drag < 6.0:
+			pick(event.position)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		focus -= event.relative / scale_m
+		_drag += event.relative.length()
+		pan(event.relative)
 	else:
 		return
 	accept_event()
-	var room := Vector2.ONE * maxf(BEYOND_SPAN - size.x / (size.x / Trails.SPAN * zoom), 0.0) / 2.0
+
+## Le point sous la souris ne bouge pas.
+func zoom_by(by: float, at := size / 2.0) -> void:
+	var under := focus + (at - size / 2.0) / scale_m
+	zoom = clampf(zoom * by, FAR, NEAR)
+	scale_m = size.x / Trails.SPAN * zoom
+	focus = under - (at - size / 2.0) / scale_m
+	pan(Vector2.ZERO)
+
+func pan(by: Vector2) -> void:
+	focus -= by / scale_m
+	var room := Vector2.ONE * 150.0
 	focus = focus.clamp(-room, room)
+	queue_redraw()
+
+func pick(at: Vector2) -> void:
+	var best := {}
+	var near := 34.0
+	for one in places:
+		var far := plot(one.at).distance_to(at)
+		if far < near:
+			near = far
+			best = one
+	chosen = best.get("name", "")
+	picked.emit(best)
 	queue_redraw()
 
 func follow(player: CharacterBody3D, destination: Node3D, outside: Variant = null) -> void:
@@ -177,6 +258,8 @@ func follow(player: CharacterBody3D, destination: Node3D, outside: Variant = nul
 			spin = Vector2.UP.angle() - ahead.angle()
 	pin = destination
 	_recall()
+	if not mini:
+		places = _places()
 	queue_redraw()
 
 func flat(v: Vector3) -> Vector2:
@@ -212,48 +295,115 @@ func _draw() -> void:
 	land.queue_redraw()
 	if bare:
 		return
-	# Mêmes repères partout ; la grande carte y ajoute les noms.
-	# De très loin, les noms se marcheraient dessus : la carte ne garde que l'essentiel.
-	var close := mini or zoom > 0.7
-	for site in get_tree().get_nodes_in_group("interactable"):
-		if not close:
-			break
-		if (site is BusStop and show_stops) or site is CasinoBuilding:
-			var loc := plot(flat(site.global_position))
-			if not Rect2(Vector2.ZERO,size).has_point(loc):
-				continue
-			var is_bus := site is BusStop
-			if is_bus and site.known():
-				_stamp(STOP, loc)
-			elif not mini:
-				caption("?" if is_bus else "Casino", loc if is_bus else loc + Vector2(24, -16), 13, Ink.PAPER if is_bus else Ink.RED)
-	for i in FishDB.LAKES.size() if close and not mini else 0:
-		caption(Game.lake_name(i) if seen[i] > 0.6 else "???", plot(FishDB.LAKES[i][2]), 14, Ink.PAPER)
-	if close and not mini and Game.cave_open:
-		caption(Game.lake_name(FishDB.COELACAVE), plot(Volcano.MOUND), 12, Ink.GOLD)
-	var shop := plot(SHOP)
-	_stamp(HUT, shop)
-	if not mini:
-		caption("Boutique", shop - Vector2(0, 21), 13, Ink.GOLD)
-		if zoom > 1.2:
-			caption("Terrier", plot(flat(Burrow.SPOT)), 13, Ink.MINT)
-	if close and not mini and Game.gps:
-		caption("Terminus", plot(flat(Quests.TERMINUS)) - Vector2(0, 21), 14, Ink.RED)
-	# Un « ! » où l'on propose une quête, un « ? » où l'on attend de tes nouvelles.
-	for q in Quests.log_book() if close else []:
+	if mini:
+		for one in _places():
+			if one.icon is Texture2D:
+				var loc := plot(one.at)
+				if Rect2(Vector2.ZERO, size).has_point(loc):
+					draw_texture(one.icon, (loc - one.icon.get_size() / 2.0).round())
+	else:
+		# Les noms des lacs d'abord : les repères passent devant.
+		for one in places:
+			if one.icon == null:
+				caption(one.name, plot(one.at), 13 if scale_m < 2.0 else 15 if scale_m < 3.5 else 19, Ink.GOLD if one.name == chosen else Color("d8f2f7"))
+		for one in places:
+			if one.icon != null:
+				_badge(one)
+	for q in Quests.log_book() if mini else []:
 		var loc := plot(flat(q.at))
-		if q.state != Quests.State.DONE and Rect2(Vector2.ZERO, size).has_point(loc):
+		if q.state != Quests.State.DONE and _clear(flat(q.at)) and Rect2(Vector2.ZERO, size).has_point(loc):
 			caption("!" if q.state == Quests.State.OPEN else "?", loc, 22, Ink.GOLD)
 	if is_instance_valid(pin):
 		var inset := (GOAL.get_size() / 2.0 + Vector2.ONE) * texel
 		_stamp(GOAL, plot(flat(pin.global_position)).clamp(inset, size - inset))
-	var here := (size / 2.0).floor() if mini else plot(player_pos).clamp(Vector2(14, 20), size - Vector2(14, 14))
-	# Le regard du lapin, sur la grande carte seulement : la minimap tourne déjà avec lui.
-	if Game.free_camera and not mini:
-		var tip := ((here / texel + facing.rotated(spin) * 12.0).floor()) * texel
-		draw_rect(Rect2(tip - Vector2.ONE * 2 * texel, Vector2.ONE * 5 * texel), Ink.DARK)
-		draw_rect(Rect2(tip - Vector2.ONE * texel, Vector2.ONE * 3 * texel), Ink.GOLD)
-	_stamp(BUNNY, here - Vector2(0, texel))
+	var here := (size / 2.0).floor() if mini else plot(player_pos).clamp(Vector2(20, 24), size - Vector2(20, 20))
+	if mini:
+		_stamp(BUNNY, here - Vector2(0, texel))
+		return
+	# Le lapin, deux fois plus gros, dans un rond, et une flèche dans la direction de son regard.
+	var way := facing.rotated(spin)
+	var tip := here + way * 34.0
+	draw_colored_polygon(PackedVector2Array([tip + way * 5.0, here + way * 14.0 + way.orthogonal() * 17.0, here + way * 14.0 - way.orthogonal() * 17.0]), Ink.DARK)
+	draw_circle(here, 24.0, Ink.DARK)
+	draw_colored_polygon(PackedVector2Array([tip, here + way * 16.0 + way.orthogonal() * 12.0, here + way * 16.0 - way.orthogonal() * 12.0]), Ink.GOLD)
+	draw_circle(here, 20.0, Color("7ac0a4"))
+	var art := BUNNY.get_size() * 3.0
+	draw_texture_rect(BUNNY, Rect2(here - art / 2.0, art), false)
+
+## Une pastille ronde avec son dessin, et son nom dessous.
+func _badge(one: Dictionary) -> void:
+	var at := plot(one.at)
+	var on: bool = one.name == chosen
+	# Sur la petite carte de la pause, les noms se marcheraient dessus : seuls les dessins restent.
+	var tight := scale_m < 2.0
+	var r := 13.0 if tight else 23.0 if on else 19.0
+	draw_circle(at + Vector2(1, 3), r + 1.0, Color(Ink.DARK, 0.5))
+	draw_circle(at, r, Ink.GOLD if on else Ink.DARK)
+	draw_circle(at, r - 3.0, one.tint)
+	if one.icon is Texture2D:
+		var art: Vector2 = one.icon.get_size() * (1.0 if tight else 2.0)
+		draw_texture_rect(one.icon, Rect2((at - art / 2.0).round(), art), false)
+	else:
+		caption(one.icon, at + Vector2(0, 1), 16 if tight else 24, Ink.PAPER)
+	if scale_m > 3.2 or on:
+		caption(one.name, at + Vector2(0, r + 13.0), 16, Ink.GOLD if on else Ink.PAPER)
+
+## Ce point n'est pas sous les nuages.
+func _clear(p: Vector2) -> bool:
+	return veil < 0.5 or p.y < 6.0 or Trails.lake_at(p.x, p.y) != FishDB.CLOUDED
+
+func _places() -> Array[Dictionary]:
+	var all: Array[Dictionary] = []
+	var world := get_tree().get_first_node_in_group("world")
+	var tour := Quests.first_steps()
+	var add := func(at: Vector2, art: Variant, tint: Color, copy: String, note: String, go: Callable):
+		if _clear(at):
+			all.append({"at": at, "icon": art, "tint": tint, "name": copy, "note": note, "go": go})
+	if world == null:
+		return all
+	var hud: Node = world.hud
+	if not mini:
+		for i in FishDB.LAKES.size():
+			var lake: Array = FishDB.LAKES[i]
+			var n := Game.lake_count(i)
+			# Le grand lac du volcan est plein d'îles : son nom se pose au large.
+			add.call(lake[2] + (Vector2(20, -22) if i == FishDB.CLOUDED else Vector2.ZERO), null, FishDB.TINTS[lake[1]], lake[0], "%s, %s" % [FishDB.FAMILIES[lake[1]], "%d prise%s" % [n, "s" if n > 1 else ""] if n else "encore aucune prise"], hud.route.bind(i))
+		if Game.cave_open:
+			add.call(Volcano.MOUND, "?", Color("7a4f9e"), Game.lake_name(FishDB.COELACAVE), "Une grotte, et son étang noir", hud._aim.bind(world.get_node_or_null("Coelacave"), Game.lake_name(FishDB.COELACAVE)))
+	# L'arrêt n'existe pas encore pour qui n'a pas vu le marchand.
+	if show_stops and tour != Quests.Step.GIFT:
+		for stop: BusStop in world.bus_stops:
+			if stop.known():
+				add.call(flat(stop.global_position), icon("bus"), Color("8fd6e0"), "Arrêt " + stop.stop_name, "Le FishoBus s'y arrête", hud._aim.bind(stop, "Arrêt " + stop.stop_name))
+			elif not mini:
+				add.call(flat(stop.global_position), "?", Color("8b9a96"), "Arrêt inconnu", "Va le voir à pied pour que le FishoBus s'y arrête", hud._aim.bind(stop, "Arrêt inconnu"))
+	add.call(flat(world.SHOP_POS), icon("boutique"), Color("f4c98a"), "Boutique", "Vendre ses poissons, acheter armes et appâts", hud.route.bind(-1))
+	add.call(flat(world.CASINO_POS), icon("casino"), Color("c49be0"), "Casino", "Entre riche, sors pauvre", hud.route.bind(-3))
+	add.call(flat(Burrow.SPOT), icon("terrier"), Color("d9e8a0"), "Terrier", "Chez toi. Mamie a sûrement fait de la soupe", hud._aim.bind(world.burrow, "Terrier"))
+	if mini:
+		return all
+	if Game.gps:
+		add.call(flat(Quests.TERMINUS), "!", Ink.RED, "Terminus", "Un aller simple. Appelle le FishoBus", hud.route.bind(-4))
+	var book := Quests.log_book()
+	for i in book.size():
+		var q: Dictionary = book[i]
+		# Le marchand et Lionel ont déjà leur pastille.
+		if q.state != Quests.State.DONE and q.node == "Beetle":
+			add.call(flat(q.at), "!" if q.state == Quests.State.OPEN else "?", Color("e0912f"), q.who, q.title, hud.route.bind(-5 - i))
+	if veil > 0.5:
+		all.append({"at": Vector2(118, 112), "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y mettras les pattes", "go": Callable()})
+	return all
+
+static func icon(what: String) -> ImageTexture:
+	if not _icons.has(what):
+		var rows: Array = ICONS[what]
+		var image := Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+		for y in rows.size():
+			for x in rows[y].length():
+				if rows[y][x] != ".":
+					image.set_pixel(x, y, Color(TONES[rows[y][x]]))
+		_icons[what] = ImageTexture.create_from_image(image)
+	return _icons[what]
 
 ## Image centrée, calée sur les gros pixels de la carte.
 func _stamp(image: Texture2D, p: Vector2) -> void:

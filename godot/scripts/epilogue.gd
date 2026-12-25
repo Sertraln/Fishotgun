@@ -372,7 +372,11 @@ func _beside(car: Node3D) -> void:
 	near.call(seen.call(Vector3(5.5, 2.1, -2.8), Vector3(0, 1.55, 0.05)), 4.0)
 	await _pause(0.7)
 	don.gaze = Vector3(0, -0.12, 0)
-	await Dialogue.say("Autoradio", ["…un Fishobus a percuté un sapin. « Un simple accident », selon la gendarmerie."], 1.5)
+	await Dialogue.say("Autoradio", ["…un Fishobus a percuté un sapin. À bord, les quatre petits de la famille Clapier.",
+		"Pruneau, Civet, Terrine et Moutarde fêtaient leurs dix-huit ans. Ils partaient voir le Terminus.",
+		"Tout le village est sous le choc. « Ils n'avaient jamais été aussi heureux », nous dit le marchand.",
+		"Au terrier, leur grand-mère a laissé la lumière allumée, et quatre bols de soupe sur la table.",
+		"« Un simple accident », conclut la gendarmerie. Et maintenant, la météo des lacs."], 1.5)
 	_road.waiting = false
 	near.call(seen.call(Vector3(3.0, 2.05, -1.25), Vector3(0, 1.86, -0.1)), 3.6)
 	don.gaze = Vector3(-0.05, -0.55, 0.05)

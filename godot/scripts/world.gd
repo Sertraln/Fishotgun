@@ -90,6 +90,7 @@ signal built
 
 
 func _ready() -> void:
+	add_to_group("world")
 	_build_terrain()
 	_build_water()
 	volcano = Volcano.new()
@@ -169,6 +170,8 @@ func enter_game() -> void:
 	player.set_controls_enabled(true)
 	hud.show()
 	hud.setup()
+	_show_stops()
+	Game.changed.connect(_show_stops)
 	Music.play_game()
 	if Game.pending_index() >= 0:
 		hud.present_catch()
@@ -434,7 +437,7 @@ func _spawn_player() -> void:
 	player.fell_in_water.connect(_on_player_fell_in_water)
 	player.splashed.connect(_on_player_splashed)
 	player.snap_camera()
-	player.set_view(Vector3(player.fixed_pitch,0,0))
+	player.set_view(Vector3(player.PITCH, 0, 0))
 
 
 # --- Interactions, HUD et pause ---------------------------------------------
@@ -445,6 +448,11 @@ func _process(_delta: float) -> void:
 	if preview or travelling or interior:
 		return
 	_update_weather()
+	if not fishing and not Transition.busy and not Dialogue.active and not get_tree().paused:
+		_keep_on_the_way()
+	if not Game.discovered.has(FishDB.CLOUDED) and Volcano.high(player.global_position.x, player.global_position.z):
+		Game.discover(FishDB.CLOUDED)
+		_clouds_part()
 	var target := _current_interactable()
 	if target and not get_tree().paused and not fishing and not Dialogue.active:
 		var copy: String = "[E]   Se lever" if player.seated else target.prompt
@@ -455,7 +463,7 @@ func _process(_delta: float) -> void:
 	if fishing or swarm or player.seated or get_tree().paused or Transition.busy or Dialogue.active:
 		return
 	for stop in bus_stops:
-		if not stop.known() and stop.global_position.distance_to(player.global_position) < BusStop.NOTICE:
+		if _open(stop) and not stop.known() and stop.global_position.distance_to(player.global_position) < BusStop.NOTICE:
 			_take_bus(stop)
 			return
 
@@ -467,7 +475,7 @@ func _current_interactable() -> Interactable:
 	var best_d := INF
 	for node in get_tree().get_nodes_in_group("interactable"):
 		var it := node as Interactable
-		if it.player_inside():
+		if it.player_inside() and _open(it):
 			var d := it.global_position.distance_to(player.global_position)
 			if d < best_d:
 				best = it
@@ -475,13 +483,51 @@ func _current_interactable() -> Interactable:
 	return best
 
 
+## Pendant les premiers pas, une seule chose à faire à la fois : le reste ne répond pas encore.
+func _open(it: Interactable) -> bool:
+	match Quests.first_steps():
+		Quests.Step.NONE: return true
+		Quests.Step.GIFT: return it.name == "ShopkeeperTalk" or it.get_parent() == burrow
+		Quests.Step.STOP: return it is BusStop and it.id == "boutique" or it.get_parent() == burrow
+	return it == fishing_spot and fishing_spot.lake == Quests.POND or it.get_parent() == burrow
+
+
+## L'arrêt n'existe pas pour qui n'a pas encore vu le marchand.
+func _show_stops() -> void:
+	var there := Quests.first_steps() != Quests.Step.GIFT
+	$BusStops.visible = there
+	for body: StaticBody3D in $BusStops.find_children("*", "StaticBody3D", true, false):
+		body.collision_layer = 1 if there else 0
+
+
+## Pendant les premiers pas, le lapin ne s'égare pas : trop loin du chemin, il fait demi-tour tout seul.
+func _keep_on_the_way() -> void:
+	var at := player.global_position
+	var way := Quests.way_back(at)
+	if way == Vector2.ZERO or not player.controls_enabled:
+		return
+	travelling = true
+	player.set_controls_enabled(false)
+	hud.toast(Quests.SCOLD[Quests.first_steps()])
+	player.led = Vector3(way.x, 0, way.y).normalized()
+	var clock := 0.0
+	while clock < 2.2 and way.length() > 0.0:
+		await get_tree().physics_frame
+		clock += get_physics_process_delta_time()
+		way = Quests.way_back(player.global_position, 5.0)
+	player.led = Vector3.ZERO
+	# Coincé derrière un arbre, ou tombé à l'eau : on le repose sur le chemin.
+	if Quests.way_back(player.global_position) != Vector2.ZERO:
+		var spot := Vector2(at.x, at.z) + Quests.way_back(at, 8.0)
+		await Transition.play(func(): player.arrive(_nearest_land(Vector3(spot.x, 0, spot.y)) + Vector3.UP * 0.4, SHOP_POS))
+	travelling = false
+	player.set_controls_enabled(true)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if preview or fishing or travelling or Transition.busy or not player or Dialogue.active or interior:
 		return
 	if event.is_action_pressed("skip_hour"):
-		if Game.use_real_clock:
-			hud.toast("L’heure suit celle de ton ordinateur.")
-			return
 		Game.time_of_day = fmod(Game.time_of_day+1.0,24.0)
 		if Game.time_of_day < 1:
 			Game.start_new_day()
@@ -790,8 +836,12 @@ func _take_bus(stop: BusStop) -> void:
 	hud.show()
 	player.set_controls_enabled(true)
 	travelling = false
-	if hud.fresh_lake() >= 0:
-		hud.toast("Du nouveau sur ta carte !   [%s]" % Game.key_name("map"))
+	if hud.fresh_map():
+		_clouds_part()
+
+
+func _clouds_part() -> void:
+	hud.toast("Les nuages se lèvent sur le volcan ! Regarde ta carte.   [%s]" % Game.key_name("map"))
 
 
 func _spawn_casino() -> void:
@@ -879,9 +929,8 @@ func _thrown_out() -> void:
 		player.set_process_unhandled_input(true)
 		player.arrive(door + Vector3.UP * 0.4, door + out)
 		player.model.rotation.y = atan2(out.x, out.z) + PI
-		if Game.free_camera:
-			# Caméra libre : on la place face au lapin, dos au village, pour voir l'éjection.
-			player.set_view(Vector3(-18.3, rad_to_deg(atan2(out.x, out.z)), 0))
+		# Face au lapin, dos au village, pour voir l'éjection.
+		player.set_view(Vector3(-18.3, rad_to_deg(atan2(out.x, out.z)), 0))
 		interior.queue_free()
 		interior = null
 		hud.show()

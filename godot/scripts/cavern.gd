@@ -18,8 +18,7 @@ var title := ""
 var heart := Vector2.ZERO
 var rocks: Array[Color] = []
 var _door: Interactable
-## Inclinaison de la caméra à reprendre en sortant.
-var _outside := 0.0
+
 
 
 func plant(w: Node3D) -> void:
@@ -90,8 +89,6 @@ func _enter() -> void:
 		world.get_node("Sun").shadow_enabled = false
 		world.day_night.environment.fog_enabled = false
 		world.player.arrive(room.global_position + Vector3(0, 0.1, 4.4), room.global_position)
-		_outside = world.player.fixed_pitch
-		world.player.fixed_pitch = PITCH
 		world.player.set_view(Vector3(PITCH, 0, 0)))
 	world.hud.toast(title)
 
@@ -105,8 +102,7 @@ func _leave() -> void:
 		world.get_node("Sun").shadow_enabled = true
 		world.day_night.environment.fog_enabled = true
 		world.player.arrive(to_global(Vector3(0, 0.1, 3.6)), global_position)
-		world.player.fixed_pitch = _outside
-		world.player.set_view(Vector3(_outside, 0, 0)))
+		world.player.set_view(Vector3(world.player.PITCH, 0, 0)))
 
 
 # --- La salle ------------------------------------------------------------------

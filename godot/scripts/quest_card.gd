@@ -69,8 +69,6 @@ static func make(parent: Node, q: Dictionary, wide: float, key := "") -> QuestCa
 		roll.draw.connect(c._draw_roll.bind(roll, wide))
 		c.add_child(roll)
 	var view := Ink.model_view(q.head, Vector2i(VIEW, VIEW), Vector3(0, 0.1, -1.0))
-	view.stretch_shrink = 2
-	view.texture_filter = TEXTURE_FILTER_NEAREST
 	c.add_child(view)
 	view.pivot_offset = Vector2(60, 102)
 	c._face = view

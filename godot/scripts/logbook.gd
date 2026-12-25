@@ -90,7 +90,10 @@ func _show(which: String) -> void:
 	Ink.place(sheet, 0, 0, 1020, 604)
 	sheet.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	sheet.draw.connect(_draw_book)
-	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "map":"CARTE DES LACS", "settings":"RÉGLAGES", "finds":"CLINS D'ŒIL", "bag":"SAC", "bus":"LIGNES DU FISHOBUS"}[page]
+	if page == "map":
+		_map()
+		return
+	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "settings":"RÉGLAGES", "finds":"CLINS D'ŒIL", "bag":"SAC", "bus":"LIGNES DU FISHOBUS"}[page]
 	if page in BOOK:
 		_book_tabs()
 	else:
@@ -100,7 +103,6 @@ func _show(which: String) -> void:
 		Ink.label(sheet, "%d \ue000" % Game.scales, 22, Ink.MINT).position = Vector2(672 if page in BOOK else 560, 32)
 	match page:
 		"settings": _settings()
-		"map": _map()
 		"bus": _bus()
 		"shop": _shop()
 		"dex": _dex()
@@ -139,7 +141,6 @@ const STAINS := {
 	"dex": [[COFFEE, Vector2(498, 494)], [DAMP, Vector2(330, 66)]],
 	"bag": [[COFFEE, Vector2(470, 494)], [DAMP, Vector2(330, 66)]],
 	"finds": [[COFFEE, Vector2(858, 500)], [SPOTS, Vector2(250, 548)]],
-	"map": [[DAMP, Vector2(636, 34)]],
 	"bus": [[COFFEE, Vector2(860, 470)], [DAMP, Vector2(636, 34)]],
 	"shop": [[COFFEE, Vector2(836, 490)], [DAMP, Vector2(120, 500)], [SPOTS, Vector2(720, 96)]],
 	"settings": [[DAMP, Vector2(560, 14)], [COFFEE, Vector2(120, 494)], [SPOTS, Vector2(600, 530)]],
@@ -170,7 +171,9 @@ func _inkify(root: Node) -> void:
 		_inkify(child)
 
 func _draw_book() -> void:
-	draw_cover(sheet, STAINS[page], 0.0 if page in BOOK else 345.0 if page == "map" else 430.0 if page == "bus" else 261.0)
+	if page == "map":
+		return
+	draw_cover(sheet, STAINS[page], 0.0 if page in BOOK else 430.0 if page == "bus" else 261.0)
 
 ## La couverture du carnet et ses taches, sous une page de 1020 x 604. title : fin du soulignage du titre, 0 sans titre.
 static func draw_cover(c: CanvasItem, stains: Array, title: float) -> void:
@@ -206,7 +209,6 @@ func _settings() -> void:
 				["Ambiance", 0, 100, Game.ambience, func(v: float): Game.ambience = int(v)],
 				["Sensibilité souris", 4, 40, Game.mouse_sensitivity * 100, func(v: float): Game.mouse_sensitivity = v / 100.0],
 			])
-			_switches(400, [["free_camera", "Caméra", "libre", "fixe"], ["use_real_clock", "Heure", "réelle", "du jeu"]])
 		1:
 			_gauges([["Rendu DS", 0, DSScreen.coarsest(), DSScreen.current(), func(v: float): DSScreen.choose(int(v))]])
 			_switches(238, [
@@ -423,7 +425,7 @@ func _book_tabs() -> void:
 		x += t[2] + 10
 
 ## Petite vue 3D de la trouvaille (le même modèle que dans le village).
-func _curio_icon(id: String) -> SubViewportContainer:
+func _curio_icon(id: String) -> TextureRect:
 	var maker: Node3D = preload("res://scripts/curios.gd").new()
 	var box := Ink.model_view(Callable(maker, "_build_" + id))
 	maker.free()
@@ -727,73 +729,12 @@ func _bag() -> void:
 		_show("bag"), Ink.PAPER, 16), 24, 402, 298, 42)
 
 
-## Onglet de la carte : 0, les lacs ; 1, les quêtes.
-var map_tab := 0
-
-## Les quêtes, une par personnage : cliquer dessus y mène.
-func _quest_list() -> void:
-	var y := 126.0
-	var all := Quests.log_book()
-	for i in all.size():
-		var card := QuestCard.make(sheet, all[i], 450.0)
-		card.position = Vector2(530, y)
-		var way := Ink.button(sheet, "M'y conduire", _route.bind(-5 - i), Ink.MINT, 15)
-		way.custom_minimum_size.y = 32
-		Ink.place(way, 830, y + card.size.y + 4, 150, 32)
-		y += card.size.y + 50.0
-
-
+## La carte, presque plein écran : on la tire, on zoome, on clique un lieu pour y être guidé.
 func _map() -> void:
-	var chart := preload("res://scripts/lake_map.gd").framed(sheet)
-	chart.mouse_filter = Control.MOUSE_FILTER_STOP
-	chart.follow(explorer, marker, outside)
-	var names: Array[Button] = []
-	var open := Quests.log_book().filter(func(q): return q.state != Quests.State.DONE).size()
-	for i in 2:
-		var tab := Ink.button(sheet, ["Lacs", "Quêtes (%d)" % open if open else "Quêtes"][i], func():
-			map_tab = i
-			_show("map"), Ink.GOLD if i == map_tab else Ink.PAPER, 17)
-		tab.custom_minimum_size.y = 32
-		Ink.place(tab, 530 + i * 166, 80, 158, 32)
-	if map_tab == 1:
-		_quest_list()
-	else:
-		Ink.place(Ink.label(sheet, "Prises", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 870, 88, 110, 24)
-		for i in FishDB.LAKES.size():
-			var y := 119 + i * 41
-			var data: Array = FishDB.LAKES[i]
-			var count := Game.lake_count(i)
-			var b := Ink.button(sheet, Game.lake_name(i) if Game.discovered.get(i, false) else "???", _route.bind(i), FishDB.TINTS[data[1]], 18)
-			names.append(b)
-			b.custom_minimum_size.y = 34
-			Ink.place(b, 530, y, 326, 34)
-			b.tooltip_text = FishDB.FAMILIES[data[1]] + "   /   " + FishDB.ZONES[data[1]]
-			Ink.place(Ink.label(sheet, str(count), 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 870, y + 6, 110, 24)
-	for i in 4:
-		var b := Ink.button(sheet,["Boutique","Casino","FishoBus","Effacer"][i],_route.bind([-1,-3,-4,-2][i]),Ink.PAPER,16)
-		Ink.place(b,525+i*117,493,109,48)
-	Ink.label(sheet,"Molette : zoom        Glisser : déplacer la carte",15,Ink.MUTED).position = Vector2(529,558)
-	if map_tab == 1:
-		return
-	var fresh: Array = Game.discovered.keys().filter(func(i): return not Game.discovered[i])
-	if fresh.is_empty():
-		return
-	# Acquis dès l'ouverture : fermer la carte trop vite ne fait rien perdre.
-	for i in fresh:
-		Game.discovered[i] = true
-	Game.save()
-	await get_tree().create_timer(0.35).timeout
-	if not is_instance_valid(chart):
-		return
-	Music.sfx("leaves")
-	var notes := chart.create_tween().set_loops(8)
-	notes.tween_callback(func(): Music.cue(randi_range(5, 9) * 110, 1.5))
-	notes.tween_interval(0.36)
-	await chart.uncover(fresh)
-	Music.sfx("catch")
-	for i in fresh:
-		names[i].text = Game.lake_name(i)
-		Ink.pop(names[i])
+	var page_ := preload("res://scripts/world_map.gd").new()
+	sheet.add_child(page_)
+	page_.open(explorer, marker, outside)
+	page_.left.connect(_close)
 
 ## Choix de la destination : les arrêts sont des boutons posés sur la carte.
 func _bus() -> void:

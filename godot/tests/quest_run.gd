@@ -117,6 +117,7 @@ func run() -> void:
 	await process_frame
 	game.profile = "user://test_quest_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
+	game.fishing_taught = true
 	waters()
 	for id in ["boutique", "est", "ouest", "prairie", "volcan"]:
 		game.stops[id] = true
@@ -251,7 +252,7 @@ func run() -> void:
 	assert(w._current_interactable() == crater.get_node("Door"))
 	key("interact")
 	await until(func(): return w.cave != null and not w.travelling, 8.0, "volcan")
-	assert(w.player.global_position.y > 100.0 and w.player.fixed_pitch > -30.0)
+	assert(w.player.global_position.y > 100.0)
 	w.player.arrive(w.cave.global_position + Vector3(0, 0.1, 6.3), w.cave.global_position)
 	for i in 20:
 		await physics_frame
@@ -259,7 +260,7 @@ func run() -> void:
 	await until(func(): return w.cave == null and not w.travelling, 8.0, "sortie du volcan")
 	for i in 20:
 		await physics_frame
-	assert(w.player.is_on_floor() and w.player.fixed_pitch == -35.0)
+	assert(w.player.is_on_floor())
 	assert(Vector2(w.player.global_position.x, w.player.global_position.z).distance_to(Vector2(sill.x, sill.z)) < 2.0)
 	print("Arrêt au pied du volcan et entrée OK")
 	for suffix in ["", ".bak"]:

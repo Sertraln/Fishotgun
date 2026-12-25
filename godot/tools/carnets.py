@@ -298,7 +298,7 @@ def tape(s, x, y, w, h, color="e9cf86"):
 # --- Fishodex ------------------------------------------------------------------------------------
 # Un vieux carnet relié, dessiné à la main : des aplats, un trait d'encre qui tremble un peu, rien qui brille.
 
-CLOTH, BIND, PAPER, PEN = "b8433a", "6a2b2c", "f6ead0", "33231f"
+HIDE, CLOTH, BIND, PAPER, PEN = "1f5f70", "b8433a", "4a2a1c", "f6ead0", "33231f"
 
 
 def hand(points, seed=0, shake=1.1):
@@ -359,64 +359,16 @@ def ink_fish(s, cx, cy, k=1.0, pen=3.2, fine=True):
     draw(arc(-52, 5, 8, 6, 20, 120, 6), 0.8)
 
 
-def bound(s, x, y, w, h, back, seed=5):
-    """La toile, le dos et les coins de cuir d'un livre relié, dans ce rectangle."""
-    all_ = s.box(x, y, w, h)
-    s.put(all_, CLOTH); crayon(s, all_, "a93a33", 13, 2.0, 0.9, seed)
-    dark = all_ & (s.xs < x + back)
-    cut = back * 1.25
-    for sy in (0, 1):
-        away = (x + w - s.xs) + (s.ys - y if sy == 0 else y + h - s.ys)
-        dark |= all_ & (away < cut)
-    s.put(dark, BIND); crayon(s, dark, "592224", 11, 2.0, -0.8, seed + 1)
-
-
 def fishodex_cover():
-    s = Sheet()
-    bound(s, 0, 0, PW, PH, 30)
-    s.put(s.line(hand([(31, 0), (31, PH)], 2, 0.8), 3), PEN)
-    for y, to in ((0, 1), (PH, -1)):
-        s.put(s.line(hand([(PW - 38, y), (PW, y + 38 * to)], 3, 0.6), 3), PEN)
-    # Une étiquette découpée aux ciseaux, avec son double filet.
-    label = frame(50, 46, 168, 186, 4, 1.6)
-    s.shade(np.roll(np.roll(s.poly(label[:-1]), 4, 0), 3, 1), 0.72)
-    s.put(s.poly(label[:-1]), PAPER); s.put(s.line(label, 3.4), PEN)
-    s.put(s.line(frame(58, 54, 152, 170, 5, 0.8), 1.5), "a8573c")
-    s.text("Fishodex", 134, 86, 43, PEN, most=138)
-    s.put(s.line(hand([(74, 108), (112, 111), (152, 107), (196, 110)], 6, 0.7), 2.6), CLOTH)
-    ink_fish(s, 134, 163, 1.08)
-    # Un petit fond d'eau, trois bulles.
-    for y, a, b in ((205, 78, 122), (211, 112, 188), (203, 146, 176)):
-        s.put(s.line(hand([(a + (b - a) * i / 8, y + 2.2 * math.sin(i * 1.6)) for i in range(9)], y, 0.3), 2), "5f93a3")
-    for x, y, r in ((67, 146, 3.2), (72, 134, 2.4), (66, 125, 1.8)):
-        s.put(s.disc(x, y, r) & ~s.disc(x, y, r - 1.4), "5f93a3")
-    s.text("Carnet de pêche", 134, 262, 21, PAPER, most=150)
+    """Le cuir du plat, frotté et éraflé ; tout le reste de la couverture est en relief (grimoire)."""
+    s = Sheet(fill=HIDE)
+    crayon(s, np.ones((PH, PW), bool), "1b5262", 15, 2.2, 0.75, 3)
+    worn = s.blobs(34, 9) > 0.70
+    s.put(worn, "2b6f80")
+    for i in range(16):
+        x, y = s.rng.integers(14, PW - 30), s.rng.integers(14, PH - 14)
+        s.put(s.line(hand([(x, y), (x + s.rng.integers(8, 24), y + s.rng.integers(-7, 8))], i, 0.8), 1.6), "3b8494" if i % 2 else BIND)
     return s.save("fishodex_couverture")
-
-
-def fishodex_icon():
-    """Le même carnet pour l'écran de jeu : moins de détails, un trait plus gros."""
-    s = Sheet(204, 252)
-    # Le signet, l'épaisseur des pages, puis le plat.
-    mark = s.poly([(118, 214), (142, 214), (142, 250), (130, 239), (118, 250)])
-    s.put(grow(mark, 5, True), PEN); s.put(mark, "f0b840")
-    block = s.box(16, 14, 180, 220, 9)
-    s.put(grow(block, 6, True), PEN); s.put(block, PAPER)
-    s.put(block & (s.xs > 186) & (s.xs % 4 < 1), "cdb58a"); s.put(block & (s.ys > 222) & (s.ys % 4 < 1), "cdb58a")
-    board_ = s.box(8, 8, 178, 214, 9)
-    s.put(grow(board_, 6, True), PEN)
-    art = Sheet(204, 252)
-    bound(art, 8, 8, 178, 214, 30)
-    s.c[board_] = art.c[board_]
-    s.put(s.box(38, 8, 6, 214), PEN)
-    label = s.box(54, 44, 118, 142, 6)
-    s.put(grow(label, 5, True), PEN); s.put(label, PAPER)
-    ink_fish(s, 112, 106, 0.90, 6.0, False)
-    for y, wide in ((148, 74), (164, 50)):
-        s.put(s.line(hand([(112 - wide / 2, y), (112 + wide / 2, y)], y, 0.8), 6), "a8573c")
-    im = s.save("fishodex_icone")
-    im.filepath_raw, im.file_format = os.path.join(ART, "ui", "fishodex.png"), "PNG"
-    im.save()
 
 
 def notebook(seed):
@@ -673,8 +625,8 @@ def corner(parts, x, z, sx, sz, y):
     parts.append(ball((x + 0.040 * sx, y + 0.012, z + 0.040 * sz), (0.023, 0.008, 0.023), "a86a1e", u=12, v=8))
 
 
-def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None):
-    """« plain » : un simple carnet relié, sans coins de métal, sans nerfs ni hublot."""
+def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None, relief=None):
+    """« plain » : sans les coins, les nerfs ni le hublot du Lapinodex ; relief(y) : ce qu'on pose sur le plat."""
     D, T, M = 0.125, 0.040, 0.030
     e = W / 2
     back = [board(W, H, T, (0, -D / 2 - T / 2, 0), hide)]
@@ -694,6 +646,18 @@ def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None):
     y = D / 2 + T + 0.004
     front.append(sheet((W - 0.020, H - 0.020), (0, y + 0.0012, 0.010), cover))
     front.append(sheet((W - 2 * M, H - 2 * M), (0.004, D / 2 + 0.0028, M), promise, -1))
+    if relief:
+        front += relief(y + 0.002)
+        # Le dos, ficelé à la grosse corde.
+        for z in (0.13, 0.31, 0.55, 0.73):
+            for k in range(3):
+                back.append(tube([(e - 0.012, 0.0, z + 0.021 * k - 0.010), (e - 0.012, 0.0, z + 0.021 * k + 0.009)], 0.081 - 0.002 * (k % 2), "e2c88f" if k % 2 else "c9a662", sides=16))
+        # Quelques pages dépassent, jamais coupées droit.
+        for q, drop, lean in ((-0.035, 0.012, 0.012), (0.010, 0.006, -0.016), (0.040, 0.016, 0.008)):
+            leaf = board(W - 2 * M, H - 2 * M, 0.003, (-0.012, q, M + drop), "f7ecd0", 0.02, 0.001)
+            for v in leaf.data.vertices:
+                v.co.z += lean * v.co.x / W
+            back.append(leaf)
     if not plain:
         for sz, z in ((1, 0), (-1, H)):
             corner(front, -e - 0.004, z - 0.004 * sz, 1, sz, y - 0.004)
@@ -706,6 +670,124 @@ def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None):
     if extra:
         extra(D, e, M)
     export(name + ".glb")
+
+
+def grimoire(y):
+    """La couverture du Fishodex : ce que le Don a martelé, cousu, cloué et tordu à la main, sans une règle.
+    Un poisson de laiton enroulé autour d'une perle, et un hameçon pour fermoir. « y » : le dessus du plat."""
+    rng = np.random.default_rng(7)
+    # u : du dos à la tranche ; v : de haut en bas ; h : au-dessus du cuir.
+    P = lambda u, v, h=0.0: Vector((W / 2 - u * W, y + h, H * (1 - v)))
+    OLD, LIT, DIM, CORD = "d9982f", "f6cd62", "8f5a1c", "f1dfb0"
+    parts = []
+    def nail(p, r=0.013):
+        parts.append(ball(p, (r, r * 0.7, r), LIT, u=10, v=6))
+    def plate(points, color=OLD, high=0.012, nails=()):
+        """Une plaque découpée à la cisaille : bord sombre, dessus plus petit et bombé."""
+        parts.append(fin([(p.x, p.z) for p in points], (0, y, 0), DIM, None, high * 0.9))
+        mid = sum(points, Vector()) / len(points)
+        parts.append(fin([tuple((mid + (p - mid) * 0.86)[i] for i in (0, 2)) for p in points], (0, y + high * 0.55, 0), color, None, high))
+        for p in nails:
+            nail(p + Vector((0, high * 0.7, 0)))
+    # Des coins jamais pareils, avec deux clous chacun.
+    for u, v, su, sv in ((0.10, 0, 1, 1), (1, 0, -1, 1), (0.10, 1, 1, -1), (1, 1, -1, -1)):
+        j = lambda: 0.012 * rng.uniform(-1, 1)
+        at = lambda a, b: P(u + su * a * 0.72, v + sv * b * 0.72)
+        plate([at(-0.012, -0.010), at(0.235 + j(), -0.010), at(0.215 + j(), 0.045 + j()), at(0.115 + j(), 0.070 + j()), at(0.060 + j(), 0.150 + j()), at(-0.012, 0.172 + j())],
+              nails=[at(0.155, 0.026), at(0.034, 0.105)])
+    # Couture au gros fil tout autour : des points de travers.
+    def stitch(a, b):
+        way = (b - a)
+        a = a + Vector((rng.uniform(-1, 1), 0, rng.uniform(-1, 1))) * 0.005
+        parts.append(tube([a, a + way * 0.5 + Vector((0, 0.007, 0)), a + way], [0.004, 0.0065, 0.004], CORD, sides=6))
+    for v in (0.045, 0.955):
+        for i in range(7):
+            stitch(P(0.355 + 0.062 * i, v), P(0.392 + 0.062 * i, v + 0.006))
+    for u in (0.140, 0.955):
+        for i in range(13):
+            if u < 0.5 or not 5 <= i <= 8:
+                stitch(P(u, 0.165 + 0.0505 * i), P(u + 0.006, 0.196 + 0.0505 * i))
+    # Le titre : du fil de laiton tordu à la pince, chaque lettre un peu à sa façon.
+    words, wide, tall = "FISHODEX", 0.047, 0.088
+    x = 0.195
+    for i, c in enumerate(words):
+        k, strokes = LETTERS[c]
+        lean, up = rng.uniform(-0.13, 0.13), 0.010 * math.sin(i * 2.3) - 0.022 * math.sin(math.pi * (i + 0.5) / 8)
+        spot = lambda px, py, h: P(x, 0.185 + up, h) + Vector((-(px * k * wide), 0, -(py - 0.5) * tall)) @ turn_y(lean)
+        for line in strokes:
+            parts.append(tube([spot(px, py, 0.006) for px, py in line], 0.0125, DIM, sides=8))
+            parts.append(tube([spot(px, py, 0.014) for px, py in line], 0.0088, LIT, sides=8))
+        x += (k * wide + 0.0235) / W
+    # Le poisson, couché en rond, qui se mord la queue.
+    hub, ring = P(0.545, 0.590), 0.172
+    def body(t, a, puff=0.0):
+        """t : de la queue (0) au museau (1) ; a : autour du corps, 0 vers l'extérieur du rond."""
+        turn = math.radians(118 - 318 * t)
+        r = float(np.interp(t, [0, 0.10, 0.30, 0.62, 0.80, 0.90, 0.97, 1.0], [0.014, 0.022, 0.042, 0.058, 0.066, 0.062, 0.040, 0.006])) + puff
+        out = ring + r * math.cos(a) * 1.05
+        return hub + Vector((-math.cos(turn) * out, 0.012 + max(-0.4, math.sin(a)) * r * 0.75, math.sin(turn) * out))
+    parts.append(patch(lambda u, v: body(v, math.tau * u), OLD, 14, 60))
+    parts.append(patch(lambda u, v: body(0.10 + 0.86 * v, math.pi * (0.70 + 0.36 * u), 0.002), LIT, 4, 48))
+    for i in range(8):
+        t = 0.20 + 0.075 * i
+        for k, a in enumerate((0.55, 1.10, 1.65)):
+            at = t + (0.037 if k % 2 else 0.0)
+            parts.append(tube([body(at - 0.020 * math.cos(q), a + 0.24 * math.sin(q), 0.0015) for q in (-1.35, -0.7, 0, 0.7, 1.35)], 0.0036, DIM, sides=5))
+    # L'ouïe, l'œil, la bouche.
+    parts.append(tube([body(0.815 - 0.018 * math.sin(math.pi * q), 0.35 + 1.9 * q, 0.002) for q in [i / 8 for i in range(9)]], 0.0055, DIM, sides=6))
+    eye = body(0.895, 1.02)
+    parts += [ball(eye, (0.026, 0.014, 0.026), "fff8e6", u=14, v=8), ball(eye + Vector((0, 0.010, 0)), (0.014, 0.010, 0.014), INK, u=12, v=8), ball(eye + Vector((0.005, 0.018, 0.006)), (0.004, 0.003, 0.004), "ffffff", u=8, v=6)]
+    parts.append(tube([body(0.985 - 0.045 * q, 1.75, 0.002) for q in (0, 0.5, 1)], 0.0042, DIM, sides=6))
+    # Nageoires taillées dans la même tôle.
+    def blade(points, color=OLD):
+        parts.append(fin([(p.x, p.z) for p in points], (0, y + 0.012, 0), color, None, 0.010))
+    edge = lambda t, far: hub + (body(t, 0) - hub) * Vector((1, 0, 1)).length / math.sqrt(2) * far
+    back = [body(0.34 + 0.40 * i / 10, 0) for i in range(11)]
+    high = [hub + (p - hub) * (1.0 + (0.19 if i % 2 else 0.09) * math.sin(math.pi * (0.12 + 0.8 * i / 10))) for i, p in enumerate(back)]
+    for i in range(10):
+        blade([back[i], back[i + 1], high[i + 1], high[i]], DIM if i % 2 else OLD)
+    tail = body(0.0, 0)
+    for a, long in ((62, 0.105), (96, 0.075), (130, 0.110)):
+        q = math.radians(a)
+        tip = tail + Vector((-math.cos(q), 0, math.sin(q))) * long
+        side = Vector((math.sin(q), 0, math.cos(q))) * 0.020
+        blade([tail - side * 0.4, tip - side, tip + side * 0.8, tail + side * 0.4], LIT if a == 96 else OLD)
+    # La perle, dans sa griffe de fil.
+    parts.append(tube([hub + Vector((0.083 * math.cos(a), 0.010, 0.083 * math.sin(a) + 0.002 * math.sin(a * 5))) for a in [math.tau * i / 30 for i in range(31)]], 0.012, DIM, sides=7))
+    parts.append(ball(hub, (0.077, 0.050, 0.077), "8fe3d6", u=24, v=14))
+    parts.append(ball(hub + Vector((0.012, 0.012, 0.014)), (0.056, 0.042, 0.056), "c9fbef", u=20, v=12))
+    parts.append(ball(hub + Vector((0.026, 0.036, 0.030)), (0.017, 0.012, 0.013), "ffffff", u=12, v=8))
+    for a in (40, 160, 280):
+        q = math.radians(a)
+        parts.append(tube([hub + Vector((r * math.cos(q), h, r * math.sin(q))) for r, h in ((0.098, 0.004), (0.082, 0.030), (0.060, 0.046))], [0.011, 0.010, 0.005], LIT, sides=6))
+    # La patte de cuir passe par-dessus la tranche ; un gros hameçon la retient.
+    strap = [P(0.815, 0.560, 0.006), P(0.90, 0.562, 0.016), P(1.0, 0.563, 0.012), P(1.045, 0.563, -0.02), P(1.05, 0.563, -0.12)]
+    def along(v):
+        i = min(3, int(v * 4))
+        return strap[i].lerp(strap[i + 1], v * 4 - i)
+    for color, w, lift in ((BIND, 0.052, 0.0), ("8a4d2b", 0.042, 0.003)):
+        parts.append(patch(lambda u, v: along(v) + Vector((-lift * (v > 0.6), lift * (v <= 0.6), (u - 0.5) * 2 * w)), color, 2, 16))
+    hook = [P(0.905, 0.455), P(0.905, 0.50), P(0.905, 0.57), P(0.900, 0.610), P(0.870, 0.640), P(0.830, 0.632), P(0.812, 0.600), P(0.815, 0.572)]
+    for grow_, color, h in ((0.0145, DIM, 0.026), (0.0105, "e8eef0", 0.033)):
+        parts.append(tube([p + Vector((0, h, 0)) for p in hook], [grow_] * 7 + [0.003], color, sides=8))
+        parts.append(tube([P(0.815, 0.578, h), P(0.838, 0.602, h)], [0.003, grow_ * 0.8], color, sides=6))
+        parts.append(tube([P(0.905, 0.437, h) + Vector((0.019 * math.cos(a), 0, 0.019 * math.sin(a))) for a in [math.tau * i / 14 for i in range(15)]], grow_ * 0.6, color, sides=6))
+    # Une pièce de cuir recousue en croix, en bas à gauche.
+    bit = [P(0.315, 0.800), P(0.475, 0.812), P(0.462, 0.925), P(0.300, 0.910)]
+    parts.append(fin([(p.x, p.z) for p in bit], (0, y, 0), "2f8494", None, 0.012))
+    for a, b in zip(bit, bit[1:] + bit[:1]):
+        for q in (0.25, 0.75):
+            c = a.lerp(b, q) + Vector((0, 0.006, 0))
+            for s in (-1, 1):
+                parts.append(tube([c + Vector((0.013 * s, 0, 0.013)), c - Vector((0.013 * s, -0.003, 0.013))], 0.0045, "e8743a", sides=5))
+    # Le cachet de cire du Don : deux oreilles. Personne ne demande jamais qui l'a posé là.
+    wax = P(0.60, 0.905)
+    parts.append(ball(wax, (0.058, 0.016, 0.052), "5b3694", u=16, v=8, bend=lambda p: p * (1 + 0.07 * math.sin(math.atan2(p.z, p.x) * 5))))
+    parts.append(tube([wax + Vector((0.040 * math.cos(a), 0.014, 0.037 * math.sin(a))) for a in [math.tau * i / 20 for i in range(21)]], 0.005, "7c55ba", sides=6))
+    parts.append(ball(wax + Vector((0, 0.013, -0.012)), (0.017, 0.008, 0.013), "b79be4", u=12, v=6))
+    for s in (-1, 1):
+        parts.append(ball(wax + Vector((0.011 * s, 0.013, 0.011)), (0.006, 0.007, 0.017), "b79be4", turn=turn_y(0.25 * s), u=10, v=6))
+    return parts
 
 
 def quill(D, e, M):
@@ -735,8 +817,7 @@ def quill(D, e, M):
 
 def fishodex():
     reset()
-    fishodex_icon()
-    book("fishodex", CLOTH, BIND, fishodex_cover(), fishodex_promise(), fishodex_page(), "f0b840", True)
+    book("fishodex", HIDE, BIND, fishodex_cover(), fishodex_promise(), fishodex_page(), "e8743a", True, relief=grimoire)
 
 
 def lapinodex():

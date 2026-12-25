@@ -1,7 +1,7 @@
 class_name LakeCard
 extends Control
 ## Pendant la présentation du FishoBus : les ??? se retournent en nom du lac, lettre par lettre,
-## à côté d'un bout de carte qui reprend ses couleurs.
+## à côté d'un bout de carte.
 
 var _turn := 0.0
 
@@ -42,7 +42,6 @@ func reveal(lake: int) -> void:
 	if Game.motion:
 		scale = Vector2(0.2, 0.0)
 		create_tween().tween_property(self, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	chart.uncover([lake])
 
 
 func leave() -> void:

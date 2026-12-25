@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://calivj28cxt0k"
-path="res://.godot/imported/fishodex.png-50790b148574748f31164dbbabc36873.ctex"
+uid="uid://dm1xaillq6bj6"
+path="res://.godot/imported/vrai.webp-1131ed5f9a8f50a547a965c8678b587d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/fishodex.png"
-dest_files=["res://.godot/imported/fishodex.png-50790b148574748f31164dbbabc36873.ctex"]
+source_file="res://assets/ui/lecon/vrai.webp"
+dest_files=["res://.godot/imported/vrai.webp-1131ed5f9a8f50a547a965c8678b587d.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

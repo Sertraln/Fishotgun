@@ -207,6 +207,37 @@ def fold(rig, side, start, end, angle, twist=0.0):
         v.co = inv @ (line[i] + dirs[i] @ along * (t * long - i * long / n) + dirs[i] @ across)
 
 
+def lop(side, fur, tip, inner):
+    """Une oreille de bélier, sculptée d'un bloc : elle sort du crâne, se plie en bosse ronde et pend contre la joue.
+    Son côté large regarde vers l'extérieur ; le rose est dessous, contre la joue, et ne se voit que par la tranche."""
+    line = [(0.25, -0.02, 1.86), (0.36, -0.04, 1.965), (0.46, -0.07, 1.955), (0.545, -0.09, 1.86), (0.595, -0.10, 1.73), (0.625, -0.10, 1.56),
+            (0.635, -0.09, 1.38), (0.625, -0.08, 1.20), (0.600, -0.07, 1.04), (0.580, -0.07, 0.955)]
+    wide = [0.085, 0.10, 0.12, 0.145, 0.175, 0.21, 0.24, 0.235, 0.165, 0.02]
+    thick = [0.075, 0.075, 0.07, 0.065, 0.06, 0.058, 0.058, 0.055, 0.045, 0.012]
+    n, m = 40, 20
+    def at(seq, t):
+        """Catmull-Rom, t de 0 à 1."""
+        x = t * (len(seq) - 1)
+        i = min(int(x), len(seq) - 2)
+        q = [np.array(seq[max(0, min(len(seq) - 1, i + k))], float) for k in (-1, 0, 1, 2)]
+        k = x - i
+        return 0.5 * (2 * q[1] + (q[2] - q[0]) * k + (2 * q[0] - 5 * q[1] + 4 * q[2] - q[3]) * k * k + (3 * q[1] - q[0] - 3 * q[2] + q[3]) * k ** 3)
+    def skin(t, a, puff=0.0):
+        c, on = Vector(at(line, t)), Vector(at(line, min(1.0, t + 0.01)))- Vector(at(line, max(0.0, t - 0.01)))
+        # Le plat de l'oreille se tourne un peu vers l'avant en descendant : de face, on la voit pleine.
+        broad = Vector((0.42 * min(1.0, t * 2), 1, 0))
+        broad = (broad - on.normalized() * broad.dot(on.normalized())).normalized()
+        out = broad.cross(on.normalized()).normalized()
+        if out.dot(Vector((1, 0, 0.6))) < 0:
+            out = -out
+        # En gouttière : les bords reviennent vers la joue.
+        p = c + broad * math.cos(a) * float(at(wide, t)) + out * (math.sin(a) * (float(at(thick, t)) + puff) - 0.035 * math.cos(a) ** 2 * min(1.0, t * 2))
+        return Vector((p.x * side, p.y, p.z))
+    shell = lambda a, b: patch(lambda u, v: skin(a + (b - a) * v, math.tau * u), fur if a == 0.0 else tip, m, n if a == 0.0 else 10)
+    pink = patch(lambda u, v: skin(0.36 + 0.56 * v, -math.pi / 2 + (u - 0.5) * 2.1 * math.sin(math.pi * (0.12 + 0.76 * v)) ** 0.5, 0.006), inner, 8, 24)
+    return [shell(0.0, 0.86), shell(0.86, 1.0), pink]
+
+
 def stretch(name, pivot, scale):
     o = bpy.data.objects[name]
     inv = o.matrix_world.inverted()
@@ -492,8 +523,8 @@ def mamie():
             c = Vector((0.192 * s, 0.30, 1.515))
             ring = [flat @ Vector((0.145 * math.cos(a), 0.145 * math.sin(a), 0)) for a in [math.tau * i / 24 for i in range(25)]]
             # Le verre avance jusqu'à ce que toute sa monture soit devant le visage.
-            while min((c + r - clear(c + r, 0.028)).length < 1e-6 for r in ring) == 0:
-                c += out * 0.005
+            while min((c + r - clear(c + r, 0.016)).length < 1e-6 for r in ring) == 0:
+                c += out * 0.003
             glasses.append(tube([c + r for r in ring], 0.018, gold, sides=8))
             hinge[s] = c
             # La branche longe la joue et passe derrière l'oreille.
@@ -505,13 +536,16 @@ def mamie():
             glasses.append(tube(line, 0.014, gold, sides=6))
         nose = [hinge[-1].lerp(hinge[1], 0.5 + 0.125 * k) for k in (-1, 0, 1)]
         glasses.append(tube([clear(q + Vector((0, 0.01, 0.022 if k == 1 else 0.0)), 0.03) for k, q in enumerate(nose)], 0.016, gold, sides=6))
-        bun = [ball((0, -0.03, 2.10), (0.185, 0.175, 0.155), hair), ball((0, -0.02, 1.985), (0.27, 0.25, 0.07), hair)]
+        # Les cheveux tirés couvrent le haut du crâne, le chignon est posé dessus, un peu en arrière.
+        hood = lambda a, v: HEAD.round(a, 2.02 - v * (0.15 + 0.03 * math.cos(a * 9)), 0.016)
+        bun = [ball((0, -0.05, 2.07), (0.185, 0.175, 0.15), hair), patch(lambda u, v: hood(math.tau * u, v), hair, 72, 8)]
         for k in range(5):
-            bun.append(tube([(0.187 * math.sin(a) * math.cos(k * 0.63), -0.03 + 0.177 * math.sin(a) * math.sin(k * 0.63), 2.10 + 0.157 * math.cos(a)) for a in [math.pi * i / 10 for i in range(-10, 11)]], 0.010, "d9cfc4", sides=5))
+            bun.append(tube([(0.187 * math.sin(a) * math.cos(k * 0.63), -0.05 + 0.177 * math.sin(a) * math.sin(k * 0.63), 2.07 + 0.152 * math.cos(a)) for a in [math.pi * i / 10 for i in range(-10, 11)]], 0.010, "d9cfc4", sides=5))
         needles = []
         for s in (-1, 1):
-            a, b = Vector((-0.20 * s, 0.02, 1.98)), Vector((0.17 * s, 0.06, 2.37))
-            needles += [tube([a, b], [0.006, 0.016], "c98f5a", sides=7), ball(b, (0.040, 0.040, 0.040), "e8743a" if s > 0 else "4f9486")]
+            # Piquées de travers dans le chignon : dressées, on dirait des antennes.
+            a, b = Vector((-0.27 * s, 0.05, 2.00)), Vector((0.27 * s, 0.01, 2.20))
+            needles += [tube([a, b], [0.006, 0.014], "c98f5a", sides=7), ball(b, (0.032, 0.032, 0.032), "e8743a" if s > 0 else "4f9486")]
         # Châle au crochet, fermé devant, épinglé d'une carotte.
         shawl = [neck(wool, 0.082, 1.05, 0.27)]
         # Coupé comme un poncho, bras écartés : devant et dos tombent sur la robe, les côtés couvrent les bras.
@@ -544,9 +578,14 @@ def mamie():
         shawl += [tube([pin + Vector((0, 0, 0.045)), pin, pin + Vector((0, 0.005, -0.085))], [0.038, 0.036, 0.005], "f08a35", sides=9)]
         for k in (-1, 0, 1):
             shawl.append(tube([pin + Vector((0, 0, 0.04)), pin + Vector((0.030 * k, 0, 0.10))], [0.013, 0.004], "6fae5a", sides=5))
-        return {"Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": (drape, shawl)}
-    dress("mamie_clapier", dressed, {"eyes": "shut", "blush": "eab0a8"}, inner="e8bdb8", gun=False, size=0.93, plump=1.12,
-          tall=1.85, ears=[(-1, 0.08, 0.50, 2.50), (1, 0.08, 0.50, 2.50)], stuff=stuff)
+        # Ses oreilles d'origine sont droites : les plier les cassait. Celles-ci sont faites pour pendre.
+        bpy.data.objects.remove(bpy.data.objects["ears"])
+        def sway(p):
+            k = 0.35 * max(0.0, min(1.0, (abs(p.x) - 0.36) / 0.2))
+            return {"Os": 1 - k, "Os.001." + ("L" if p.x > 0 else "R"): k}
+        ears = [e for s in (-1, 1) for e in lop(s, "cfc3c0", "b3a5a6", "e8bdb8")]
+        return {"ears": (sway, ears), "Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": (drape, shawl)}
+    dress("mamie_clapier", dressed, {"eyes": "shut", "blush": "eab0a8"}, inner="e8bdb8", gun=False, size=0.93, plump=1.12, stuff=stuff)
 
 
 def papa():

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwcwg5qqq6kga"
-path="res://.godot/imported/repere_arret.png-8c09b8bffe4fee58af36170190d1b5f2.ctex"
+uid="uid://b7aihc52tu0fb"
+path="res://.godot/imported/touche_4.webp-047253c8e9ac02a66373b40c0d2613ea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/minimap/repere_arret.png"
-dest_files=["res://.godot/imported/repere_arret.png-8c09b8bffe4fee58af36170190d1b5f2.ctex"]
+source_file="res://assets/ui/lecon/touche_4.webp"
+dest_files=["res://.godot/imported/touche_4.webp-047253c8e9ac02a66373b40c0d2613ea.ctex"]
 
 [params]
 

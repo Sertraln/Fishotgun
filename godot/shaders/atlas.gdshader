@@ -1,26 +1,54 @@
-// Carte des lacs : grise tant qu'on n'a pas pêché là, puis les couleurs se répandent depuis
-// le lac en gros pixels, avec la même trame que les sapins qui s'effacent devant le lapin.
+// Carte des lacs : tout se voit, sauf la région du volcan, sous de gros nuages en pixel art tant qu'on
+// n'y a pas mis les pattes. Ils se dissipent en rétrécissant, à partir de là où est le lapin.
 shader_type canvas_item;
-#include "res://shaders/dither.gdshaderinc"
 uniform sampler2D areas : filter_nearest;
-// Par zone (lacs, puis village) : de 0 = inconnue à 1 = découverte, et centre du lac en UV.
-uniform float seen[10];
-uniform vec2 heart[10];
-// Nombre de gros pixels sur la largeur de la carte.
-uniform float blocks = 114.0;
+// 1 : tout est couvert, 0 : tout est levé. gust : d'où vient le vent qui les chasse, en mètres.
+uniform float veil = 1.0;
+uniform vec2 gust = vec2(0.0);
+uniform float side = 341.0;
+// Grande carte : une couronne de nuages, qui ne part jamais, cache le bout du monde.
+uniform bool ring = false;
 // La même chose pour les alentours, dessinés à travers une image « wide » fois plus large.
 uniform float wide = 3.52;
-// Minimap : chaque gros pixel prend une vraie couleur du terrain, sans mélange.
-uniform bool crisp = false;
 varying float span;
 
+const float PUFF = 15.0;
+
 void vertex() {
+	// La transparence dit quelle carte on colorie.
 	span = COLOR.a < 0.9 ? wide : 1.0;
 	COLOR.a = 1.0;
 }
 
+vec2 dice(vec2 p) {
+	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// Épaisseur des nuages en « m » : des boules serrées, qui flottent sur place.
+float cloud(vec2 m) {
+	vec2 g = m / PUFF;
+	float high = 0.0;
+	for (int i = 0; i < 9; i++) {
+		vec2 n = floor(g) + vec2(float(i % 3 - 1), float(i / 3 - 1));
+		vec2 r = dice(n);
+		vec2 at = n + 0.5 + (r - 0.5) * 0.7;
+		vec2 spot = at * PUFF;
+		if (ring && max(abs(spot.x), abs(spot.y)) > 176.0) {
+			high = max(high, 0.86 + 0.26 * r.y - length(g - at - 0.08 * sin(TIME * vec2(0.5, 0.7) + r * 6.28)));
+			continue;
+		}
+		if (spot.y < 6.0 || max(spot.x, spot.y) > 238.0 || abs(texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 - 25.0) > 8.0) {
+			continue;
+		}
+		at += 0.10 * sin(TIME * vec2(0.5, 0.7) + r * 6.28);
+		float gone = smoothstep(0.0, 0.4, (1.0 - veil) * 1.4 - length(spot - gust) / 260.0);
+		high = max(high, (0.80 + 0.32 * r.y) * (1.0 - gone) - length(g - at));
+	}
+	return high;
+}
+
 void fragment() {
-	if (crisp && span < 1.5) {
+	if (span < 1.5) {
 		// Parmi les 4 pixels de l'atlas sous ce gros pixel, celui qui ressemble le plus à leur moyenne.
 		ivec2 size = textureSize(TEXTURE, 0);
 		ivec2 at = ivec2(floor(UV * vec2(size) + 0.01));
@@ -38,21 +66,14 @@ void fragment() {
 		}
 		COLOR.rgb = best;
 	}
-	vec2 cell = floor(((UV - 0.5) * span + 0.5) * blocks);
-	vec2 mid = (cell + 0.5) / blocks;
-	int id = clamp(int(texture(areas, clamp(mid, 0.001, 0.999)).r * 255.0 / 25.0 + 0.5), 0, 9);
-	float far = min(length(mid - heart[id]) * 3.8, 1.0);
-	float front = seen[id] * 1.45 - far - 0.42 * dither_at(abs(ivec2(cell)));
-	// Loin des lacs, rien n'est secret : le gris se défait en gros pixels et laisse voir le relief.
-	vec2 past = max(abs(mid - 0.5) - 0.5, 0.0);
-	bool wild = length(past) * 9.0 > 0.05 + dither_at(abs(ivec2(cell)));
-	float light = dot(COLOR.rgb, vec3(0.30, 0.55, 0.15));
-	if (front <= 0.0 && seen[id] < 1.0 && !wild) {
-		COLOR.rgb = mix(vec3(0.33, 0.36, 0.40), vec3(0.62, 0.65, 0.68), smoothstep(0.15, 0.85, light));
-		// Zone inconnue : fin damier, comme un papier calque posé sur la carte.
-		COLOR.rgb *= mod(abs(cell.x + cell.y), 2.0) < 0.5 ? 1.0 : 0.955;
-	} else if (seen[id] < 1.0 && !wild) {
-		// Les pixels qui viennent d'apparaître brillent un instant.
-		COLOR.rgb = mix(COLOR.rgb, vec3(1.0, 0.95, 0.72), 0.8 * (1.0 - smoothstep(0.0, 0.16, front)));
+	vec2 m = (UV - 0.5) * span * side;
+	if ((veil > 0.0 && min(m.x, m.y) > -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
+		float high = cloud(m);
+		if (high > 0.0) {
+			// Le dessus de chaque boule prend le soleil, son ventre est bleuté.
+			COLOR.rgb = cloud(m + vec2(0.0, 4.5)) <= 0.0 ? vec3(0.62, 0.73, 0.84) : high > 0.44 ? vec3(1.0) : high > 0.22 ? vec3(0.93, 0.965, 0.985) : vec3(0.82, 0.89, 0.945);
+		} else if (cloud(m + vec2(-5.0, -10.0)) > 0.0) {
+			COLOR.rgb *= vec3(0.66, 0.72, 0.80);
+		}
 	}
 }

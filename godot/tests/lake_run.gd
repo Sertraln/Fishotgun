@@ -392,18 +392,18 @@ func old_save(game) -> void:
 	print("Ancienne sauvegarde OK")
 
 
-## ??? puis nom, enregistré, et couleurs acquises à l'ouverture de la carte.
+## Le volcan : ??? puis nom, enregistré, et nuages levés à l'ouverture de la carte.
 func discovery(w, game) -> void:
 	var stops: Dictionary = game.stops
 	game.stops = {}
-	assert(game.lake_name(8) == "???" and game.discover(8) and not game.discover(8))
-	assert(game.lake_name(8) == "Lune Crochue" and w.hud.fresh_lake() == 8)
+	assert(game.lake_name(8) == "Lune Crochue" and game.lake_name(1) == "???" and game.discover(1) and not game.discover(1))
+	assert(game.lake_name(1) == "Grande Mâchoire" and w.hud.fresh_map())
 	game.load_profile()
-	assert(game.discovered == {8: false})
+	assert(game.discovered == {1: false})
 	game.stops = stops
 	key("map")
 	await process_frame
-	assert(game.discovered == {8: true} and w.hud.fresh_lake() == -1)
+	assert(game.discovered == {1: true} and not w.hud.fresh_map())
 	key("map")
 	await process_frame
 	assert(not paused)
@@ -556,6 +556,7 @@ func trial(w, game) -> void:
 	game.bag_slots = 3
 	# Sac plein : on ne pêche plus.
 	game.bag = [{"id": "sardine", "cm": 10, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}]
+	game.fishing_taught = true
 	w.start_fishing(4)
 	assert(not w.fishing)
 	game.bag = [{"id": "crabe", "cm": 30, "mut": 0}]

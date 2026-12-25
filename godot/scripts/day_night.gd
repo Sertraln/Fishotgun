@@ -36,11 +36,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var before := Game.time_of_day
-	if Game.use_real_clock:
-		var t := Time.get_time_dict_from_system()
-		Game.time_of_day = t.hour + t.minute / 60.0 + t.second / 3600.0
-	else:
-		Game.time_of_day = fmod(Game.time_of_day + delta * 24.0 / Game.day_length_seconds, 24.0)
+	Game.time_of_day = fmod(Game.time_of_day + delta * 24.0 / Game.day_length_seconds, 24.0)
 	if Game.time_of_day < before - 12.0:
 		Game.start_new_day()
 	apply(Game.time_of_day)

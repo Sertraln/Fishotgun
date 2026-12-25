@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-const FISHODEX := preload("res://assets/ui/fishodex.png")
+const FISHODEX := preload("res://assets/models/fishodex.glb")
 
 var world: Node3D
 var chart: Control
@@ -10,6 +10,8 @@ var badge: Control
 var wallet: Label
 var dex: Control
 var dex_key: Label
+## Le vrai livre, en 3D : il pivote doucement.
+var _tome: Node3D
 ## Une prime attend dans le Fishodex : il sautille.
 var _prize: Control
 var sky: SkyBadge
@@ -75,7 +77,7 @@ func setup() -> void:
 	$Prompt.offset_bottom = -184.0
 	_quests = Control.new()
 	_quests.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quests.position = Vector2(22, 128)
+	_quests.position = Vector2(22, 134)
 	add_child(_quests)
 	_notes = Notes.new()
 	add_child(_notes)
@@ -99,19 +101,19 @@ func _build_badge() -> void:
 	dex = Control.new()
 	dex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(dex)
-	Ink.place(dex, 168, 0, 60, 78)
-	dex.pivot_offset = Vector2(30, 74)
-	var cover := TextureRect.new()
-	cover.texture = FISHODEX
-	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	Ink.place(dex, 168, 0, 84, 96)
+	dex.pivot_offset = Vector2(42, 90)
+	var cover := Ink.model_view(func(root: Node3D):
+		_tome = FISHODEX.instantiate()
+		root.add_child(_tome)
+		Toon.apply(_tome)
+		Toon.outline(_tome, 7.0), Vector2i(116, 116), Vector3(0, 0.10, -1))
 	dex.add_child(cover)
-	Ink.place(cover, 0, 0, 60, 74)
+	cover.position = Vector2(-16, -14)
 	# La touche, comme un capuchon de clavier posé sur le coin du livre.
-	var cap := Ink.panel(dex, 32, 42, 34, 34, Ink.PAPER)
+	var cap := Ink.panel(dex, 56, 62, 34, 34, Ink.PAPER)
 	dex_key = Ink.label(cap, "", 19, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	_prize = Ink.panel(dex, 44, -6, 24, 24, Ink.RED)
+	_prize = Ink.panel(dex, 66, -8, 24, 24, Ink.RED)
 	Ink.place(Ink.label(_prize, "!", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 0, 0, 24, 24)
 
 func _wood(piece: String, x: float, y: float) -> TextureRect:
@@ -160,14 +162,12 @@ func _lead() -> void:
 		return
 	_step = step
 	compass.lead = step >= 0
-	_notes.top = 188.0 if step >= 0 else 84.0
+	_notes.top = 206.0 if step >= 0 else 122.0
 	match step:
 		Quests.Step.GIFT: route(-1)
 		Quests.Step.STOP: _aim(world.bus_stops.filter(func(s): return s.id == "boutique")[0], "Arrêt Boutique")
 		Quests.Step.FISH:
-			route(5)
-			# Le bus vient de le nommer, même si la carte ne le connaît pas encore.
-			compass.pin_name = FishDB.LAKES[5][0]
+			route(Quests.POND)
 		_: route(-2)
 
 func _aim(at: Node3D, copy: String) -> void:
@@ -330,14 +330,14 @@ func present_catch() -> void:
 	book.open()
 
 
-## Un lac vient d'être révélé et la grande carte ne l'a pas encore montré.
-func fresh_lake() -> int:
-	return -1 if Game.discovered.find_key(false) == null else Game.discovered.find_key(false)
+## Les nuages du volcan se sont levés et la grande carte ne l'a pas encore montré.
+func fresh_map() -> bool:
+	return Game.discovered.get(FishDB.CLOUDED, true) == false
 
 
 ## L'étiquette « [M] Carte » pulse et brille jusqu'à l'ouverture de la carte.
 func _beckon(delta: float) -> void:
-	var on := fresh_lake() >= 0
+	var on := fresh_map()
 	_shine.visible = on
 	var legend: Control = map_key.get_parent()
 	if not on:
@@ -397,6 +397,8 @@ func _process(delta: float) -> void:
 	if _prize.visible and Game.motion:
 		dex.rotation = 0.11 * sin(_glow_clock * 9.0) * maxf(0.0, sin(_glow_clock * 1.7))
 	_glow_clock += delta
+	if Game.motion:
+		_tome.rotation.y = 0.12 + 0.34 * sin(_glow_clock * 0.9)
 	_tick -= delta
 	if _tick > 0.0:
 		return

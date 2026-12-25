@@ -13,7 +13,6 @@ signal finished(stay: bool)
 
 const ROAD_STORY := "res://assets/music/road_story.mp3"
 const BUS_CRASHED := "res://assets/music/the_bus_crashed.mp3"
-const RABBIT := "res://assets/models/pruneau.glb"
 const MOTOR := "res://assets/sfx/bus_motor.mp3"
 const CRASH := "res://assets/sfx/bus_crash.mp3"
 ## Vitesse de la caméra pendant le générique (m/s), et son altitude quand il commence.
@@ -22,6 +21,11 @@ const LOW := 5.2
 const HIGH := 26.0
 ## Hauteur entre le centre du bus et le bas des roues.
 const RIDE_HEIGHT := 1.18
+## Un sapin à moins de cette distance du trajet entrerait dans le bus.
+const CLEARANCE := 3.6
+## Les quatre dans le bus : fichier, place des fesses, tour vers la vitre, assis. Les deux de derrière sont debout sur leur banquette.
+const PARTY := [["pruneau", Vector3(0.86, -0.17, -0.42), 0.35, true], ["civet", Vector3(0.80, -0.17, 0.44), 0.0, true],
+	["moutarde", Vector3(0.10, 0.26, 0.03), 0.0, false], ["terrine", Vector3(0.10, 0.32, 0.88), -0.1, false]]
 
 const CREDITS := [
 	["Fishotgun", ""],
@@ -89,7 +93,7 @@ func play(w: Node3D) -> void:
 # --- Trajet --------------------------------------------------------------------
 
 ## Le bus part de l'arrêt de la boutique et finit dans un arbre, 35 à 90 m plus loin,
-## par un trajet entièrement sur la terre ferme.
+## par un trajet entièrement sur la terre ferme, sans autre arbre en travers.
 func _pick_route() -> void:
 	start = world.bus_stops[0].global_position if world.bus_stops.size() > 0 else world.SHOP_POS
 	var best: Node3D = null
@@ -98,13 +102,26 @@ func _pick_route() -> void:
 		var d := Vector2(t.global_position.x - start.x, t.global_position.z - start.z).length()
 		if d < 35.0 or d > 90.0 or not _dry_line(start, t.global_position):
 			continue
-		var score := absf(d - 55.0)
+		# Un trajet barré ne sert que s'il n'y a rien d'autre.
+		var score := absf(d - 55.0) + (0.0 if _clear_line(t) else 1000.0)
 		if score < best_score:
 			best_score = score
 			best = t
 	crash_tree = best
 	var target: Vector3 = best.global_position if best else start + Vector3(50, 0, 0)
 	heading = Vector3(target.x - start.x, 0, target.z - start.z).normalized()
+
+
+## Aucun autre arbre à portée du bus, de son arrivée (28 m avant l'arrêt) jusqu'à « goal ».
+func _clear_line(goal: Node3D) -> bool:
+	var a := Vector2(start.x, start.z)
+	var b := Vector2(goal.global_position.x, goal.global_position.z)
+	a -= (b - a).normalized() * 28.0
+	for t: Node3D in world.get_node("Trees").get_children() + world.get_node("Groves").get_children():
+		var p := Vector2(t.global_position.x, t.global_position.z)
+		if t != goal and p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < CLEARANCE:
+			return false
+	return true
 
 
 func _dry_line(a: Vector3, b: Vector3) -> bool:
@@ -166,46 +183,64 @@ func _ride() -> void:
 	hull.add_child(inside)
 	var pink := Color("fbe0a6")
 	var wall := Color("e3a03f")
-	Props.part(inside, "box", Vector3(0, -0.45, 0), Vector3(4.0, 0.1, 1.5), Color("8a5a3c"))
-	Props.part(inside, "box", Vector3(0, 1.45, 0), Vector3(4.0, 0.1, 1.5), pink)
-	Props.part(inside, "box", Vector3(0, 0.5, 0.75), Vector3(4.0, 2.0, 0.08), pink)
-	for x in [-2.0, 2.0]:
-		Props.part(inside, "box", Vector3(x, 0.5, 0), Vector3(0.08, 2.0, 1.5), pink)
+	Props.part(inside, "box", Vector3(0, -0.45, 0.3), Vector3(4.0, 0.1, 2.1), Color("8a5a3c"))
+	Props.part(inside, "box", Vector3(0, 1.95, 0.3), Vector3(4.0, 0.1, 2.1), pink)
+	Props.part(inside, "box", Vector3(0, 0.75, 1.32), Vector3(4.0, 2.5, 0.08), pink)
+	# Le fond seulement : l'avant est ouvert, la caméra s'y tient.
+	Props.part(inside, "box", Vector3(-2.0, 0.75, 0.3), Vector3(0.08, 2.5, 2.1), pink)
 	# Paroi côté vitre, percée d'une grande fenêtre à côté du lapin.
 	Props.part(inside, "box", Vector3(0, -0.12, -0.75), Vector3(4.0, 0.62, 0.08), wall)
-	Props.part(inside, "box", Vector3(0, 1.3, -0.75), Vector3(4.0, 0.3, 0.08), wall)
+	Props.part(inside, "box", Vector3(0, 1.55, -0.75), Vector3(4.0, 0.8, 0.08), wall)
 	Props.part(inside, "box", Vector3(-0.95, 0.6, -0.75), Vector3(2.1, 1.2, 0.08), wall)
 	Props.part(inside, "box", Vector3(1.85, 0.6, -0.75), Vector3(0.3, 1.2, 0.08), wall)
 	Props.part(inside, "box", Vector3(0.9, 0.19, -0.74), Vector3(1.7, 0.06, 0.12), Color("fff4d8"))
 	for x in [0.1, 1.7]:
 		Props.part(inside, "box", Vector3(x, 0.6, -0.74), Vector3(0.08, 1.2, 0.12), Color("fff4d8"))
 	# Lumière douce dans le bus pour ne pas avoir le visage dans l'ombre.
-	Props.lamp(inside, Vector3(-0.2, 0.9, 0.0), Color("fff0e0"), 3.0, 1.1)
-	# Banquette tournée vers l'avant du bus (l'avant est du côté +X).
-	Props.part(inside, "box", Vector3(0.72, -0.25, -0.4), Vector3(0.7, 0.16, 0.6), Color("3e7167"))
-	Props.part(inside, "box", Vector3(0.33, 0.1, -0.4), Vector3(0.14, 0.75, 0.6), Color("3e7167"))
-	var rabbit: Node3D = (load(RABBIT) as PackedScene).instantiate()
-	inside.add_child(rabbit)
-	rabbit.scale = Vector3.ONE * 0.6
-	var gun := rabbit.find_child("Shotgun", true, false)
-	if gun:
-		gun.hide()
-	Toon.apply(rabbit)
-	Toon.as_character(rabbit)
-	# Assis face à la route, la tête un peu tournée vers la vitre.
-	rabbit.rotation.y = -PI / 2.0 + 0.35
-	SitPose.freeze(rabbit, true)
-	SitPose.apply(rabbit, true)
-	# Il regarde la route, la vitre, un peu tout : c'est son premier grand voyage.
-	Alive.give(rabbit, "pruneau").sights = [inside.to_global(Vector3(3.0, 0.6, -0.4)), inside.to_global(Vector3(1.4, 0.5, -2.0)), inside.to_global(Vector3(2.4, 0.3, 0.6))]
-	# Le dessous du corps posé sur l'assise (dessus à -0,17), genoux au bord de la banquette.
-	rabbit.position = Vector3(0.86, -0.17 - (SitPose.BASE + 0.015) * 0.6, -0.38)
-	# Gros plan sur le buste, de face, depuis l'avant du bus ; la vitre occupe le tiers droit.
+	Props.lamp(inside, Vector3(2.4, 1.5, 0.4), Color("fff0e0"), 4.5, 1.2)
+	# Deux banquettes tournées vers l'avant du bus (l'avant est du côté +X).
+	for x: float in [0.72, -0.16]:
+		Props.part(inside, "box", Vector3(x, -0.25, 0.27), Vector3(0.7, 0.16, 1.95), Color("3e7167"))
+		Props.part(inside, "box", Vector3(x - 0.39, 0.02, 0.27), Vector3(0.14, 0.62, 1.95), Color("3e7167"))
+	var gang: Array[Node3D] = []
+	for one: Array in PARTY:
+		var rabbit: Node3D = (load("res://assets/models/%s.glb" % one[0]) as PackedScene).instantiate()
+		inside.add_child(rabbit)
+		rabbit.scale = Vector3.ONE * 0.6
+		var gun := rabbit.find_child("Shotgun", true, false)
+		if gun:
+			gun.hide()
+		Toon.apply(rabbit)
+		Toon.as_character(rabbit)
+		# Face à la route, la tête un peu tournée vers la vitre.
+		rabbit.rotation.y = -PI / 2.0 + one[2]
+		SitPose.freeze(rabbit, true)
+		rabbit.position = one[1]
+		if one[3]:
+			SitPose.apply(rabbit, true)
+			# Le dessous du corps posé sur l'assise.
+			rabbit.position.y -= (SitPose.BASE + 0.015) * 0.6
+		gang.append(rabbit)
+	for rabbit in gang:
+		# Ils se regardent, la route, la vitre, un peu tout : c'est leur premier grand voyage.
+		var alive := Alive.give(rabbit, PARTY[gang.find(rabbit)][0])
+		alive.sights = [inside.to_global(Vector3(3.0, 0.6, -0.4)), inside.to_global(Vector3(1.4, 0.5, -2.0))] + gang.filter(func(other): return other != rabbit)
+		alive.eyes = "happy" if rabbit in [gang[1], gang[2]] else "open"
+		alive.mouth = "big"
+	# Ils gigotent, chacun à son rythme.
+	var seats := gang.map(func(one): return one.position)
+	var hop := func(t: float):
+		for i in 4:
+			gang[i].position.y = seats[i].y + (0.015 if i < 2 else 0.05) * absf(sin(t * (5.0 + 0.7 * i) + i))
+			gang[i].rotation.z = 0.05 * sin(t * (2.6 + 0.4 * i) + i * 2.0)
+	if Game.motion:
+		inside.create_tween().tween_method(hop, 0.0, 60.0, 60.0)
+	# Gros plan de face, depuis l'avant du bus ; la vitre occupe le tiers droit.
 	cam.reparent(inside, false)
-	cam.fov = 50
-	cam.position = Vector3(1.94, 0.4, 0.05)
-	cam.look_at(inside.to_global(Vector3(0.72, 0.26, -0.4)), Vector3.UP)
-	cam.rotate_object_local(Vector3.UP, -0.32)
+	cam.fov = 46
+	cam.position = Vector3(2.75, 0.72, 0.10)
+	cam.look_at(inside.to_global(Vector3(0.5, 0.60, 0.06)), Vector3.UP)
+	cam.rotate_object_local(Vector3.UP, -0.14)
 	_cam_base = cam.position
 	_motor = Music.play_file(MOTOR, -10.0, 0.9, true)
 	var tree_dist := start.distance_to(crash_tree.global_position) if crash_tree else 50.0

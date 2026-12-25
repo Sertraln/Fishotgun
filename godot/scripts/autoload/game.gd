@@ -6,7 +6,6 @@ const WORLD_SCALE := 3.0
 
 ## Sensibilité de la souris, en degrés par pixel.
 var mouse_sensitivity := 0.15
-var free_camera := false
 
 
 func _ready() -> void:
@@ -162,8 +161,6 @@ static func read_csv(path: String) -> Array[Dictionary]:
 var time_of_day := 9.0
 ## Durée d'une journée complète en secondes réelles (24 min : 1 min = 1 h de jeu).
 var day_length_seconds := 1440.0
-## true : l'heure du jeu suit l'horloge de l'ordinateur, comme dans Animal Crossing.
-var use_real_clock := false
 ## true : les quêtes en cours sont enroulées à l'écran.
 var quests_folded := false
 ## Jour en cours (augmente à minuit) et météo du jour : "beau" ou "pluie".
@@ -216,8 +213,8 @@ signal save_failed
 var profile := "user://lake.cfg"
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait"]
-const SETTINGS := ["use_real_clock","free_camera","quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
+const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught"]
+const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","claimed","catches","records","pending"]
 const GOALS := [1, 4, 8, 12, 18, 24, 30]
@@ -243,6 +240,8 @@ var totals := {}
 var picked_today := {}
 var ambience := 70
 var tutorial_done := false
+## La leçon de pêche a été montrée (scripts/fishing/fish_lesson.gd).
+var fishing_taught := false
 ## Lacs révélés par leur arrêt de bus : false = la carte ne l'a pas encore montré, true = découvert sur la carte.
 var discovered := {}
 ## Arrêts du Fishobus trouvés à pied, par identifiant.
@@ -353,18 +352,18 @@ func lake_count(lake: int) -> int:
 	return int(records.get(str(lake), 0))
 
 
-## Nom du lac, ou « ??? » tant qu'on n'a pas trouvé son arrêt de bus.
+## Nom du lac. Celui du volcan se cache sous les nuages, comme la grotte derrière ses éboulis.
 func lake_name(lake: int) -> String:
 	if lake == FishDB.COELACAVE:
 		return "La Cœlacave" if cave_open else "???"
-	return FishDB.LAKES[lake][0] if discovered.has(lake) else "???"
+	return "???" if lake == FishDB.CLOUDED and not discovered.has(lake) else FishDB.LAKES[lake][0]
 
 
-## Le FishoBus présente ce lac : renvoie false s'il était déjà connu.
+## On découvre ce lac : renvoie false s'il était déjà connu. Au volcan, la carte montrera encore les nuages partir.
 func discover(lake: int) -> bool:
 	if discovered.has(lake):
 		return false
-	discovered[lake] = false
+	discovered[lake] = lake != FishDB.CLOUDED
 	save()
 	return true
 
@@ -625,7 +624,7 @@ func load_profile() -> void:
 	weather = cfg.get_value("village","weather","beau")
 	rain_from = float(cfg.get_value("village","rain_from",0.0))
 	rain_hours = clampf(float(cfg.get_value("village","rain_hours",0.0)), 0.0, 6.0)
-	for key in ["use_real_clock","free_camera","tutorial_done","fullscreen","ending_seen","shop_gift","cave_open","office_open","gps","quests_folded"]:
+	for key in ["tutorial_done","fishing_taught","fullscreen","ending_seen","shop_gift","cave_open","office_open","gps","quests_folded"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

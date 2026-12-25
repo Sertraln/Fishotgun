@@ -278,17 +278,28 @@ static func button_prompt(l: Label, copy: String, action := "interact") -> void:
 	badge.show()
 
 
+const SHARP := 2
+
 ## Petite vignette 3D : build(model) remplit le modèle, la caméra se cadre toute seule.
-static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := Vector3(0.9, 0.6, 1.3)) -> SubViewportContainer:
-	var box := SubViewportContainer.new()
+## L'image est faite plus grande que sa place, et lissée : nette même en plein écran.
+static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := Vector3(0.9, 0.6, 1.3)) -> TextureRect:
+	var box := TextureRect.new()
+	box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	box.size = side
-	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Une image transparente garde ses couleurs déjà mélangées : sans ce mode, ses bords sont sales.
+	var blend := CanvasItemMaterial.new()
+	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	box.material = blend
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.transparent_bg = true
-	view.size = side
+	view.msaa_3d = Viewport.MSAA_4X
+	view.size = side * SHARP
+	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	box.add_child(view)
+	box.texture = view.get_texture()
 	var model := Node3D.new()
 	view.add_child(model)
 	build.call(model)

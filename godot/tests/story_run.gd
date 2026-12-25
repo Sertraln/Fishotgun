@@ -126,7 +126,6 @@ func home() -> void:
 	var den = w.interior
 	assert(den and den.name == "Den")
 	# La caméra de la pièce ne bouge pas : la souris ne doit pas dévier la marche.
-	game.free_camera = true
 	await stand(den, Vector3(0, 0, 3.6))
 	w.player.set_view(Vector3(-29, 70, 0))
 	var foot: Vector3 = w.player.global_position
@@ -134,7 +133,6 @@ func home() -> void:
 	await until(func(): return w.player.global_position.x > foot.x + 1.0, 5.0, "marcher à droite")
 	Input.action_release("move_right")
 	assert(absf(w.player.global_position.z - foot.z) < 0.3)
-	game.free_camera = false
 	await stand(den, Vector3(7.55, 0, 4.3))
 	w.player.model.show()
 	Input.action_press("move_forward")
@@ -142,7 +140,6 @@ func home() -> void:
 	Input.action_release("move_forward")
 	assert(den.to_local(w.player.global_position).y > den.LOFT - 0.2)
 	# Derrière la cheminée, c'est la remise : on n'y entre pas.
-	game.free_camera = true
 	await stand(den, Vector3(den.HEARTH.x + 2.4, den.LOFT, -3.4))
 	w.player.set_view(Vector3(-29, 0, 0))
 	for way in ["move_left", "move_forward", "move_right", "move_back"]:
@@ -150,7 +147,6 @@ func home() -> void:
 		await create_timer(0.7).timeout
 		Input.action_release(way)
 		assert(den.to_local(w.player.global_position).x > den.HEARTH.x + 1.3, way)
-	game.free_camera = false
 	# La souris dit ce qu'elle montre, et rien quand elle ne montre rien.
 	await stand(den, Vector3(0, 0, 3.6))
 	for one: Array in [["Ton lit", true], ["", false]]:
@@ -202,6 +198,12 @@ func first_steps() -> void:
 	assert(w.hud.compass.lead and w.hud.compass.pin == w.get_node("ShopkeeperTalk"))
 	w.start_fishing(5)
 	assert(not w.fishing)
+	# Rien d'autre à faire que d'aller voir le marchand, et s'égarer ramène sur le chemin.
+	assert(not w.get_node("BusStops").visible and not w._open(w.bus_stops[0]) and not w._open(w.fishing_spot) and w._open(w.get_node("ShopkeeperTalk")))
+	w.player.arrive(Vector3(30, w.ground_height(30, -8, 80.0) + 0.1, -8), w.SHOP_POS)
+	await until(func(): return w.travelling, 3.0, "il s'égare")
+	await until(func(): return not w.travelling and not root.get_node("Transition").busy, 12.0, "le retour sur le chemin")
+	assert(quests.way_back(w.player.global_position) == Vector2.ZERO and w.player.controls_enabled and w.player.led == Vector3.ZERO)
 	# Relue depuis le fichier, une partie sans lance reste sans lance.
 	game.save()
 	game.load_profile()
@@ -225,6 +227,19 @@ func first_steps() -> void:
 	await until(func(): return w.travelling, 8.0, "le bus arrive")
 	await chat([], func(): return not w.travelling, "le bus")
 	assert(game.stops.has("boutique") and step.call() == quests.Step.FISH and w.hud.compass.pin.lake == 5)
+	assert(w.get_node("BusStops").visible)
+	# La toute première pêche s'ouvre sur la leçon ; la dernière page rend la main, et elle ne revient pas.
+	w.start_fishing(5)
+	var hunt: Node = w.get_children().filter(func(c): return c.get("tries") != null)[0]
+	var lesson := func() -> Node: return hunt.get_children().filter(func(c): return "page" in c).pop_back()
+	await until(func(): return lesson.call() != null, 5.0, "la leçon")
+	assert(paused and hunt.step == hunt.Step.INTRO)
+	for i in lesson.call().PAGES.size():
+		lesson.call()._turn(i + 1)
+	await until(func(): return hunt.step == hunt.Step.AIM, 5.0, "la ligne prête")
+	assert(not paused and game.fishing_taught and lesson.call() == null)
+	hunt.stop()
+	await until(func(): return not w.fishing, 5.0, "la fin de la pêche")
 	game.catches = 1
 	game.changed.emit()
 	await process_frame
@@ -347,13 +362,15 @@ func terminus() -> void:
 	await until(func(): return talk.active, 5.0, "la radio")
 	await create_timer(100.0).timeout
 	assert(talk.active and road.waiting and road.car.position.x <= road.LAST_GREEN + 1.0)
+	assert(scene._clear_line(scene.crash_tree), "un sapin en travers du bus")
 	# Entrée passe les bulles, comme Espace et le clic.
+	var heard: String = talk._text.text
 	for i in 2:
 		var enter := InputEventKey.new()
 		enter.keycode = KEY_ENTER
 		enter.pressed = true
 		root.push_input(enter)
-	assert(not talk.active)
+	assert(talk._text.text != heard)
 	await chat([], func(): return scene.logo.visible, "le logo")
 	# La route a disparu, la malle s'est refermée, et c'est une inconnue qui a le livre.
 	assert(not scene.epilogue.has_node("Route"))

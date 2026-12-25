@@ -392,7 +392,11 @@ func _garden() -> void:
 	Props.part(self, "drum", post + Vector3(0, 1.36, 0), Vector3(0.66, 0.78, 0.44), Color("c65a3c")).rotation.x = PI / 2
 	Props.part(self, "box", post + Vector3(0, 1.2, 0.4), Vector3(0.4, 0.06, 0.02), Color("3b2320"))
 	Props.part(self, "box", post + Vector3(0.36, 1.42, 0.1), Vector3(0.04, 0.34, 0.16), Color("ffcc66"))
-	Props.label(self, "Clapier", post + Vector3(0, 1.02, 0.42), 0.19, Color("fff4d6"))
+	# Le nom a sa propre planche, clouée au poteau : sur la boîte, il débordait.
+	Props.part(self, "box", post + Vector3(0, 0.70, 0.12), Vector3(1.24, 0.40, 0.06), Color("8f5c36"))
+	Props.part(self, "box", post + Vector3(0, 0.70, 0.16), Vector3(1.14, 0.31, 0.03), Color("fbeecb"))
+	var name_ := Props.label(self, "Clapier", post + Vector3(0, 0.70, 0.185), 0.27, Color("4a2a1c"))
+	name_.outline_size = 0
 	_doorway_things()
 	# Quatre paires de chaussettes à sécher : quatre petits lapins.
 	var a := Vector3(4.6, 0, 3.9)

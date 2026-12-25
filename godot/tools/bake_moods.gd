@@ -29,7 +29,7 @@ func _initialize() -> void:
 	_bubble()
 	_winged()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(FACES))
-	for look: String in ["blink", "talk", "panic", "sad", "sadtalk"]:
+	for look: String in ["blink", "talk", "panic", "sad", "sadtalk", "icon"]:
 		_face(look)
 	quit()
 
@@ -122,6 +122,13 @@ func _face(look: String) -> void:
 						if (lid - Vector2(0, up)).length() < 31.0:
 							_disc(eye + lid - Vector2(0, up), Vector2(1, 1), dark)
 					_disc(eye + lid, Vector2(3, 3), pale)
+			"icon":
+				# Vu de loin, sur une fiche de quête : de grands yeux ronds, sans les cils qui les brouillent.
+				_disc(eye + Vector2(0, 3), Vector2(42, 48), dark)
+				_disc(eye, Vector2(33, 34), pale)
+				_disc(eye + Vector2(5.0 * inner, 1), Vector2(21, 24), dark)
+				_disc(eye + Vector2(-3, -10), Vector2(8, 8), pale)
+				_disc(eye + Vector2(9, 10), Vector2(4, 4), pale)
 			"panic":
 				_disc(eye, Vector2(23, 21), pale)
 				_disc(eye + Vector2(2.0 * inner, 1), Vector2(6, 6), dark)
@@ -135,6 +142,9 @@ func _face(look: String) -> void:
 	match look:
 		"sad":
 			_arc(Vector2(380, 340), 17.0, PI + 0.5, TAU - 0.5, dark)
+		"icon":
+			_disc(Vector2(380, 309), Vector2(10, 7), dark)
+			_arc(Vector2(380, 316), 21.0, 0.25, PI - 0.25, dark)
 		"talk", "sadtalk":
 			_disc(Vector2(380, 328), Vector2(11, 8), dark)
 			_disc(Vector2(380, 333), Vector2(6, 3), Color("d9606a"))

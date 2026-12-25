@@ -29,6 +29,8 @@ const LEAF := Color("6aa04f")
 const KIDS := [["Pruneau", Color("6f83d6")], ["Civet", Color("c9713f")], ["Terrine", Color("e08cab")], ["Moutarde", Color("e6b63c")]]
 ## Celui de Pruneau est sous la lucarne.
 const BEDS := [0.4, -2.0, 2.75, 4.85]
+## La toise : un âge, et la taille des petits à cet âge.
+const AGES := [[2, 0.42], [4, 0.55], [7, 0.70], [9, 0.80], [13, 0.91], [17, 1.0]]
 const TRIFLES := [
 	"Ton lit, juste sous la lucarne. La couverture a gardé la forme de tes oreilles.",
 	"Le lit de Civet. Il y a des miettes. Beaucoup de miettes.",
@@ -40,6 +42,8 @@ var _stew: Stew
 var mamie: Mamie
 ## Le bouquet et la bougie de la table, rangés le jour du gâteau.
 var posy: Node3D
+## Les traits de la toise, du plus bas au plus haut.
+var notches: Array[Node3D] = []
 ## Le Fishodex sur sa souche.
 var book: Node3D
 var _clock := 0.0
@@ -586,6 +590,24 @@ func _entry() -> void:
 		Props.part(self, "ball", rod.position + Vector3(0.05, 0.4, 0.06), Vector3(0.14, 0.2, 0.14), KIDS[i][1])
 
 
+## La toise, clouée au pilier : une planche graduée, et à chaque âge un trait au crayon à la taille des petits.
+func _gauge() -> void:
+	var at := Vector3(0.35, 0, EDGE + 0.24)
+	Props.part(self, "box", at + Vector3(0, 1.02, 0), Vector3(0.60, 1.60, 0.05), Color("8f5c36"))
+	Props.part(self, "box", at + Vector3(0, 1.02, 0.025), Vector3(0.52, 1.52, 0.03), CREAM)
+	for i in 29:
+		var long := 0.12 if i % 5 == 0 else 0.06
+		Props.part(self, "box", at + Vector3(-0.26 + long / 2.0, 0.30 + 0.05 * i, 0.045), Vector3(long, 0.012, 0.01), DARK)
+	for i in AGES.size():
+		var line := Node3D.new()
+		add_child(line)
+		var high: float = 1.52 * AGES[i][1]
+		var pencil: Color = [Color("c23b3b"), Color("2f6fb0"), Color("3f8a45"), Color("8a4fb0"), Color("c23b3b"), Color("2f6fb0")][i]
+		Props.part(line, "box", at + Vector3(0.05, high, 0.05), Vector3(0.40, 0.026, 0.012), pencil)
+		Props.label(line, "%d ans" % AGES[i][0], at + Vector3(0.08, high + 0.065, 0.055), 0.115, pencil).outline_size = 0
+		notches.append(line)
+
+
 ## Ce qui fait qu'on y habite : bouquets d'herbes, écharpes, dessins, la toise, la lumière de la lucarne.
 func _cosy() -> void:
 	# Au bord de la mezzanine, au-dessus du fourneau : herbes, ail et carottes qui sèchent.
@@ -624,9 +646,7 @@ func _cosy() -> void:
 				Props.part(self, "ball", sheet + Vector3(0.13, 0.08, 0.012), Vector3(0.12, 0.12, 0.02), Color("ffcf4a"))
 				Props.part(self, "ball", sheet + Vector3(-0.08, -0.04, 0.012), Vector3(0.09, 0.22, 0.02), Color("f08a35")).rotation.z = 0.5
 	Props.lamp(self, Vector3(-0.6, 2.3, -4.0), Color("ffc98a"), 4.2, 1.1)
-	# La toise, sur le pilier : un trait par année, une couleur par petit.
-	for i in 12:
-		Props.part(self, "box", Vector3(0.35 + 0.05 * (i % 4 - 1.5), 0.5 + 0.105 * i + 0.03 * sin(i * 2.0), EDGE + 0.23), Vector3(0.12, 0.028, 0.02), KIDS[i % 4][1].lightened(0.15))
+	_gauge()
 	# Le jour tombe en rais de la lucarne.
 	var day := smoothstep(5.5, 8.0, Game.time_of_day) * (1.0 - smoothstep(18.0, 20.5, Game.time_of_day))
 	if day > 0.3:

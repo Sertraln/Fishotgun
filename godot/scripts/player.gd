@@ -1,8 +1,7 @@
 extends CharacterBody3D
 ## Le lapin pêcheur : déplacement en 3e personne avec une vraie physique
 ## (gravité, saut, pentes, collisions), caméra et animations.
-## Caméra façon Animal Crossing par défaut : orientation fixe, elle suit le lapin sans tourner.
-## Game.free_camera = true redonne la caméra libre à la souris.
+## La caméra le suit ; la souris ou le stick droit la tournent.
 
 ## Limite du bhop (la version d'origine plafonnait à 13,5 et 4 sauts enchaînés).
 ## La commande « speed » de la console l'enlève, « speed reset » la remet.
@@ -39,11 +38,8 @@ const MAX_CHAIN := 5
 @export var max_zoom := 16.0
 ## Hauteur du point visé par la caméra, en proportion de la taille du lapin.
 @export var camera_height := 0.68
-## Inclinaison de la caméra fixe (degrés, négatif = vers le bas).
-## on voit le lapin en entier et le monde en rouleau devant lui.
-@export var fixed_pitch := -35.0
-## Orientation de la caméra fixe (degrés), réglée par le monde au départ.
-var camera_yaw := 0.0
+## Inclinaison de la caméra au départ (degrés, négatif = vers le bas) : on voit le lapin en entier.
+const PITCH := -28.0
 ## Commande « fly » de la console : il vole à travers tout.
 var flying := false
 ## Hauteur minimale de la caméra au-dessus de l'eau calme : la houle monte de 9 cm.
@@ -68,6 +64,8 @@ var water_level_at: Callable
 
 ## Désactivé pendant une scène (pêche, menu) : le lapin ne bouge plus.
 var controls_enabled := true
+## Le monde le ramène sur le chemin : il marche par là tout seul.
+var led := Vector3.ZERO
 var spawn_point := Vector3.ZERO
 
 @onready var model: Node3D = $Model
@@ -204,7 +202,8 @@ class ArmsOut extends SkeletonModifier3D:
 				continue
 			var now := skel.get_bone_pose_rotation(b)
 			var pose := skel.get_bone_global_pose(b).basis.orthonormalized()
-			var aim := Vector3(1.0 * side[1], 0.85, -0.45) if skyward else Vector3(-0.42 * side[1], -0.12, -1.0)
+			# Levé, le bras part d'abord sur le côté : la grosse tête descend jusqu'aux épaules, il la traverserait.
+			var aim := Vector3(1.0 * side[1], 0.18, -0.42) if skyward else Vector3(-0.42 * side[1], -0.12, -1.0)
 			var turn := Quaternion(pose.y, aim.normalized())
 			var above := skel.get_bone_global_pose(skel.get_bone_parent(b)).basis.get_rotation_quaternion()
 			var ahead := above.inverse() * turn * pose.get_rotation_quaternion()
@@ -213,10 +212,16 @@ class ArmsOut extends SkeletonModifier3D:
 			# La course balance aussi l'épaule et l'avant-bras : chargés, ils restent en place.
 			skel.set_bone_pose_position(b, skel.get_bone_pose_position(b).lerp(skel.get_bone_rest(b).origin, held))
 			var fore := skel.find_bone(side[0].replace("005", "006"))
-			skel.set_bone_pose_rotation(fore, skel.get_bone_pose_rotation(fore).slerp(skel.get_bone_rest(fore).basis.get_rotation_quaternion(), held))
-			# Bras courts, grosse tête : sans les étirer, on ne les verrait pas levés.
+			var straight := skel.get_bone_rest(fore).basis.get_rotation_quaternion()
 			if skyward:
-				skel.set_bone_pose_scale(b, Vector3.ONE.lerp(Vector3(1.25, 2.0, 1.25), _up))
+				# Puis l'avant-bras monte le long de la joue, sans la toucher.
+				var bent := (skel.get_bone_global_pose(b).basis.get_rotation_quaternion() * straight).inverse()
+				var lift := bent * Vector3(0.55 * side[1], 1.0, -0.10).normalized()
+				straight = straight * Quaternion(Vector3.UP, lift)
+				# Bras courts, grosse tête : le coude doit dépasser la joue.
+				skel.set_bone_pose_scale(b, Vector3.ONE.lerp(Vector3(1.0, 1.55, 1.0), _up))
+				skel.set_bone_pose_scale(fore, Vector3.ONE.lerp(Vector3(1.0, 1.35, 1.0), _up))
+			skel.set_bone_pose_rotation(fore, skel.get_bone_pose_rotation(fore).slerp(straight, held))
 
 
 ## Chat au bout du fusil (clin d'œil Postal 2), selon le choix fait dans le carnet.
@@ -328,7 +333,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom = maxf(min_zoom, _zoom - 0.5)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom = minf(max_zoom, _zoom + 0.5)
-	if Game.free_camera and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_turn_view(-event.relative.x * Game.mouse_sensitivity, -event.relative.y * Game.mouse_sensitivity)
 
 
@@ -374,7 +379,7 @@ func _physics_process(delta: float) -> void:
 
 	# Direction relative à la caméra qui filme (fixe dans les salles), à plat ; pas plus rapide en diagonale.
 	var yaw := get_viewport().get_camera_3d().global_basis.get_euler().y
-	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, yaw)
+	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, yaw) + led
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var speed := walk_speed * (sprint_multiplier if controls_enabled and Input.is_action_pressed("sprint") else 1.0)
@@ -450,15 +455,13 @@ func sink() -> void:
 
 
 func _update_camera(delta: float) -> void:
-	if Game.free_camera and controls_enabled:
+	if controls_enabled:
 		# Stick droit de la manette.
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		if look.length() > 0.0:
 			_turn_view(-look.x * 150.0 * delta, -look.y * 90.0 * delta)
 	var target := global_position + _pivot_offset
 	pivot.global_position = pivot.global_position.lerp(target, clampf(camera_follow * delta, 0.0, 1.0))
-	if not Game.free_camera:
-		pivot.rotation_degrees = Vector3(fixed_pitch, camera_yaw, 0.0)
 	_keep_above_water()
 
 
@@ -478,7 +481,7 @@ func set_view(view: Vector3) -> void:
 	pivot.rotation_degrees = view
 
 
-## Tourne la caméra libre (degrés).
+## Tourne la caméra (degrés).
 func _turn_view(side: float, up: float) -> void:
 	pivot.rotation_degrees.y += side
 	pivot.rotation_degrees.x = clampf(pivot.rotation_degrees.x + up, min_pitch, max_pitch)
@@ -618,9 +621,6 @@ func arrive(bank: Vector3, destination: Vector3) -> void:
 	global_position = bank
 	velocity = Vector3.ZERO
 	snap_camera()
-	if Game.free_camera:
-		pivot.look_at(destination, Vector3.UP)
-		pivot.rotation.x = deg_to_rad(-28)
-	else:
-		pivot.rotation_degrees = Vector3(fixed_pitch,0,0)
+	pivot.look_at(destination, Vector3.UP)
+	pivot.rotation.x = deg_to_rad(PITCH)
 	model.rotation.y = pivot.rotation.y

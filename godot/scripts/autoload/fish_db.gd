@@ -134,6 +134,8 @@ const LAKES := [
 	["Lac Miroir", 3, Vector2(-1, -70), "boutique"],
 	["Lune Crochue", 3, Vector2(-56, -122), "ouest"],
 ]
+## La région sous les nuages de la carte : celle du volcan, au numéro de son lac.
+const CLOUDED := 1
 ## L'étang de la grotte. Il n'est pas dans LAKES : la carte n'a que les plans d'eau du dehors.
 const COELACAVE := 10
 

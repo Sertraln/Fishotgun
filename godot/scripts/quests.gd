@@ -9,6 +9,20 @@ enum State { OPEN, ACTIVE, DONE }
 ## Les premiers pas : la lance du marchand, l'arrêt de la boutique, la première prise.
 enum Step { NONE = -1, GIFT, STOP, FISH }
 
+## L'étang de la première pêche.
+const POND := 5
+## Le chemin de chaque premier pas (x, z), et jusqu'où l'on peut s'en écarter, en mètres.
+const WAYS := {
+	Step.GIFT: [[Vector2(-54.5, -13), Vector2(-28, -4)], 17.0],
+	Step.STOP: [[Vector2(-54.5, -13), Vector2(-28, -4), Vector2(-16.5, 17.6)], 17.0],
+	Step.FISH: [[Vector2(-16.5, 17.6), Vector2(-28, -4), Vector2(-54.5, -13), Vector2(-58, 2)], 24.0],
+}
+const SCOLD := {
+	Step.GIFT: "Pas par là ! Le marchand d'abord : suis la flèche.",
+	Step.STOP: "Pas par là ! L'arrêt Boutique d'abord : suis la flèche.",
+	Step.FISH: "Pas par là ! Ta première pêche d'abord : suis la flèche.",
+}
+
 const KEEPER := preload("res://assets/models/Shopkeeper_rounded.glb")
 
 
@@ -31,6 +45,21 @@ static func first_steps() -> Step:
 	return Step.FISH if Game.stops.has("boutique") else Step.STOP
 
 
+## De « at » vers le chemin du premier pas en cours : zéro s'il est assez près. « inside » : marge à reprendre.
+static func way_back(at: Vector3, inside := 0.0) -> Vector2:
+	var step := first_steps()
+	if step == Step.NONE:
+		return Vector2.ZERO
+	var here := Vector2(at.x, at.z)
+	var trail: Array = WAYS[step][0]
+	var best := Vector2.INF
+	for i in trail.size() - 1:
+		var near := Geometry2D.get_closest_point_to_segment(here, trail[i], trail[i + 1])
+		if here.distance_to(near) < here.distance_to(best):
+			best = near
+	return best - here if here.distance_to(best) > WAYS[step][1] - inside else Vector2.ZERO
+
+
 static func _beginning() -> Dictionary:
 	var q := {"who": "Le marchand", "tint": Color("f2a35c"), "node": "ShopkeeperTalk", "at": Vector3(-28, 0, -9), "head": _keeper_head,
 		"state": State.ACTIVE, "title": "Un ami de la famille", "goals": [], "hint": "Va le voir à sa boutique."}
@@ -41,28 +70,24 @@ static func _beginning() -> Dictionary:
 			q.at = Vector3(-16.5, 0, 17.6)
 		Step.FISH:
 			q.title = "Première pêche"
-			q.hint = "%s : va au bord de l'eau." % Game.lake_name(5)
-			q.at = Vector3(FishDB.LAKES[5][2].x, 0, FishDB.LAKES[5][2].y)
+			q.hint = "%s : va au bord de l'eau." % Game.lake_name(POND)
+			q.at = Vector3(FishDB.LAKES[POND][2].x, 0, FishDB.LAKES[POND][2].y)
 	return q
 
 
-## Sa tête et sa casquette, sans le reste.
+## Sa tête seule, avec un visage dessiné pour être vu en petit.
 static func _keeper_head(root: Node3D) -> void:
 	var look := KEEPER.instantiate()
-	for name: String in ["head", "ears", "Plane"]:
+	for name: String in ["head", "ears"]:
 		var made := look.find_child(name, true, false) as MeshInstance3D
-		if made:
-			var pose := made.transform
-			var above := made.get_parent()
-			while above != look:
-				pose = (above as Node3D).transform * pose
-				above = above.get_parent()
-			made.owner = null
-			made.get_parent().remove_child(made)
-			root.add_child(made)
-			made.transform = pose
-			Toon.apply(made)
+		made.owner = null
+		made.get_parent().remove_child(made)
+		root.add_child(made)
+		Toon.apply(made)
+		if name == "head":
+			made.get_active_material(0).set_shader_parameter("albedo_tex", preload("res://assets/textures/faces/marchand_icon.png"))
 	look.free()
+	Toon.outline(root, 6.0)
 
 
 static func active() -> Array[Dictionary]:

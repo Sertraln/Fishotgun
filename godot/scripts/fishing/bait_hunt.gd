@@ -111,6 +111,7 @@ var _tin_name: Label
 var _tin_count: Label
 var _sack: Label
 var _swap: Label
+var _how: Label
 var _life: FishLife
 var _danger: ColorRect
 var _aura: ColorRect
@@ -137,6 +138,10 @@ func start(w: Node3D, at_lake: int) -> void:
 	Music.perfect(0, true)
 	_home = _view()
 	await _glide(world.player.camera.global_transform, _home, world.player.camera.fov, 48.0)
+	if not Game.fishing_taught:
+		await FishLesson.open(self).tree_exited
+		if not is_inside_tree():
+			return
 	_ready_to_cast()
 
 
@@ -259,6 +264,9 @@ func _build_ui() -> void:
 	_swap = Ink.label(_ui, "", 16)
 	Ink.tag(_swap)
 	_swap.position = Vector2(48, 122)
+	_how = Ink.label(_ui, "", 16)
+	Ink.tag(_how)
+	_how.position = Vector2(48, 166)
 	var out := Ink.label(_ui, Ink.key("back", "Arrêter"), 17)
 	Ink.tag(out)
 	out.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -848,6 +856,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		stop()
 	elif step == Step.AIM and event.is_action_pressed("bait"):
 		BaitMenu.open(self)
+	elif step == Step.AIM and event.is_action_pressed("quests"):
+		FishLesson.open(self)
 	elif (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or Pad.face_button(event) == JOY_BUTTON_A:
 		if _angel >= 0.0 and not Pad.showing() and _mouse.distance_to(_angel_at()) < 52.0:
 			_catch_angel()
@@ -1008,6 +1018,8 @@ func _refresh() -> void:
 	_cross.visible = step in [Step.DIVE, Step.LEAP]
 	_swap.visible = step == Step.AIM
 	_swap.text = Ink.key("bait", "Choisir l'appât")
+	_how.visible = _swap.visible
+	_how.text = Ink.key("quests", "Comment pêcher ?")
 	_life.visible = step in [Step.DIVE, Step.LEAP]
 	if not _life.visible:
 		return
