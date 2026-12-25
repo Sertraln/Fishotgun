@@ -10,7 +10,7 @@ SAC            scales <n> : écailles      bag <n> : places du sac, bag empty le
                weapons <1 à 7>      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
 TEMPS          time <h>, time stop, time go      day      night      weather <rain / sun>      slow <x> : 0.2 ralentit, 3 accélère
 LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit / shopkeeper / old_shopkeeper>
-SCÈNES         ending : la fin entière      ending tree : derrière l'arbre      ending town : l'autre ville      ending credits
+SCÈNES         ending : la fin entière      ending tree : derrière l'arbre      ending road : la route      ending town : l'autre ville      ending credits
 OUTILS         info : images/s, position, état      hud : cache l'écran de jeu      reset yes : efface la partie
 Tab complète la commande. Échap ferme."""
 ## Commandes, et les mots que Tab propose après chacune.
@@ -20,7 +20,7 @@ const COMMANDS := {
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "town", "credits"],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
 const LINES := 13

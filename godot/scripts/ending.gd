@@ -6,7 +6,7 @@ extends Node3D
 ## 4. plan aérien du bus encastré dans un arbre, fumée et feu ; la caméra recule
 ##    et s'élève, le logo apparaît dans le ciel et les crédits défilent dessous,
 ##    sur « The Bus Crashed ».
-## Entre l'épave et les crédits : le Don derrière l'arbre, puis l'autre terrier (epilogue.gd).
+## Entre l'épave et les crédits : le Don derrière l'arbre, sa route de nuit, puis l'autre terrier (epilogue.gd).
 
 ## Rend vrai si le joueur veut continuer sa partie.
 signal finished(stay: bool)
@@ -38,7 +38,7 @@ const CREDITS := [
 	["Merci d'avoir joué !", ""],
 ]
 
-## Où commencer : « » au début, « tree » à l'épave, « town » à l'autre ville, « credits » au générique.
+## Où commencer : « » au début, « tree » à l'épave, « road » au GPS du Don, « town » à l'autre ville, « credits » au générique.
 var from := ""
 var world: Node3D
 var bus: Node3D
@@ -278,6 +278,17 @@ func _crash() -> void:
 		await _shade(1.0, 1.1)
 		if _done:
 			return
+	if from in ["", "tree", "road"]:
+		epilogue.set_the_road()
+		await get_tree().create_timer(0.6).timeout
+		if _done:
+			return
+		_shade(0.0, 0.9)
+		await epilogue.take_the_road()
+		Music.sfx("bus")
+		await _shade(1.0, 1.3)
+		if _done:
+			return
 	var home := epilogue.set_the_night() as Node3D
 	await get_tree().create_timer(0.8).timeout
 	if _done:
@@ -291,6 +302,7 @@ func _crash() -> void:
 	heading = Vector3.FORWARD
 	_view = cam.global_transform
 	_fill_the_sky()
+	Music.play_cutscene(BUS_CRASHED)
 	create_tween().tween_property(cam, "fov", 55.0, 4.0).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_property(self, "_leaving", 1.0, 5.5).from(0.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# Ce départ doux finit exactement à la vitesse LIFT, sans à-coup.

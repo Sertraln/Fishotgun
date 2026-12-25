@@ -1,4 +1,5 @@
-"""Habille le lapin du jeu pour en faire toute la famille : Civet, Terrine, Moutarde, Mamie Clapier, Papa et Maman.
+"""Habille le lapin du jeu pour en faire toute la famille : Civet, Terrine, Moutarde, Mamie Clapier, Papa et Maman,
+et Cannelle, qui trouve le Fishodex suivant dans une autre ville.
 Squelette et animations restent ceux de player_rounded.glb : seuls le pelage, les oreilles et les accessoires changent.
 Chaque lapin a aussi son icône de profil (assets/ui/portraits/), du même dessin que assets/ui/peche/lapin_calme.png.
 À relancer depuis godot/ si un modèle change (un ou plusieurs noms après -- pour ne refaire que ceux-là) :
@@ -512,7 +513,34 @@ def maman():
           inner="f3b8b0", gun=False, size=1.0, ears=[(1, 0.86, 1.12, 0.7)], stuff=stuff)
 
 
-FAMILY = {"civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman}
+def cannelle():
+    """Cannelle, de Garenne-les-Neiges : elle n'est pas de la famille. Rousse, bonnet à pompon et écharpe de laine bleue."""
+    def stuff():
+        wool, snow = "3f7fb5", "fff6e4"
+        # Le bonnet passe entre les oreilles ; un revers clair en fait le tour.
+        hat = [ball((0, -0.01, 1.90), (0.40, 0.385, 0.27), wool, u=28, v=16)]
+        rim = [Vector((0.415 * math.cos(a), -0.01 + 0.405 * math.sin(a), 1.885 - 0.03 * math.sin(a))) for a in [math.tau * i / 30 for i in range(31)]]
+        hat.append(tube(rim, 0.052, snow, sides=9))
+        for i in range(0, 30, 2):
+            hat.append(ball(rim[i], (0.040, 0.040, 0.060), "e3d8c4", u=8, v=6))
+        for k in range(9):
+            a = math.tau * (k + 0.5) / 9
+            hat.append(ball((0.345 * math.cos(a), -0.01 + 0.33 * math.sin(a), 2.03), (0.030, 0.030, 0.034), snow, u=8, v=6))
+        hat.append(ball((0, -0.01, 2.22), (0.115, 0.115, 0.105), snow, u=14, v=10))
+        for k in range(14):
+            a, b = k * 2.4, math.acos(1 - 2 * (k + 0.5) / 14)
+            hat.append(ball((0.10 * math.sin(b) * math.cos(a), -0.01 + 0.10 * math.sin(b) * math.sin(a), 2.22 + 0.09 * math.cos(b)), (0.045, 0.045, 0.045), snow, u=8, v=6))
+        scarf = [neck(wool, 0.088)]
+        line = curve((-0.13, 0.235, 1.03), (-0.20, 0.40, 0.90), (-0.19, 0.35, 0.68), 9)
+        scarf.append(tube(line, [0.05, 0.066] + [0.072] * 7, wool, sides=10, squash=0.42))
+        for i in (5, 7):
+            scarf.append(tube([line[i], line[i] + (line[i + 1] - line[i]) * 0.6], 0.0755, snow, sides=10, squash=0.45))
+        return {"Tete_bonnet": ("Os", hat), "Echarpe": ("Os.007", scarf)}
+    dress("cannelle", coat("c9713a", "fff0d8", socks=0.17, mitts=0.57, muzzle="fff0d8", tips="6e3a24"), {"lashes": True, "freckles": [(74, 314), (88, 306), (90, 322)], "freckle": "a3522a"},
+          inner="f2b49a", gun=False, size=0.85, stuff=stuff)
+
+
+FAMILY = {"civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman, "cannelle": cannelle}
 if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for who in asked or FAMILY:

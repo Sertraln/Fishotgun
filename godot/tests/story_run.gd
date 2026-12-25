@@ -237,7 +237,7 @@ func terminus() -> void:
 	row.call().pressed.emit()
 	await chat([], func(): return game.ending_seen, "le départ")
 	assert(quests.log_book()[-1].state == quests.State.DONE)
-	# La scène va jusqu'au bout : l'arbre, l'autre terrier, les crédits, puis le choix du joueur.
+	# La scène va jusqu'au bout : l'arbre, la route de nuit, l'autre terrier, les crédits, puis le choix du joueur.
 	var ending := func() -> Node:
 		for one in w.get_children():
 			if "crash_tree" in one:
@@ -247,7 +247,15 @@ func terminus() -> void:
 	var scene: Node = ending.call()
 	var id := scene.get_instance_id()
 	Engine.time_scale = 8.0
+	await until(func(): return scene.epilogue and scene.epilogue.has_node("Route/Voiture/GPS"), 20.0, "le GPS du Don")
+	var gps: Node = scene.epilogue.get_node("Route/Voiture/GPS")
+	await until(func(): return gps.trip == 1.0, 10.0, "la route tracée")
+	assert(gps.past == gps.PAST.size() and gps.struck == 2.0)
 	await until(func(): return scene.logo.visible, 30.0, "le logo")
+	# La route a disparu, la malle s'est refermée, et c'est une inconnue qui a le livre.
+	assert(not scene.epilogue.has_node("Route"))
+	assert(scene.epilogue.get_node("Garenne/Voiture").find_child("Couvercle", true, false).rotation.x == 0.0)
+	assert("cannelle" in scene.epilogue.get_node("Garenne/Voisin").scene_file_path)
 	assert(scene.get_children().any(func(c): return c.has_method("drop_the_gift")))
 	# Le voisin est sorti par sa porte à lui, ouverte vers la rue.
 	assert(scene.epilogue.get_node("Garenne/Battant").rotation.y < -1.5)

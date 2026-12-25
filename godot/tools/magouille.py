@@ -834,17 +834,26 @@ def car():
     parts.append(ball((-0.45, -2.202, 0.25), (0.026, 0.006, 0.026), BLACK, u=10, v=6))
     for f, y in ((1, 2.10), (-1, -2.27)):
         parts.append(tube([(x, y - f * 0.16 * abs(x / 0.92) ** 3, 0.42) for x in [-0.92 + 1.84 * i / 14 for i in range(15)]], 0.045, CHROME, sides=9, squash=0.62))
-    # Malle de voyage sanglée à l'arrière : assez grande pour deux lapins.
-    parts.append(slab((0.80, 0.34, 0.42), (0, -2.06, 0.90), LEATHER, 0.045))
-    for x in (-0.23, 0.23):
-        parts.append(slab((0.07, 0.36, 0.44), (x, -2.06, 0.90), "4a2b1e", 0.03))
-        parts.append(slab((0.09, 0.02, 0.07), (x, -2.245, 0.93), GOLD))
-    parts.append(tube([(-0.40, -2.234, 0.985), (0.40, -2.234, 0.985)], 0.010, "4a2b1e", sides=4))
+    # Malle de voyage à l'arrière : son couvercle s'ouvre (scripts/epilogue.gd), gonds côté voiture.
+    lid = []
+    Y, WIDE, DEEP, LOW, SEAM, HIGH = -2.13, 0.98, 0.46, 0.66, 1.05, 1.17
+    parts.append(slab((WIDE, DEEP, SEAM - 0.03 - LOW), (0, Y, (LOW + SEAM - 0.03) / 2), LEATHER, 0.03))
+    # Le haut est creux : quatre bords, et du velours au fond.
+    parts.append(slab((WIDE - 0.08, DEEP - 0.08, 0.02), (0, Y, SEAM - 0.028), "6b2c55"))
+    for w, d, x, y in ((WIDE, 0.04, 0, DEEP / 2 - 0.02), (WIDE, 0.04, 0, 0.02 - DEEP / 2), (0.04, DEEP, WIDE / 2 - 0.02, 0), (0.04, DEEP, 0.02 - WIDE / 2, 0)):
+        parts.append(slab((w, d, 0.07), (x, Y + y, SEAM - 0.035), LEATHER))
+    lid.append(slab((WIDE, DEEP, HIGH - SEAM - 0.004), (0, Y, (HIGH + SEAM + 0.004) / 2), LEATHER, 0.03))
+    lid.append(slab((WIDE - 0.08, DEEP - 0.08, 0.012), (0, Y, SEAM + 0.004), "6b2c55"))
+    for x in (-0.29, 0.29):
+        parts.append(slab((0.08, DEEP + 0.02, SEAM - LOW - 0.05), (x, Y, (LOW + SEAM) / 2 - 0.03), "4a2b1e", 0.02))
+        lid.append(slab((0.08, DEEP + 0.02, HIGH - SEAM), (x, Y, (HIGH + SEAM) / 2 + 0.008), "4a2b1e", 0.02))
+        lid.append(slab((0.10, 0.025, 0.09), (x, Y - DEEP / 2 - 0.016, SEAM + 0.02), GOLD))
     # Plaque : BR-0CH-ET.
     parts.append(slab((0.50, 0.025, 0.145), (0, -2.255, 0.585), WHITE))
     parts.append(slab((0.53, 0.018, 0.175), (0, -2.250, 0.585), BLACK))
     parts.append(text("BR-0CH-ET", 0.080, VIOLET, (0, -2.271, 0.585), turn_x(math.pi / 2)))
     group("Caisse", parts)
+    group("Couvercle", lid, (0, Y + DEEP / 2, SEAM))
     group("Portiere", door, (skin(HINGE, 0.9, 0.0).x, HINGE, 0.0))
 
     # Roues : flanc blanc, rayons, moyeu doré.

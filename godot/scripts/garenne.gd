@@ -35,11 +35,11 @@ func _ready() -> void:
 	_belfry(Vector3(9.5, 0, -25))
 	_pond(Vector3(17.5, 0.03, -20))
 	_street()
-	_welcome(Vector3(-2.6, 0, 4.95))
+	board(self, Vector3(-2.6, 0, 4.5), -0.12, "Garenne-les-Neiges", "208 lapins", true)
 	_snow_rabbit(Vector3(-6.6, 0, 3.9), 0.5)
 	Props.batch(self, ["Battant"])
 	_woods()
-	_snowfall()
+	snowfall(self, Vector3(2, 13, 2), Vector3(24, 3, 18), 420)
 	Burrow.mound(self, Color("3f7fb5"), true)
 	Props.batch(self)
 
@@ -56,8 +56,6 @@ func _ground() -> void:
 	road.subdivide_width = 90
 	_sheet(road, Vector3(0, 0.03, 6.4), DEEP)
 	# Les montagnes, tout autour.
-	var cliff := Props.material(Color("6f7fae")).duplicate() as ShaderMaterial
-	cliff.set_shader_parameter("snow", 0.52)
 	for i in 26:
 		var a := TAU * i / 26.0
 		var big := 15.0 + 12.0 * fposmod(sin(i * 5.7) * 37.0, 1.0)
@@ -66,7 +64,7 @@ func _ground() -> void:
 		peak.position = Vector3(cos(a), 0, sin(a)) * (98.0 + 14.0 * (i % 3)) + Vector3.UP * 4.0
 		peak.scale = Vector3(big * 1.25, big, big * 1.25)
 		peak.rotation.y = i * 1.7
-		peak.material_override = cliff
+		peak.material_override = cliff()
 		peak.extra_cull_margin = 80.0
 		add_child(peak)
 	# Des congères au bord de la route, laissant libres la porte et la place de la voiture.
@@ -116,22 +114,32 @@ func _street() -> void:
 			Props.part(self, "ball", tops[0].lerp(tops[1], t) + Vector3.DOWN * (0.8 * sin(t * PI) + 0.12), Vector3(0.17, 0.24, 0.17), Color(BULBS[k % 5]), true)
 
 
-## Le panneau d'entrée de ville, tourné vers la caméra.
-func _welcome(at: Vector3) -> void:
+static func cliff() -> Material:
+	if not Props.palette.has("cliff"):
+		var made := Props.material(Color("6f7fae")).duplicate() as ShaderMaterial
+		made.set_shader_parameter("snow", 0.52)
+		Props.palette["cliff"] = made
+	return Props.palette["cliff"]
+
+
+## Le panneau de la ville : à l'entrée, et le long de la route qui y mène (voyage.gd).
+static func board(parent: Node3D, at: Vector3, turn: float, title: String, under: String, snow: bool) -> void:
 	var sign := Node3D.new()
-	add_child(sign)
+	parent.add_child(sign)
 	sign.position = at
-	sign.rotation.y = -0.12
+	sign.rotation.y = turn
 	var oak := Color("8a5a38")
 	for s: float in [-0.78, 0.78]:
 		Props.part(sign, "drum", Vector3(s, 0.85, -0.05), Vector3(0.13, 1.7, 0.13), oak).material_override = Props.wood(oak)
-		Props.part(sign, "ball", Vector3(s, 1.74, -0.05), Vector3(0.24, 0.17, 0.24), Color.WHITE)
+		if snow:
+			Props.part(sign, "ball", Vector3(s, 1.74, -0.05), Vector3(0.24, 0.17, 0.24), Color.WHITE)
 	Props.part(sign, "box", Vector3(0, 1.24, 0), Vector3(1.86, 0.72, 0.09), Color("35586f")).material_override = Props.wood(Color("35586f"))
 	for y: float in [0.89, 1.59]:
 		Props.part(sign, "box", Vector3(0, y, 0.01), Vector3(1.94, 0.07, 0.12), Color("fff4d6"))
-	Props.part(sign, "ball", Vector3(0.1, 1.66, 0), Vector3(1.7, 0.2, 0.3), Color.WHITE)
-	Props.label(sign, "Garenne-les-Neiges", Vector3(0, 1.34, 0.07), 0.158, Color("fff4d6")).outline_size = 0
-	Props.label(sign, "208 lapins", Vector3(0, 1.07, 0.07), 0.14, GOLD).outline_size = 0
+	if snow:
+		Props.part(sign, "ball", Vector3(0.1, 1.66, 0), Vector3(1.7, 0.2, 0.3), Color.WHITE)
+	Props.label(sign, title, Vector3(0, 1.34, 0.07), 0.158, Color("fff4d6")).outline_size = 0
+	Props.label(sign, under, Vector3(0, 1.07, 0.07), 0.14, GOLD).outline_size = 0
 
 
 ## Un bonhomme de neige aux longues oreilles.
@@ -184,8 +192,6 @@ func _pond(at: Vector3) -> void:
 
 ## Des sapins chargés de neige : épars entre les terriers, serrés au loin.
 func _woods() -> void:
-	PineTree.new().free()
-	var white: Array[Material] = []
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
 	for i in 120:
@@ -202,25 +208,30 @@ func _woods() -> void:
 		pine.position = spot
 		pine.rotation.y = i * 2.4
 		pine.scale = Vector3.ONE * dice.randf_range(0.9, 1.7)
-		var body: MeshInstance3D = pine.get_child(0)
-		if white.is_empty():
-			for s in body.mesh.get_surface_count():
-				var coat := body.get_surface_override_material(s).duplicate() as ShaderMaterial
-				coat.set_shader_parameter("snow", 0.4)
-				coat.set_shader_parameter("see_through", false)
-				white.append(coat)
-		for s in white.size():
-			body.set_surface_override_material(s, white[s])
+		whiten(pine)
 
 
-func _snowfall() -> void:
+## Le même sapin, chargé de neige.
+static func whiten(pine: PineTree) -> void:
+	var body: MeshInstance3D = pine.get_child(0)
+	for s in body.mesh.get_surface_count():
+		var key := "sapin%d" % s
+		if not Props.palette.has(key):
+			var coat := body.get_surface_override_material(s).duplicate() as ShaderMaterial
+			coat.set_shader_parameter("snow", 0.4)
+			coat.set_shader_parameter("see_through", false)
+			Props.palette[key] = coat
+		body.set_surface_override_material(s, Props.palette[key])
+
+
+static func snowfall(parent: Node3D, at: Vector3, reach: Vector3, count: int) -> void:
 	var flakes := CPUParticles3D.new()
-	flakes.amount = 420
+	flakes.amount = count
 	flakes.lifetime = 9.0
 	flakes.preprocess = 9.0
-	flakes.position = Vector3(2, 13, 2)
+	flakes.position = at
 	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	flakes.emission_box_extents = Vector3(24, 3, 18)
+	flakes.emission_box_extents = reach
 	flakes.direction = Vector3(0.4, -1, 0.1)
 	flakes.spread = 14.0
 	flakes.gravity = Vector3.ZERO
@@ -231,4 +242,4 @@ func _snowfall() -> void:
 	flake.material = Props.material(Color("dfe9fb"), true)
 	flakes.mesh = flake
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(flakes)
+	parent.add_child(flakes)
