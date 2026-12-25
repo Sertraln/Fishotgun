@@ -13,7 +13,6 @@ signal syllable
 const CHARS_PER_SECOND := 38.0
 const BUBBLE_COL := Color(1.0, 0.97, 0.86)
 const TEXT_COL := Color(0.32, 0.24, 0.16)
-const NAME_COL := Color(0.98, 0.62, 0.3)
 
 var active := false
 
@@ -26,14 +25,13 @@ var _lines: PackedStringArray
 var _line := 0
 var _shown := 0.0
 var _last_count := 0
-var _waited := 0.0
 var _blip: AudioStreamWAV
 var _base_pitch := 1.0
 var _choices: VBoxContainer
 var _choice_buttons: Array[Button] = []
 var _choosing := false
-## Réplique de cinématique : elle passe toute seule après ce temps (0 : on attend le joueur).
-var _hold := 0.0
+## Le rappel des touches quand il n'y a pas de bulle (linger).
+var _hint: Label
 var _voice_of := {}
 
 
@@ -81,10 +79,18 @@ func _build() -> void:
 	_text.add_theme_color_override("font_color", Ink.DARK)
 	v.add_child(_text)
 	_arrow = Label.new()
-	_arrow.text = "…"
+	_arrow.add_theme_font_size_override("font_size", 17)
 	_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_arrow.add_theme_color_override("font_color", NAME_COL)
+	_arrow.add_theme_color_override("font_color", Color("a3581c"))
 	v.add_child(_arrow)
+	_hint = Ink.label(self, "", 20, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	Ink.stroke(_hint, 7)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_right = -34
+	_hint.offset_top = -58
+	_hint.offset_bottom = -26
+	_hint.hide()
 
 	# Liste de choix, en bulle à droite (comme les réponses d'Animal Crossing).
 	_choices = VBoxContainer.new()
@@ -105,13 +111,12 @@ func _build() -> void:
 	add_child(_choices)
 
 
-## Affiche les répliques une par une ; E, Espace ou clic pour avancer. Lionel et le Don ont leur voix
+## Affiche les répliques une par une ; Espace, Entrée, E ou clic pour avancer, jamais toutes seules. Lionel et le Don ont leur voix
 ## (scripts/voice.gd), les autres se règlent avec « pitch ».
-func say(speaker: String, lines: PackedStringArray, pitch := 1.0, hold := 0.0) -> void:
+func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
 	if active:
 		return
 	active = true
-	_hold = hold
 	_voice_of = Voice.of(speaker)
 	_voice.volume_db = _voice_of.get("db", -10.0)
 	_base_pitch = pitch
@@ -123,6 +128,19 @@ func say(speaker: String, lines: PackedStringArray, pitch := 1.0, hold := 0.0) -
 	_panel.scale = Vector2(0.9, 0.9)
 	_panel.pivot_offset = _panel.size / 2.0
 	create_tween().tween_property(_panel, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK)
+	await finished
+
+
+## Pas de bulle, mais quelque chose à lire à l'écran : on attend la même touche.
+func linger() -> void:
+	if active:
+		return
+	active = true
+	_lines = [""]
+	_line = 0
+	_text.text = ""
+	_text.visible_characters = 0
+	_hint.show()
 	await finished
 
 
@@ -163,6 +181,7 @@ func hush() -> void:
 
 func _close() -> void:
 	_panel.visible = false
+	_hint.hide()
 	active = false
 	finished.emit()
 
@@ -183,7 +202,6 @@ func _show_line() -> void:
 	_text.visible_characters = 0
 	_shown = 0.0
 	_last_count = 0
-	_waited = 0.0
 	_arrow.visible = false
 	spoke.emit(_text.text)
 
@@ -216,13 +234,11 @@ func _process(delta: float) -> void:
 						syllable.emit()
 			_last_count = n
 		_text.visible_characters = n
-	elif _hold > 0.0:
-		_waited += delta
-		if _waited > _hold:
-			_next()
 	else:
-		_arrow.visible = true
-		_arrow.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		_arrow.visible = not _choosing
+		for one: Label in [_arrow, _hint]:
+			one.text = "B : suite" if Pad.showing() else "Espace, Entrée ou clic"
+			one.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.005)
 
 
 func _input(event: InputEvent) -> void:
@@ -235,6 +251,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var advance: bool = event.is_action_pressed("interact") or event.is_action_pressed("jump") \
 		or Pad.face_button(event) == JOY_BUTTON_B \
+		or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER]) \
 		or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 	if not advance:
 		return

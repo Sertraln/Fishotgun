@@ -230,11 +230,11 @@ func _start(stream: AudioStream) -> void:
 	_fade.tween_property(_music, "volume_db", MUSIC_DB, FADE_TIME)
 
 
-## Musique de cinématique : jouée une fois, sans enchaîner sur la playlist.
+## Musique de cinématique, sans enchaîner sur la playlist : en boucle, car le joueur lit à son rythme.
 func play_cutscene(path: String) -> void:
 	mode = Mode.NONE
 	_ambience.stop()
-	_switch_to(path, false)
+	_switch_to(path, true)
 
 
 ## Joue un fichier son sur le bus des effets ; renvoie le lecteur pour l'arrêter.

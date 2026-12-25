@@ -198,9 +198,8 @@ func _process(delta: float) -> void:
 
 # --- Rire et parole -------------------------------------------------------------------
 
-## Il parle tout seul : la réplique passe sans qu'on appuie.
-func speak(copy: String, hold := 0.9) -> void:
-	await Dialogue.say(TITLE, [copy], 1.0, hold)
+func speak(copy: String) -> void:
+	await Dialogue.say(TITLE, [copy])
 
 
 ## Hé hé hé : la tête monte et descend, la gueule s'entrouvre à chaque coup, les épaules suivent.

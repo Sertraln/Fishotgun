@@ -247,11 +247,24 @@ func terminus() -> void:
 	var scene: Node = ending.call()
 	var id := scene.get_instance_id()
 	Engine.time_scale = 8.0
-	await until(func(): return scene.epilogue and scene.epilogue.has_node("Route/Voiture/GPS"), 20.0, "le GPS du Don")
+	await chat([], func(): return scene.epilogue and scene.epilogue.has_node("Route/Voiture/GPS"), "le GPS du Don")
 	var gps: Node = scene.epilogue.get_node("Route/Voiture/GPS")
-	await until(func(): return gps.trip == 1.0, 10.0, "la route tracée")
+	await chat([], func(): return gps.trip == 1.0, "la route tracée")
 	assert(gps.past == gps.PAST.size() and gps.struck == 2.0)
-	await until(func(): return scene.logo.visible, 30.0, "le logo")
+	# Rien ne passe tout seul : la radio attend, et la voiture roule sans jamais atteindre la neige.
+	var road: Node3D = scene.epilogue.get_node("Route")
+	await chat([], func(): return road.eye != null, "la voiture")
+	await until(func(): return talk.active, 5.0, "la radio")
+	await create_timer(100.0).timeout
+	assert(talk.active and road.waiting and road.car.position.x <= road.LAST_GREEN + 1.0)
+	# Entrée passe les bulles, comme Espace et le clic.
+	for i in 2:
+		var enter := InputEventKey.new()
+		enter.keycode = KEY_ENTER
+		enter.pressed = true
+		root.push_input(enter)
+	assert(not talk.active)
+	await chat([], func(): return scene.logo.visible, "le logo")
 	# La route a disparu, la malle s'est refermée, et c'est une inconnue qui a le livre.
 	assert(not scene.epilogue.has_node("Route"))
 	assert(scene.epilogue.get_node("Garenne/Voiture").find_child("Couvercle", true, false).rotation.x == 0.0)

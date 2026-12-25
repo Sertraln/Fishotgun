@@ -224,7 +224,7 @@ static func whiten(pine: PineTree) -> void:
 		body.set_surface_override_material(s, Props.palette[key])
 
 
-static func snowfall(parent: Node3D, at: Vector3, reach: Vector3, count: int) -> void:
+static func snowfall(parent: Node3D, at: Vector3, reach: Vector3, count: int) -> CPUParticles3D:
 	var flakes := CPUParticles3D.new()
 	flakes.amount = count
 	flakes.lifetime = 9.0
@@ -243,3 +243,4 @@ static func snowfall(parent: Node3D, at: Vector3, reach: Vector3, count: int) ->
 	flakes.mesh = flake
 	flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(flakes)
+	return flakes

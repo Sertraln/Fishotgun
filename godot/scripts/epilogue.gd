@@ -109,7 +109,7 @@ func behind_the_tree(focus: Vector3) -> void:
 	var turn := create_tween()
 	turn.tween_method(circle, 0.0, 1.0, 5.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await turn.finished
-	await don.speak("Et un de plus…", 0.7)
+	await don.speak("Et un de plus…")
 	await _strike(tree)
 	await _gloat()
 
@@ -241,7 +241,7 @@ func _gloat() -> void:
 	don.gaze = Vector3(0.10, 0, 0.07)
 	don.squint = 0.4
 	await _pause(0.7)
-	await don.speak("Le paradis vous attend au Terminus…", 0.5)
+	await don.speak("Le paradis vous attend au Terminus…")
 	_glint()
 	Music.cue(1320, 1.2)
 	await _pause(0.35)
@@ -344,7 +344,7 @@ func set_the_road() -> void:
 	_road = Voyage.new()
 	add_child(_road)
 	_road.global_position = Voyage.FAR
-	var car := _car(_road, Vector3(-122, 0, Voyage.LANE), -PI / 2.0)
+	var car := _car(_road, Vector3(-234, 0, Voyage.LANE), -PI / 2.0)
 	_driver(car)
 	# Vu de ses yeux : il ne reste de lui que ses bras.
 	for id in ["Corps", "Tete", "Queue"]:
@@ -377,38 +377,44 @@ func take_the_road() -> void:
 	gps.queue_free()
 	_steer()
 	# Le panneau, seul dans la nuit ; puis les phares.
-	_cut(_shot(_road, Vector3(-85.6, 1.15, 9.4), Vector3(-88.6, 1.55, 1.0)), 48.0)
-	car.position = Vector3(-128, 0, Voyage.LANE)
+	_cut(_shot(_road, Voyage.FIRST + Vector3(2.4, 1.15, 4.7), Voyage.FIRST + Vector3(-0.6, 1.55, -3.7)), 48.0)
+	car.position = Voyage.FIRST + Vector3(-40, 0, Voyage.LANE - Voyage.FIRST.z)
 	await _roll(car, 58.0, 3.6).finished
 	await _beside(car)
 	# Derrière lui : la ville est au bout.
-	car.position = Vector3(66, 0, Voyage.LANE)
-	_cut(_shot(_road, Vector3(79.5, 1.5, 8.0), Vector3(88.0, 1.5, 2.2)), 50.0)
-	_glide(_shot(_road, Vector3(80.2, 1.7, 7.6), Vector3(100.0, 1.4, 1.5)), 3.4)
+	_road.flurry.emitting = true
+	car.position = Voyage.LAST + Vector3(-18, 0, Voyage.LANE - Voyage.LAST.z)
+	_cut(_shot(_road, Voyage.LAST + Vector3(-4.5, 1.5, 3.3), Voyage.LAST + Vector3(4.0, 1.5, -2.5)), 50.0)
+	_glide(_shot(_road, Voyage.LAST + Vector3(-3.8, 1.7, 2.9), Voyage.LAST + Vector3(16.0, 1.4, -3.2)), 3.4)
 	_roll(car, 76.0, 4.8)
 	await _pause(2.6)
 
 
-## À côté de la portière : la radio parle, l'herbe devient neige, et il rit tout seul.
+## À côté de la portière : la radio parle, l'herbe devient neige, et il rit tout seul. La route tourne en
+## rond tant que le joueur n'a pas fini de lire (voyage.gd).
 func _beside(car: Node3D) -> void:
-	car.position = Vector3(-62, 0, Voyage.LANE)
+	var seen := func(from: Vector3, at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, from).looking_at(at)
+	var near := func(to: Transform3D, time: float):
+		create_tween().tween_property(_road, "chase", to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_road.chase = seen.call(Vector3(6.4, 2.1, -3.4), Vector3(0, 1.45, 0.1))
+	_road.ride(car, cam)
 	cam.fov = 40.0
-	var follow := func(t: float):
-		cam.global_transform = _shot(car, Vector3(lerpf(6.4, 3.0, t), lerpf(2.1, 2.05, t), lerpf(-3.4, -1.25, t)), Vector3(0, lerpf(1.45, 1.86, t), lerpf(0.1, -0.1, t)))
-	follow.call(0.0)
-	_roll(car, 118.0, 10.4)
-	var drive := create_tween()
-	drive.tween_method(follow, 0.0, 1.0, 10.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	near.call(seen.call(Vector3(5.5, 2.1, -2.8), Vector3(0, 1.55, 0.05)), 4.0)
 	await _pause(0.7)
-	Dialogue.say("Autoradio", ["…un Fishobus a percuté un sapin. « Un simple accident », selon la gendarmerie."], 1.5, 1.3)
 	don.gaze = Vector3(0, -0.12, 0)
-	await Dialogue.finished
+	await Dialogue.say("Autoradio", ["…un Fishobus a percuté un sapin. « Un simple accident », selon la gendarmerie."], 1.5)
+	_road.waiting = false
+	near.call(seen.call(Vector3(3.0, 2.05, -1.25), Vector3(0, 1.86, -0.1)), 3.6)
 	don.gaze = Vector3(-0.05, -0.55, 0.05)
 	don.squint = 0.45
-	await don.speak("Quel dommage…", 0.3)
-	don.laugh(5)
-	if drive.is_running():
-		await drive.finished
+	await _pause(0.4)
+	await don.speak("Quel dommage…")
+	await don.laugh(5)
+	# On ne quitte pas la voiture avant d'avoir vu la neige.
+	while car.position.x < Voyage.WHITE + 22.0:
+		await get_tree().process_frame
+	await _pause(0.3)
+	_road.eye = null
 
 
 # --- L'autre terrier ---------------------------------------------------------------------
@@ -481,7 +487,7 @@ func drop_the_gift(home: Node3D) -> void:
 	_cut(_shot(home, Vector3(-3.4, 1.5, 11.4), Vector3(1.0, 1.3, 4.6)), 46.0)
 	_glide(_shot(home, Vector3(-2.8, 1.45, 10.8), Vector3(0.6, 1.25, 4.7)), 5.0)
 	await _pause(0.5)
-	await don.speak("Bonne pêche, petit lapin.", 0.5)
+	await don.speak("Bonne pêche, petit lapin.")
 	# Il ouvre simplement la main.
 	don.held.erase(gift)
 	don.gesture("G", "ballant", 0.7)
@@ -554,7 +560,7 @@ func _open_the_trunk(home: Node3D, car: Node3D) -> void:
 		gift.global_position.y += 0.35 * sin(t * PI)
 		arm.now = holds.call(gift.global_transform), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).finished
 	don.grip(gift, "D")
-	await don.speak("Au suivant !", 0.6)
+	await don.speak("Au suivant !")
 
 
 ## Il est devant la porte, le livre tenu par la tranche, la couverture vers nous. Rend le livre.

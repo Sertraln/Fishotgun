@@ -191,7 +191,7 @@ func _words(copy: String, middle: Vector2, px: int, color: Color) -> void:
 	_pen.draw_string(font, at, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 
-## Tout le récit, en une fois : le village rayé, tous les autres, puis la route du suivant.
+## Tout le récit, au rythme du joueur : le village rayé, tous les autres, puis la route du suivant.
 func tell() -> void:
 	var slide := func(id: String, to: float, time: float) -> Tween:
 		var tw := create_tween()
@@ -205,7 +205,7 @@ func tell() -> void:
 	await slide.call("struck", 2.0, 0.35).finished
 	note = "Terminé."
 	Music.cue(440, 0.8)
-	await wait.call(1.2)
+	await Dialogue.linger()
 	note = ""
 	await slide.call("back", 1.0, 1.9).finished
 	await wait.call(0.3)
@@ -220,4 +220,4 @@ func tell() -> void:
 	trip = 1.0
 	note = "Garenne-les-Neiges  •  208 lapins"
 	Music.cue(990, 1.5)
-	await wait.call(1.5)
+	await Dialogue.linger()

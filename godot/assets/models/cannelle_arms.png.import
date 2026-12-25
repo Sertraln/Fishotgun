@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crqlwyv0qvp7j"
-path="res://.godot/imported/cannelle_arms.png-4be813f22c571ffffece44ceb5d4df26.ctex"
+path.s3tc="res://.godot/imported/cannelle_arms.png-4be813f22c571ffffece44ceb5d4df26.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "011c3d37d08145fdad24f478373b7c07"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/cannelle_arms.png"
-dest_files=["res://.godot/imported/cannelle_arms.png-4be813f22c571ffffece44ceb5d4df26.ctex"]
+dest_files=["res://.godot/imported/cannelle_arms.png-4be813f22c571ffffece44ceb5d4df26.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
