@@ -1,4 +1,4 @@
-extends Node3D
+extends Cinema
 ## La fin de la fin. Derrière l'arbre de l'accident, où il attendait depuis le début, le Don barre toute
 ## la famille dans son Lapinodex, ricane et referme le livre. Son GPS (don_gps.gd) montre le village suivant ; il roule
 ## de nuit (voyage.gd) jusqu'à une autre ville (garenne.gd), prend un Fishodex dans une malle qui en est pleine,
@@ -6,7 +6,6 @@ extends Node3D
 
 const LAPINODEX := preload("res://assets/models/lapinodex.glb")
 const FISHODEX := preload("res://assets/models/fishodex.glb")
-const CAR := preload("res://assets/models/voiture_don.glb")
 const NEIGHBOUR := preload("res://assets/models/cannelle.glb")
 ## À côté du paillasson, de profil pour la caméra ; le livre tombe juste devant la porte.
 const AT_DOOR := Vector3(1.75, 0, 5.15)
@@ -28,8 +27,6 @@ const MONOCLE_WAY := Vector3(0.253, 0.244, -0.937)
 ## Le voisin a vu le livre : la caméra peut s'en aller.
 signal found
 
-var world: Node3D
-var cam: Camera3D
 var don: Don
 var book: Node3D
 var _cover: Node3D
@@ -40,21 +37,6 @@ var _nib := Vector3.ZERO
 var _tree := Vector3.ZERO
 var _heading := Vector3.ZERO
 var _road: Voyage
-var _move: Tween
-
-
-## Un modèle du jeu, avec sa matière et son contour.
-func _cast(scene: PackedScene, parent: Node3D) -> Node3D:
-	var made: Node3D = scene.instantiate()
-	parent.add_child(made)
-	Toon.apply(made)
-	Toon.as_character(made)
-	Toon.outline(made)
-	return made
-
-
-func _pause(time: float) -> void:
-	await get_tree().create_timer(time).timeout
 
 
 func _make_don(at: Vector3, toward: Vector3) -> void:
@@ -307,18 +289,6 @@ func _glint() -> void:
 
 # --- La route -----------------------------------------------------------------------------
 
-## Sa voiture, phares allumés. Rend le modèle.
-func _car(parent: Node3D, at: Vector3, turn: float) -> Node3D:
-	var car := _cast(CAR, parent)
-	car.name = "Voiture"
-	car.position = at
-	car.rotation.y = turn
-	for s: float in [-0.66, 0.66]:
-		Props.part(car, "ball", Vector3(s, 1.386, -2.52), Vector3.ONE * 0.36, Color("fff2c0"), true)
-	Props.lamp(car, Vector3(0, 1.4, -4.6), Color("ffe9b0"), 9.0, 2.2)
-	return car
-
-
 ## Le Don à sa place, les deux mains sur le volant.
 func _driver(car: Node3D) -> void:
 	don = Don.new()
@@ -335,25 +305,6 @@ func _steer() -> void:
 	for side: String in ["G", "D"]:
 		var s := 1.0 if side == "D" else -1.0
 		don.arms[side].now = Don.holding(WHEEL + Vector3(0.26 * s, 0.06, 0), Vector3(-0.3 * s, 0.45, -1), Vector3(-0.2 * s, 1, 0.3), Vector3(s, -0.8, 0.3))
-
-
-## La voiture avance de tant de mètres, roues comprises ; « dusty » : ses roues soulèvent la neige.
-func _roll(car: Node3D, far: float, time: float, trans := Tween.TRANS_LINEAR, ease_type := Tween.EASE_IN, dusty := false) -> Tween:
-	var from := car.position
-	var ahead := -car.basis.z.normalized()
-	var wheels := car.find_children("Roue*", "MeshInstance3D", true, false)
-	var puffed := [0]
-	# Lié à la voiture : il s'arrête si le décor disparaît avant la fin.
-	var tw := car.create_tween()
-	tw.tween_method(func(way: float):
-		car.position = from + ahead * way + Vector3.UP * 0.02 * sin(way * 9.0)
-		for wheel: Node3D in wheels:
-			wheel.rotation.x = -way / 0.62
-		if dusty and way < 15.0 and way > puffed[0] * 1.1 + 0.05:
-			puffed[0] += 1
-			for s: float in [-1.16, 1.16]:
-				_dust(car.get_parent(), car.position + car.basis * Vector3(s, 0.1, 2.4), 3, 0.7, 1.3), 0.0, far, time).set_trans(trans).set_ease(ease_type)
-	return tw
 
 
 ## Pendant que l'écran est noir : il est au volant, à l'arrêt, et son GPS vient de s'allumer.
@@ -437,36 +388,6 @@ func _beside(car: Node3D) -> void:
 
 
 # --- L'autre terrier ---------------------------------------------------------------------
-
-## Un plan sur l'autre terrier, dans son repère.
-func _shot(home: Node3D, from: Vector3, at: Vector3) -> Transform3D:
-	return Transform3D(Basis.IDENTITY, home.to_global(from)).looking_at(home.to_global(at))
-
-
-func _glide(to: Transform3D, time: float) -> Tween:
-	if _move:
-		_move.kill()
-	_move = create_tween()
-	_move.tween_property(cam, "global_transform", to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	return _move
-
-
-## Un nouveau plan : le mouvement du précédent s'arrête là.
-func _cut(to: Transform3D, fov: float) -> void:
-	if _move:
-		_move.kill()
-	cam.global_transform = to
-	cam.fov = fov
-
-
-## La neige qu'un choc ou une roue soulève.
-func _dust(home: Node3D, at: Vector3, count: int, size := 0.6, time := 1.1) -> void:
-	var spot := Node3D.new()
-	home.add_child(spot)
-	spot.position = at
-	Don.puffs(spot, count, Color(1.5, 1.6, 1.75, 0.8), {"rise": 0.35 * size, "drift": 1.9 * size, "sizes": Vector2(0.4, 1.15) * size}, Vector3(0.3, 0, 0.3) * size, time)
-	get_tree().create_timer(time + 0.1).timeout.connect(spot.queue_free)
-
 
 ## Pendant que l'écran est noir : le décor, la nuit, la voiture qui attend. Rend le terrier.
 func set_the_night() -> Node3D:
@@ -708,7 +629,7 @@ func _someone_wakes(home: Node3D, gift: Node3D) -> void:
 	var feet := rabbit.position.y
 	var hands := gift.position.y
 	Music.sfx("jump")
-	get_tree().create_timer(0.35).timeout.connect(Music.sfx.bind("jump"))
+	get_tree().create_timer(0.35, false).timeout.connect(Music.sfx.bind("jump"))
 	await create_tween().tween_method(func(t: float):
 		var hop := 0.28 * absf(sin(t * TAU))
 		rabbit.position.y = feet + hop

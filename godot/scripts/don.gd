@@ -211,10 +211,10 @@ func laugh(count := 6) -> void:
 		Music.hear(Voice.chuckle(TITLE, i), -4.0 - 0.8 * i)
 		gape = 0.85 - 0.06 * i
 		gaze = Vector3(0.16 - 0.02 * i, gaze.y, 0.10 if i % 2 else 0.05)
-		await get_tree().create_timer(0.11).timeout
+		await get_tree().create_timer(0.11, false).timeout
 		gape = 0.12
 		gaze.x -= 0.17
-		await get_tree().create_timer(0.09 + 0.012 * i).timeout
+		await get_tree().create_timer(0.09 + 0.012 * i, false).timeout
 	gape = 0.0
 	create_tween().tween_property(self, "_shake", 0.0, 0.3)
 
@@ -226,7 +226,7 @@ func _exhale() -> void:
 	bits.Tete.add_child(from)
 	from.position = Vector3(0.34, -0.12, -0.98)
 	puffs(from, 9, Color(0.9, 0.88, 0.92, 0.7), {"rise": 0.3, "drift": 0.4, "sizes": Vector2(0.08, 0.42), "wind": Vector2(0.0, 0.0)}, Vector3.ONE * 0.05, 1.9)
-	get_tree().create_timer(2.0).timeout.connect(from.queue_free)
+	get_tree().create_timer(2.0, false).timeout.connect(from.queue_free)
 
 
 # --- Le chapeau -----------------------------------------------------------------------
@@ -248,7 +248,7 @@ func salute() -> void:
 	gaze = Vector3(-0.12, 0.0, 0.06)
 	squint = 0.9
 	await arms.G.to(self, holding(Vector3(-0.92, 1.34, -0.52), Vector3(-0.35, 0.25, -0.9), Vector3(-0.35, 0.9, 0.1), Vector3(-1, -0.5, 0.2)), 0.65, Vector3(-0.22, 0.05, -0.1)).finished
-	await get_tree().create_timer(0.55).timeout
+	await get_tree().create_timer(0.55, false).timeout
 	create_tween().tween_property(self, "_bow", 0.0, 0.6).set_trans(Tween.TRANS_SINE)
 	squint = 0.0
 	gaze = Vector3(-0.05, 0.0, 0.24)

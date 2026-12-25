@@ -57,10 +57,8 @@ func _name_things() -> void:
 	for one: Array in [["Machine à sous", Vector3(-GAP,2.,-3.6), Vector3(3.5,4.,1.9)], ["Table de roulette", Vector3(0,.6,-3.3), Vector3(3.5,1.2,2.)],
 		["Course de poissons", Vector3(GAP,2.,-3.6), Vector3(3.4,4.,1.4)], ["Quelqu'un, de dos", PAINTING, Vector3(2.,2.8,.4)],
 		["Porte fermée à clé" if not Game.office_open else "Porte du Bureau", DOOR+Vector3(0,1.7,0), Vector3(2.2,3.4,.4)],
-		["Cordon rouge", Vector3(DOOR.x,.8,ROPE_Z), Vector3(2.7,1.1,.3)], [Lionel.TITLE, Vector3(16.1,1.5,-2.75), Vector3(1.8,3.,1.4)],
-		["Banquette de velours", Vector3(18.9,.8,-4.8), Vector3(3.2,1.6,1.4)], ["Cigare oublié", Vector3(18.9,.5,-2.95), Vector3(1.2,1.,1.2)],
-		["Plante verte", Vector3(-7.3,1.,4.75), Vector3(1.4,2.,1.4)], ["Plante verte", Vector3(20.1,1.,4.75), Vector3(1.4,2.,1.4)], ["Plante verte", Vector3(20.2,1.,-1.), Vector3(1.4,2.,1.4)],
-		["Drôle de figurine", Vector3(20.,.9,.6), Vector3(1.2,1.8,1.2)], ["Sortie", Vector3(0,.1,5.55), Vector3(3.6,.2,1.)]]:
+		[Lionel.TITLE, Vector3(16.1,1.5,-2.75), Vector3(1.8,3.,1.4)],
+		["Sortie", Vector3(0,.1,5.55), Vector3(3.6,.2,1.)]]:
 		_thing(one[0], one[1], one[2])
 
 
@@ -167,8 +165,6 @@ func _private_corner() -> void:
 	lionel.listen()
 	Props.pillar(self,lionel.position,.95,3.)
 	Props.lamp(self,Vector3(14.6,3.6,-.4),Color("ffb878"),6.5,1.5)
-	# On sait dès l'entrée qu'il y a quelque chose à droite.
-	Props.label(self,"Salon privé →",Vector3(PAINTING.x-.35,5.2,-5.2),.46,Color("ff9ec4"))
 	_sofa(Vector3(18.9,0,-4.35))
 	Props.lamp(self,Vector3(18.9,3.2,-1.6),Color("ffc98a"),6.,1.4)
 

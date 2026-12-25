@@ -324,7 +324,7 @@ func tell() -> void:
 		var tw := create_tween()
 		tw.tween_property(self, id, to, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		return tw.finished
-	var wait := func(time: float) -> Signal: return get_tree().create_timer(time).timeout
+	var wait := func(time: float) -> Signal: return get_tree().create_timer(time, false).timeout
 	await wait.call(1.3)
 	Music.foley("plume", -2.0)
 	await slide.call("struck", 1.0, 0.32)

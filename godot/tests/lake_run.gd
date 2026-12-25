@@ -499,6 +499,7 @@ func anew(game) -> void:
 	assert(menu.choices.visible and not menu.confirm.visible and game.scales == 500 and game.arms.has("fusil"))
 	menu.restart.pressed.emit()
 	await menu._on_play_pressed(true)
+	menu.world.get_node("Intro").skip()
 	# Une fois à l'écran, puis une fois relu depuis le fichier.
 	for again in 2:
 		assert(not menu.world.preview and game.scales == 100 and game.baits == {"ver": 5} and game.catches == 0)

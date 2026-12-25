@@ -251,6 +251,9 @@ static func _door(root: Node3D, paint: Color) -> void:
 	root = leaf
 	middle = Vector3(1.17, 0, -0.17)
 	Props.part(root, "drum", middle + Vector3(0, 0, 0.13), Vector3(2.34, 0.18, 2.34), paint).rotation.x = PI / 2
+	# Au dos, deux traverses : on le voit quand la porte est ouverte.
+	for y: float in [-0.55, 0.55]:
+		Props.part(root, "box", middle + Vector3(0, y, 0.03), Vector3(1.9, 0.2, 0.05), paint.darkened(0.35))
 	# Les planches, le hublot, la poignée au milieu comme chez tous les lapins sérieux.
 	for i in 5:
 		var x := -0.78 + 0.39 * i

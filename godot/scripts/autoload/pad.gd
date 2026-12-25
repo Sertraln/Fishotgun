@@ -33,8 +33,8 @@ var _hid_cursor := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# La carotte du projet (tools/souris.gd), avec ses petits traits au-dessus d'un bouton.
-	Input.set_custom_mouse_cursor(preload("res://assets/ui/souris_clic.png"), Input.CURSOR_POINTING_HAND, Vector2(2, 2))
+	# La main (tools/souris.gd) au-dessus d'un bouton ; elle clique du bout du doigt.
+	Input.set_custom_mouse_cursor(preload("res://assets/ui/souris_clic.png"), Input.CURSOR_POINTING_HAND, Vector2(11, 1))
 	# Manette branchée ou débranchée : les textes d'aide changent de boutons.
 	Input.joy_connection_changed.connect(func(_id, _on): Game.changed.emit.call_deferred())
 

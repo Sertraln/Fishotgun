@@ -1,4 +1,4 @@
-"""Habille le lapin du jeu pour en faire toute la famille : Civet, Terrine, Moutarde, Mamie Clapier, Papa et Maman,
+"""Habille le lapin du jeu pour en faire toute la famille : Pruneau (celui qu'on joue), Civet, Terrine, Moutarde, Mamie Clapier, Papa et Maman,
 et Cannelle, qui trouve le Fishodex suivant dans une autre ville.
 Squelette et animations restent ceux de player_rounded.glb : seuls le pelage, les oreilles et les accessoires changent.
 Chaque lapin a aussi son icône de profil (assets/ui/portraits/), du même dessin que assets/ui/portraits/pruneau.png.
@@ -215,6 +215,15 @@ def stretch(name, pivot, scale):
         v.co = inv @ Vector([c + (a - c) * s for a, c, s in zip(p, pivot, scale)])
 
 
+def clear(p, gap, part="head", snug=False):
+    """Le point p, repoussé à « gap » au-dessus de la peau s'il y entrait ; « snug » : posé dessus dans tous les cas."""
+    o = bpy.data.objects[part]
+    inv = o.matrix_world.inverted()
+    _, hit, normal, _ = o.closest_point_on_mesh(inv @ Vector(p))
+    hit, normal = o.matrix_world @ hit, (o.matrix_world.to_3x3() @ normal).normalized()
+    return hit + normal * gap if snug or (Vector(p) - hit).dot(normal) < gap else Vector(p)
+
+
 def wear(rig, name, parts, bone):
     """Accroche des morceaux à un os : ils suivent toutes les animations."""
     bpy.ops.object.select_all(action="DESELECT")
@@ -290,7 +299,7 @@ def coat(fur, light, socks=0.0, mitts=0.0, muzzle=None, blaze=None, tips=None, p
     return color
 
 
-def dress(name, fur, look, inner=PINK, gun=True, size=1.0, ears=(), plump=1.0, stuff=None):
+def dress(name, fur, look, inner=PINK, gun=True, size=1.0, ears=(), plump=1.0, tall=1.0, stuff=None):
     rig = load(gun)
     src = base()
     face = visage(src, look)
@@ -301,6 +310,8 @@ def dress(name, fur, look, inner=PINK, gun=True, size=1.0, ears=(), plump=1.0, s
         paint_mesh(o, fur, face if part == "head" else (pink, np.tile(rgb(inner), (512, 512, 1))) if part == "ears" else None)
     if plump != 1.0:
         stretch("body", (0, 0, 0.75), (plump, plump, 1.0))
+    if tall != 1.0:
+        stretch("ears", (0, 0, 1.90), (1.06, 1.0, tall))
     for bend in ears:
         fold(rig, *bend)
     if stuff:
@@ -433,53 +444,87 @@ def moutarde():
           inner="f0a878", ears=[(-1, 0.80, 1.05, 0.9)], stuff=stuff)
 
 
+def pruneau():
+    """Pruneau, celui qu'on joue : blanc, la tache de Maman sur l'œil, le bout des oreilles couleur prune,
+    et au cou le vieux flotteur de pêche de Papa."""
+    def stuff():
+        cord, red, white = "6b4630", "d8473c", "fff6e4"
+        at = clear(Vector((0, 0.40, 0.90)), 0.062, "body", snug=True)
+        parts = [neck(cord, 0.020, 1.04, 0.262, 7)]
+        for s in (-1, 1):
+            parts.append(tube([clear(Vector((0.13 * s, 0.24, 1.035)), 0.02, "body"), clear(Vector((0.06 * s, 0.30, 0.99)), 0.03, "body"), at + Vector((0, 0, 0.09))], 0.015, cord, sides=6))
+        parts.append(ball(at, (0.070, 0.066, 0.074), white, u=18, v=12))
+        parts.append(ball(at + Vector((0, 0.001, 0.020)), (0.0725, 0.0685, 0.057), red, u=18, v=12))
+        parts.append(tube([at + Vector((0, 0, 0.06)), at + Vector((0, 0, 0.115))], 0.017, white, sides=8))
+        parts.append(tube([at + Vector((0, 0, -0.06)), at + Vector((0, 0, -0.105))], 0.013, cord, sides=8))
+        return {"Flotteur": ("Os.007", parts)}
+    dress("pruneau", coat("fffaf1", "ffffff", tips="7d5a9c", patches=[((-0.36, 0.36, 1.66), 0.25, "b7a6d8")]), {"blush": "f3b3b8"},
+          inner="eab0c2", stuff=stuff)
+
+
 def mamie():
-    """Mamie Clapier : gris perle, oreilles tombantes, lunettes, chignon piqué d'aiguilles à tricoter."""
+    """Mamie Clapier : gris perle, de longues oreilles un peu lasses, lunettes, chignon piqué d'aiguilles à
+    tricoter, une robe unie et son châle."""
+    robe, hem = "4f7f78", "f7ecd2"
+    fur = coat("cfc3c0", "f7f2ea", muzzle="f7f2ea", tips="b3a5a6")
+    def dressed(part, p):
+        out = fur(part, p)
+        if part == "body":
+            out[p[:, 2] > 0.36] = rgb(robe)
+            out[(p[:, 2] > 0.36) & (p[:, 2] < 0.41)] = rgb(hem)
+        elif part == "arms":
+            out[np.abs(p[:, 0]) < 0.56] = rgb(robe)
+            out[(np.abs(p[:, 0]) >= 0.56) & (np.abs(p[:, 0]) < 0.59)] = rgb(hem)
+        return out
     def stuff():
         gold, wool, hair = "e0b04a", "b5524a", "f7f2ea"
-        glasses = []
+        glasses, hinge = [], {}
         for s in (-1, 1):
-            c = HEAD.front(0.195 * s, 1.515, 0.045)
-            out = Vector((0.42 * s, 1, 0.0)).normalized()
+            out = Vector((0.30 * s, 1, 0.0)).normalized()
             flat = out.to_track_quat("Z", "Y").to_matrix()
-            glasses.append(tube([c + flat @ Vector((0.142 * math.cos(a), 0.142 * math.sin(a), 0)) for a in [math.tau * i / 24 for i in range(25)]], 0.017, gold, sides=7))
-            glasses.append(tube([c + flat @ Vector((0.142 * s, 0.03, 0)), HEAD.round(1.15 * s, 1.56, 0.03), HEAD.round(1.55 * s, 1.60, 0.01)], 0.014, gold, sides=6))
-        glasses.append(tube([HEAD.front(-0.058, 1.53, 0.055), HEAD.front(0, 1.548, 0.062), HEAD.front(0.058, 1.53, 0.055)], 0.015, gold, sides=6))
-        bun = [ball((0, -0.03, 2.10), (0.185, 0.175, 0.155), hair), ball((0, -0.02, 1.99), (0.30, 0.27, 0.08), hair)]
+            c = Vector((0.192 * s, 0.30, 1.515))
+            ring = [flat @ Vector((0.145 * math.cos(a), 0.145 * math.sin(a), 0)) for a in [math.tau * i / 24 for i in range(25)]]
+            # Le verre avance jusqu'à ce que toute sa monture soit devant le visage.
+            while min((c + r - clear(c + r, 0.028)).length < 1e-6 for r in ring) == 0:
+                c += out * 0.005
+            glasses.append(tube([c + r for r in ring], 0.018, gold, sides=8))
+            hinge[s] = c
+            # La branche longe la joue et passe derrière l'oreille.
+            side = max(ring, key=lambda r: r.x * s)
+            line = [c + side]
+            for i in range(1, 10):
+                a = 1.02 + 0.092 * i
+                line.append(clear(Vector((0.62 * math.sin(a) * s, 0.58 * math.cos(a), 1.525 + 0.012 * i)), 0.026, snug=True))
+            glasses.append(tube(line, 0.014, gold, sides=6))
+        nose = [hinge[-1].lerp(hinge[1], 0.5 + 0.125 * k) for k in (-1, 0, 1)]
+        glasses.append(tube([clear(q + Vector((0, 0.01, 0.022 if k == 1 else 0.0)), 0.03) for k, q in enumerate(nose)], 0.016, gold, sides=6))
+        bun = [ball((0, -0.03, 2.10), (0.185, 0.175, 0.155), hair), ball((0, -0.02, 1.985), (0.27, 0.25, 0.07), hair)]
         for k in range(5):
             bun.append(tube([(0.187 * math.sin(a) * math.cos(k * 0.63), -0.03 + 0.177 * math.sin(a) * math.sin(k * 0.63), 2.10 + 0.157 * math.cos(a)) for a in [math.pi * i / 10 for i in range(-10, 11)]], 0.010, "d9cfc4", sides=5))
         needles = []
         for s in (-1, 1):
-            a, b = Vector((-0.30 * s, 0.02, 2.00)), Vector((0.31 * s, 0.05, 2.27))
+            a, b = Vector((-0.20 * s, 0.02, 1.98)), Vector((0.17 * s, 0.06, 2.37))
             needles += [tube([a, b], [0.006, 0.016], "c98f5a", sides=7), ball(b, (0.040, 0.040, 0.040), "e8743a" if s > 0 else "4f9486")]
-        # Mèches sur le front.
-        for s in (-1, 1):
-            bun.append(lock((HEAD.front(0.02 * s, 1.985, 0.0), HEAD.front(0.16 * s, 1.93, 0.05), HEAD.front(0.29 * s, 1.82, 0.015)), [0.03, 0.055, 0.058, 0.045, 0.006], hair))
-        # Châle au crochet, épinglé d'une carotte.
+        # Châle au crochet, fermé devant, épinglé d'une carotte.
         shawl = [neck(wool, 0.082, 1.05, 0.27)]
         def cape(u, v):
-            a = 0.16 + (math.tau - 0.32) * u
+            a = math.tau * u
             wave = 0.018 * math.cos(a * 11) * v
-            deep = 0.30 + 0.05 * math.cos(a)
+            deep = 0.27 + 0.07 * max(0.0, math.cos(a)) ** 3
             q = BELLY.round(a, 1.03 - deep * v, 0.075 + 0.055 * v)
             return Vector((q.x * 1.12, q.y * 1.12, q.z + wave))
         shawl.append(patch(cape, wool, 66, 8))
-        for v, col in ((0.42, "f2d9a8"), (0.98, "f2d9a8")):
-            shawl.append(tube([cape(i / 66, v) * 1.0 + Vector((0, 0, 0)) for i in range(67)], 0.016, col, sides=5))
-        for i in range(0, 33):
-            p = cape(i / 32, 1.0)
-            shawl.append(ball(p + Vector((0, 0, -0.022)), (0.020, 0.020, 0.026), "f2d9a8", u=8, v=6))
-        pin = Vector((0, 0.375, 0.985))
+        for v in (0.42, 0.98):
+            shawl.append(tube([cape(i / 66, v) for i in range(67)], 0.016, "f2d9a8", sides=5))
+        for i in range(32):
+            shawl.append(ball(cape(i / 32, 1.0) + Vector((0, 0, -0.022)), (0.020, 0.020, 0.026), "f2d9a8", u=8, v=6))
+        pin = Vector((0, 0.385, 0.985))
         shawl += [tube([pin + Vector((0, 0, 0.045)), pin, pin + Vector((0, 0.005, -0.085))], [0.038, 0.036, 0.005], "f08a35", sides=9)]
         for k in (-1, 0, 1):
             shawl.append(tube([pin + Vector((0, 0, 0.04)), pin + Vector((0.030 * k, 0, 0.10))], [0.013, 0.004], "6fae5a", sides=5))
-        # Tablier à poche.
-        apron = [patch(lambda u, v: BELLY.round((u - 0.5) * (1.7 + 0.3 * v), 0.80 - 0.38 * v, 0.055 + 0.02 * v), "f7ecd2", 14, 10)]
-        apron.append(patch(lambda u, v: BELLY.round((u - 0.5) * 0.85, 0.66 - 0.13 * v, 0.080), "4f9486", 8, 4))
-        apron.append(tube([BELLY.round((u - 0.5) * 2.0, 0.425, 0.075) for u in [i / 14 for i in range(15)]], 0.014, "4f9486", sides=5))
-        return {"Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": ("Os.007", shawl), "Tablier": ("Os.007", apron)}
-    dress("mamie_clapier", coat("cfc3c0", "f7f2ea", socks=0.10, muzzle="f7f2ea", tips="b3a5a6"), {"eyes": "shut", "blush": "eab0a8"},
-          inner="e8bdb8", gun=False, size=0.93, plump=1.12, ears=[(-1, 0.02, 0.62, 2.35), (1, 0.02, 0.62, 2.35)], stuff=stuff)
+        return {"Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": ("Os.007", shawl)}
+    dress("mamie_clapier", dressed, {"eyes": "shut", "blush": "eab0a8"}, inner="e8bdb8", gun=False, size=0.93, plump=1.12,
+          tall=1.30, ears=[(-1, 0.10, 1.25, 0.62), (1, 0.10, 1.25, 0.62)], stuff=stuff)
 
 
 def papa():
@@ -540,7 +585,7 @@ def cannelle():
           inner="f2b49a", gun=False, size=0.85, stuff=stuff)
 
 
-FAMILY = {"civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman, "cannelle": cannelle}
+FAMILY = {"pruneau": pruneau, "civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman, "cannelle": cannelle}
 if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for who in asked or FAMILY:

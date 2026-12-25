@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scarabee import reset, ball, tube, patch, group, export
 
 GOLD, LIGHT, DEEP, DARK = "ffc93c", "ffe48a", "e39a2a", "a8641c"
-BLACK, WHITE, WATER, FOAM = "1a1520", "fff9ea", "86cdea", "eefaff"
+BLACK, WHITE = "1a1520", "fff9ea"
 # L'arête, de la queue au museau : (x, z, rayon). Le dos est à gauche, le ventre à droite.
 SPINE = [(0.60, 0.44, 0.060), (0.36, 0.22, 0.095), (0.00, 0.22, 0.170), (-0.30, 0.52, 0.285), (-0.35, 1.00, 0.385), (-0.10, 1.46, 0.415), (0.20, 1.82, 0.350), (0.44, 2.14, 0.150)]
 FLAT = 0.74
@@ -119,19 +119,6 @@ def fish():
             far = v * (0.42 + 0.42 * u ** 0.8) * (1 - 0.06 * (0.5 + 0.5 * math.cos(math.tau * u * 5)))
             return end + Vector((math.cos(q) * far, 0.12 * math.sin(v * 2.4) * (1 if s > 0 else -1) * u, math.sin(q) * far))
         ribbed(p, lobe, 5, DEEP, LIGHT)
-    # Elle jaillit de l'eau : une couronne de vagues frisées à ses pieds.
-    for k in range(9):
-        a = math.tau * k / 9 + 0.2
-        out = Vector((math.cos(a), math.sin(a), 0))
-        big = 1.0 + 0.28 * math.sin(k * 2.6)
-        pts = [out * 0.34 + Vector((0, 0, -0.10))]
-        for i in range(13):
-            t = i / 12
-            q = -0.3 + 4.4 * t
-            pts.append(out * (0.50 + 0.17 * big - math.cos(q) * 0.15 * big * (1 - 0.55 * t)) + Vector((0, 0, 0.12 + 0.20 * big + math.sin(q) * 0.17 * big * (1 - 0.55 * t))))
-        p.append(tube(pts, [0.15] + [0.13 * big * (1 - 0.72 * i / 12) for i in range(13)], WATER, sides=9))
-        p.append(ball(pts[8] + out * 0.03, (0.065 * big, 0.065 * big, 0.06), FOAM))
-        p.append(ball(pts[4] + Vector((0, 0, 0.09 * big)), (0.07, 0.07, 0.05), FOAM))
     group("Carpe", p)
     export("carpe_fontaine.glb")
 

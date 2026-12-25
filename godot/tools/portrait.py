@@ -235,7 +235,7 @@ def spring():
 def rabbit(name, at, size, turn=0.0, nod=0.0):
     """Un lapin du jeu, en vraie fourrure ; ses gros pixels sont fondus."""
     made = bring(name)
-    for extra in ("Icosphere", "Shotgun"):
+    for extra in ("Icosphere", "Shotgun", "Flotteur"):
         if extra in made:
             bpy.data.objects.remove(made.pop(extra))
     rig = next(o for o in made.values() if o.type == "ARMATURE")
@@ -263,7 +263,7 @@ def family():
     # On les regarde de face : la droite de l'image est vers -X.
     rabbit("papa", (0.60, 0, 0.02), 1.0, 0.16)
     rabbit("maman", (-0.60, 0.05, 0), 0.97, -0.18)
-    for i, (who, lean) in enumerate((("player_rounded", 0.20), ("civet", 0.05), ("terrine", -0.06), ("moutarde", -0.22))):
+    for i, (who, lean) in enumerate((("pruneau", 0.20), ("civet", 0.05), ("terrine", -0.06), ("moutarde", -0.22))):
         rabbit(who, (0.69 - 0.46 * i, 0.98 + (0.05 if i in (1, 2) else 0), 0.09 + (0.05 if i in (1, 2) else 0)), 0.42, lean, -0.05)
     earth = matter("terre", "4a2c20", 0.95)
     grain(earth, 7, 0.9)

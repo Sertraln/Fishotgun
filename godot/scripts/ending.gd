@@ -13,7 +13,7 @@ signal finished(stay: bool)
 
 const ROAD_STORY := "res://assets/music/road_story.mp3"
 const BUS_CRASHED := "res://assets/music/the_bus_crashed.mp3"
-const RABBIT := "res://assets/models/player_rounded.glb"
+const RABBIT := "res://assets/models/pruneau.glb"
 const MOTOR := "res://assets/sfx/bus_motor.mp3"
 const CRASH := "res://assets/sfx/bus_crash.mp3"
 ## Vitesse de la caméra pendant le générique (m/s), et son altitude quand il commence.
@@ -50,7 +50,7 @@ var roll: VBoxContainer
 var start: Vector3
 var heading: Vector3
 var crash_tree: Node3D
-var _skippable := false
+var _halt: CutscenePause
 var _done := false
 var _focus := Vector3.ZERO
 var _cam_base := Vector3.ZERO
@@ -65,6 +65,8 @@ func play(w: Node3D) -> void:
 	world = w
 	Game.time_of_day = 17.4
 	_build_ui()
+	_halt = CutscenePause.new()
+	add_child(_halt)
 	cam = Camera3D.new()
 	cam.fov = 55
 	add_child(cam)
@@ -149,7 +151,7 @@ func _arrival() -> void:
 	arrive.tween_method(_place_bus, -28.0, 0.0, 4.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	Music.sfx("bus")
 	await arrive.finished
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, false).timeout
 
 
 func _ride() -> void:
@@ -224,18 +226,18 @@ func _blackout() -> void:
 	# dérapage et le choc (0,9 s après le début du fichier), doublé d'une version grave
 	# et d'un coup sourd de synthèse au moment du choc pour le rendre plus violent.
 	Music.sfx("screech_long")
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(1.6, false).timeout
 	Music.play_file(CRASH, 4.0, 1.0, false, 0.32)
 	Music.play_file(CRASH, -2.0, 0.72, false, 0.32)
-	await get_tree().create_timer(0.56).timeout
+	await get_tree().create_timer(0.56, false).timeout
 	Music.sfx("crash")
 	# Un éclair blanc d'une image, puis le noir.
 	black.color = Color(1, 0.95, 0.9)
-	await get_tree().create_timer(0.05).timeout
+	await get_tree().create_timer(0.05, false).timeout
 	black.color = Color(0.35, 0.02, 0.0)
-	await get_tree().create_timer(0.07).timeout
+	await get_tree().create_timer(0.07, false).timeout
 	black.color = Color.BLACK
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(2.2, false).timeout
 
 
 func _crash() -> void:
@@ -268,11 +270,12 @@ func _crash() -> void:
 	_focus = focus
 	_rise(LOW)
 	cam.make_current()
-	_skippable = true
+	# On peut passer à la fin, une fois le crash montré.
+	_halt.skip = _skip
 	if from in ["", "tree"]:
 		_shade(0.0, 1.2)
 		# On reste quelques secondes sur l'épave avant de découvrir qui regardait.
-		await get_tree().create_timer(3.4).timeout
+		await get_tree().create_timer(3.4, false).timeout
 		if _done:
 			return
 		await epilogue.behind_the_tree(focus)
@@ -281,7 +284,7 @@ func _crash() -> void:
 			return
 	if from in ["", "tree", "road"]:
 		epilogue.set_the_road()
-		await get_tree().create_timer(0.6).timeout
+		await get_tree().create_timer(0.6, false).timeout
 		if _done:
 			return
 		_shade(0.0, 0.9)
@@ -291,7 +294,7 @@ func _crash() -> void:
 		if _done:
 			return
 	var home := epilogue.set_the_night() as Node3D
-	await get_tree().create_timer(0.8).timeout
+	await get_tree().create_timer(0.8, false).timeout
 	if _done:
 		return
 	_shade(0.0, 1.2)
@@ -314,7 +317,7 @@ func _crash() -> void:
 	logo.modulate.a = 0.0
 	logo.show()
 	create_tween().tween_property(logo, "modulate:a", 1.0, 1.5).from(0.0)
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, false).timeout
 	await _roll_credits()
 	climb.kill()
 	var top := cam.global_position.y - _focus.y
@@ -418,7 +421,7 @@ func _roll_credits() -> void:
 			var at := y + line.position.y
 			line.modulate.a = smoothstep(0.0, 46.0, at) * smoothstep(0.0, 46.0, clip.size.y - at - line.size.y), clip.size.y, -roll.size.y, travel / 38.0)
 	await tw.finished
-	await get_tree().create_timer(0.8).timeout
+	await get_tree().create_timer(0.8, false).timeout
 
 
 ## Le mot de la fin est au joueur : reprendre sa partie, ou l'écran d'accueil.
@@ -450,25 +453,21 @@ func _finish() -> void:
 	if _done:
 		return
 	_done = true
+	_halt.queue_free()
 	_choose()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	# Échap passe directement à la fin, une fois le crash montré.
-	if _skippable and event.is_action_pressed("pause"):
-		get_viewport().set_input_as_handled()
-		if _done:
-			return
-		Dialogue.hush()
-		if epilogue:
-			epilogue.queue_free()
-		# Un noir à part : l'autre est peut-être en plein fondu.
-		var curtain := ColorRect.new()
-		curtain.color = Color.BLACK
-		curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		ui.add_child(curtain)
-		ui.move_child(curtain, logo.get_index())
-		_finish()
+func _skip() -> void:
+	Dialogue.hush()
+	if epilogue:
+		epilogue.queue_free()
+	# Un fond à part : le noir des fondus est peut-être en plein mouvement.
+	var curtain := ColorRect.new()
+	curtain.color = Color("10163a")
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(curtain)
+	ui.move_child(curtain, logo.get_index())
+	_finish()
 
 
 # --- Effets ----------------------------------------------------------------------

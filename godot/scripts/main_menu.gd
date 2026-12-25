@@ -270,7 +270,8 @@ func _on_play_pressed(from_zero := false) -> void:
 		# Une partie toute neuve commence à la maison ; on en sort sur le seuil.
 		if first_day:
 			world.player.arrive(world.burrow.doorstep(), Burrow.SPOT)
-			world.settle_in(Den.new()))
+			world.settle_in(Den.new())
+			world.play_intro())
 
 ## L'accueil s'efface et la partie reprend à cet endroit. À appeler pendant un fondu.
 func resume(spot: Vector3) -> void:

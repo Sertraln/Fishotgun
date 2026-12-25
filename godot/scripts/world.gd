@@ -554,6 +554,15 @@ func _on_menu_pressed() -> void:
 	Transition.to_menu()
 
 
+## Le début de l'histoire, depuis le terrier (intro.gd). « from » : où commencer.
+func play_intro(from := "") -> void:
+	if travelling or not interior is Den:
+		return
+	var intro := preload("res://scripts/intro.gd").new()
+	add_child(intro)
+	await intro.play(self, from)
+
+
 ## Scène de fin avec crédits, lancée depuis le menu pause.
 ## « from » : où commencer (ending.gd), pour la console.
 func play_ending(from := "") -> void:

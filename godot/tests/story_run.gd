@@ -59,6 +59,7 @@ func run() -> void:
 	await current_scene._on_play_pressed()
 	w = current_scene.world
 	Engine.time_scale = 4.0
+	await opening()
 	await home()
 	await bouncer()
 	await office()
@@ -94,6 +95,29 @@ func commands() -> void:
 	Input.action_release("photo_up")
 	console._run("fly")
 	assert(not w.player.flying)
+
+
+## La cinématique du début : elle attend le joueur, se met en pause sans rien effacer, et rend la main au terrier.
+func opening() -> void:
+	var den = w.interior
+	var hour: float = game.time_of_day
+	assert(den and den.name == "Den" and w.has_node("Intro") and not w.player.controls_enabled)
+	await until(func(): return talk.active, 20.0, "le titre")
+	await chat([], func(): return w.has_node("Intro") and w.get_node("Intro")._frame.visible, "l'album")
+	await until(func(): return talk.active, 10.0, "la première photo")
+	var intro = w.get_node("Intro")
+	key("pause")
+	assert(paused and not intro.black.visible)
+	var said: int = talk._text.visible_characters
+	var frozen: float = intro._clock
+	await create_timer(0.5).timeout
+	key("interact")
+	assert(intro._clock == frozen and talk._text.visible_characters == said and talk.active)
+	key("pause")
+	assert(not paused and talk.active)
+	await chat([], func(): return not w.has_node("Intro"), "la fin du début")
+	assert(w.interior == den and not den.busy and den.book.visible and den.mamie.visible and w.player.visible and w.player.controls_enabled)
+	assert(root.get_camera_3d() == den.eye and absf(game.time_of_day - hour) < 0.3 and w.burrow.get_node("Battant").rotation.y == 0.0)
 
 
 ## Le terrier : la partie y commence, on monte vraiment l'escalier, chaque objet se regarde.
@@ -144,7 +168,13 @@ func home() -> void:
 			continue
 		one.act.call()
 		assert(den.busy, one.prompt)
-		await chat([], func(): return not den.busy, one.prompt)
+		await chat([0, 1, 3] if one.prompt == "Parler à Mamie" else [], func(): return not den.busy, one.prompt)
+	# Elle raconte l'enfance à la demande ; on peut passer la scène.
+	den._talk()
+	await chat([2], func(): return w.has_node("Intro") and talk.active, "l'enfance")
+	w.get_node("Intro").skip()
+	await process_frame
+	assert(not w.has_node("Intro") and not talk.active and not den.busy and w.player.controls_enabled)
 	await rests(den)
 	await stand(den, Vector3(0, 0, 4.6))
 	assert(den._near.prompt == "Sortir")
@@ -300,7 +330,13 @@ func terminus() -> void:
 	var clip: Control = scene.roll.get_parent()
 	await until(func(): return clip.visible, 5.0, "les crédits")
 	assert(scene.roll.position.y >= clip.size.y - 40.0)
+	# Échap fige le générique, sans écran noir ; un bouton passe à la fin.
 	key("pause")
+	assert(paused and not scene.black.visible)
+	for b: Button in scene.find_children("*", "Button", true, false):
+		if b.text == "Passer la scène":
+			b.pressed.emit()
+	assert(not paused)
 	Engine.time_scale = 1.0
 	var stay := func() -> Button:
 		for b: Button in scene.ui.find_children("*", "Button", true, false):

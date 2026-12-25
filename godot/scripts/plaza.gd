@@ -62,10 +62,10 @@ func _fountain() -> void:
 		spout.rotation.y = -a
 		spout.material_override = metal
 		_stream([_around(a, 1.22) + Vector3.UP * 1.70, _around(a, 1.38) + Vector3.UP * 1.62, _around(a, 1.48) + Vector3.UP * 1.25, _around(a, 1.54) + Vector3.UP * 0.55], 0.055)
-	# La carpe d'or (tools/fontaine.py), dressée hors de la vasque ; de sa bouche, l'eau retombe en gerbe.
+	# La carpe d'or (tools/fontaine.py), la queue dans l'eau de la vasque ; de sa bouche, l'eau retombe en gerbe.
 	var carp: Node3D = preload("res://assets/models/carpe_fontaine.glb").instantiate()
 	add_child(carp)
-	carp.position = Vector3(-0.04, 1.62, 0)
+	carp.position = Vector3(-0.04, 1.44, 0)
 	carp.rotation.y = -0.28
 	carp.scale = Vector3.ONE * 1.22
 	Toon.apply(carp)
@@ -89,7 +89,6 @@ func _fountain() -> void:
 			var t := k / 8.0
 			arc.append(mouth.lerp(land, t) + Vector3.UP * (3.4 + one[2]) * t * (1.0 - t))
 		_stream(arc, 0.065)
-	Don.puffs(self, 16, Color(0.93, 0.98, 1.0, 0.5), {"period": 1.3, "rise": 0.22, "drift": 0.12, "sizes": Vector2(0.12, 0.34)}, Vector3(1.5, 0, 1.5)).position.y = 0.62
 	# De petites étoiles sur l'or.
 	var shine := FishModel._glints(2, Vector3(1.0, 2.2, 0.7))
 	add_child(shine)
@@ -156,6 +155,10 @@ func _stream(points: Array, thick: float) -> void:
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.extra_cull_margin = 4.0
 	add_child(water)
+	# Là où il tombe, deux ronds clairs, les mêmes que ceux du bassin.
+	var land: Vector3 = points[-1]
+	for r: float in [thick * 2.0, thick * 3.6]:
+		Props.turned(self, [Vector2(r, 0), Vector2(r - 0.03, 0)], Vector3(land.x, 0.575, land.z), Color.WHITE, 14).material_override = Props.material(Color("d9f3ff"), true)
 
 
 ## Banc de bois tourné vers la fontaine.

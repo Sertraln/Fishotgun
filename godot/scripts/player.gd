@@ -17,7 +17,7 @@ const DIVE_DEPTH := 2.6
 const DIVE_TIME := 0.3
 ## Modèles proposés par la commande « model » de la console (choix gardé dans Game.skin).
 const SKINS := {
-	"rabbit": "res://assets/models/player_rounded.glb",
+	"rabbit": "res://assets/models/pruneau.glb",
 	"old_rabbit": "res://assets/models/player.glb",
 	"shopkeeper": "res://assets/models/Shopkeeper_rounded.glb",
 	"old_shopkeeper": "res://assets/models/Shopkeeper.glb",

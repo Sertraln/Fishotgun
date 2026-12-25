@@ -35,6 +35,9 @@ const TRIFLES := [
 
 var _fire: OmniLight3D
 var _stew: Stew
+var mamie: Mamie
+## Le Fishodex sur sa souche.
+var book: Node3D
 var _clock := 0.0
 
 
@@ -322,7 +325,7 @@ func _hearth() -> void:
 		log_end.rotation = Vector3(0.2 * (i - 2), 0, 0.16 * (2 - i))
 
 
-## Le fauteuil de Mamie, vide, son tricot encore chaud.
+## Le fauteuil de Mamie, et Mamie dedans.
 func _armchair() -> void:
 	var seat := Node3D.new()
 	add_child(seat)
@@ -353,18 +356,28 @@ func _armchair() -> void:
 	Props.part(seat, "box", Vector3(0.92, 0.72, 0.1), Vector3(0.03, 0.44, 0.7), Color("c65a3c"))
 	for i in 3:
 		Props.part(seat, "box", Vector3(0.94, 0.72, -0.1 + 0.2 * i), Vector3(0.02, 0.44, 0.05), CREAM)
-	# Le tricot : un bonnet à deux trous, ses aiguilles et la pelote par terre.
-	Props.part(seat, "ball", Vector3(-0.08, 0.8, 0.12), Vector3(0.5, 0.3, 0.46), Color("e08cab"))
-	for s: float in [-1.0, 1.0]:
-		Props.part(seat, "drum", Vector3(-0.08 + 0.13 * s, 0.93, 0.12), Vector3(0.12, 0.04, 0.12), Color("8d4a63"))
-		Props.part(seat, "drum", Vector3(-0.05 + 0.16 * s, 0.98, 0.25), Vector3(0.035, 0.6, 0.035), Color("f3e6c8")).rotation = Vector3(0.8, 0, 0.6 * s)
+	# Elle tricote ; la pelote a roulé par terre.
+	mamie = Mamie.new()
+	seat.add_child(mamie)
+	mamie.position = Vector3(0, 0.76, 0.12)
+	mamie.rotation.y = PI
+	mamie.settle(world)
 	var wool := Vector3(-0.72, 0.17, 1.05)
 	Props.part(self, "ball", wool, Vector3.ONE * 0.36, Color("e08cab"))
-	Props.root(self, [wool, wool + Vector3(-0.3, -0.13, 0.12), wool + Vector3(-0.5, 0.1, -0.35), seat.to_global(Vector3(0.1, 0.72, 0.5)) - global_position], 0.03, 0.03, Color("e08cab"))
-	_spot(Vector3(-1.1, 0, 0.95), 1.25, "Examiner le fauteuil", func(): examine("Le fauteuil de Mamie", [
-		"Quatre bonnets en cours, avec deux trous chacun. Mamie voit toujours juste pour les oreilles.",
-		"Sous le coussin, une vieille photo du casino, pliée en huit. Quelqu'un y a rayé la porte, très fort."],
-		[[Vector3(0.6, 2.5, 3.4), Vector3(-1.7, 0.75, 0.05), 38.0], [Vector3(-0.4, 1.9, 2.0), Vector3(-1.75, 0.7, 0.05), 36.0]]))
+	Props.root(self, [wool, wool + Vector3(-0.3, -0.13, 0.12), wool + Vector3(-0.5, 0.1, -0.35), seat.to_global(Vector3(0.1, 0.98, 0.95)) - global_position], 0.03, 0.03, Color("e08cab"))
+	_spot(Vector3(-2.3, 0, 1.0), 1.5, "Parler à Mamie", _talk)
+
+
+func _talk() -> void:
+	busy = true
+	world.player.set_controls_enabled(false)
+	world.player.stop_momentum()
+	var story: bool = await mamie.talk_to()
+	busy = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	world.player.set_controls_enabled(true)
+	if story:
+		world.play_intro("album")
 
 
 func _kitchen() -> void:
@@ -428,7 +441,7 @@ func _kitchen() -> void:
 	_spot(stove + Vector3(1.5, 0, 0.3), 1.5, "Goûter la soupe", func():
 		_stew.stir()
 		examine("La marmite", [
-			"Soupe de carottes, encore bouillante. Mamie ne doit pas être bien loin.",
+			"Soupe de carottes, bouillante. Mamie la surveille du coin de l'oreille.",
 			"Dans les assiettes, elle a refroidi. Pas le temps de manger : le Fishodex doit être rempli au plus vite !"],
 			[[pot + Vector3(1.25, 1.75, 0.75), pot + Vector3(0, 0.0, 0.12), 40.0], [TABLE + Vector3(0.5, 2.5, 2.2), TABLE + Vector3(0, 0.72, 0.42), 42.0]]))
 
@@ -514,7 +527,7 @@ func _fishodex() -> void:
 	Props.part(self, "ball", STAND + Vector3(0, 1.07, 0), Vector3(0.94, 0.24, 0.8), Color("8d3f63"))
 	for s: float in [-1.0, 1.0]:
 		Props.part(self, "ball", STAND + Vector3(0.45 * s, 1.07, 0.3), Vector3.ONE * 0.12, GOLD, true)
-	var book: Node3D = preload("res://assets/models/fishodex.glb").instantiate()
+	book = preload("res://assets/models/fishodex.glb").instantiate()
 	add_child(book)
 	Toon.apply(book)
 	Toon.outline(book)
@@ -679,20 +692,12 @@ func _store() -> void:
 		Props.part(self, "drum", one[0] + Vector3.UP * (LOFT + 0.42 * one[1]), Vector3(0.12, 0.3, 0.12) * one[1], LEAF)
 
 
-## Ce que la souris annonce, sans en dire trop.
+## Ce que la souris annonce : l'essentiel, le reste se regarde.
 func _name_things() -> void:
 	for i in 4:
-		_thing(["Ton lit", "Un lit plein de miettes", "Un lit au carré", "Un lit, et une truite"][i], Vector3(BEDS[i], LOFT + 0.55, BACK + 1.25), Vector3(1.5, 1.1, 2.4))
-	for one: Array in [["La lucarne", SKYLIGHT, Vector3(2.5, 2.5, 0.4)], ["Papa et Maman", HEARTH + Vector3(0, 3.4, 0.9), Vector3(1.9, 1.7, 0.3)],
-		["Un bon feu", HEARTH + Vector3(0, 0.75, 0.3), Vector3(1.6, 1.5, 1.2)], ["La cheminée", HEARTH + Vector3(0, 3.0, 0), Vector3(2.7, 6.0, 1.4)],
-		["Le grenier", Vector3(-7.0, LOFT + 0.9, -4.0), Vector3(2.8, 1.8, 3.0)], ["Du bois pour l'hiver", HEARTH + Vector3(-2.2, 0.45, 1.0), Vector3(1.1, 0.9, 1.1)],
-		["Un fauteuil bien creusé", Vector3(-1.75, 0.95, 0.05), Vector3(1.7, 1.9, 1.6)], ["Une pelote", Vector3(-0.72, 0.17, 1.05), Vector3.ONE * 0.4],
-		["La marmite", _stew.position + Vector3.UP * 0.25, Vector3(0.8, 0.6, 0.8)], ["Le fourneau", Vector3(-7.65, 0.6, -0.45), Vector3(1.4, 1.2, 1.6)],
-		["De quoi cuisiner", Vector3(-7.65, 0.75, 2.05), Vector3(1.4, 1.4, 3.2)], ["Des bocaux", Vector3(-8.0, 3.2, 2.05), Vector3(0.7, 1.7, 2.9)],
-		["Cinq assiettes", TABLE + Vector3(0, 0.7, 0), Vector3(2.5, 0.6, 2.5)], ["Le Fishodex", STAND + Vector3(0, 1.0, 0), Vector3(1.0, 2.0, 1.0)],
-		["De vieux livres", Vector3(3.0, 1.1, EDGE - 0.35), Vector3(3.2, 2.2, 0.8)], ["Quatre écharpes", Vector3(-1.75, 1.7, BACK + 0.2), Vector3(2.3, 1.0, 0.3)],
-		["Des dessins", Vector3(0.27, 1.55, BACK + 0.05), Vector3(1.8, 0.7, 0.2)], ["Des bottes", Vector3(-2.78, 0.2, 4.95), Vector3(2.0, 0.5, 0.5)],
-		["Des cannes à pêche", Vector3(-7.5, 1.3, 4.6), Vector3(1.0, 2.6, 1.0)], ["L'escalier", Vector3(7.55, 1.4, 1.0), Vector3(1.7, 2.8, 5.8)],
+		_thing(["Ton lit", "Le lit de Civet", "Le lit de Terrine", "Le lit de Moutarde"][i], Vector3(BEDS[i], LOFT + 0.55, BACK + 1.25), Vector3(1.5, 1.1, 2.4))
+	for one: Array in [["Papa et Maman", HEARTH + Vector3(0, 3.4, 0.9), Vector3(1.9, 1.7, 0.3)], ["Mamie", Vector3(-1.75, 1.2, 0.05), Vector3(1.7, 2.4, 1.6)],
+		["La marmite", _stew.position + Vector3.UP * 0.25, Vector3(0.8, 0.6, 0.8)], ["Le Fishodex", STAND + Vector3(0, 1.0, 0), Vector3(1.0, 2.0, 1.0)],
 		["Dehors", Vector3(0, 0.05, 4.75), Vector3(2.5, 0.2, 1.2)]]:
 		_thing(one[0], one[1], one[2])
 

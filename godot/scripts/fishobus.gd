@@ -290,7 +290,7 @@ func _arrive(w: Node3D, stop: BusStop) -> void:
 	_scout(bay)
 	_roll(bay.x - RUN_UP, bay.y)
 	_slope = 0.0
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(0.45, false).timeout
 	Music.sfx("bus")
 	var tw := create_tween()
 	tw.tween_method(_roll.bind(bay.y), bay.x - RUN_UP, bay.x, 2.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -302,7 +302,7 @@ func _leave() -> void:
 	Music.sfx("bus")
 	var out := create_tween()
 	out.tween_method(_roll.bind(position.z), position.x, position.x + AWAY, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(1.6, false).timeout
 	_move_cam(func(): return passenger.camera.global_transform, 1.3)
 	await out.finished
 	passenger.camera.make_current()
@@ -359,6 +359,8 @@ func _pick(here: BusStop) -> BusStop:
 
 func _ride(from: BusStop, to: BusStop) -> void:
 	passenger.set_physics_process(false)
+	var halt := CutscenePause.new()
+	add_child(halt)
 	await _hop(passenger.global_position, to_global(DOOR), true)
 	passenger.hide()
 	await _spring()
@@ -392,11 +394,12 @@ func _ride(from: BusStop, to: BusStop) -> void:
 	# Les dernières bulles de la route éclatent derrière lui.
 	create_tween().tween_method(func(m: float): _road.material_override.set_shader_parameter("reached", m), length, length + 45.0, 1.1)
 	await land.finished
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.5, false).timeout
 	passenger.show()
 	await _hop(to_global(DOOR), to.arrival_point(), false)
 	passenger.arrive(to.arrival_point(), to.global_position)
 	passenger.set_physics_process(true)
+	halt.queue_free()
 	_road.queue_free()
 	world.hud.toast("Arrêt   •   " + to.stop_name)
 	Music.sfx("coins")
@@ -492,6 +495,7 @@ func _chase(delta: float) -> void:
 
 ## Le bus vient saluer, puis montre les environs vus du ciel pendant qu'il raconte.
 func welcome(w: Node3D, stop: BusStop) -> void:
+	add_child(CutscenePause.new())
 	await _arrive(w, stop)
 	Music.sfx("catch")
 	var spin := create_tween()
