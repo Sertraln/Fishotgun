@@ -37,6 +37,14 @@ func open(w: Node3D, from: Node3D) -> void:
 	_trolley()
 	_rack()
 	_smoke(Vector3(0, 2.6, -1.5), Vector3(4.5, 1.2, 1.8), 12)
+	for one: Array in [["La lune, dehors", Vector3(0, 3.0, BACK), Vector3(3.5, 4.3, 0.3)], ["Bureau du patron", DESK + Vector3(0, 0.6, 0), Vector3(4.4, 1.25, 1.8)],
+		["Lampe de banquier", DESK + Vector3(-1.75, 1.7, 0.1), Vector3(1.0, 0.9, 0.5)], ["Carnets tout neufs", DESK + Vector3(1.55, 1.55, 0.02), Vector3(0.9, 0.7, 1.0)],
+		["Téléphone", DESK + Vector3(-0.82, 1.4, -0.2), Vector3(0.6, 0.35, 0.4)], ["Fauteuil, encore chaud", DESK + Vector3(0, 1.4, -1.35), Vector3(1.3, 2.8, 1.1)],
+		["Livres rouges", CASE + Vector3(0, 2.3, 0), Vector3(1.0, 4.8, 3.6)], ["Coffre-fort", SAFE + Vector3(0, 0.95, 0), Vector3(1.5, 1.9, 1.5)],
+		["Carte de la région", CHART, Vector3(0.3, 2.5, 3.3)], ["Poisson pensif", TANK + Vector3(0, 1.1, 0), Vector3(2.4, 2.2, 1.0)],
+		["Quelque chose sous cloche", TROLLEY + Vector3(0, 0.8, 0), Vector3(1.0, 1.6, 1.5)], ["Chapeau de rechange", RACK + Vector3(0.1, 1.5, 0), Vector3(1.2, 3.0, 0.9)],
+		["Retour au casino", Vector3(0, 0.05, 4.0), Vector3(2.4, 0.2, 1.0)]]:
+		_thing(one[0], one[1], one[2])
 	_hint_line()
 	_spot(Vector3(0, 0, 4.0), 1.7, "Retourner au casino", _leave)
 	world.player.arrive(global_position + Vector3(0, 0.35, 1.7), global_position + Vector3.FORWARD * 5.0)

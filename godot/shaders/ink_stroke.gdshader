@@ -21,11 +21,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 at = (floor(UV * 92.0) + 0.5) / 92.0;
+	vec2 px = vec2(textureSize(ink, 0));
+	vec2 at = (floor(UV * px) + 0.5) / px;
 	vec4 c = texture(ink, at);
-	vec2 a = along(at, first);
-	vec2 b = along(at, second);
-	float when = a.y < b.y || a.y < 0.045 ? a.x : 1.0 + b.x;
+	vec2 a = along(at * px, first * px.xyxy);
+	vec2 b = along(at * px, second * px.xyxy);
+	float when = a.y < b.y || a.y < 6.0 ? a.x : 1.0 + b.x;
 	if (c.a < 0.5 || when >= drawn) {
 		discard;
 	}

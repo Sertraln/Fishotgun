@@ -91,6 +91,8 @@ Les accents, la cédille et les signes (`…`, `•`, flèches) de la police `as
 
 Le modèle du FishoBus est sculpté pixel par pixel dans `assets/textures/fish/fishobus.png` par `tools/bake_fishobus.gd` : si le dessin change, relancer l'outil.
 
+La carpe dorée de la fontaine vient de `blender --background --python tools/fontaine.py`, et le curseur en carotte de `godot --headless --script res://tools/souris.gd` (les deux depuis `godot/`, puis réimporter).
+
 Les chemins et les bosquets sont calculés une fois pour toutes par `godot --headless --script res://tools/bake_paths.gd` (depuis `godot/`), qui écrit `assets/textures/terrain/paths.png` (usure de l'herbe et distance à la rive ; les motifs viennent de `mosaic_grass.png` et `mosaic_dirt.png`) et `assets/data/groves.csv` (sapins ajoutés). À relancer, puis réimporter, si le terrain, les arrêts ou les points de pêche bougent. Pour déplacer un sapin ajouté, modifier directement le CSV.
 
 Les barrières suivent la côte et le pied des collines : `xvfb-run godot --rendering-driver opengl3 --script res://tools/bake_fences.gd` (depuis `godot/`, avec un affichage) écrit `assets/data/fences.csv`, un poteau par ligne. À relancer si le terrain, les chemins, les arbres ou les bâtiments bougent. Les clôtures du village sont dessinées à la main dans la constante `YARDS` de cet outil ; un poteau ou un type de panneau se change aussi directement dans le CSV.

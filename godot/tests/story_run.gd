@@ -116,6 +116,29 @@ func home() -> void:
 	await until(func(): return den.to_local(w.player.global_position).z < den.EDGE - 0.8, 8.0, "l'escalier")
 	Input.action_release("move_forward")
 	assert(den.to_local(w.player.global_position).y > den.LOFT - 0.2)
+	# Derrière la cheminée, c'est la remise : on n'y entre pas.
+	game.free_camera = true
+	await stand(den, Vector3(den.HEARTH.x + 2.4, den.LOFT, -3.4))
+	w.player.set_view(Vector3(-29, 0, 0))
+	for way in ["move_left", "move_forward", "move_right", "move_back"]:
+		Input.action_press(way)
+		await create_timer(0.7).timeout
+		Input.action_release(way)
+		assert(den.to_local(w.player.global_position).x > den.HEARTH.x + 1.3, way)
+	game.free_camera = false
+	# La souris dit ce qu'elle montre, et rien quand elle ne montre rien.
+	await stand(den, Vector3(0, 0, 3.6))
+	for one: Array in [["Ton lit", true], ["", false]]:
+		var spot := Vector2(3, 3)
+		for thing in den.things:
+			if thing[1] == one[0]:
+				spot = den.eye.unproject_position(den.to_global(thing[0].get_center()))
+		var move := InputEventMouseMotion.new()
+		move.position = root.get_screen_transform() * spot
+		move.global_position = move.position
+		Input.parse_input_event(move)
+		await create_timer(0.2).timeout
+		assert(den._tip.visible == one[1] and den._tip.text == one[0], den._tip.text)
 	for one in den.spots:
 		if one.prompt == "Sortir":
 			continue
@@ -250,7 +273,7 @@ func terminus() -> void:
 	await chat([], func(): return scene.epilogue and scene.epilogue.has_node("Route/Voiture/GPS"), "le GPS du Don")
 	var gps: Node = scene.epilogue.get_node("Route/Voiture/GPS")
 	await chat([], func(): return gps.trip == 1.0, "la route tracée")
-	assert(gps.past == gps.PAST.size() and gps.struck == 2.0)
+	assert(gps.back == 1.0 and gps.struck == 2.0)
 	# Rien ne passe tout seul : la radio attend, et la voiture roule sans jamais atteindre la neige.
 	var road: Node3D = scene.epilogue.get_node("Route")
 	await chat([], func(): return road.eye != null, "la voiture")

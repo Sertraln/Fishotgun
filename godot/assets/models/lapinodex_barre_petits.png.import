@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1gdwokex0f74"
-path.s3tc="res://.godot/imported/lapinodex_barre_moutarde.png-50a64b41c53ebbcabf6b91765df91124.s3tc.ctex"
+uid="uid://dt7nhkhgid846"
+path="res://.godot/imported/lapinodex_barre_petits.png-0fb218d673eed43e7c23acff94bd5b0d.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "2fd1d263bc5224cb849202b2254ac619"
+"md5": "fcaf4581acf7cb600ad67ef17c86d31c"
 }
 
 [deps]
 
-source_file="res://assets/models/lapinodex_barre_moutarde.png"
-dest_files=["res://.godot/imported/lapinodex_barre_moutarde.png-50a64b41c53ebbcabf6b91765df91124.s3tc.ctex"]
+source_file="res://assets/models/lapinodex_barre_petits.png"
+dest_files=["res://.godot/imported/lapinodex_barre_petits.png-0fb218d673eed43e7c23acff94bd5b0d.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -44,4 +43,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

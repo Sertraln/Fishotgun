@@ -41,9 +41,9 @@ const SHELL_COUNT := 25
 ## la plus proche. « tour » : ce que le Fishobus montre du ciel à la découverte de l'arrêt
 ## (point visé, recul de la caméra, réplique, et le lac dont le nom est révélé).
 const BUS_STOPS := [
-	{"id": "boutique", "name": "Boutique", "pos": Vector3(-20, 0, -3), "tour": [
+	{"id": "boutique", "name": "Boutique", "pos": Vector3(-16.5, 0, 17.6), "tour": [
 		[Vector3(-23, 1, 0), Vector3(8, 12, 21), "Ici, c'est la place du village ! Le marchand rachète tes prises et vend de quoi en attraper de plus grosses."],
-		[Vector3(-13, 4, -23), Vector3(-9, 7, 21), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
+		[Vector3(-12, 4, -33), Vector3(-9, 7, 21), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
 		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Et à deux sauts de lapin, un petit étang tranquille pour se faire la main.", 5],
 		[Vector3(-1, 0, -70), Vector3(16, 26, 38), "Au nord, un lac si lisse qu'on s'y voit double. La nuit, il s'y passe des choses magiques.", 7]]},
 	{"id": "est", "name": "Grand lac", "pos": Vector3(62, 0, 0), "tour": [
@@ -277,7 +277,8 @@ func _spawn_trees() -> void:
 			continue
 		if h == null or h < WATER_LEVEL or p.distance_to(SHOP_POS) < 6.0 or p.distance_to(CASINO_POS) < 8.0:
 			continue
-		if absf(p.x-CASINO_POS.x)<4. and p.z>CASINO_POS.z and p.z<CASINO_POS.z+12.:
+		# Ni au milieu d'un chemin.
+		if Trails.worn(p.x, p.z) > 0.5:
 			continue
 		# Orientation et taille légèrement différentes d'un sapin à l'autre.
 		var n := parent.get_child_count()

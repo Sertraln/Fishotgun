@@ -10,6 +10,7 @@ const HIGH := 7.0
 ## La mezzanine : hauteur de son plancher, et bord côté salon.
 const LOFT := 3.0
 const EDGE := -2.2
+const SKYLIGHT := Vector3(0.4, 5.35, BACK + 0.04)
 const HEARTH := Vector3(-4.3, 0, -2.75)
 const STAIRS := Vector2(6.7, 8.4)
 const TABLE := Vector3(1.0, 0, 1.55)
@@ -24,9 +25,10 @@ const LEAF := Color("6aa04f")
 
 ## Les quatre petits, dans l'ordre des lits, avec la couleur de leur couverture.
 const KIDS := [["Pruneau", Color("6f83d6")], ["Civet", Color("c9713f")], ["Terrine", Color("e08cab")], ["Moutarde", Color("e6b63c")]]
-const BEDS := [-7.2, -2.0, 2.75, 4.85]
+## Celui de Pruneau est sous la lucarne.
+const BEDS := [0.4, -2.0, 2.75, 4.85]
 const TRIFLES := [
-	"Ton lit. La couverture a gardé la forme de tes oreilles.",
+	"Ton lit, juste sous la lucarne. La couverture a gardé la forme de tes oreilles.",
 	"Le lit de Civet. Il y a des miettes. Beaucoup de miettes.",
 	"Le lit de Terrine, au carré. Elle a rangé ses chaussettes par couleur.",
 	"Le lit de Moutarde. Une truite en peluche dort à sa place."]
@@ -52,7 +54,9 @@ func open(w: Node3D) -> void:
 	_bookcase()
 	_entry()
 	_cosy()
+	_store()
 	_grain()
+	_name_things()
 	_hint_line()
 	_spot(Vector3(0, 0, 4.7), 1.6, "Sortir", _leave)
 	world.player.arrive(global_position + Vector3(0, 0.3, 2.9), global_position + Vector3.FORWARD * 5.0)
@@ -147,7 +151,7 @@ func _loft() -> void:
 			Props.part(self, "drum", Vector3(lerpf(from, to, float(i) / count), LOFT + 0.42, EDGE), Vector3(0.13, 0.86, 0.13), PLANK)
 	for i in 4:
 		_bed(i)
-	_skylight(Vector3(0.4, 5.35, BACK + 0.04))
+	_skylight(SKYLIGHT)
 	# Une guirlande de fanions, un par anniversaire.
 	var string: Array[Vector3] = []
 	for i in 9:
@@ -180,11 +184,10 @@ func _bed(i: int) -> void:
 		for x: float in [-0.7, 0.7]:
 			Props.part(self, "drum", at + Vector3(x, tall / 2 + 0.06, z), Vector3(0.16, tall + 0.12, 0.16), LOG)
 			Props.part(self, "ball", at + Vector3(x, tall + 0.16, z), Vector3.ONE * 0.22, LOG)
-	# Au-dessus de l'oreiller, deux oreilles sculptées et le prénom.
+	# Au-dessus de l'oreiller, deux oreilles sculptées.
 	for s: float in [-1.0, 1.0]:
 		var ear := Props.part(self, "ball", at + Vector3(0.2 * s, 1.62, -1.12), Vector3(0.2, 0.58, 0.1), PLANK)
 		ear.rotation.z = -0.22 * s
-	Props.label(self, KIDS[i][0], at + Vector3(0, 1.12, -1.02), 0.25, CREAM)
 	match i:
 		0: # Une canne à pêche en bois contre le mur.
 			Props.part(self, "drum", at + Vector3(1.0, 0.95, -0.95), Vector3(0.06, 1.9, 0.06), PLANK).rotation.z = 0.12
@@ -200,7 +203,14 @@ func _bed(i: int) -> void:
 			Props.part(self, "box", at + Vector3(-0.42, 0.84, -0.6), Vector3(0.28, 0.28, 0.08), Color("5f9aae")).rotation.z = PI / 4
 			Props.part(self, "ball", at + Vector3(0.32, 0.9, -0.46), Vector3.ONE * 0.09, Color("2a2230"))
 	var head := at + Vector3(0, 0.6, 0)
-	_spot(at + Vector3(0, 0, 1.6), 1.15, "Examiner le lit", func(): examine(KIDS[i][0], [TRIFLES[i]], [[head + Vector3(0.7, 2.1, 3.4), head + Vector3(0, 0.0, 0), 42.0]]))
+	var lines := PackedStringArray([TRIFLES[i]])
+	var views := [[head + Vector3(0.7, 2.1, 3.4), head, 42.0]]
+	if i == 0:
+		# Debout sur l'oreiller, on regarde dehors.
+		lines.append_array(["Par la vitre, le pré, juste à hauteur de moustaches. Au loin, l'enseigne du casino clignote.",
+			"Certains soirs, une longue voiture noire s'arrête au bord du chemin. Puis repart."])
+		views.append_array([[SKYLIGHT + Vector3(0.5, 0.3, 4.2), SKYLIGHT + Vector3(0, -0.25, 0), 40.0], [SKYLIGHT + Vector3(0, 0, 2.6), SKYLIGHT + Vector3(0, -0.2, 0), 40.0]])
+	_spot(at + Vector3(0, 0, 1.6), 1.05, "Examiner le lit", func(): examine(KIDS[i][0], lines, views))
 
 
 ## La lucarne ronde : le ciel de l'heure qu'il est.
@@ -223,10 +233,6 @@ func _skylight(at: Vector3) -> void:
 	for turn: float in [0.0, PI / 2]:
 		Props.part(self, "box", at + Vector3(0, 0, 0.25), Vector3(1.9, 0.09, 0.05), PLANK).rotation.z = turn
 	Props.lamp(self, at + Vector3(0, 0, 1.2), sky.lightened(0.3), 6.5, 1.3)
-	_spot(Vector3(at.x, LOFT, BACK + 1.0), 1.2, "Regarder dehors", func(): examine("La lucarne", [
-		"Le pré, juste à hauteur de moustaches. Au loin, l'enseigne du casino clignote.",
-		"Certains soirs, une longue voiture noire s'arrête au bord du chemin. Puis repart."],
-		[[at + Vector3(0.5, 0.3, 4.2), at + Vector3(0, -0.25, 0), 40.0], [at + Vector3(0, 0, 2.6), at + Vector3(0, -0.2, 0), 40.0]]))
 
 
 ## Marches taillées dans une énorme racine, contre le mur de droite.
@@ -631,6 +637,64 @@ func _cosy() -> void:
 	dust.mesh = mote
 	dust.position = Vector3(0, 3.0, 0.4)
 	add_child(dust)
+
+
+## Derrière la cheminée et à sa gauche, on ne va pas : le garde-manger, fermé de planches, et le grenier
+## au-dessus, plein à ras bord.
+func _store() -> void:
+	var right := HEARTH.x + 1.35
+	Props.solid(self, Vector3((right - HALF) / 2, HIGH / 2, (BACK + EDGE) / 2), Vector3(right + HALF, HIGH, EDGE - BACK))
+	for y: float in [0.0, LOFT]:
+		var tall := 2.7 if y == 0.0 else 1.25
+		for i in 4:
+			Props.part(self, "box", Vector3(right - 0.06, y + tall / 2, BACK + 0.32 + 0.56 * i), Vector3(0.1, tall - 0.05 * (i % 2), 0.53), PLANK if i % 2 else Color("a8713f"))
+		Props.part(self, "box", Vector3(right - 0.02, y + tall * 0.72, BACK + 1.15), Vector3(0.12, 0.13, 2.25), LOG)
+	var left := HEARTH.x - 1.3
+	for i in 5:
+		var wide := (left + HALF) / 5.0
+		Props.part(self, "box", Vector3(-HALF + wide * (i + 0.5), 1.36, EDGE - 0.3), Vector3(wide - 0.03, 2.72, 0.1), PLANK if i % 2 else Color("a8713f"))
+	for y: float in [0.62, 2.0]:
+		Props.part(self, "box", Vector3((left - HALF) / 2, y, EDGE - 0.23), Vector3(left + HALF, 0.15, 0.08), LOG)
+	# Caisses, sacs de carottes, citrouilles et la malle des déguisements.
+	for one: Array in [[Vector3(-7.6, 0.5, -3.2), 1.0, 0.1], [Vector3(-7.7, 1.38, -3.3), 0.76, -0.2], [Vector3(-6.4, 0.42, -4.6), 0.84, 0.3], [Vector3(-7.7, 0.55, -4.7), 1.1, 0.0]]:
+		var box := Node3D.new()
+		add_child(box)
+		box.position = one[0] + Vector3.UP * LOFT
+		box.rotation.y = one[2]
+		var side: float = one[1]
+		Props.part(box, "box", Vector3.ZERO, Vector3.ONE * side * 0.94, Color("a8713f"))
+		for s: float in [-0.5, 0.5]:
+			for t: float in [-0.44, 0.44]:
+				Props.part(box, "box", Vector3(s * 0.92, t, 0.0) * side, Vector3(0.12, 0.13, 1.0) * side, PLANK)
+				Props.part(box, "box", Vector3(0, t, s * 0.96) * side, Vector3(1.0, 0.13, 0.06) * side, PLANK)
+	for i in 2:
+		var sack := Vector3(-6.45 + 0.62 * i, LOFT, -2.95 - 0.3 * i)
+		Props.turned(self, [Vector2(0.24, 0), Vector2(0.36, 0.2), Vector2(0.33, 0.55), Vector2(0.17, 0.74), Vector2(0.25, 0.84), Vector2(0, 0.8)], sack, Color("cdae7c"), 12)
+		for k in 4:
+			Props.part(self, "ball", sack + Vector3(0.09 * (k - 1.5), 0.9 + 0.04 * (k % 2), 0.04 * (k % 2)), Vector3(0.11, 0.34, 0.11), Color("f08a35")).rotation.z = 0.2 * (1.5 - k)
+	for one: Array in [[Vector3(-6.4, 1.02, -4.6), 0.5], [Vector3(-7.62, 1.92, -3.3), 0.42]]:
+		for k in 5:
+			var a := TAU * k / 5
+			Props.part(self, "ball", one[0] + Vector3(cos(a), 0, sin(a)) * one[1] * 0.2 + Vector3.UP * LOFT, Vector3(0.62, 0.72, 0.62) * one[1], Color("e8823c") if k % 2 else Color("f29a4a"))
+		Props.part(self, "drum", one[0] + Vector3.UP * (LOFT + 0.42 * one[1]), Vector3(0.12, 0.3, 0.12) * one[1], LEAF)
+
+
+## Ce que la souris annonce, sans en dire trop.
+func _name_things() -> void:
+	for i in 4:
+		_thing(["Ton lit", "Un lit plein de miettes", "Un lit au carré", "Un lit, et une truite"][i], Vector3(BEDS[i], LOFT + 0.55, BACK + 1.25), Vector3(1.5, 1.1, 2.4))
+	for one: Array in [["La lucarne", SKYLIGHT, Vector3(2.5, 2.5, 0.4)], ["Papa et Maman", HEARTH + Vector3(0, 3.4, 0.9), Vector3(1.9, 1.7, 0.3)],
+		["Un bon feu", HEARTH + Vector3(0, 0.75, 0.3), Vector3(1.6, 1.5, 1.2)], ["La cheminée", HEARTH + Vector3(0, 3.0, 0), Vector3(2.7, 6.0, 1.4)],
+		["Le grenier", Vector3(-7.0, LOFT + 0.9, -4.0), Vector3(2.8, 1.8, 3.0)], ["Du bois pour l'hiver", HEARTH + Vector3(-2.2, 0.45, 1.0), Vector3(1.1, 0.9, 1.1)],
+		["Un fauteuil bien creusé", Vector3(-1.75, 0.95, 0.05), Vector3(1.7, 1.9, 1.6)], ["Une pelote", Vector3(-0.72, 0.17, 1.05), Vector3.ONE * 0.4],
+		["La marmite", _stew.position + Vector3.UP * 0.25, Vector3(0.8, 0.6, 0.8)], ["Le fourneau", Vector3(-7.65, 0.6, -0.45), Vector3(1.4, 1.2, 1.6)],
+		["De quoi cuisiner", Vector3(-7.65, 0.75, 2.05), Vector3(1.4, 1.4, 3.2)], ["Des bocaux", Vector3(-8.0, 3.2, 2.05), Vector3(0.7, 1.7, 2.9)],
+		["Cinq assiettes", TABLE + Vector3(0, 0.7, 0), Vector3(2.5, 0.6, 2.5)], ["Le Fishodex", STAND + Vector3(0, 1.0, 0), Vector3(1.0, 2.0, 1.0)],
+		["De vieux livres", Vector3(3.0, 1.1, EDGE - 0.35), Vector3(3.2, 2.2, 0.8)], ["Quatre écharpes", Vector3(-1.75, 1.7, BACK + 0.2), Vector3(2.3, 1.0, 0.3)],
+		["Des dessins", Vector3(0.27, 1.55, BACK + 0.05), Vector3(1.8, 0.7, 0.2)], ["Des bottes", Vector3(-2.78, 0.2, 4.95), Vector3(2.0, 0.5, 0.5)],
+		["Des cannes à pêche", Vector3(-7.5, 1.3, 4.6), Vector3(1.0, 2.6, 1.0)], ["L'escalier", Vector3(7.55, 1.4, 1.0), Vector3(1.7, 2.8, 5.8)],
+		["Dehors", Vector3(0, 0.05, 4.75), Vector3(2.5, 0.2, 1.2)]]:
+		_thing(one[0], one[1], one[2])
 
 
 ## Tout ce qui est en bois prend ses veines.

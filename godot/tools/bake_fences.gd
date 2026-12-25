@@ -25,7 +25,7 @@ const YARDS := [
 	# Derrière la boutique, autour des toilettes.
 	[Vector2(-37.0, -8.0), Vector2(-37.6, -21.6), Vector2(-28.0, -22.6), Vector2(-22.6, -20.4)],
 	# Côté est et arrière du casino.
-	[Vector2(-18.5, -31.8), Vector2(-3.2, -32.4), Vector2(-3.0, -22.5)],
+	[Vector2(-18.5, -41.8), Vector2(-3.2, -42.4), Vector2(-3.0, -32.5)],
 ]
 const PANELS := {"droite": 46, "voutee": 22, "reparee": 11, "cassee": 11, "tombee": 10}
 

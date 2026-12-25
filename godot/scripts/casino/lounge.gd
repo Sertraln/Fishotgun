@@ -45,11 +45,23 @@ func open(w: Node3D) -> void:
 	_plant(Vector3(20.2,0,-1.0))
 	_hide_curio()
 	_private_corner()
+	_name_things()
 	_hint_line()
 	world.player.arrive(global_position+Vector3(0,.35,2.7),global_position+Vector3.FORWARD)
 	_open_eye(Vector3(PAN.x,8.6,13.),Vector3(PAN.x,1.3,-.9),46)
 	world.player.set_view(Vector3(-34.4,0,0))
 	world.player.set_process_unhandled_input(false)
+
+
+func _name_things() -> void:
+	for one: Array in [["Machine à sous", Vector3(-GAP,2.,-3.6), Vector3(3.5,4.,1.9)], ["Table de roulette", Vector3(0,.6,-3.3), Vector3(3.5,1.2,2.)],
+		["Course de poissons", Vector3(GAP,2.,-3.6), Vector3(3.4,4.,1.4)], ["Quelqu'un, de dos", PAINTING, Vector3(2.,2.8,.4)],
+		["Porte fermée à clé" if not Game.office_open else "Porte du Bureau", DOOR+Vector3(0,1.7,0), Vector3(2.2,3.4,.4)],
+		["Cordon rouge", Vector3(DOOR.x,.8,ROPE_Z), Vector3(2.7,1.1,.3)], [Lionel.TITLE, Vector3(16.1,1.5,-2.75), Vector3(1.8,3.,1.4)],
+		["Banquette de velours", Vector3(18.9,.8,-4.8), Vector3(3.2,1.6,1.4)], ["Cigare oublié", Vector3(18.9,.5,-2.95), Vector3(1.2,1.,1.2)],
+		["Plante verte", Vector3(-7.3,1.,4.75), Vector3(1.4,2.,1.4)], ["Plante verte", Vector3(20.1,1.,4.75), Vector3(1.4,2.,1.4)], ["Plante verte", Vector3(20.2,1.,-1.), Vector3(1.4,2.,1.4)],
+		["Drôle de figurine", Vector3(20.,.9,.6), Vector3(1.2,1.8,1.2)], ["Sortie", Vector3(0,.1,5.55), Vector3(3.6,.2,1.)]]:
+		_thing(one[0], one[1], one[2])
 
 
 ## Les murs capitonnés, le damier, les rideaux et les lustres.
@@ -391,6 +403,10 @@ func _process(delta: float) -> void:
 		for i in glow.size():
 			glow[i].material_override = Props.material(Color("fff7c0") if (i+step)%3 else Color("ffaa5f"),true)
 	hint.visible = not (world.fishing or busy or lionel.talking or Dialogue.active)
+	if not office:
+		_hover(not hint.visible)
+	else:
+		_tip.hide()
 	var here := to_local(world.player.global_position)
 	near = _nearest(here)
 	eye.position.x = lerpf(eye.position.x,clampf(here.x,PAN.x,PAN.y),1.-exp(-4.*delta))

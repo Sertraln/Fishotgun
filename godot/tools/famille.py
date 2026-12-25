@@ -1,7 +1,7 @@
 """Habille le lapin du jeu pour en faire toute la famille : Civet, Terrine, Moutarde, Mamie Clapier, Papa et Maman,
 et Cannelle, qui trouve le Fishodex suivant dans une autre ville.
 Squelette et animations restent ceux de player_rounded.glb : seuls le pelage, les oreilles et les accessoires changent.
-Chaque lapin a aussi son icône de profil (assets/ui/portraits/), du même dessin que assets/ui/peche/lapin_calme.png.
+Chaque lapin a aussi son icône de profil (assets/ui/portraits/), du même dessin que assets/ui/portraits/pruneau.png.
 À relancer depuis godot/ si un modèle change (un ou plusieurs noms après -- pour ne refaire que ceux-là) :
 blender --background --python tools/famille.py -- civet mamie"""
 import bpy, math, os, sys

@@ -1,7 +1,7 @@
 class_name Plaza
 extends Node3D
-## La place du village, entre la boutique, le casino et l'arrêt de bus : une esplanade ronde pavée
-## (Trails.PAVED), sa fontaine au poisson d'or, des bancs, des lampadaires et des fanions.
+## La place du village, devant la boutique : le casino est au nord, l'arrêt de bus au sud : une esplanade ronde pavée
+## (Trails.PAVED), sa fontaine à la carpe d'or, des bancs, des lampadaires et des fanions.
 ## Le bus de la scène de fin passe à l'est de la fontaine : rien de solide de ce côté-là.
 
 const SPOT := Vector3(-22.4, 0, 3.6)
@@ -31,7 +31,8 @@ func plant(w: Node3D, decor: Node3D) -> void:
 	_bunting(LAMPS[2], LAMPS[3] + TAU)
 	for a: float in [2.65, 3.2, 6.13, 0.3]:
 		_flowers(_around(a, RADIUS - 0.9))
-	_signpost(Vector3(-4.0, 0, -5.4))
+	# À droite de la boutique, là où le chemin du casino s'en va.
+	_signpost(Vector3(2.7, 0, -9.0))
 
 
 ## Un point de la place : angle depuis l'est, dans le sens des aiguilles d'une montre vu du ciel.
@@ -48,17 +49,52 @@ func _fountain() -> void:
 	Props.pillar(self, Vector3.ZERO, 1.95, 0.75)
 	Props.pillar(self, Vector3.ZERO, 0.45, 3.4)
 	_stone(Props.turned(self, [Vector2(2.35, 0), Vector2(2.35, 0.14), Vector2(1.95, 0.16), Vector2(1.9, 0.5), Vector2(2.05, 0.58), Vector2(2.05, 0.74), Vector2(1.7, 0.74), Vector2(1.66, 0.3)], Vector3.ZERO, STONE, 24), STONE)
-	Props.turned(self, [Vector2(1.72, 0.56), Vector2(0, 0.56)], Vector3.ZERO, Color("4fa9d6"), 24).material_override = Props.material(Color("58b4dc"), true)
-	_stone(Props.turned(self, [Vector2(0.52, 0.2), Vector2(0.36, 0.7), Vector2(0.3, 1.5), Vector2(0.5, 1.75), Vector2(1.0, 1.95), Vector2(1.08, 2.12), Vector2(0.86, 2.12), Vector2(0.8, 1.98)], Vector3.ZERO, PALE, 20), PALE)
-	Props.turned(self, [Vector2(0.9, 2.05), Vector2(0, 2.05)], Vector3.ZERO, Color.WHITE, 20).material_override = Props.material(Color("7cc9e8"), true)
-	_stone(Props.turned(self, [Vector2(0.34, 2.0), Vector2(0.26, 2.3), Vector2(0.4, 2.42), Vector2(0, 2.46)], Vector3.ZERO, PALE, 14), PALE)
-	# Les jets : de la bouche du poisson, et de la vasque au bassin.
-	var fish := _golden_fish(Vector3(0, 2.5, 0))
-	_jet(fish.transform * Vector3(0.9, -0.05, 0), fish.basis.x, 2.0, 26, 0.0)
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.4
-		_jet(_around(a, 1.04) + Vector3.UP * 2.1, _around(a, 0.8) + Vector3.UP * 0.35, 0.75, 11, i * 0.3)
-	Don.puffs(self, 12, Color(0.93, 0.98, 1.0, 0.5), {"period": 1.3, "rise": 0.22, "drift": 0.12, "sizes": Vector2(0.12, 0.34)}, Vector3(1.42, 0, 1.42)).position.y = 0.62
+	_pool(1.72, 0.56, Color("58b4dc"))
+	_stone(Props.turned(self, [Vector2(0.62, 0.2), Vector2(0.44, 0.45), Vector2(0.30, 0.8), Vector2(0.27, 1.05), Vector2(0.40, 1.2), Vector2(0.95, 1.42), Vector2(1.16, 1.62), Vector2(1.16, 1.70), Vector2(1.02, 1.70), Vector2(0.92, 1.52)], Vector3.ZERO, PALE, 24), PALE)
+	_pool(1.04, 1.64, Color("7cc9e8"))
+	# Un filet d'or sous chaque lèvre, et huit goulottes d'où tombe l'eau.
+	var metal := _gold(GOLD)
+	for one: Array in [[2.07, 0.60, 0.07], [1.17, 1.58, 0.06], [0.46, 1.1, 0.06]]:
+		Props.turned(self, [Vector2(one[0] - 0.04, one[1] - one[2]), Vector2(one[0] + 0.03, one[1]), Vector2(one[0] - 0.04, one[1] + one[2])], Vector3.ZERO, GOLD, 24).material_override = metal
+	for i in 8:
+		var a := TAU * i / 8.0 + 0.2
+		var spout := Props.part(self, "ball", _around(a, 1.2) + Vector3.UP * 1.68, Vector3(0.22, 0.1, 0.18), GOLD)
+		spout.rotation.y = -a
+		spout.material_override = metal
+		_stream([_around(a, 1.22) + Vector3.UP * 1.70, _around(a, 1.38) + Vector3.UP * 1.62, _around(a, 1.48) + Vector3.UP * 1.25, _around(a, 1.54) + Vector3.UP * 0.55], 0.055)
+	# La carpe d'or (tools/fontaine.py), dressée hors de la vasque ; de sa bouche, l'eau retombe en gerbe.
+	var carp: Node3D = preload("res://assets/models/carpe_fontaine.glb").instantiate()
+	add_child(carp)
+	carp.position = Vector3(-0.04, 1.62, 0)
+	carp.rotation.y = -0.28
+	carp.scale = Vector3.ONE * 1.22
+	Toon.apply(carp)
+	for one: MeshInstance3D in carp.find_children("*", "MeshInstance3D", true, false):
+		for i in one.mesh.get_surface_count():
+			var tint: Color = (one.mesh.surface_get_material(i) as BaseMaterial3D).albedo_color
+			if tint.r > tint.b * 1.5 and tint.r > 0.3:
+				one.set_surface_override_material(i, _gold(tint))
+	Toon.outline(carp)
+	for one: MeshInstance3D in carp.find_children("*", "MeshInstance3D", true, false):
+		for i in one.mesh.get_surface_count():
+			var paint := one.get_surface_override_material(i)
+			if paint.next_pass == null:
+				paint.next_pass = Toon.line()
+	var mouth := carp.transform * Vector3(0.46, 2.19, 0)
+	# Trois arcs qui passent de part et d'autre de la queue.
+	for one: Array in [[-0.42, 1.52, 0.55], [0.95, 1.52, 0.55], [0.28, 1.62, 1.0]]:
+		var land := _around(one[0], one[1]) + Vector3.UP * 0.55
+		var arc := []
+		for k in 9:
+			var t := k / 8.0
+			arc.append(mouth.lerp(land, t) + Vector3.UP * (3.4 + one[2]) * t * (1.0 - t))
+		_stream(arc, 0.065)
+	Don.puffs(self, 16, Color(0.93, 0.98, 1.0, 0.5), {"period": 1.3, "rise": 0.22, "drift": 0.12, "sizes": Vector2(0.12, 0.34)}, Vector3(1.5, 0, 1.5)).position.y = 0.62
+	# De petites étoiles sur l'or.
+	var shine := FishModel._glints(2, Vector3(1.0, 2.2, 0.7))
+	add_child(shine)
+	shine.position = carp.transform * Vector3(0, 1.2, 0)
+	Props.lamp(self, Vector3(0.4, 3.0, 2.4), Color("ffe2a0"), 4.5, 0.7)
 	var plaque := Vector3(0, 0.42, 2.04)
 	Props.part(self, "box", plaque, Vector3(1.1, 0.42, 0.1), GOLD).rotation.x = -0.12
 	Props.part(self, "box", plaque + Vector3(0, 0, 0.03), Vector3(0.98, 0.32, 0.08), Color("5b3a1c")).rotation.x = -0.12
@@ -74,51 +110,51 @@ func _fountain() -> void:
 		"Le nom, en dessous, a été gratté. Le poisson, lui, a l'air très content de lui."]))
 
 
-## Un poisson d'or qui saute, coiffé comme son donateur.
-func _golden_fish(at: Vector3) -> Node3D:
-	var fish := Node3D.new()
-	add_child(fish)
-	fish.position = at + Vector3(0, 0.62, 0)
-	fish.rotation = Vector3(0, -0.5, 0.95)
-	var deep := Color("d98f2b")
-	Props.part(fish, "ball", Vector3.ZERO, Vector3(1.5, 0.82, 0.6), GOLD)
-	Props.part(fish, "ball", Vector3(0.42, 0.02, 0), Vector3(0.8, 0.74, 0.62), Color("ffd27a"))
-	Props.part(fish, "ball", Vector3(0.78, -0.06, 0), Vector3(0.2, 0.3, 0.3), deep)
-	for s: float in [-1.0, 1.0]:
-		Props.part(fish, "ball", Vector3(0.5, 0.14, 0.27 * s), Vector3(0.2, 0.22, 0.1), Color("fff6dc"))
-		Props.part(fish, "ball", Vector3(0.53, 0.14, 0.31 * s), Vector3(0.1, 0.13, 0.06), Color("3b2320"))
-		Props.part(fish, "ball", Vector3(0.05, -0.16, 0.33 * s), Vector3(0.42, 0.2, 0.08), deep).rotation = Vector3(0.4 * s, 0, 0.5)
-		Props.part(fish, "ball", Vector3(-0.92, 0.2 * s, 0), Vector3(0.56, 0.24, 0.12), deep).rotation.z = -0.7 * s
-	Props.part(fish, "ball", Vector3(-0.1, 0.44, 0), Vector3(0.7, 0.32, 0.1), deep).rotation.z = 0.12
-	for i in 6:
-		Props.part(fish, "ball", Vector3(-0.42 + 0.17 * (i % 3), 0.1 - 0.2 * (i / 3), 0.27), Vector3(0.13, 0.13, 0.05), deep)
-	var hat := Node3D.new()
-	fish.add_child(hat)
-	hat.position = Vector3(0.46, 0.36, 0)
-	hat.rotation.z = -0.55
-	Props.part(hat, "drum", Vector3.ZERO, Vector3(0.62, 0.05, 0.62), deep)
-	Props.part(hat, "drum", Vector3.UP * 0.2, Vector3(0.38, 0.4, 0.38), GOLD)
-	Props.part(hat, "drum", Vector3.UP * 0.08, Vector3(0.4, 0.08, 0.4), Color("fff0c4"))
-	return fish
+static func _gold(tint: Color) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/gold.gdshader")
+	paint.set_shader_parameter("albedo_col", tint)
+	return paint
 
 
-## Un filet d'eau en grosses gouttes, qui retombe.
-func _jet(at: Vector3, way: Vector3, speed: float, count: int, late: float) -> void:
-	var water := CPUParticles3D.new()
-	water.amount = count
-	water.lifetime = 0.95 if speed > 1.0 else 0.62
-	water.preprocess = 1.0 + late
-	water.position = at
-	water.direction = way
-	water.spread = 4.0
-	water.initial_velocity_min = speed * 0.95
-	water.initial_velocity_max = speed * 1.05
-	water.gravity = Vector3(0, -8.0, 0)
-	var drop := BoxMesh.new()
-	drop.size = Vector3.ONE * 0.11
-	drop.material = Props.material(Color("d2f1fb"), true)
-	water.mesh = drop
+## Un rond d'eau et ses deux ondes claires.
+func _pool(radius: float, high: float, color: Color) -> void:
+	Props.turned(self, [Vector2(radius, high), Vector2(0, high)], Vector3.ZERO, Color.WHITE, 24).material_override = Props.material(color, true)
+	for r: float in [0.9, 0.55]:
+		Props.turned(self, [Vector2(radius * r, high + 0.008), Vector2(radius * r - 0.06, high + 0.008)], Vector3.ZERO, Color.WHITE, 24).material_override = Props.material(color.lightened(0.45), true)
+
+
+## Un filet d'eau qui passe par tous ces points (shaders/filet.gdshader).
+func _stream(points: Array, thick: float) -> void:
+	var line := Curve3D.new()
+	for i in points.size():
+		var side: Vector3 = (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]) / 6.0
+		line.add_point(points[i], -side, side)
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := 14
+	for i in rows + 1:
+		var t := float(i) / rows
+		var pose := line.sample_baked_with_rotation(t * line.get_baked_length())
+		for k in 7:
+			var a := TAU * k / 6.0
+			var out := pose.basis.x * cos(a) + pose.basis.y * sin(a)
+			made.set_normal(out)
+			made.set_uv(Vector2(k / 6.0, t))
+			made.add_vertex(pose.origin + out * thick * (1.0 + 0.5 * t))
+	for i in rows:
+		for k in 6:
+			var c := i * 7 + k
+			for corner: int in [c, c + 1, c + 8, c, c + 8, c + 7]:
+				made.add_index(corner)
+	var water := MeshInstance3D.new()
+	water.mesh = made.commit()
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/filet.gdshader")
+	paint.set_shader_parameter("length_m", line.get_baked_length())
+	water.material_override = paint
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.extra_cull_margin = 4.0
 	add_child(water)
 
 

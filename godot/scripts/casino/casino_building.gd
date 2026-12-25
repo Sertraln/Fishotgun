@@ -5,7 +5,7 @@ extends Interactable
 ## La tour de droite est le Bureau : le soir, on y voit passer quelqu'un.
 
 ## Où il est posé dans le village.
-const SPOT := Vector3(-13, 0, -23)
+const SPOT := Vector3(-12, 0, -33)
 
 const QUILT := Color("7a47ab")
 const PURPLE := Color("5d3580")
@@ -20,6 +20,8 @@ var step := -1
 ## Battants de la porte, montés sur leurs gonds (gauche, droite).
 var doors: Array[Node3D] = []
 var _pane: ShaderMaterial
+## Faux quand on voit le Don ailleurs : il ne peut pas être aussi derrière son carreau.
+var haunted := true
 
 func _ready() -> void:
 	prompt = "[E]   Entrer"
@@ -280,7 +282,7 @@ func _process(delta: float) -> void:
 
 ## Le soir, il traverse le Bureau, s'arrête pour regarder la rue, puis repart ; il revient de l'autre côté.
 func _haunt() -> void:
-	var home := Game.time_of_day > 19.0 or Game.time_of_day < 5.5
+	var home := haunted and (Game.time_of_day > 19.0 or Game.time_of_day < 5.5)
 	var t := fmod(pulse, 20.0) if Game.motion else 6.0
 	var way := 1.0 if int(pulse / 20.0) % 2 == 0 or not Game.motion else -1.0
 	var at := lerpf(-1.7, 0.0, clampf(t / 4.0, 0.0, 1.0)) + lerpf(0.0, 1.7, clampf((t - 9.0) / 4.0, 0.0, 1.0))

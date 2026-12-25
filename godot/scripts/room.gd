@@ -16,7 +16,10 @@ var eye: Camera3D
 ## Ce qu'on peut toucher : {at, reach, prompt, act}. Une scène en cours les fait taire.
 var spots: Array[Dictionary] = []
 var busy := false
+## Ce que la souris reconnaît en passant dessus : [boîte (repère de la pièce), nom].
+var things: Array[Array] = []
 var _near := {}
+var _tip: Label
 
 
 ## Écran noir autour de la pièce, caméra « from » tournée vers « to » (repères de la pièce).
@@ -45,6 +48,42 @@ func _hint_line() -> void:
 	hint.offset_top = -76
 	hint.offset_bottom = -18
 	Ink.stroke(hint, 8)
+	_tip = Ink.label(layer, "", 20)
+	Ink.tag(_tip)
+	_tip.hide()
+
+
+func _thing(title: String, middle: Vector3, size: Vector3) -> void:
+	things.append([AABB(middle - size / 2.0, size), title])
+
+
+## Ce qu'il y a sous un point de l'écran : la chose la plus proche de la caméra, ou rien.
+func thing_at(point: Vector2) -> String:
+	var cam := get_viewport().get_camera_3d()
+	var from := to_local(cam.project_ray_origin(point))
+	var way := global_basis.inverse() * cam.project_ray_normal(point)
+	var found := ""
+	var best := INF
+	for one in things:
+		var hit: Variant = one[0].intersects_ray(from, way)
+		if hit != null and from.distance_to(hit) < best:
+			best = from.distance_to(hit)
+			found = one[1]
+	return found
+
+
+## La caméra d'une pièce ne tourne pas : la souris est libre, et dit ce qu'elle montre.
+func _hover(quiet := false) -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and world.player.controls_enabled:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var at := get_viewport().get_mouse_position()
+	_tip.text = "" if quiet or Dialogue.active or Transition.busy or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE else thing_at(at)
+	_tip.visible = _tip.text != ""
+	if _tip.visible:
+		_tip.reset_size()
+		# À droite du curseur, ou à gauche quand l'écran s'arrête.
+		var right := at.x + 74.0 + _tip.size.x < get_viewport().get_visible_rect().size.x
+		_tip.position = Vector2(at.x + 62.0 if right else at.x - 36.0 - _tip.size.x, clampf(at.y + 6.0, 16.0, get_viewport().get_visible_rect().size.y - 44.0))
 
 
 ## Une autre caméra de la même pièce, qui part de la vue actuelle et glisse jusqu'à « from ».
@@ -90,6 +129,7 @@ func _browse() -> void:
 			best = far
 			_near = one
 	hint.visible = not (busy or Dialogue.active)
+	_hover(busy)
 	Ink.button_prompt(hint, "[E]   " + _near.prompt if _near else "")
 
 

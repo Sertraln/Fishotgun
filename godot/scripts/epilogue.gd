@@ -1,6 +1,6 @@
 extends Node3D
-## La fin de la fin. Derrière l'arbre de l'accident, où il attendait depuis le début, le Don barre un nom
-## dans son Lapinodex, ricane et referme le livre. Son GPS (don_gps.gd) montre le village suivant ; il roule
+## La fin de la fin. Derrière l'arbre de l'accident, où il attendait depuis le début, le Don barre toute
+## la famille dans son Lapinodex, ricane et referme le livre. Son GPS (don_gps.gd) montre le village suivant ; il roule
 ## de nuit (voyage.gd) jusqu'à une autre ville (garenne.gd), prend un Fishodex dans une malle qui en est pleine,
 ## le laisse tomber devant un terrier, repart, et quelqu'un ramasse le livre.
 
@@ -20,7 +20,10 @@ const TRUNK := Vector3(0, 1.44, 2.98)
 ## Ce qu'il roule dans la rue avant de se garer.
 const ARRIVAL := 26.0
 ## Les deux traits de la croix dans son image (tools/carnets.py, cross()).
-const STROKES := [[Vector2(0.10, 0.12), Vector2(0.90, 0.90)], [Vector2(0.88, 0.09), Vector2(0.11, 0.87)]]
+const STROKES := [[Vector2(0.047, 0.079), Vector2(0.953, 0.936)], [Vector2(0.942, 0.057), Vector2(0.053, 0.914)]]
+## Le verre de son monocle et par où il regarde (repère du Don).
+const MONOCLE := Vector3(0.300, 1.952, -0.380)
+const MONOCLE_WAY := Vector3(0.253, 0.244, -0.937)
 
 ## Le voisin a vu le livre : la caméra peut s'en aller.
 signal found
@@ -109,7 +112,7 @@ func behind_the_tree(focus: Vector3) -> void:
 	var turn := create_tween()
 	turn.tween_method(circle, 0.0, 1.0, 5.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await turn.finished
-	await don.speak("Et un de plus…")
+	await don.speak("Et une famille de plus…")
 	await _strike(tree)
 	await _gloat()
 
@@ -126,7 +129,7 @@ func _clear_view(tree: Vector3) -> void:
 ## Ouvert devant lui, posé sur son poing gauche, les pages vers ses yeux.
 func _open_book() -> void:
 	book = LAPINODEX.instantiate()
-	_cross = book.find_child("Barre_pruneau", true, false)
+	_cross = book.find_child("Barre_petits", true, false)
 	_ink = ShaderMaterial.new()
 	_ink.shader = preload("res://shaders/ink_stroke.gdshader")
 	_ink.set_shader_parameter("ink", (_cross.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
@@ -137,8 +140,6 @@ func _open_book() -> void:
 	Toon.as_character(book)
 	Toon.outline(book)
 	_cross.material_override = _ink
-	for one in ["civet", "terrine", "moutarde"]:
-		book.find_child("Barre_" + one, true, false).hide()
 	book.transform = Transform3D(Basis.from_euler(Vector3(0.9, PI, 0)).scaled(Vector3.ONE * 0.8), Vector3(0.264, 0.755, -0.62))
 	_cover = book.find_child("Couverture", true, false)
 	_cover.rotation.y = -2.75
@@ -167,7 +168,7 @@ func _writing(at: Vector3) -> Limb.Pose:
 	return made
 
 
-## Par-dessus son épaule : il décroche la plume du livre et raye le portrait, d'un trait puis de l'autre.
+## Par-dessus son épaule : il décroche la plume du livre et raye la photo de famille, d'un trait puis de l'autre.
 func _strike(tree: Vector3) -> void:
 	# Ses branches basses passeraient devant les pages.
 	var trunk: Array = world.get_node("Trees").get_children().filter(func(t): return t.global_position.distance_to(tree) < 1.0)
@@ -181,8 +182,9 @@ func _strike(tree: Vector3) -> void:
 	var view := func(at: Vector3, from: Vector3) -> Transform3D:
 		return Transform3D(Basis.IDENTITY, body.to_global(from)).looking_at(body.to_global(at), up)
 	cam.fov = 36.0
-	cam.global_transform = view.call(_leaf(0.06, 0.48), _leaf(0.06, 0.46, 1.25))
-	var near: Transform3D = view.call(_leaf(0.06, 0.55), _leaf(0.06, 0.52, 0.95))
+	var photo := _cross.position + _cross.get_aabb().get_center()
+	cam.global_transform = view.call(_leaf(photo.x, photo.y - 0.08), _leaf(photo.x, photo.y - 0.10, 1.35))
+	var near: Transform3D = view.call(_leaf(photo.x, photo.y - 0.02), _leaf(photo.x, photo.y - 0.05, 1.05))
 	create_tween().tween_property(cam, "global_transform", near, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# Il prend la plume dans son étui, au bord du livre.
 	var pen: Node3D = book.find_child("Plume", true, false)
@@ -208,7 +210,7 @@ func _strike(tree: Vector3) -> void:
 		# L'encre sort exactement sous la pointe.
 		await create_tween().tween_method(func(t: float):
 			arm.now = _writing(_mark(a.lerp(b, t), 0.004))
-			_ink.set_shader_parameter("drawn", i + t), 0.0, 1.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT).finished
+			_ink.set_shader_parameter("drawn", i + t), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT).finished
 	create_tween().tween_method(func(v: float): _ink.set_shader_parameter("drawn", v), 2.0, 2.4, 0.5)
 	await arm.to(don, _writing(_mark(STROKES[1][1], 0.12)), 0.3).finished
 	await _pause(0.45)
@@ -243,8 +245,7 @@ func _gloat() -> void:
 	await _pause(0.7)
 	await don.speak("Le paradis vous attend au Terminus…")
 	_glint()
-	Music.cue(1320, 1.2)
-	await _pause(0.35)
+	await _pause(0.95)
 	don.steady = false
 	await don.laugh(8)
 	await _pause(0.3)
@@ -271,18 +272,36 @@ func _gloat() -> void:
 	await _pause(0.95)
 
 
-## L'éclat du monocle.
+## L'éclat du monocle : un reflet traverse le verre, et une étoile éclate à son bord.
 func _glint() -> void:
-	var star := Sprite3D.new()
-	star.texture = preload("res://assets/ui/eclat.png")
-	star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	star.no_depth_test = true
-	star.pixel_size = 0.6 / star.texture.get_width()
-	don.bits.Tete.add_child(star)
-	star.position = Vector3(0.42, 1.98, -0.95) - Vector3(0, don.bits.Tete.position.y, don.bits.Tete.position.z)
+	var head: Node3D = don.bits.Tete
+	var made := func(size: float, at: Vector3) -> MeshInstance3D:
+		var view := MeshInstance3D.new()
+		view.mesh = QuadMesh.new()
+		view.mesh.size = Vector2.ONE * size
+		view.material_override = ShaderMaterial.new()
+		view.material_override.shader = preload("res://shaders/eclat.gdshader")
+		# Un tween ne voit un réglage du shader qu'une fois celui-ci posé.
+		for id in ["at", "turn"]:
+			view.material_override.set_shader_parameter(id, 0.0)
+		# Après le verre, transparent lui aussi.
+		view.material_override.render_priority = 5
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		head.add_child(view)
+		view.position = at - head.position
+		return view
+	var shine: MeshInstance3D = made.call(0.31, MONOCLE + MONOCLE_WAY * 0.05)
+	shine.basis = Basis.looking_at(-MONOCLE_WAY)
+	shine.material_override.set_shader_parameter("star", false)
+	var star: MeshInstance3D = made.call(0.95, MONOCLE + MONOCLE_WAY * 0.06 + Vector3(0.09, 0.11, 0))
 	var flash := create_tween()
-	flash.tween_property(star, "scale", Vector3.ONE, 0.16).from(Vector3.ONE * 0.05)
-	flash.tween_property(star, "scale", Vector3.ONE * 0.05, 0.4)
+	flash.tween_property(shine.material_override, "shader_parameter/at", 1.0, 0.42).from(0.0).set_trans(Tween.TRANS_SINE)
+	flash.tween_callback(Music.cue.bind(1320, 1.2))
+	flash.parallel().tween_property(star.material_override, "shader_parameter/turn", 0.7, 1.0).from(-0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flash.parallel().tween_property(star.material_override, "shader_parameter/at", 1.0, 0.18).from(0.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for one: Array in [[0.45, 0.16], [0.7, 0.12], [0.0, 0.4]]:
+		flash.tween_property(star.material_override, "shader_parameter/at", one[0], one[1]).set_trans(Tween.TRANS_SINE)
+	flash.tween_callback(shine.queue_free)
 	flash.tween_callback(star.queue_free)
 
 
@@ -368,7 +387,7 @@ func take_the_road() -> void:
 	var push := Don.holding(go + Vector3(0.02, -0.10, 0.10), Vector3(-0.1, 0.5, -1), Vector3(-1, 0.3, 0), Vector3(1, -0.6, 0.3))
 	await don.arms.D.to(don, push, 0.5, Vector3(0.05, 0.05, 0.1)).finished
 	Music.sfx("knock")
-	gps.note = "C'est parti !"
+	gps.write("C'est parti !")
 	await _pause(0.55)
 	Music.sfx("bus")
 	Music.play_cutscene("res://assets/music/flying_away_bossa.mp3")
@@ -529,6 +548,9 @@ func _open_the_trunk(home: Node3D, car: Node3D) -> void:
 		var one := _cast(FISHODEX, car)
 		# Couchés sur la tranche, la couverture vers lui.
 		one.transform = Transform3D((Basis(Vector3.BACK, PI / 2.0) * Basis(Vector3.UP, PI)).scaled(Vector3.ONE * 0.62), TRUNK + Vector3(0.55 - 0.56 * (i % 2), 0.1, -0.2 + 0.125 * (i / 2)))
+		# Au fond, malle fermée : ils dépasseraient du couvercle.
+		one.position.y -= 0.35
+		one.hide()
 		stack.append(one)
 	var lid: Node3D = car.find_child("Couvercle", true, false)
 	Props.lamp(car, Vector3(1.2, 2.6, 3.8), Color("ffd9a0"), 4.0, 0.9)
@@ -543,7 +565,12 @@ func _open_the_trunk(home: Node3D, car: Node3D) -> void:
 	Music.sfx("lever")
 	don.gaze = Vector3(-0.35, 0, 0)
 	don.gesture("D", "offre", 0.6, Vector3(0, 0.5, -0.1))
-	await create_tween().tween_property(lid, "rotation:x", -1.9, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).finished
+	var opening := create_tween().set_parallel()
+	opening.tween_property(lid, "rotation:x", -1.9, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for one in stack:
+		opening.tween_callback(one.show).set_delay(0.14)
+		opening.tween_property(one, "position:y", 0.35, 0.4).as_relative().set_delay(0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await opening.finished
 	Music.cue(1320, 1.2)
 	await _pause(1.0)
 	# Il en tire un de la pile ; le livre reprend sa taille dans sa main, la couverture vers nous.

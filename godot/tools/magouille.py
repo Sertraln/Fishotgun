@@ -809,11 +809,19 @@ def car():
         x = -0.195 + 0.065 * i
         h = 1.07 - 2.2 * x * x
         parts.append(tube([(x, 1.965, h), (x, 1.990, 0.78), (x, 1.965, 0.47 + 1.6 * x * x)], 0.015, CHROME, sides=6))
-    mascot = Vector((0, 1.88, 1.20))
-    parts.append(ball(mascot, (0.040, 0.150, 0.045), GOLD))
-    parts.append(tube([mascot + Vector((0, 0.10, 0)), mascot + Vector((0, 0.235, -0.012))], [0.036, 0.010], GOLD, sides=8))
-    parts.append(fin([(0, 0), (-0.10, 0.085), (-0.065, 0.0), (-0.10, -0.06)], mascot + Vector((0, -0.12, 0)), GOLD, turn_z(math.pi / 2), 0.015))
-    parts.append(tube([mascot + Vector((0, 0, -0.10)), mascot], [0.045, 0.024], CHROME, sides=8))
+    # La mascotte : un poisson d'or le ventre calé dans le berceau du bouchon de radiateur, vissé sur l'arête du capot.
+    root = hull(1.78, math.pi / 2, 0.0)
+    parts.append(lathe([(0.0, -0.03), (0.088, -0.03), (0.088, 0.008), (0.068, 0.022), (0.050, 0.030), (0.036, 0.050), (0.040, 0.078), (0.058, 0.094), (0.0, 0.094)], root, CHROME, n=20))
+    q = lambda x, y, z: root + Vector((x, y, z + 0.135 + 0.20 * y))
+    line = [(-0.205, 0.012), (-0.150, 0.004), (-0.080, 0.0), (0.0, 0.0), (0.080, 0.0), (0.140, -0.004), (0.180, -0.008), (0.200, -0.010)]
+    parts.append(tube([q(0, y, z) for y, z in line], [0.016, 0.028, 0.050, 0.066, 0.062, 0.044, 0.026, 0.010], GOLD, sides=16))
+    # La queue fourchue, la dorsale, les deux nageoires de côté, l'ouïe et l'œil.
+    for s in (-1, 1):
+        parts.append(patch(lambda u, v: q(0, -0.185 - 0.125 * v, 0.010 + s * (0.012 + v * (0.018 + 0.080 * u)) + 0.022 * v), "e39a2a", 4, 5))
+        parts.append(patch(lambda u, v: q(s * (0.050 + 0.085 * v), 0.050 - 0.055 * u - 0.075 * v, -0.022 - 0.010 * v + 0.030 * u * v), "e39a2a", 4, 5))
+        parts.append(tube([q(s * 0.062 * math.cos(a), 0.088 - 0.016 * math.cos(a), 0.060 * math.sin(a)) for a in [-0.9 + 1.8 * k / 8 for k in range(9)]], 0.007, "e39a2a", sides=5))
+        parts.append(ball(q(0.043 * s, 0.128, 0.018), (0.015, 0.015, 0.015), BLACK, u=10, v=8))
+    parts.append(patch(lambda u, v: q(0, 0.060 - 0.150 * u - 0.040 * v, 0.055 - 0.020 * u + 0.062 * v * (1 - 0.65 * u)), "e39a2a", 6, 4))
     for s in (-1, 1):
         # Gros phares ronds, feux de position.
         at = Vector((0.47 * s, 1.74, 0.99))

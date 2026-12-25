@@ -112,9 +112,10 @@ func _dry_line(a: Vector3, b: Vector3) -> bool:
 		var h: Variant = world.ground_height(p.x, p.z, 80.0)
 		if h == null or h < world.water_level(p.x, p.z) + 0.2:
 			return false
-		# Le bus ne traverse ni la boutique ni le casino.
-		if i > 2 and (p.distance_to(world.SHOP_POS) < 9.0 or p.distance_to(world.CASINO_POS) < 11.0):
-			return false
+		# Le bus ne traverse ni les maisons ni la place.
+		for far: Array in [[world.SHOP_POS, 9.0], [world.CASINO_POS, 11.0], [Burrow.SPOT, 11.0], [Plaza.SPOT, Plaza.RADIUS + 2.0]]:
+			if i > 2 and Vector2(p.x - far[0].x, p.z - far[0].z).length() < far[1]:
+				return false
 	return true
 
 
@@ -309,6 +310,8 @@ func _crash() -> void:
 	await create_tween().tween_method(_rise, LOW, HIGH, (HIGH - LOW) * PI / 2.0 / LIFT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).finished
 	var climb := create_tween()
 	climb.tween_method(_rise, HIGH, HIGH + LIFT * 300.0, 300.0)
+	# Invisible avant d'être montré : sinon il éclate une image entière avant son fondu.
+	logo.modulate.a = 0.0
 	logo.show()
 	create_tween().tween_property(logo, "modulate:a", 1.0, 1.5).from(0.0)
 	await get_tree().create_timer(1.0).timeout

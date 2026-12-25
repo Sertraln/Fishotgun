@@ -11,12 +11,11 @@ const DEEP := Color("bccde6")
 const ICE := Color("8fc6e6")
 const IRON := Color("3a3550")
 const GOLD := Room.GOLD
-## Les voisins : place, orientation, taille, couleur de la porte.
+## Les deux familles voisines (la troisième est celle de Cannelle, au milieu) : place, orientation, taille, couleur de la porte.
 const HOMES := [
-	[Vector3(-15.0, 0, -4.5), 0.38, 0.86, "c9574a"], [Vector3(16.5, 0, -7.5), -0.32, 0.92, "d99a33"],
-	[Vector3(31.0, 0, -13.0), -0.5, 0.8, "6fa35a"], [Vector3(-29.0, 0, -13.0), 0.6, 0.9, "8a5fb8"],
-	[Vector3(-7.5, 0, -22.0), 0.12, 0.84, "d97a9b"], [Vector3(-17.0, 0, 21.0), 2.7, 0.8, "4a9aa0"],
-	[Vector3(17.0, 0, 21.0), -2.7, 0.8, "c65a3c"]]
+	[Vector3(-15.0, 0, -4.5), 0.38, 0.86, "c9574a"], [Vector3(16.5, 0, -7.5), -0.32, 0.92, "d99a33"]]
+## Ici aussi, il a son casino.
+const CASINO := Vector3(-6.5, 0, -21.0)
 const BULBS := ["ff6b5e", "ffd35e", "7fd98a", "7cc4ff", "f79ab4"]
 
 
@@ -35,13 +34,28 @@ func _ready() -> void:
 	_belfry(Vector3(9.5, 0, -25))
 	_pond(Vector3(17.5, 0.03, -20))
 	_street()
-	board(self, Vector3(-2.6, 0, 4.5), -0.12, "Garenne-les-Neiges", "208 lapins", true)
+	board(self, Vector3(-2.6, 0, 4.5), -0.12, "Garenne-les-Neiges", "3 familles", true)
 	_snow_rabbit(Vector3(-6.6, 0, 3.9), 0.5)
 	Props.batch(self, ["Battant"])
 	_woods()
 	snowfall(self, Vector3(2, 13, 2), Vector3(24, 3, 18), 420)
 	Burrow.mound(self, Color("3f7fb5"), true)
+	_casino()
 	Props.batch(self)
+
+
+## Le même qu'au village, sous la neige.
+func _casino() -> void:
+	var made := CasinoBuilding.new()
+	made.haunted = false
+	add_child(made)
+	made.position = CASINO
+	made.rotation.y = 0.12
+	for lamp: OmniLight3D in made.find_children("*", "OmniLight3D", true, false):
+		lamp.free()
+	for one: Array in [[Vector3(0.1, 10.7, -2.2), Vector3(5.5, 0.9, 4.0)], [Vector3(-3.4, 6.95, -1.6), Vector3(1.9, 0.5, 2.6)], [Vector3(3.5, 6.75, -1.6), Vector3(1.8, 0.5, 2.6)],
+			[Vector3(0, 4.05, 1.0), Vector3(4.6, 0.5, 2.0)], [CasinoBuilding.TOWER + Vector3(0, 6.85, 0), Vector3(2.9, 0.8, 2.9)]]:
+		Props.part(made, "ball", one[0], one[1], SNOW).material_override = Props.stone(SNOW, 0.18)
 
 
 func _ground() -> void:
@@ -198,7 +212,7 @@ func _woods() -> void:
 		var a := dice.randf() * TAU
 		var spot := Vector3(cos(a), 0, sin(a)) * dice.randf_range(13.0, 78.0)
 		# Ni sur la route, ni dans un terrier, ni entre la caméra et la porte.
-		var blocked := absf(spot.z - 6.4) < 5.5 or absf(spot.x) < 13.0 and spot.z > 0.0 or spot.distance_to(Vector3(17.5, 0, -20)) < 10.5 or spot.distance_to(Vector3(9.5, 0, -25)) < 5.0
+		var blocked := absf(spot.z - 6.4) < 5.5 or absf(spot.x) < 13.0 and spot.z > 0.0 or spot.distance_to(Vector3(17.5, 0, -20)) < 10.5 or spot.distance_to(Vector3(9.5, 0, -25)) < 5.0 or spot.distance_to(CASINO) < 11.0
 		for one: Array in HOMES:
 			blocked = blocked or spot.distance_to(one[0]) < 7.0
 		if blocked:

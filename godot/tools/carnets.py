@@ -2,7 +2,7 @@
 avec les poissons (assets/textures/fish) et les têtes (assets/ui) du jeu, puis posées sur des livres en 3D.
 Après tools/famille.py, qui dessine les portraits. À relancer depuis godot/ si un dessin change :
 blender --background --python tools/carnets.py -- fishodex lapinodex
-La couverture tourne sur l'objet Couverture ; les croix du Lapinodex sont des objets Barre_<nom>, à montrer une par une."""
+La couverture tourne sur l'objet Couverture ; la croix du Lapinodex est l'objet Barre_petits, à montrer quand le Don la trace."""
 import bpy, bmesh, math, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -508,7 +508,7 @@ def lapinodex_cover():
     beam = glass & (np.abs(s.xs - cx) < 20 + (s.ys - cy + r) * 0.36)
     s.put(beam, "7a58b0"); s.put(beam & (np.abs(s.xs - cx) < 10 + (s.ys - cy + r) * 0.28), "a785d6")
     s.put(s.disc(cx, cy + 54, 56, 10) & glass, "f3e2a8"); s.put(s.disc(cx, cy + 56, 40, 6) & glass, "d9c07a")
-    s.paste(sprite("ui/peche/lapin_peur.png"), cx - 33, cy - 38)
+    s.paste(sprite("ui/portraits/pruneau_peur.png"), cx - 33, cy - 38)
     for dx, dy in ((40, -16), (-43, -8), (46, 8)):
         drop = s.disc(cx + dx, cy + dy, 3.2, 4.2) | s.poly([(cx + dx - 3, cy + dy - 1), (cx + dx, cy + dy - 9), (cx + dx + 3, cy + dy - 1)])
         s.put(grow(drop, 1) & glass, INK); s.put(drop & glass, "9be3f0"); s.put(s.disc(cx + dx - 1, cy + dy, 1.1) & glass, "ffffff")
@@ -580,17 +580,38 @@ def lapinodex_done():
     return s.save("lapinodex_livres")
 
 
-BROOD = [("pruneau", "Pruneau", "ui/peche/lapin_calme.png"), ("civet", "Civet", "ui/portraits/civet.png"), ("terrine", "Terrine", "ui/portraits/terrine.png"), ("moutarde", "Moutarde", "ui/portraits/moutarde.png")]
-SPOTS = [(20, 46), (128, 46), (20, 178), (128, 178)]
+BROOD = ["ui/portraits/civet.png", "ui/portraits/moutarde.png", "ui/portraits/pruneau.png", "ui/portraits/terrine.png"]
+## La photo des petits sur sa page : x, y, largeur, hauteur de l'image, sans la marge du nom.
+PHOTO = (18, 46, 204, 136)
 
 
 def lapinodex_next():
+    """Une seule photo pour toute la portée : le Don les raye d'un coup, qu'on joue seul ou à quatre."""
     s = parchment(47)
     s.text("À venir", 128, 21, 25, VIOLET)
     s.put(s.line([(92, 36), (128, 38), (166, 35)], 2.4), "c4322e")
-    for (who, name, path), (x, y), back in zip(BROOD, SPOTS, (("f6c9b8", "e5a796", "c98476"), ("ffe3a0", "eec674", "cfa04e"), ("f8d3dc", "e6afbd", "c98a9c"), ("c9e4c0", "a3caa0", "7aa87e"))):
-        photo(s, x, y, sprite(path), name, back)
-        tape(s, x + 34, y - 6, 28, 12)
+    x, y, w, h = PHOTO
+    s.shade(s.box(x + 3, y + 4, w, h + 34, 1), 0.74)
+    s.put(s.box(x, y, w, h + 34, 1), "b9a888"); s.put(s.box(x + 1, y + 1, w - 2, h + 32, 1), "fffdf6")
+    pic = s.box(x + 6, y + 6, w - 12, h - 6)
+    s.bands(pic, (s.ys - y - 6) / (h - 6), ["9ed9ee", "b8e6f0", "d6f1ec"])
+    s.put(pic & (s.ys > y + 92 + 5 * np.sin(s.xs * 0.045)), "8fce74"); s.put(pic & (s.ys > y + 114 + 3 * np.sin(s.xs * 0.07 + 1)), "74b860")
+    # Les deux grands derrière, les deux autres devant : chacun coupé par le bas de la photo.
+    for path, cx, foot in zip(BROOD, (52, 152, 80, 124), (118, 118, h, h)):
+        px = sprite(path)
+        ph, pw = px.shape[:2]
+        keep = s.a.copy()
+        cut = min(ph, foot - 8)
+        s.paste(px[:cut], x + cx - pw // 2, y + foot - cut)
+        s.a = keep | s.a
+    # Le bas de la photo par-dessus tout ce qui dépasse.
+    s.put(s.box(x + 1, y + h, w - 2, 33), "fffdf6")
+    s.text("Les petits Clapier", x + w / 2, y + h + 16, 20, VIOLET, most=w - 20)
+    for tx in (x + 22, x + w - 52):
+        tape(s, tx, y - 6, 30, 12)
+    s.text("Adorent la pêche.", 120, 243, 17, VIOLET, most=200)
+    s.text("Parfait.", 120, 268, 22, "c4322e", most=200)
+    s.put(s.line([(84, 281), (120, 283), (158, 280)], 2), "c4322e")
     return s.save("lapinodex_suivants")
 
 
@@ -714,7 +735,7 @@ def carrot_pencil(D, e, M):
 
 
 def quill(D, e, M):
-    """La plume du Don, et les croix qui attendent sur la page « À venir »."""
+    """La plume du Don, et la croix qui attend sur la page « À venir »."""
     x, y = -e - 0.030, -0.025
     line = curve((x, y, 0.20), (x - 0.015, y, 0.60), (x - 0.10, y, 0.98), 12)
     p = [tube(line, [0.007] * 10 + [0.005, 0.002], "f3e7c6", sides=7), tube([(x, y, 0.21), (x, y, 0.15)], [0.012, 0.002], GOLD, sides=7)]
@@ -729,13 +750,13 @@ def quill(D, e, M):
     p.append(tube([(x, y, 0.44), (x, y, 0.49)], 0.026, "3a2163", sides=12))
     group("Plume", p, (x, y, 0.20))
     k = (W - 2 * M) / PW
-    for i, ((who, _, _), (sx, sy)) in enumerate(zip(BROOD, SPOTS)):
-        im = cross(seed=5 + i).save("barre_" + who)
-        cx, cy = sx + 48, sy + 50
-        size = 92 * k
-        at = (0.004 + (W - 2 * M) / 2 - cx * k, D / 2 + 0.0040, M + (PH - cy) * (H - 2 * M) / PH - size / 2)
-        o = sheet((size, size), at, im, 1, True)
-        group("Barre_" + who, [o], at)
+    x, y, w, h = PHOTO
+    wide, tall = w - 14, h + 4
+    im = cross(wide, tall, 5).save("barre_petits")
+    cx, cy = x + w / 2, y + h / 2 + 4
+    size = (wide * k, tall * (H - 2 * M) / PH)
+    at = (0.004 + (W - 2 * M) / 2 - cx * k, D / 2 + 0.0040, M + (PH - cy) * (H - 2 * M) / PH - size[1] / 2)
+    group("Barre_petits", [sheet(size, at, im, 1, True)], at)
 
 
 def fishodex():

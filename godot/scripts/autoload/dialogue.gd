@@ -83,6 +83,7 @@ func _build() -> void:
 	_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_arrow.add_theme_color_override("font_color", Color("a3581c"))
 	v.add_child(_arrow)
+	_point(_arrow, Color("a3581c"))
 	_hint = Ink.label(self, "", 20, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	Ink.stroke(_hint, 7)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -90,6 +91,7 @@ func _build() -> void:
 	_hint.offset_right = -34
 	_hint.offset_top = -58
 	_hint.offset_bottom = -26
+	_point(_hint, Ink.PAPER)
 	_hint.hide()
 
 	# Liste de choix, en bulle à droite (comme les réponses d'Animal Crossing).
@@ -111,6 +113,18 @@ func _build() -> void:
 	add_child(_choices)
 
 
+## Une petite flèche qui avance, à droite du mot : « la suite ».
+func _point(l: Label, color: Color) -> void:
+	var room := StyleBoxEmpty.new()
+	room.content_margin_right = 30
+	l.add_theme_stylebox_override("normal", room)
+	l.draw.connect(func():
+		var tip := l.size - Vector2(7.0 - 4.0 * sin(Time.get_ticks_msec() * 0.007), l.size.y / 2.0)
+		for one: Array in [[3.0, Ink.DARK], [0.0, color]] if color == Ink.PAPER else [[0.0, color]]:
+			var g: float = one[0]
+			l.draw_colored_polygon(PackedVector2Array([tip + Vector2(g * 1.6, 0), tip + Vector2(-12 - g, -8 - g * 1.4), tip + Vector2(-12 - g, 8 + g * 1.4)]), one[1]))
+
+
 ## Affiche les répliques une par une ; Espace, Entrée, E ou clic pour avancer, jamais toutes seules. Lionel et le Don ont leur voix
 ## (scripts/voice.gd), les autres se règlent avec « pitch ».
 func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
@@ -122,7 +136,7 @@ func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
 	_base_pitch = pitch
 	_lines = lines
 	_line = 0
-	_name.text = speaker
+	Ink.name_it(_name, speaker)
 	_show_line()
 	_panel.visible = true
 	_panel.scale = Vector2(0.9, 0.9)
@@ -237,8 +251,8 @@ func _process(delta: float) -> void:
 	else:
 		_arrow.visible = not _choosing
 		for one: Label in [_arrow, _hint]:
-			one.text = "B : suite" if Pad.showing() else "Espace, Entrée ou clic"
-			one.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.005)
+			one.text = "B" if Pad.showing() else "Appuyer"
+			one.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:

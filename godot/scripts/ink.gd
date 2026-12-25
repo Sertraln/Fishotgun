@@ -151,6 +151,13 @@ static func name_tag(parent: Node) -> Label:
 	place(l, 0, 9, 192, 28)
 	return l
 
+## Écrit le nom : l'étiquette s'élargit pour qu'il ne dépasse jamais.
+static func name_it(l: Label, copy: String) -> void:
+	l.text = copy
+	var wide := maxf(192.0, l.get_theme_font("font").get_string_size(copy, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x + 48.0)
+	l.size.x = wide
+	(l.get_parent() as Control).size.x = wide
+
 static func place(c: Control, x: float, y: float, w: float, h: float) -> void:
 	c.position = Vector2(x, y)
 	c.size = Vector2(w, h)

@@ -22,7 +22,7 @@ const SPAN := 341.0
 ## Sols pavés sous la boutique, le casino, les deux toilettes et la place du village : centre (x, z) et
 ## demi-côtés, en mètres. Un second demi-côté nul : un rond de ce rayon (lu aussi par terrain.gdshader).
 const PAVED: Array[Vector4] = [
-	Vector4(-28.0, -9.3, 6.2, 5.3), Vector4(-12.0, -23.4, 7.2, 6.4),
+	Vector4(-28.0, -9.3, 6.2, 5.3), Vector4(-11.0, -33.4, 7.2, 6.4),
 	Vector4(-33.0, -17.7, 2.1, 2.3), Vector4(26.0, 104.3, 2.1, 2.3),
 	Vector4(-22.4, 3.6, 8.0, 0.0),
 ]

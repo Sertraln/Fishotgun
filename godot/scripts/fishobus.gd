@@ -16,7 +16,9 @@ const RAINBOW := [Color("ff8d8d"), Color("ffb870"), Color("ffe680"), Color("a4eb
 ## Écart entre deux rangées de bulles, et marge laissée sous les roues.
 const ROAD_STEP := 0.62
 const ROAD_DROP := 1.45
-const RUN_UP := 15.0 # mètres roulés avant l'arrêt, hors champ au départ
+## Mètres roulés avant l'arrêt, et après : il entre et sort de l'écran pour de bon.
+const RUN_UP := 36.0
+const AWAY := 60.0
 
 var hull: Node3D
 var fin: Node3D
@@ -206,7 +208,8 @@ func _road_y(x: float, z: float) -> float:
 func _roll(x: float, z: float) -> void:
 	position = Vector3(x, (_road_y(x - 1.4, z) + _road_y(x, z) + _road_y(x + 1.4, z)) / 3.0, z)
 	for gate in _hurdles:
-		position.y = maxf(position.y, _road_y(gate, z) + 1.6 * smoothstep(6.5, 3.2, absf(x - gate)))
+		if absf(x - gate) < 6.5:
+			position.y = maxf(position.y, _road_y(gate, z) + 1.6 * smoothstep(6.5, 3.2, absf(x - gate)))
 	_slope = lerpf(_slope, atan2(_road_y(x + 1.4, z) - _road_y(x - 1.4, z), 2.8), 0.2)
 	rotation = Vector3(0, 0, _slope)
 
@@ -220,7 +223,7 @@ func _scout(bay: Vector2) -> void:
 	probe.shape = box
 	probe.collision_mask = ~128
 	probe.exclude = [passenger.get_rid(), world._terrain_body.get_rid()]
-	for i in range(-RUN_UP * 2, RUN_UP * 2):
+	for i in range(-RUN_UP * 2, AWAY * 2):
 		var x := bay.x + i * 0.5
 		probe.transform.origin = Vector3(x, _road_y(x, bay.y) - RIDE + 1.0, bay.y)
 		if not world.get_world_3d().direct_space_state.intersect_shape(probe, 1).is_empty():
@@ -290,16 +293,17 @@ func _arrive(w: Node3D, stop: BusStop) -> void:
 	await get_tree().create_timer(0.45).timeout
 	Music.sfx("bus")
 	var tw := create_tween()
-	tw.tween_method(_roll.bind(bay.y), bay.x - RUN_UP, bay.x, 2.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(_roll.bind(bay.y), bay.x - RUN_UP, bay.x, 2.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw.finished
 
 
-## Il repart par la droite pendant que la caméra revient derrière le lapin.
+## Il repart par la droite ; la caméra le regarde sortir de l'écran, puis revient derrière le lapin.
 func _leave() -> void:
 	Music.sfx("bus")
-	_move_cam(func(): return passenger.camera.global_transform, 1.3)
 	var out := create_tween()
-	out.tween_method(_roll.bind(position.z), position.x, position.x + RUN_UP, 1.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	out.tween_method(_roll.bind(position.z), position.x, position.x + AWAY, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await get_tree().create_timer(1.6).timeout
+	_move_cam(func(): return passenger.camera.global_transform, 1.3)
 	await out.finished
 	passenger.camera.make_current()
 
