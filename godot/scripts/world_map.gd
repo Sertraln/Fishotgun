@@ -23,6 +23,9 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 	var all := get_viewport_rect().size
 	Ink.place(self, (1020 - all.x) / 2.0, (604 - all.y) / 2.0, all.x, all.y)
 	chart = Chart.new()
+	# Les nuages du volcan vont se lever : ce qu'ils cachent est déjà dessous.
+	if not Game.discovered.get(FishDB.CLOUDED, true):
+		chart.parting = &"veil"
 	add_child(chart)
 	Ink.place(chart, EDGE + 14, EDGE + 14, all.x - EDGE * 2 - 28, all.y - EDGE * 2 - 28)
 	chart.mouse_filter = MOUSE_FILTER_STOP

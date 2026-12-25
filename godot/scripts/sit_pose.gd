@@ -11,7 +11,8 @@ const HIP_SHIFT := Vector3(0.0, -0.07, -0.13)
 const BASE := 0.34
 
 
-static func apply(model: Node, on: bool) -> void:
+## « by » : 0 debout, 1 assis, pour passer de l'un à l'autre en douceur.
+static func apply(model: Node, on: bool, by := 1.0) -> void:
 	for skel in model.find_children("*", "Skeleton3D", true, false):
 		var s := skel as Skeleton3D
 		for b in s.get_bone_count():
@@ -27,8 +28,8 @@ static func apply(model: Node, on: bool) -> void:
 				continue
 			var rest := s.get_bone_rest(b)
 			var turned := rest.basis.get_rotation_quaternion()
-			s.set_bone_pose_rotation(b, turned * Quaternion(Vector3.RIGHT, turn) if on else turned)
-			s.set_bone_pose_position(b, rest.origin + shift if on else rest.origin)
+			s.set_bone_pose_rotation(b, turned * Quaternion(Vector3.RIGHT, turn * by) if on else turned)
+			s.set_bone_pose_position(b, rest.origin + shift * by if on else rest.origin)
 
 
 static func freeze(model: Node, on: bool) -> void:

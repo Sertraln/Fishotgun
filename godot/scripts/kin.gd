@@ -15,6 +15,11 @@ const LIST := [
 		"coat": "Pelage roux, un épi que rien n'aplatit", "about": "Saute d'abord, regarde ensuite. La plus grande taille de la portée, à condition de compter les oreilles."},
 ]
 
+## La couleur de leur pelage.
+const FUR := [Color("fff6ea"), Color("74452f"), Color("7389ab"), Color("ee9636")]
+## La couleur de P1, P2, P3 et P4.
+const SEATS := [Color("e5534b"), Color("4b8fe5"), Color("4fae52"), Color("f2c230")]
+
 
 ## La place du joueur dans la liste.
 static func hero() -> int:

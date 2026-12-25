@@ -769,7 +769,8 @@ def grimoire(y):
     parts.append(tube([root + wide * 0.022 + Vector((0, 0.020, 0)), root + Vector((0, 0.028, 0)), root - wide * 0.022 + Vector((0, 0.020, 0))], 0.008, LIT, sides=6))
     # La perle, dans sa griffe de fil.
     parts.append(tube([hub + Vector((0.083 * math.cos(a), 0.010, 0.083 * math.sin(a) + 0.002 * math.sin(a * 5))) for a in [math.tau * i / 30 for i in range(31)]], 0.012, DIM, sides=7))
-    parts.append(ball(hub, (0.077, 0.050, 0.077), "8fe3d6", u=24, v=14))
+    # Coupée au ras du cuir : entière, elle perçait la première page.
+    parts.append(ball(hub, (0.077, 0.050, 0.077), "8fe3d6", u=24, v=14, keep=lambda p: p.y > -0.4))
     parts.append(ball(hub + Vector((0.012, 0.012, 0.014)), (0.056, 0.042, 0.056), "c9fbef", u=20, v=12))
     parts.append(ball(hub + Vector((0.026, 0.036, 0.030)), (0.017, 0.012, 0.013), "ffffff", u=12, v=8))
     for a in (40, 160, 280):

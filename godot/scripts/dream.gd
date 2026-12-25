@@ -1,17 +1,18 @@
 class_name Dream
 extends Control
-## Ce que Mamie imagine du Terminus, dans un nuage au-dessus d'elle : l'arrêt de bus, la plage,
-## et les deux parents dans leurs transats. Un petit décor à part, filmé dans l'image du nuage.
+## Ce que Mamie imagine du Terminus, dans un nuage au-dessus d'elle : l'arrêt de bus, la plage, et les deux parents
+## dans leurs transats. Un petit décor à part (tools/plage.py), filmé dans l'image du nuage.
 
-const SIDE := Vector2(740, 372)
-const SAND := Color("f2d79a")
-const SEA := Color("4fb8c9")
+const SIDE := Vector2(800, 400)
+const PLAGE := preload("res://assets/models/plage.glb")
 
 ## Où est la tête de Mamie, à l'écran : trois petites bulles y descendent.
 var _from := Vector2.ZERO
 var _clock := 0.0
-var _foam: Array[Node3D] = []
 var _folk: Array[Node3D] = []
+## Ce qui bouge dans le décor, par son nom dans plage.glb.
+var _bits := {}
+var _fish: Node3D
 
 
 static func open(parent: Node, from: Vector2) -> Dream:
@@ -24,7 +25,7 @@ static func open(parent: Node, from: Vector2) -> Dream:
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size = SIDE
-	position = Vector2((get_viewport_rect().size.x - SIDE.x) / 2.0, 6)
+	position = Vector2((get_viewport_rect().size.x - SIDE.x) / 2.0, 4)
 	var view := SubViewport.new()
 	view.own_world_3d = true
 	view.msaa_3d = Viewport.MSAA_4X
@@ -64,8 +65,20 @@ func _draw() -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	queue_redraw()
-	for i in _foam.size():
-		_foam[i].position.z = -2.35 - 0.9 * i + 0.22 * sin(_clock * 0.9 + i * 1.6)
+	if not Game.motion:
+		return
+	for i in 2:
+		# Les palmes se balancent, le voilier roule et file, les nuages dérivent.
+		_bits["Palme%d" % (i + 1)].rotation = Vector3(0.025 * sin(_clock * 1.1 + i), 0.05 * sin(_clock * 0.7 + i * 2.0), 0.035 * sin(_clock * 0.9 + i * 1.4))
+	_bits.Voilier.rotation.z = 0.05 * sin(_clock * 1.2)
+	_bits.Voilier.position.x = 4.5 + 0.6 * sin(_clock * 0.12)
+	for i in 3:
+		_bits["Nuage%d" % (i + 1)].position.x += delta * [0.10, 0.07, 0.08][i]
+	# Un poisson saute, toutes les quatre secondes.
+	var k := minf(fposmod(_clock, 4.0) / 1.1, 1.0)
+	_fish.visible = k < 1.0
+	_fish.position = Vector3(-1.55 + 1.5 * k, -0.25 + 4.2 * k * (1.0 - k), -7.0)
+	_fish.rotation.z = lerpf(1.0, -1.0, k)
 	for i in _folk.size():
 		_folk[i].rotation.z = 0.025 * sin(_clock * [1.3, 1.1][i] + i)
 
@@ -73,36 +86,48 @@ func _process(delta: float) -> void:
 func _shoot(view: SubViewport) -> void:
 	var set_ := Node3D.new()
 	view.add_child(set_)
-	Props.part(set_, "box", Vector3(0, -0.2, 2.0), Vector3(40, 0.4, 8.0), SAND)
-	Props.part(set_, "box", Vector3(0, -0.24, -42.0), Vector3(160, 0.4, 80.0), SEA)
-	for i in 3:
-		_foam.append(Props.part(set_, "box", Vector3(0, 0.0, -2.3), Vector3(40, 0.02, [0.34, 0.12, 0.08][i]), Color("fdfdf6") if i == 0 else SEA.lightened(0.45)))
-	Props.part(set_, "ball", Vector3(5.6, 6.4, -26), Vector3.ONE * 3.4, Color("ffe07a"), true)
-	for one: Array in [[-7.5, 6.6, 3.4], [0.5, 7.4, 2.6], [11.0, 4.9, 2.4]]:
-		for k in 3:
-			Props.part(set_, "ball", Vector3(one[0] + (k - 1) * one[2] * 0.5, one[1] + (0.35 if k == 1 else 0.0), -28), Vector3(one[2], one[2] * 0.42, 0.6), Color.WHITE, true)
-	_stop(set_, Vector3(-2.72, 0, 0.3))
-	_palm(set_, Vector3(3.9, 0, -0.9))
-	# Le parasol, entre les deux transats.
-	var shade := Vector3(0.82, 0, -0.55)
-	Props.part(set_, "drum", shade + Vector3.UP * 1.45, Vector3(0.09, 2.9, 0.09), Color("f3e6c8"))
-	for i in 3:
-		Props.turned(set_, [Vector2(1.75 - 0.5 * i, 2.45 + 0.20 * i), Vector2(1.25 - 0.5 * i, 2.65 + 0.20 * i)], shade, Color("e5574f") if i % 2 == 0 else Color("fff4da"), 24)
-	Props.turned(set_, [Vector2(0.27, 3.04), Vector2(0, 3.12)], shade, Color("e5574f"), 24)
-	_lounge(set_, "papa", Vector3(-0.30, 0, 0.35), 0.22, Color("4f7fc4"))
-	_lounge(set_, "maman", Vector3(1.95, 0, 0.35), -0.22, Color("e5748f"))
-	# Un château de sable, une étoile de mer, un ballon.
-	for i in 3:
-		Props.part(set_, "drum", Vector3(-1.75 + 0.28 * i, 0.16 + 0.10 * (i % 2), 1.7), Vector3(0.26, 0.34 + 0.2 * (i % 2), 0.26), SAND.darkened(0.12))
-	Props.part(set_, "ball", Vector3(3.55, 0.27, 1.5), Vector3.ONE * 0.54, Color("ffcf4a"))
-	Props.part(set_, "ball", Vector3(3.55, 0.27, 1.5), Vector3(0.20, 0.56, 0.56), Color("e5574f"))
+	var beach: Node3D = PLAGE.instantiate()
+	set_.add_child(beach)
+	Toon.apply(beach)
+	Toon.outline(beach, 3.0)
+	for one in beach.get_children():
+		_bits[String(one.name)] = one
+	_bits.Voilier.position = Vector3(4.5, -0.05, -15.0)
+	_bits.Voilier.scale = Vector3.ONE * 0.85
+	for one: Array in [[Vector2(70, 60), Vector3(0, 0, -24), Vector3.ZERO, preload("res://shaders/lagon.gdshader")], [Vector2(90, 40), Vector3(0, 5, -40), Vector3(PI / 2.0, 0, 0), preload("res://shaders/azur.gdshader")]]:
+		# La nappe de sable et d'eau, puis le ciel, debout derrière.
+		var sheet := MeshInstance3D.new()
+		sheet.mesh = PlaneMesh.new()
+		sheet.mesh.size = one[0]
+		sheet.mesh.center_offset = one[1] if one[2] == Vector3.ZERO else Vector3.ZERO
+		sheet.position = Vector3.ZERO if one[2] == Vector3.ZERO else one[1]
+		sheet.rotation = one[2]
+		var paint := ShaderMaterial.new()
+		paint.shader = one[3]
+		paint.set_shader_parameter("motion", 1.0 if Game.motion else 0.0)
+		sheet.material_override = paint
+		set_.add_child(sheet)
+	Props.label(set_, "Terminus", Vector3(-2.78, 1.315, 0.33), 0.27, Color("4a3228")).outline_size = 0
+	_lounge("papa", _bits.Transat1)
+	_lounge("maman", _bits.Transat2)
+	_bits.Coco.hide()
+	# Un crabe devant, et le poisson qui sautera.
+	var crab := FishSprite.make("crabe", 0.42)
+	set_.add_child(crab)
+	crab.position = Vector3(2.15, 0.17, 2.0)
+	_fish = FishSprite.make("poisson_arc_en_ciel", 0.8)
+	set_.add_child(_fish)
+	_fish.hide()
 	var cam := Camera3D.new()
 	view.add_child(cam)
-	cam.fov = 31
-	cam.look_at_from_position(Vector3(0.1, 2.1, 10.2), Vector3(0.1, 1.5, 0))
+	cam.fov = 32
+	cam.look_at_from_position(Vector3(0.55, 2.35, 10.6), Vector3(0.55, 1.62, 0))
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, 35, 0)
+	sun.rotation_degrees = Vector3(-52, 28, 0)
 	sun.light_color = Color("fff1d0")
+	sun.light_energy = 0.7
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 24.0
 	view.add_child(sun)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -110,56 +135,12 @@ func _shoot(view: SubViewport) -> void:
 	env.environment.background_color = Color("a9e2ec")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color.WHITE
-	env.environment.ambient_light_energy = 0.75
+	env.environment.ambient_light_energy = 0.5
 	view.add_child(env)
 
 
-## L'arrêt de bus, et son nom en grand.
-func _stop(at: Node3D, spot: Vector3) -> void:
-	var sign_: Node3D = preload("res://assets/models/bus_sign.glb").instantiate()
-	at.add_child(sign_)
-	sign_.position = spot
-	sign_.scale = Vector3.ONE * 0.52
-	Toon.apply(sign_)
-	Toon.outline(sign_)
-	var plate := Node3D.new()
-	at.add_child(plate)
-	plate.position = spot + Vector3(0.05, 1.12, 0.22)
-	plate.rotation.z = 0.04
-	Props.part(plate, "box", Vector3.ZERO, Vector3(1.75, 0.52, 0.07), Color("8a5a38"))
-	Props.part(plate, "box", Vector3(0, 0, 0.03), Vector3(1.63, 0.40, 0.05), Color("fff0d2"))
-	Props.label(plate, "Terminus", Vector3(0, 0, 0.065), 0.33, Color("4a3228")).outline_size = 0
-
-
-func _palm(at: Node3D, spot: Vector3) -> void:
-	var top := spot + Vector3(-0.55, 3.0, 0)
-	Props.root(at, [spot, spot + Vector3(0.05, 1.3, 0), spot + Vector3(-0.2, 2.3, 0), top], 0.36, 0.22, Color("a9764a"))
-	for i in 7:
-		var a := TAU * i / 7.0 + 0.3
-		var out := Vector3(cos(a), 0, sin(a))
-		for k in 3:
-			var leaf := Props.part(at, "ball", top + out * (0.35 + 0.46 * k) + Vector3.DOWN * (0.02 + 0.16 * k * k), Vector3(0.62, 0.10, 0.36 - 0.07 * k), Color("5aa84f") if i % 2 else Color("74bf5c"))
-			leaf.rotation = Vector3(0, -a, -0.25 - 0.3 * k)
-	for s: float in [-1.0, 1.0]:
-		Props.part(at, "ball", top + Vector3(0.14 * s, -0.12, 0.14), Vector3.ONE * 0.24, Color("7a4f30"))
-
-
-## Un transat, quelqu'un dedans, et un verre à la patte.
-func _lounge(at: Node3D, who: String, spot: Vector3, turn: float, cloth: Color) -> void:
-	var seat := Node3D.new()
-	at.add_child(seat)
-	seat.position = spot
-	seat.rotation.y = PI + turn
-	for i in 6:
-		# Les rayures de la toile, de l'assise au dossier.
-		var k := i / 5.0
-		var strip := Props.part(seat, "box", Vector3(0, lerpf(0.42, 0.34, k), lerpf(-0.45, 0.35, k)), Vector3(0.86, 0.06, 0.17), cloth if i % 2 else Color("fff4da"))
-		strip.rotation.x = 0.1
-		Props.part(seat, "box", Vector3(0, lerpf(0.45, 1.65, k), lerpf(0.42, 1.02, k)), Vector3(0.86, 0.26, 0.06), cloth if i % 2 else Color("fff4da")).rotation.x = 0.46
-	for s: float in [-0.46, 0.46]:
-		Props.root(seat, [Vector3(s, 0.40, -0.6), Vector3(s, 0.36, 0.4), Vector3(s, 1.78, 1.06)], 0.08, 0.08, Color("a9764a"))
-		Props.root(seat, [Vector3(s, 0.38, -0.4), Vector3(s, 0.0, -0.5)], 0.08, 0.08, Color("a9764a"))
-		Props.root(seat, [Vector3(s, 0.36, 0.4), Vector3(s, 0.0, 0.6)], 0.08, 0.08, Color("a9764a"))
+## Quelqu'un dans son transat, une noix de coco à la patte.
+func _lounge(who: String, seat: Node3D) -> void:
 	var one: Node3D = (load("res://assets/models/%s.glb" % who) as PackedScene).instantiate()
 	seat.add_child(one)
 	one.position = Vector3(0, 0.46 - SitPose.BASE, 0.22)
@@ -175,11 +156,9 @@ func _lounge(at: Node3D, who: String, spot: Vector3, turn: float, cloth: Color) 
 	var alive := Alive.give(one, who)
 	alive.eyes = "happy"
 	alive.mouth = "big"
-	var glass := Node3D.new()
+	var glass: Node3D = _bits.Coco.duplicate()
 	one.add_child(glass)
 	glass.position = Vector3(0.40, 0.86, -0.46)
-	Props.turned(glass, [Vector2(0.06, -0.13), Vector2(0.10, 0.12), Vector2(0, 0.12)], Vector3.ZERO, Color("f59a3c") if who == "papa" else Color("f06a8a"), 14)
-	Props.part(glass, "drum", Vector3(0.03, 0.20, 0), Vector3(0.025, 0.26, 0.025), Color.WHITE).rotation.z = -0.25
 	var hand := Node3D.new()
 	glass.add_child(hand)
 	hand.position = Vector3(0, -0.04, 0.04)

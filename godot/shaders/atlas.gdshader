@@ -10,6 +10,8 @@ uniform vec2 gust = vec2(0.0);
 uniform float side = 341.0;
 // Grande carte : une couronne de nuages, qui ne part jamais, cache le bout du monde.
 uniform bool ring = false;
+// Les nuages seuls, sur du vide : un voile à poser par-dessus les repères.
+uniform bool only = false;
 // La même chose pour les alentours, dessinés à travers une image « wide » fois plus large.
 uniform float wide = 3.52;
 varying float span;
@@ -52,7 +54,8 @@ float cloud(vec2 m) {
 }
 
 void fragment() {
-	if (span < 1.5) {
+	COLOR.a = only ? 0.0 : 1.0;
+	if (span < 1.5 && !only) {
 		// Parmi les 4 pixels de l'atlas sous ce gros pixel, celui qui ressemble le plus à leur moyenne.
 		ivec2 size = textureSize(TEXTURE, 0);
 		ivec2 at = ivec2(floor(UV * vec2(size) + 0.01));
@@ -74,6 +77,7 @@ void fragment() {
 	if (mist > 0.0 || (veil > 0.0 && min(m.x, m.y) > -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
 		float high = cloud(m);
 		if (high > 0.0) {
+			COLOR.a = 1.0;
 			// Le dessus de chaque boule prend le soleil, son ventre est bleuté.
 			COLOR.rgb = cloud(m + vec2(0.0, 4.5)) <= 0.0 ? vec3(0.62, 0.73, 0.84) : high > 0.44 ? vec3(1.0) : high > 0.22 ? vec3(0.93, 0.965, 0.985) : vec3(0.82, 0.89, 0.945);
 		} else if (cloud(m + vec2(-5.0, -10.0)) > 0.0) {

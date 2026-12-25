@@ -304,21 +304,12 @@ func _patter() -> String:
 	return ["Il y en a qui brillent, une fois hors de l'eau. Blanc, doré, mauve… Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le Lac des Pins, surtout la nuit.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
 
 
-## La première personne à qui l'on parle : l'ami de Papa. Il offre la lance, et il était là cette nuit-là.
+## La première personne à qui l'on parle : l'ami de Papa, qui était là cette nuit-là. Quand il apprend que le lapin
+## part les chercher, il lui donne la lance de son père.
 func _first_meeting() -> void:
 	await _hear([
 		"Bonjour, bonj… Oh. Ces oreilles." + (" Ce flotteur autour du cou !" if Kin.hero() == 0 else ""),
-		"Tu es de la portée du terrier d'à côté. Ton père et moi, on a usé la même berge pendant des années. Mon meilleur ami.",
-		"Il m'avait laissé quelque chose à réparer. C'est réparé. C'est à toi, maintenant."])
-	_step_back()
-	await Obtained.show_off(world, Weapons.LIST.lance.name, "La vieille lance de Papa.", func(root: Node3D):
-		var gun := MeshInstance3D.new()
-		root.add_child(gun)
-		Weapons.dress(gun, "lance")
-		gun.rotation = Vector3(0, 0, 0.7))
-	Game.give_lance()
-	_step_in()
-	await _hear(["Elle te va bien. À lui aussi, elle allait bien."])
+		"Tu es de la portée du terrier d'à côté. Ton père et moi, on a usé la même berge pendant des années. Mon meilleur ami."])
 	world.get_node("Shopkeeper/Attention").mood = "sad"
 	if await Dialogue.ask(KEEPER, "Dix-huit ans que je ne les ai pas revus, tes parents. C'est long, dix-huit ans.", ["Que s'est-il passé, cette nuit-là ?", "Ils étaient comment ?"]) == 1:
 		await _hear(["Ton père ratait tous ses nœuds. Ta mère les refaisait derrière lui, sans rien dire. Ils rentraient toujours les derniers."])
@@ -327,7 +318,18 @@ func _first_meeting() -> void:
 		"Elle est passée sous mon nez, vitres fermées. Elle n'est jamais revenue. Et eux non plus."], "sad")
 	await Dialogue.ask(KEEPER, "Et ta grand-mère, qu'est-ce qu'elle en dit ?", ["Qu'ils sont au Terminus.", "Que c'est à moi d'aller les chercher."])
 	await _hear([
-		"Le Terminus… Je n'y ai jamais vu personne aller deux fois. Mais si quelqu'un peut les retrouver, c'est toi.",
+		"Le Terminus… Je n'y ai jamais vu personne aller deux fois. Et toi, tu pars les chercher. Avec tes deux pattes et ton courage.",
+		"Ton père aurait fait pareil pour moi. Attends. Il m'avait laissé quelque chose à réparer, juste avant… C'est réparé."])
+	_step_back()
+	await Obtained.show_off(world, Weapons.LIST.lance.name, "La vieille lance de Papa.", func(root: Node3D):
+		var gun := MeshInstance3D.new()
+		root.add_child(gun)
+		Weapons.dress(gun, "lance")
+		gun.rotation = Vector3(0, 0, 0.7))
+	Game.give_lance()
+	_step_in()
+	await _hear([
+		"Elle te va bien. À lui aussi, elle allait bien. Ramène-les, et ramène-la.",
 		"File voir l'arrêt Boutique, au bord de la place. Le FishoBus connaît tout le coin, il te montrera où pêcher." if not Game.stops.has("boutique") else "Allez, file au bord de l'eau. Le premier poisson, c'est le plus beau."])
 
 

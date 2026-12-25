@@ -110,8 +110,13 @@ func opening() -> void:
 	await create_timer(0.3).timeout
 	key("ui_right")
 	await process_frame
-	assert(screen.call()._picked != 0 and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
-	screen.call()._picked = 1
+	assert(screen.call()._picks == [1] and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	# À deux : prendre le lapin d'un autre, c'est échanger. Jamais deux joueurs sur le même.
+	screen.call()._picks.append(2)
+	screen.call()._take(1, 1)
+	assert(screen.call()._picks == [2, 1])
+	screen.call()._take(0, 1)
+	assert(screen.call()._picks == [1, 2])
 	screen.call()._go.pressed.emit()
 	await chat([], func(): return w.get_node("Intro")._frame.visible, "l'album")
 	assert(game.hero == "civet")
@@ -175,7 +180,12 @@ func home() -> void:
 			continue
 		one.act.call()
 		assert(den.busy, one.prompt)
+		if one.prompt == "Examiner le Fishodex":
+			# Il s'ouvre vraiment : le livre du jeu, puis on est rendu à la pièce.
+			await chat([0], func(): return is_instance_valid(w.hud.book), one.prompt)
+			w.hud.book._close()
 		await chat([0, 1, 3] if one.prompt == "Parler à Mamie" else [], func(): return not den.busy, one.prompt)
+		assert(w.player.controls_enabled and not paused and not w.hud.visible, one.prompt)
 	# Elle raconte l'enfance à la demande ; on peut passer la scène.
 	den._talk()
 	await chat([2], func(): return w.has_node("Intro") and talk.active, "l'enfance")

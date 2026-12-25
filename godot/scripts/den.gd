@@ -29,8 +29,10 @@ const LEAF := Color("6aa04f")
 const KIDS := [["Pruneau", Color("6f83d6")], ["Civet", Color("c9713f")], ["Terrine", Color("e08cab")], ["Moutarde", Color("e6b63c")]]
 ## Celui de Pruneau est sous la lucarne.
 const BEDS := [0.4, -2.0, 2.75, 4.85]
-## La toise : un âge, et ce que mesure Pruneau à cet âge, par rapport à aujourd'hui.
-const AGES := [[2, 0.42], [4, 0.55], [7, 0.70], [9, 0.80], [13, 0.91], [17, 1.0]]
+## La toise (x, z), la place de chacun devant elle, et la longueur d'un trait.
+const TRUNK := Vector2(0.40, EDGE + 0.22)
+const GAP := 0.77
+const NOTCH := 0.66
 const TRIFLES := [
 	"Juste sous la lucarne. La couverture a gardé la forme d'une paire d'oreilles.",
 	"Il y a des miettes. Beaucoup de miettes.",
@@ -42,7 +44,7 @@ var _stew: Stew
 var mamie: Mamie
 ## Le bouquet et la bougie de la table, rangés le jour du gâteau.
 var posy: Node3D
-## Les traits de la toise, du plus bas au plus haut.
+## Les traits de la toise, dans l'ordre de KIDS.
 var notches: Array[Node3D] = []
 ## Le Fishodex sur sa souche.
 var book: Node3D
@@ -558,8 +560,32 @@ func _fishodex() -> void:
 	var cover := STAND + Vector3(0, 1.65, 0)
 	_spot(STAND + Vector3(0, 0, 1.0), 1.5, "Examiner le Fishodex", func(): examine("Le Fishodex", [
 		"Le Fishodex, sur son coussin. Il est tombé d'une voiture noire, la nuit où Papa et Maman ont disparu.",
-		"Sur la page de garde : « Le paradis vous attend au Terminus ! ». Mamie a tant relu cette page que le coin en est usé."],
-		[[cover + Vector3(0.7, 0.9, 3.0), cover + Vector3(0, -0.25, 0), 38.0], [cover + Vector3(0.1, 0.5, 1.9), cover + Vector3(0, -0.12, 0), 38.0]]))
+		"Mamie a tant relu la première page que le coin en est usé."],
+		[[cover + Vector3(0.7, 0.9, 3.0), cover + Vector3(0, -0.25, 0), 38.0], [cover + Vector3(0.1, 0.5, 1.9), cover + Vector3(0, -0.12, 0), 38.0]], 0.9, _read))
+
+
+
+## On l'ouvre : la première page d'abord, puis le vrai carnet, celui qu'on a toujours sur soi.
+func _read(close: Camera3D) -> void:
+	if await Dialogue.ask("Le Fishodex", "Il sent encore le cuir et la vase.", ["L'ouvrir", "Le reposer"]) != 0:
+		return
+	var page := book.position + Vector3(0, 0.46, 0)
+	_glide(close, page + Vector3(-0.42, 0.42, 2.0), page + Vector3(-0.42, 0.05, 0), 40.0, 0.9)
+	await leaf(book, true).finished
+	await get_tree().create_timer(0.9, false).timeout
+	world.hud.show()
+	world.hud.open_book("dex")
+	await world.hud.book.closed
+	await leaf(book, false).finished
+
+
+## Tourne la couverture du Fishodex : ouverte, elle montre la promesse à gauche et les poissons à droite.
+static func leaf(of: Node3D, open_it: bool) -> Tween:
+	var cover: Node3D = of.find_child("Couverture", true, false)
+	Music.foley("etoffe", -4.0, 1.3)
+	var turn := of.create_tween()
+	turn.tween_property(cover, "rotation:y", -2.85 if open_it else 0.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return turn
 
 
 func _bookcase() -> void:
@@ -602,26 +628,46 @@ func _entry() -> void:
 		Props.part(self, "ball", rod.position + Vector3(0.05, 0.4, 0.06), Vector3(0.14, 0.2, 0.14), KIDS[i][1])
 
 
-## La toise, clouée au pilier : une planche graduée, et à chaque âge un trait au crayon par petit, à sa vraie taille.
-## Celui de Moutarde se prend au bout des oreilles : c'est donc le plus haut.
+## La toise : un gros tronc fendu, le même pour les quatre. Un trait chacun, de la couleur de son pelage ; à chaque
+## anniversaire, le nouveau efface l'ancien.
 func _gauge() -> void:
-	var at := Vector3(0.35, 0, EDGE + 0.24)
-	Props.part(self, "box", at + Vector3(0, 1.42, 0), Vector3(1.36, 2.40, 0.05), Color("8f5c36"))
-	Props.part(self, "box", at + Vector3(0, 1.42, 0.025), Vector3(1.28, 2.32, 0.03), CREAM)
-	for i in 4:
-		# La couleur de chacun, en haut de sa colonne.
-		Props.part(self, "ball", at + Vector3(-0.10 + 0.21 * i, 2.49, 0.045), Vector3(0.12, 0.12, 0.02), KIDS[i][1])
+	var at := Vector3(TRUNK.x, 1.32, TRUNK.y)
+	# Un bois clair et uni, à quelques fibres près : on doit y lire les traits.
+	Props.part(self, "box", at, Vector3(3.10, 2.56, 0.10), Color("efcf9c"))
+	for i in 11:
+		Props.part(self, "box", at + Vector3(-1.12 + 0.245 * i, 0.5 * sin(i * 2.4), 0.049), Vector3(0.022, 0.7 + 0.45 * absf(sin(i * 1.7)), 0.008), Color("dcb67e"))
+	for s: float in [-1.0, 1.0]:
+		# L'écorce, de chaque côté, et un nœud du bois.
+		var bark := PackedVector3Array()
+		for i in 9:
+			bark.append(Vector3(at.x + s * (1.56 + 0.035 * sin(i * 2.1 + s)), 0.02 + 0.325 * i, at.z))
+		Props.root(self, bark, 0.24, 0.20, DARK)
+	for one: Array in [[Vector2(1.12, 0.52), 0.20], [Vector2(-0.55, 0.36), 0.15]]:
+		for k in 3:
+			Props.part(self, "ball", at + Vector3(one[0].x, one[0].y - 1.0, 0.045 + 0.003 * k), Vector3(1.0, 1.35, 0.03) * one[1] * (1.0 - 0.3 * k), [DARK, Color("c99a5e"), DARK][k])
 	for i in 45:
-		var long := 0.12 if i % 5 == 0 else 0.06
-		Props.part(self, "box", at + Vector3(-0.64 + long / 2.0, 0.30 + 0.05 * i, 0.045), Vector3(long, 0.012, 0.01), DARK)
-	for i in AGES.size():
+		var long := 0.14 if i % 5 == 0 else 0.07
+		Props.part(self, "box", Vector3(at.x - 1.42 + long / 2.0, 0.30 + 0.05 * i, at.z + 0.052), Vector3(long, 0.014, 0.01), DARK)
+	for k in 4:
 		var line := Node3D.new()
 		add_child(line)
-		for k in 4:
-			var high: float = (2.59 if k == 3 else 1.94) * AGES[i][1] * Kin.LIST[k].size
-			Props.part(line, "box", at + Vector3(-0.10 + 0.21 * k, high, 0.05), Vector3(0.18, 0.030, 0.012), (KIDS[k][1] as Color).darkened(0.12))
-		Props.label(line, "%d ans" % AGES[i][0], at + Vector3(-0.36, 1.94 * AGES[i][1], 0.055), 0.125, DARK).outline_size = 0
+		Props.part(line, "box", Vector3(NOTCH / 2.0, 0, 0), Vector3(NOTCH + 0.035, 0.066, 0.012), DARK)
+		Props.part(line, "box", Vector3(NOTCH / 2.0, 0, 0.006), Vector3(NOTCH, 0.034, 0.012), Kin.FUR[k])
 		notches.append(line)
+	measure()
+
+
+## Pose les quatre traits : « grown », leur taille par rapport à aujourd'hui. Celui de Moutarde se prend au bout des oreilles.
+func measure(grown := 1.0) -> void:
+	for k in 4:
+		notches[k].position = notch_at(k, grown, k == 3)
+		notches[k].scale = Vector3.ONE
+		notches[k].show()
+
+
+## Le bout gauche du trait d'un petit, au ras de la tête ou des oreilles.
+static func notch_at(k: int, grown: float, ears: bool) -> Vector3:
+	return Vector3(TRUNK.x + (k - 1.5) * GAP - NOTCH / 2.0, (2.64 if ears else 2.05) * grown * Kin.LIST[k].size, TRUNK.y + 0.058)
 
 
 ## Ce qui fait qu'on y habite : bouquets d'herbes, écharpes, dessins, la toise, la lumière de la lucarne.

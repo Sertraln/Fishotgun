@@ -509,7 +509,7 @@ func anew(game) -> void:
 	var screen := func() -> Node: return menu.world.get_node("Intro").ui.find_children("*", "HeroPick", true, false).pop_back()
 	await until(func(): return screen.call() != null, 10.0)
 	assert(not menu.world.get_node("Intro")._halt.skip.is_valid())
-	screen.call()._picked = 3
+	screen.call()._picks[0] = 3
 	screen.call()._go.pressed.emit()
 	await until(func(): return not menu.world.has_node("Intro") and not root.get_node("Transition").busy, 10.0)
 	assert(game.hero == "moutarde")

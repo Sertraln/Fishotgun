@@ -71,8 +71,11 @@ var spin := 0.0
 var veil := 1.0
 ## Ceux de tout le reste : ils partent quand le FishoBus a présenté le pays (map_reveal.gd).
 var mist := 1.0
-## Un nom en train de s'écrire : combien de ses lettres sont connues. Le reste est en « ? ».
-var letters := {}
+## Les noms encore inconnus, en « ? », et où en est leur éclosion, de 0 à 1 (bloom_names).
+var secret: Array[String] = []
+var bloom := 0.0
+## La région que ses nuages vont quitter sous nos yeux (« veil » ou « mist ») : ses repères sont déjà dessous.
+var parting: StringName = ""
 ## Taille des noms de lacs, pour une carte qui les présente.
 var big := 0
 ## Ce qu'on peut montrer et désigner : {at, icon, tint, name, note, go}. « go » lance le guidage.
@@ -81,13 +84,14 @@ var places: Array[Dictionary] = []
 var chosen := ""
 signal picked(place: Dictionary)
 var land: Control
+## Les nuages seuls, par-dessus les repères, le temps qu'ils partent.
+var _haze: Control
 ## Les arrêts sont dessinés par la page du bus, qui en fait des boutons.
 var show_stops := true
 ## Le terrain seul, sans aucun repère.
 var bare := false
 ## Côté d'un gros pixel de cette carte : 1 pour la minimap, déjà dessinée en petit.
 var texel := 1.0
-var _screen: TextureRect
 
 ## La grande carte d'une page du carnet : la même image que la minimap, dans le même cadre de rondins.
 static func framed(sheet: Control) -> Control:
@@ -144,28 +148,35 @@ func _ready() -> void:
 		land.show_behind_parent = true
 		add_child(land)
 	else:
-		_pixelate()
+		_pixelate(land)
+		if parting:
+			_haze = Control.new()
+			_haze.material = paint.duplicate()
+			_haze.material.set_shader_parameter("only", true)
+			_haze.draw.connect(_draw_haze)
+			_pixelate(_haze, true)
 	_recall()
 
 ## Le terrain est dessiné en petit puis agrandi sans lissage, comme celui de la minimap.
-func _pixelate() -> void:
+func _pixelate(what: Control, over := false) -> void:
 	var view := SubViewport.new()
 	view.disable_3d = true
+	view.transparent_bg = over
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
-	view.add_child(land)
-	_screen = TextureRect.new()
-	_screen.show_behind_parent = true
-	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_screen.add_child(view)
-	add_child(_screen)
-	_screen.texture = view.get_texture()
+	view.add_child(what)
+	var screen := TextureRect.new()
+	screen.show_behind_parent = not over
+	screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(view)
+	add_child(screen)
+	screen.texture = view.get_texture()
 	var fit := func():
 		var ratio := get_viewport().get_screen_transform().get_scale().x
 		texel = maxf(roundf(TEXEL * ratio), 1.0) / ratio
 		view.size = Vector2i((size / texel).ceil())
-		land.size = view.size
-		_screen.size = Vector2(view.size) * texel
+		what.size = view.size
+		screen.size = Vector2(view.size) * texel
 		queue_redraw()
 	fit.call()
 	resized.connect(fit)
@@ -181,19 +192,36 @@ func _recall() -> void:
 		lift()
 	if Game.discovered.has(Quests.POND):
 		mist = 0.0
-	land.material.set_shader_parameter("veil", veil)
-	land.material.set_shader_parameter("mist", mist)
+	_tint("veil", veil)
+	_tint("mist", mist)
+
+func _tint(what: StringName, value: Variant) -> void:
+	for one: Control in [land, _haze]:
+		if one:
+			one.material.set_shader_parameter(what, value)
 
 ## Le vent chasse les nuages d'une région (« veil » ou « mist »), à partir du lapin. Renvoie quand c'est fini.
 func lift(region: StringName = "veil") -> void:
-	land.material.set_shader_parameter("gust", player_pos)
+	_tint("gust", player_pos)
 	var blow := create_tween()
 	blow.tween_method(func(t: float):
 		set(region, t)
-		land.material.set_shader_parameter(region, t)
+		_tint(region, t)
 		queue_redraw(), 0.999, 0.0, 3.4 if Game.motion else 0.01).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await blow.finished
+	parting = ""
 	places = _places()
+	queue_redraw()
+
+## Tous les « ? » s'effacent ensemble, et les vrais noms surgissent à leur place.
+func bloom_names() -> void:
+	var pop := create_tween()
+	pop.tween_callback(Music.sfx.bind("catch")).set_delay(0.18 if Game.motion else 0.0)
+	pop.parallel().tween_method(func(t: float):
+		bloom = t
+		queue_redraw(), 0.0, 1.0, 0.85 if Game.motion else 0.01)
+	await pop.finished
+	secret.clear()
 	queue_redraw()
 
 ## Zoom et déplacement de la grande carte : la molette, ou maintenir et glisser. Un clic sans bouger désigne un lieu.
@@ -286,11 +314,20 @@ func _draw_land() -> void:
 	land.draw_set_transform_matrix(Transform2D(spin, half) * Transform2D(0.0, -half))
 	# La transparence dit au shader quelle carte il colorie ; il la rend opaque.
 	land.draw_texture_rect(BEYOND, Rect2((Vector2.ONE * -0.5 * BEYOND_SPAN - center) * step + half, Vector2.ONE * BEYOND_SPAN * step), false, Color(1, 1, 1, 0.5))
+	# L'atlas, par-dessus, plus fin.
 	land.draw_texture_rect(ATLAS, Rect2((Vector2.ONE * -0.5 * Trails.SPAN - center) * step + half, Vector2.ONE * Trails.SPAN * step), false)
+
+## Les mêmes nuages, sans la carte. L'image des alentours couvre tout : elle suffit.
+func _draw_haze() -> void:
+	var half := size * 0.5 / texel
+	var step := scale_m / texel
+	_haze.draw_texture_rect(BEYOND, Rect2((Vector2.ONE * -0.5 * BEYOND_SPAN - center) * step + half, Vector2.ONE * BEYOND_SPAN * step), false, Color(1, 1, 1, 0.5))
 
 func _draw() -> void:
 	frame()
 	land.queue_redraw()
+	if _haze:
+		_haze.queue_redraw()
 	if bare:
 		return
 	if mini:
@@ -303,9 +340,11 @@ func _draw() -> void:
 		# Les noms des lacs d'abord : les repères passent devant.
 		for one in places:
 			if one.icon == null:
-				var known: int = letters.get(one.name, 99)
-				var copy: String = one.name.left(known) + "?".repeat(maxi(0, one.name.length() - known))
-				caption(copy, plot(one.at), big if big else 13 if scale_m < 2.0 else 15 if scale_m < 3.5 else 19, Ink.GOLD if one.name == chosen else Color("d8f2f7"))
+				var px := big if big else 13 if scale_m < 2.0 else 15 if scale_m < 3.5 else 19
+				if one.name in secret:
+					_bloom(one.name, plot(one.at), px)
+				else:
+					caption(one.name, plot(one.at), px, Ink.GOLD if one.name == chosen else Color("d8f2f7"))
 		for one in places:
 			if one.icon != null:
 				_badge(one)
@@ -330,6 +369,24 @@ func _draw() -> void:
 	var art := BUNNY.get_size() * 3.0
 	draw_texture_rect(BUNNY, Rect2(here - art / 2.0, art), false)
 
+## Un nom inconnu, puis son petit éclat : les « ? » rentrent en eux-mêmes, le nom jaillit, huit étincelles s'écartent.
+func _bloom(copy: String, at: Vector2, px: int) -> void:
+	var out := bloom < 0.22
+	var k := bloom / 0.22 if out else (bloom - 0.22) / 0.78
+	# Le nom dépasse un peu sa taille avant de s'y poser.
+	var grown := 1.0 - k * k if out else 1.0 + 2.4 * pow(minf(k * 2.0, 1.0) - 1.0, 3.0) + 1.4 * pow(minf(k * 2.0, 1.0) - 1.0, 2.0)
+	draw_set_transform(at, 0.0, Vector2.ONE * maxf(grown, 0.01))
+	caption("?".repeat(copy.length()) if out else copy, Vector2.ZERO, px, Color("d8f2f7") if out else Ink.GOLD.lerp(Color("d8f2f7"), smoothstep(0.4, 1.0, k)))
+	draw_set_transform(Vector2.ZERO)
+	if out:
+		return
+	var wide := get_theme_default_font().get_string_size(copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2.0
+	var side := roundf(lerpf(4.0, 1.0, k)) * texel
+	for i in 8:
+		var way := Vector2.from_angle(TAU * i / 8.0 + 0.3)
+		var spot := at + way * Vector2(wide * 0.75 + 34.0 * sqrt(k), px * 0.6 + 26.0 * sqrt(k))
+		draw_rect(Rect2((spot / texel).round() * texel - Vector2.ONE * side / 2.0, Vector2.ONE * side), Color(Ink.GOLD, 1.0 - k * k))
+
 ## Une pastille ronde avec son dessin, et son nom dessous.
 func _badge(one: Dictionary) -> void:
 	var at := plot(one.at)
@@ -350,7 +407,8 @@ func _badge(one: Dictionary) -> void:
 
 ## Ce point n'est pas sous les nuages.
 func _clear(p: Vector2) -> bool:
-	return (veil if p.y >= 6.0 and Trails.lake_at(p.x, p.y) == FishDB.CLOUDED else mist) < 0.5
+	var part: StringName = &"veil" if p.y >= 6.0 and Trails.lake_at(p.x, p.y) == FishDB.CLOUDED else &"mist"
+	return part == parting or get(part) < 0.5
 
 func _places() -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
@@ -390,7 +448,7 @@ func _places() -> Array[Dictionary]:
 		# Le marchand et Lionel ont déjà leur pastille.
 		if q.state != Quests.State.DONE and q.node == "Beetle":
 			add.call(flat(q.at), "!" if q.state == Quests.State.OPEN else "?", Color("e0912f"), q.who, q.title, hud.route.bind(-5 - i))
-	if veil > 0.5 and mist < 0.5:
+	if parting != &"veil" and veil > 0.5 and (mist < 0.5 or parting == &"mist"):
 		all.append({"at": Vector2(118, 112), "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y mettras les pattes", "go": Callable()})
 	return all
 

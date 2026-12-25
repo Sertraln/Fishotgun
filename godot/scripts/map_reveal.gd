@@ -1,7 +1,8 @@
 class_name MapReveal
 extends Control
 ## Après la visite du FishoBus : la carte du coin de l'écran s'avance au milieu, le vent chasse ses nuages
-## à partir du lapin, puis les noms des lacs s'écrivent l'un après l'autre. Elle retourne ensuite dans son coin.
+## à partir du lapin. Les repères sont déjà dessous, les lacs en « ? » ; leurs noms éclosent tous ensemble.
+## Elle retourne ensuite dans son coin.
 
 const SIDE := Vector2(980, 520)
 
@@ -13,6 +14,7 @@ func show_off(world: Node3D, lakes: Array, focus: Vector2, zoom: float) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size = SIDE
 	_chart = preload("res://scripts/lake_map.gd").new()
+	_chart.parting = &"veil" if FishDB.CLOUDED in lakes else &"mist"
 	add_child(_chart)
 	Ink.place(_chart, 14, 14, SIDE.x - 28, SIDE.y - 28)
 	WorldMap.logs(self, Rect2(Vector2.ZERO, SIDE))
@@ -21,27 +23,18 @@ func show_off(world: Node3D, lakes: Array, focus: Vector2, zoom: float) -> void:
 	_chart.focus = focus
 	_chart.big = 27
 	for lake: int in lakes:
-		_chart.letters[FishDB.LAKES[lake][0]] = 0
+		_chart.secret.append(FishDB.LAKES[lake][0])
 	_chart.follow(world.player, null)
 	var seen := get_viewport_rect().size
 	var home := Transform2D(0.0, Vector2.ONE * 190.0 / SIDE.x, 0.0, Vector2(seen.x - 214, 9))
 	var rest := Transform2D(0.0, Vector2((seen.x - SIDE.x) / 2.0, 34))
 	await _slide(home, rest)
 	Music.sfx("leaves")
-	var region: StringName = "veil" if FishDB.CLOUDED in lakes else "mist"
 	for lake: int in lakes:
 		Game.discovered[lake] = true
 	Game.save()
-	await _chart.lift(region)
-	for lake: int in lakes:
-		var copy: String = FishDB.LAKES[lake][0]
-		for i in copy.length():
-			_chart.letters[copy] = i + 1
-			_chart.queue_redraw()
-			Music.cue(520 + i * 34, 1.2)
-			await get_tree().create_timer(0.055 if Game.motion else 0.001, false).timeout
-		Music.sfx("catch")
-		await get_tree().create_timer(0.3 if Game.motion else 0.001, false).timeout
+	await _chart.lift(_chart.parting)
+	await _chart.bloom_names()
 
 
 func leave() -> void:

@@ -40,11 +40,13 @@ func _ready() -> void:
 	Ink.label(sheet, "PAUSE", 38, Ink.RUST).position = Vector2(32, 21)
 	var card := Ink.scrap(sheet, 40, 88, 460, 150)
 	card.draw.connect(func(): card.draw_texture(Book.TAPE, Vector2(179, -21)))
-	for i in 6:
-		var at := Vector2(26 + (i % 2) * 222, 22 + (i / 2) * 38)
-		Ink.label(card, ["Moment", "Temps", "Écailles", "Fishodex", "Prises", "Sac"][i], 14, Ink.BLUE).position = at
-		var fact := Ink.label(card, "", 19, Ink.INK)
-		fact.position = at + Vector2(76, -4)
+	for i in 7:
+		# Chaque nom au-dessus de sa valeur : rien ne se touche, même au jour 100.
+		var at := Vector2([26, 108, 200, 350, 26, 200, 350][i], 20 if i < 4 else 80)
+		var head := Ink.label(card, ["Jour", "Heure", "Temps", "Sac", "Écailles", "Fishodex", "Prises"][i], 16, Ink.RUST)
+		head.position = at
+		var fact := Ink.label(card, "", 20, Ink.INK)
+		fact.position = at + Vector2(0, 21)
 		_facts.append(fact)
 	Ink.label(sheet, "Dans la partie", 20, Ink.RUST).position = Vector2(46, 252)
 	_seat = Ink.scrap(sheet, 40, 282, 460, 112)
@@ -74,8 +76,8 @@ func open() -> void:
 
 func refresh() -> void:
 	var h := Game.time_of_day
-	var told := ["Jour %d, %02d:%02d" % [Game.day, int(h), int(fmod(h, 1.0) * 60.0)], "Pluie" if Game.is_raining() else "Beau temps", "%d \ue000" % Game.scales,
-		"%d / %d" % [Game.unlocked.count(true), FishDB.count()], str(Game.catches), "%d / %d" % [Game.bag.size(), Game.bag_slots]]
+	var told := [str(Game.day), "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)], "Pluie" if Game.is_raining() else "Beau temps", "%d / %d" % [Game.bag.size(), Game.bag_slots],
+		"%d \ue000" % Game.scales, "%d / %d" % [Game.unlocked.count(true), FishDB.count()], str(Game.catches)]
 	for i in told.size():
 		_facts[i].text = told[i]
 	_sit()
@@ -112,9 +114,17 @@ func _sit() -> void:
 	_name.text_submitted.connect(func(_copy): _first.grab_focus())
 	_seat.add_child(_name)
 	Ink.place(_name, 112, 18, 176, 34)
-	Ink.label(_seat, "joue %s" % Kin.title(i), 17, Den.KIDS[i][1].darkened(0.35)).position = Vector2(114, 58)
+	# La même étiquette qu'au choix du lapin.
+	var tag := Ink.label(_seat, "P1  %s" % Kin.title(i), 17, Ink.PAPER)
+	Ink.stroke(tag, 6)
+	var back := Ink.box(Kin.SEATS[0], Ink.DARK, 3, 3)
+	back.set_content_margin_all(4)
+	back.content_margin_left = 11
+	back.content_margin_right = 11
+	tag.add_theme_stylebox_override("normal", back)
+	tag.position = Vector2(112, 56)
 	if Game.weapon.is_empty():
-		Ink.place(Ink.label(_seat, "Pas encore d'arme", 14, Ink.BLUE, HORIZONTAL_ALIGNMENT_CENTER), 296, 44, 150, 22)
+		Ink.place(Ink.label(_seat, "Pas encore d'arme", 15, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 296, 44, 150, 22)
 		return
 	var gun := Weapons.icon(Game.weapon, level, Vector2i(136, 62))
 	_seat.add_child(gun)
