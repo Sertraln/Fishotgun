@@ -2,12 +2,14 @@ class_name Compass
 extends Control
 ## La boussole, en haut au milieu : une planche qui défile avec le regard. Les points cardinaux, puis ce qui
 ## compte (boutique, casino, terrier, arrêts connus, quêtes) et la cible du guidage. Dessous, le nom et la
-## distance de la cible ; pendant les premiers pas, une flèche-carotte en 3D montre aussi le chemin.
+## distance de la cible ; pendant les premiers pas, une flèche en 3D montre aussi le chemin.
 
 const WIDE := 420.0
 const HIGH := 46.0
 ## Le haut de la planche : les repères sont plantés dessus.
 const TOP := 14.0
+## L'image de la flèche.
+const VIEW := Vector2i(150, 124)
 ## Ce qu'on voit de part et d'autre du regard, en radians.
 const SIGHT := 1.75
 const MAP := preload("res://scripts/lake_map.gd")
@@ -67,11 +69,13 @@ func _ready() -> void:
 	_view = Ink.model_view(func(root: Node3D):
 		_arrow = Node3D.new()
 		root.add_child(_arrow)
-		_arrow.add_child(_carrot()), Vector2i(112, 96), Vector3(0, 1.0, 1.35))
-	_view.stretch_shrink = 2
-	_view.texture_filter = TEXTURE_FILTER_NEAREST
+		_arrow.add_child(_wooden()), VIEW, Vector3(0, 1.0, 1.25))
+	var eye := _view.find_children("*", "Camera3D", true, false)[0] as Camera3D
+	# De la marge : elle tourne et avance sans jamais toucher le bord de son image.
+	eye.position *= 1.12
+	(_view.get_child(0) as SubViewport).msaa_3d = Viewport.MSAA_4X
 	add_child(_view)
-	_view.position = Vector2((WIDE - 112) / 2.0, HIGH - 2)
+	_view.position = Vector2((WIDE - VIEW.x) / 2.0, HIGH - 12)
 	place = Ink.label(self, "", 17, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.tag(place)
 
@@ -95,7 +99,7 @@ func _process(delta: float) -> void:
 		return
 	var way: Vector3 = pin.global_position - world.player.global_position
 	place.text = "%s   %d m" % [pin_name, roundi(Vector2(way.x, way.z).length())]
-	Ink.place(place, 0, HIGH + (100.0 if _view.visible else 17.0), WIDE, 24)
+	Ink.place(place, 0, HIGH + (110.0 if _view.visible else 17.0), WIDE, 24)
 	if _view.visible:
 		_turn = lerp_angle(_turn, heading - bearing(way), 1.0 - exp(-10.0 * delta))
 		_arrow.rotation.y = _turn
@@ -199,29 +203,54 @@ static func _paint(rows: Array) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
-## Une carotte taillée en flèche, la pointe vers -Z, ses fanes à l'arrière.
-static func _carrot() -> MeshInstance3D:
-	var clay := Weapons.Clay.new()
-	var skin := Color("f58a32")
-	var rings: Array = []
-	for one: Array in [[0.78, 0.10, 0.08], [0.72, 0.24, 0.17], [0.50, 0.29, 0.21], [0.45, 0.25, 0.18], [0.40, 0.29, 0.21], [0.18, 0.28, 0.20], [0.13, 0.24, 0.17], [0.08, 0.28, 0.20], [-0.06, 0.28, 0.20], [-0.10, 0.70, 0.12], [-0.20, 0.74, 0.15], [-0.62, 0.38, 0.14], [-0.98, 0.09, 0.09], [-1.05, 0.02, 0.02]]:
-		rings.append([Vector3(0, 0, one[0]), one[1], one[2], Color("d9641f") if one[0] in [0.50, 0.45, 0.18, 0.13] else skin])
-	clay.tube(rings, 14)
-	for s in [-1, 0, 1]:
-		clay.tube([[Vector3(0, 0, 0.74), 0.05, 0.05, Color("4f9a3c")], [Vector3(0.12 * s, 0.10, 0.98), 0.12, 0.05, Color("6cbf4a")], [Vector3(0.28 * s, 0.14, 1.22), 0.09, 0.04, Color("8bd65e")], [Vector3(0.36 * s, 0.10, 1.38), 0.0, 0.0, Color("8bd65e")]], 8)
+## Une grosse flèche de bois peint, la pointe vers -Z, l'arrière taillé en queue de poisson.
+static func _wooden() -> Node3D:
+	var made := Node3D.new()
+	var edge := PackedVector2Array([Vector2(0, -1.0), Vector2(0.82, -0.08), Vector2(0.36, -0.08), Vector2(0.36, 0.52), Vector2(0.62, 1.0), Vector2(0, 0.74), Vector2(-0.62, 1.0), Vector2(-0.36, 0.52), Vector2(-0.36, -0.08), Vector2(-0.82, -0.08)])
+	# Le trait noir d'abord : la même en plus grand, à l'envers.
+	made.add_child(_slab(edge, 0.30, 0.0, 0.085, Toon.INK, Toon.INK, true))
+	made.add_child(_slab(edge, 0.30, 0.07, 0.0, Color("ffb52e"), Color("d9781f"), false))
+	return made
+
+
+## Un contour épais de « deep », arêtes rabotées de « bevel », élargi de « wide ».
+static func _slab(edge: PackedVector2Array, deep: float, bevel: float, wide: float, top: Color, side: Color, inside_out: bool) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var n := edge.size()
+	var ring := func(by: float, y: float) -> PackedVector3Array:
+		var all := PackedVector3Array()
+		for i in n:
+			var a := (edge[i] - edge[i - 1]).normalized().orthogonal()
+			var b := (edge[(i + 1) % n] - edge[i]).normalized().orthogonal()
+			# Le coin suit ses deux bords ; les pointes très fines ne partent pas au loin.
+			var p := edge[i] + (a + b) / maxf(1.0 + a.dot(b), 0.55) * by
+			all.append(Vector3(p.x, y, p.y))
+		return all
+	var half := deep / 2.0
+	var rings: Array = [ring.call(wide - bevel, -half - wide), ring.call(wide, bevel - half - wide), ring.call(wide, half + wide - bevel), ring.call(wide - bevel, half + wide)]
+	var put := func(points: Array, tint: Color):
+		st.set_color(tint)
+		for p: Vector3 in points:
+			st.add_vertex(p)
+	for r in 3:
+		for i in n:
+			var j := (i + 1) % n
+			var tint := side if r < 2 else top.lightened(0.35)
+			put.call([rings[r][i], rings[r + 1][j], rings[r + 1][i]], tint)
+			put.call([rings[r][i], rings[r][j], rings[r + 1][j]], tint)
+	var fan := Geometry2D.triangulate_polygon(edge)
+	for k in range(0, fan.size(), 3):
+		put.call([rings[3][fan[k]], rings[3][fan[k + 1]], rings[3][fan[k + 2]]], top)
+		put.call([rings[0][fan[k]], rings[0][fan[k + 2]], rings[0][fan[k + 1]]], side)
+	st.generate_normals()
 	var made := MeshInstance3D.new()
-	made.mesh = clay.bake()
-	var paint := made.mesh.surface_get_material(0) as StandardMaterial3D
-	# Les pièces de Clay montrent leur envers (le toon du jeu dessine les deux côtés).
-	paint.cull_mode = BaseMaterial3D.CULL_FRONT
-	paint.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	# Le trait noir des personnages, sans la courbure du monde ni l'heure qu'il est.
-	var line := StandardMaterial3D.new()
-	line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line.albedo_color = Toon.INK
-	line.cull_mode = BaseMaterial3D.CULL_BACK
-	line.grow = true
-	line.grow_amount = 0.05
-	paint.next_pass = line
+	made.mesh = st.commit()
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_FRONT if inside_out else BaseMaterial3D.CULL_BACK
+	made.material_override = paint
 	return made

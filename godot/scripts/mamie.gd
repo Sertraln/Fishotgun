@@ -29,6 +29,8 @@ var _hat: Node3D
 var _thread: Array[MeshInstance3D] = []
 var _finger: Node3D
 var _tip: Node3D
+## Ses genoux, où reposent ses pattes quand l'ouvrage est posé.
+var _knees: Array[Node3D] = []
 ## Où en est la maille : elle ralentit quand elle parle.
 var _stitch := 0.0
 var _clock := 0.0
@@ -47,6 +49,11 @@ func settle(w: Node3D) -> void:
 	SitPose.freeze(model, true)
 	SitPose.apply(model, true)
 	_knit()
+	for s: float in [-1.0, 1.0]:
+		var knee := Node3D.new()
+		add_child(knee)
+		knee.position = Vector3(0.17 * s, 0.21, -0.44)
+		_knees.append(knee)
 	grip = Grip.give(model, _needles[0], _needles[1])
 	alive = Alive.give(model, "mamie_clapier", [TITLE, "Tout le monde"])
 	_actor = Attention.give(self, w, 1.75, func(look: Vector3):
@@ -96,14 +103,14 @@ func _process(delta: float) -> void:
 	if not _knitting.visible:
 		return
 	var busy := 0.35 if _actor.talking or Dialogue.speaker() == TITLE else 1.0
-	_stitch += delta * 5.2 * busy * (1.0 if Game.motion else 0.0)
+	_stitch += delta * 3.4 * busy * (1.0 if Game.motion else 0.0)
 	_clock += delta
 	# Une maille : l'aiguille droite pique, passe le fil par-dessus, et revient ; la gauche avance un peu à sa rencontre.
 	for i in 2:
 		var s := 1.0 if i else -1.0
 		var beat := _stitch + (0.0 if i else 2.4)
 		var big := 1.0 if i else 0.45
-		_needles[i].position = Vector3(s * (0.19 + 0.030 * big * cos(beat)), 0.37 + 0.035 * big * sin(beat), -0.52 - 0.030 * big * sin(beat + 0.8))
+		_needles[i].position = Vector3(s * (0.19 + 0.020 * big * cos(beat)), 0.37 + 0.024 * big * sin(beat), -0.52 - 0.020 * big * sin(beat + 0.8))
 		var to := Vector3(-0.06 * s, 0.56 + 0.02 * sin(beat), -0.66 + 0.035 * big * cos(beat)) - _needles[i].position
 		_needles[i].quaternion = Quaternion(Vector3.UP, to.normalized())
 	_hat.rotation = Vector3(0.05 * sin(_stitch), 0.07 * sin(_stitch * 0.5), 0.05 * cos(_stitch))
@@ -135,22 +142,31 @@ func _spin_thread() -> void:
 	wool.rotation.x = -0.35 * floorf(_stitch / TAU) - 0.35 * smoothstep(0.7, 1.0, fposmod(_stitch / TAU, 1.0))
 
 
-## Pose l'ouvrage (l'anniversaire, le cadeau) ou le reprend.
+## Pose l'ouvrage (l'anniversaire, le cadeau), les pattes sur les genoux, ou le reprend.
 func put_down(away: bool) -> void:
 	_knitting.visible = not away
-	for bit in _thread:
-		bit.visible = not away
+	lose_wool(away)
 	wool.visible = not away
+	if is_instance_valid(grip):
+		var hands := _knees if away else _needles
+		grip.right = hands[0]
+		grip.left = hands[1]
+
+
+## La pelote s'est échappée : plus de fil.
+func lose_wool(gone: bool) -> void:
+	for bit in _thread:
+		bit.visible = not gone
 
 
 ## Tout reprend sa place : elle tricote, tranquille.
 func calm() -> void:
 	gaze = Vector3.ZERO
 	feel()
-	put_down(false)
 	if is_instance_valid(grip):
 		grip.queue_free()
 	grip = Grip.give(alive.get_parent(), _needles[0], _needles[1])
+	put_down(false)
 
 
 ## Son expression : un regard et une bouche (face.gd).

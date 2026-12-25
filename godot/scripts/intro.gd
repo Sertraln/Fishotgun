@@ -10,13 +10,15 @@ const FISHODEX := preload("res://assets/models/fishodex.glb")
 const KIDS := [preload("res://assets/models/pruneau.glb"), preload("res://assets/models/civet.glb"), preload("res://assets/models/terrine.glb"), preload("res://assets/models/moutarde.glb")]
 const WICKER := Color("b9793f")
 ## La taille des petits à chaque trait de la toise.
-const AGES := [0.42, 0.55, 0.70, 0.86]
+const AGES := [0.42, 0.55, 0.70, 0.80]
 ## Le fauteuil (den.gd), le panier devant le feu, et la rive en face du terrier.
 const CHAIR := Vector3(-1.75, 0, 0.05)
 const BASKET := Vector3(-2.75, 0, 1.45)
 const SHORE := Vector3(-55.2, 0, -5.4)
 ## Là où les tout-petits font la course : devant le fauteuil, loin des tabourets.
 const TRACK := Vector3(-2.75, 0, 2.2)
+## Entre deux coups de patte dans la pelote, en secondes.
+const KICK := 1.35
 
 var den: Den
 var ui: CanvasLayer
@@ -41,6 +43,20 @@ class BigHead extends SkeletonModifier3D:
 
 	func _process_modification_with_delta(_delta: float) -> void:
 		get_skeleton().set_bone_pose_scale(get_skeleton().find_bone("Os"), Vector3.ONE * by)
+
+
+## La patte droite qui frappe la pelote, par-dessus la course.
+class Kick extends SkeletonModifier3D:
+	var swing := 0.0
+	var back := 0.0
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		if swing + back <= 0.0:
+			return
+		var skel := get_skeleton()
+		var leg := skel.find_bone("Os.003.R")
+		var pose := skel.get_bone_rest(leg).basis.get_rotation_quaternion()
+		skel.set_bone_pose_rotation(leg, skel.get_bone_pose_rotation(leg).slerp(Quaternion(Vector3.RIGHT, 1.45 * swing - 0.7 * back) * pose, clampf(swing + back, 0.0, 1.0)))
 
 
 ## À lancer au terrier, écran noir. « from » : « » au début, « album » pour l'enfance seule, « birthday » pour ce matin.
@@ -84,7 +100,7 @@ func _process(delta: float) -> void:
 
 func _night() -> void:
 	Music.cut()
-	await _title("Il y a dix-huit printemps de lapin…")
+	await _title("Il y a dix-huit années de lapin…")
 	_outside(22.6)
 	var home: Node3D = world.burrow
 	var car := _car(_set, Vector3(-3.7, 0, 8.3), PI / 2.0)
@@ -93,44 +109,61 @@ func _night() -> void:
 	_cut(_shot(home, Vector3(0.5, 0.42, 12.4), Vector3(-0.1, 1.25, 5.0)), 48.0)
 	await _shade(0.0, 1.6)
 	await _pause(0.7)
-	# Le livre tombe de la voiture, la couverture vers le ciel.
+	# La malle, mal fermée, s'ouvre d'un coup ; le livre en saute et tombe sur le chemin, la couverture vers le ciel.
+	var lid: Node3D = car.find_child("Couvercle", true, false)
 	var book := _cast(FISHODEX, _set)
 	var land := Vector3(0.75, 0.09, 9.9)
-	book.transform = Transform3D(Basis.from_euler(Vector3(0.3, PI, 0.2)).scaled(Vector3.ONE * 0.85), Vector3(-0.75, 1.35, 8.9))
+	var inside := _set.to_local(car.to_global(Vector3(0.1, 1.25, 2.98)))
+	book.transform = Transform3D(Basis.from_euler(Vector3(0.3, PI, 0.2)).scaled(Vector3.ONE * 0.62), inside)
+	book.hide()
+	Music.sfx("lever")
+	_shake(car)
+	await create_tween().tween_property(lid, "rotation:x", -1.7, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).finished
+	await _pause(0.25)
+	_shake(car)
+	book.show()
+	Music.foley("etoffe", -4.0)
+	var hop := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.tween_property(book, "position", inside + Vector3(0.60, 0.62, 0.40), 0.34)
+	hop.tween_property(book, "scale", Vector3.ONE * 0.85, 0.34)
+	await hop.finished
 	var flat := Quaternion.from_euler(Vector3(PI / 2.0, PI, 0.5))
 	var fall := create_tween().set_parallel()
 	fall.tween_property(book, "position:y", land.y, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_property(book, "position:x", land.x, 0.42)
 	fall.tween_property(book, "position:z", land.z, 0.42)
 	fall.tween_property(book, "quaternion", flat, 0.42)
+	fall.tween_property(lid, "rotation:x", -1.35, 0.42)
 	await fall.finished
 	Music.sfx("slam")
 	_dust(_set, land, 9, 0.5, 1.1)
 	await _pause(0.9)
 	Music.sfx("bus")
+	# Au démarrage, le couvercle retombe tout seul.
+	create_tween().tween_property(lid, "rotation:x", 0.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	_roll(car, 34.0, 3.6, Tween.TRANS_QUAD, Tween.EASE_IN, true)
 	create_tween().tween_property(motor, "volume_db", -60.0, 3.4)
 	await _pause(2.7)
-	# Trop tard : la porte s'ouvre, et elle court.
+	# Trop tard : la porte s'ouvre, et elle trottine aussi vite qu'elle peut.
 	var glow := Props.lamp(_set, Vector3(0, 1.6, 5.0), Color("ffd27a"), 6.5, 0.0)
 	create_tween().tween_property(glow, "light_energy", 1.7, 0.15)
 	Music.sfx("knock")
 	create_tween().tween_property(home.get_node("Battant"), "rotation:y", -1.75, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await _pause(0.3)
 	var mamie := _rabbit(Mamie.MODEL, Vector3(0, 0.12, 3.0), PI, Mamie.SIZE)
-	_act(mamie, "walk", 2.0)
+	_act(mamie, "walk", 1.35)
 	var her: Alive = mamie.get_meta("alive")
 	her.eyes = "wide"
 	her.mouth = "o"
 	var run := create_tween()
-	run.tween_property(mamie, "position", Vector3(0.1, 0.1, 5.3), 0.75)
-	run.tween_property(mamie, "position", land + Vector3(-0.35, -0.09, -1.15), 1.35)
+	run.tween_property(mamie, "position", Vector3(0.1, 0.1, 5.3), 1.0)
+	run.tween_property(mamie, "position", land + Vector3(-0.35, -0.09, -1.15), 1.9)
 	await run.finished
 	motor.queue_free()
 	car.hide()
 	_act(mamie, "reste")
 	await _look(her, -0.9, 0.0, 0.3)
-	var wave := _wave(mamie, 1.0)
+	var wave := _beckon(mamie)
 	await _tell(Mamie.TITLE, ["Attendez ! … Revenez !"])
 	wave.wanted = 0.0
 	her.eyes = "sad"
@@ -170,7 +203,7 @@ func _cradle() -> void:
 	_basket()
 	var babies: Array[Node3D] = []
 	for i in 4:
-		var baby := _kid(i, BASKET + Vector3([-0.36, 0.34, -0.22, 0.30][i], 0.02, [0.20, 0.24, -0.26, -0.24][i]), [3.2, 3.8, 3.0, 3.9][i], 0.36, 1.28)
+		var baby := _kid(i, BASKET + Vector3([-0.18, 0.54, -0.74, 0.16][i], 0.02 + [0.0, 0.0, 0.10, 0.12][i], [0.24, 0.18, -0.16, -0.24][i]), [3.2, 3.8, 3.0, 3.9][i], 0.36, 1.28)
 		babies.append(baby)
 	# Le livre, posé sur l'accoudoir.
 	var book := _cast(FISHODEX, _set)
@@ -189,7 +222,7 @@ func _cradle() -> void:
 			var fuss := maxf(0.0, _whim(i, t * 0.5) * 1.6) if i < 3 else 0.7 + 0.3 * _whim(i, t)
 			babies[i].rotation.z = [0.10, 0.03, 0.16, 0.13][i] * sin(t * [2.3, 1.1, 3.4, 6.1][i] + i) * fuss
 			babies[i].rotation.x = 0.10 * _whim(i + 9, t * 0.6)
-			babies[i].position.y = 0.02 + [0.05, 0.01, 0.07, 0.03][i] * absf(sin(t * [2.0, 1.1, 3.1, 6.1][i])) * fuss
+			babies[i].position.y = [0.02, 0.02, 0.12, 0.14][i] + [0.05, 0.01, 0.07, 0.03][i] * absf(sin(t * [2.0, 1.1, 3.1, 6.1][i])) * fuss
 		den.mamie.gaze = Vector3(-0.30, 0.05 + 0.30 * _whim(20, t * 0.35), 0.05 * _whim(21, t * 0.3))
 	await _shade(0.0, 1.4)
 	_glide(_shot(den, Vector3(-1.6, 1.5, 5.0), Vector3(-2.35, 0.68, 0.4)), 9.0)
@@ -223,22 +256,23 @@ func _basket() -> void:
 func _album() -> void:
 	Music.play_cutscene("res://assets/music/kalimba.mp3")
 	_first_steps()
-	_photo("Premier printemps")
+	_photo("La première année")
 	await _shade(0.0, 0.7)
-	await _tell(Mamie.TITLE, ["Vous avez couru avant de savoir marcher. Surtout quand ça sentait la tartine."])
+	await _tell(Mamie.TITLE, ["Vous avez couru avant de savoir marcher. Et ma pelote avec vous."])
 	_growing()
-	_photo("Du deuxième au neuvième")
+	_photo("De deux à neuf ans")
 	await _pause(1.0)
-	await _tell(Mamie.TITLE, ["À chaque printemps, un trait de plus sur le pilier.", "J'ai dû changer de crayon trois fois."])
+	await _tell(Mamie.TITLE, ["Chaque année, un trait de plus sur le pilier.", "J'ai dû changer de crayon trois fois."])
 	await _by_the_lake()
 	await _shade(1.0, 0.9)
 	_frame.hide()
 
 
-## Quatre boules de poils poursuivent la pelote de Mamie, qui ne sait plus où regarder.
+## Moutarde a volé la pelote de Mamie : il la pousse à coups de patte, les trois autres lui courent après.
 func _first_steps() -> void:
 	_inside()
 	den.mamie.feel("happy", "big")
+	den.mamie.lose_wool(true)
 	var pack: Array[Node3D] = []
 	for i in 4:
 		pack.append(_kid(i, TRACK, 0.0, AGES[0], 1.22))
@@ -247,31 +281,41 @@ func _first_steps() -> void:
 		one.stare = den.mamie.wool
 		one.mouth = ["big", "own", "o", "own"][i]
 		one.eyes = ["open", "open", "open", "happy"][i]
-	# Où en est un coureur : le meneur accélère et ralentit, les autres coupent ou s'écartent.
+	var kick := Kick.new()
+	pack[3].find_children("*", "Skeleton3D", true, false)[0].add_child(kick)
+	# Où en est un coureur : chacun prend le virage un peu plus large ou plus serré.
 	var lap := func(a: float, i: int, t: float) -> Vector3:
-		var wide := 1.0 + 0.13 * _whim(i, t * 0.45)
-		return TRACK + Vector3(cos(a) * 1.0 * wide, 0, sin(a) * 0.78 * wide)
+		var wide := 1.0 + 0.09 * _whim(i, t * 0.45)
+		return TRACK + Vector3(cos(a) * 1.12 * wide, 0, sin(a) * 0.86 * wide)
 	var ball: Node3D = den.mamie.wool
 	_beat = func(t: float):
-		var lead := t * 1.55 + 0.5 * sin(t * 0.7) + 0.2 * sin(t * 1.9)
-		var at: Vector3 = lap.call(lead + 0.75, 7, t)
-		ball.global_position = den.to_global(at + Vector3.UP * (0.18 + 0.16 * absf(sin(t * 5.3)) * maxf(0.0, sin(t * 1.1))))
+		var lead := t * 1.45 + 0.25 * sin(t * 0.7)
+		# Un coup de patte : la pelote file, rebondit deux fois, ralentit, et il la rattrape.
+		var k := fposmod(t, KICK) / KICK
+		var ahead_by := 0.36 + 2.0 * k * (1.0 - k)
+		var at: Vector3 = lap.call(lead + ahead_by, 3, t)
+		var bounce := absf(sin(minf(k * 2.4, 2.0) * PI)) * (0.34 if k < 0.417 else 0.12)
+		ball.global_position = den.to_global(at + Vector3.UP * (0.18 + bounce))
+		var way_on: Vector3 = lap.call(lead + ahead_by + 0.05, 3, t) - at
+		ball.global_basis = Basis(Vector3.UP, atan2(-way_on.x, -way_on.z)) * Basis(Vector3.RIGHT, -(lead + ahead_by) * 5.5)
+		# La patte part juste avant la pelote et revient juste après.
+		var foot := wrapf(k, -0.5, 0.5)
+		kick.swing = smoothstep(-0.20, -0.02, foot) * (1.0 - smoothstep(0.02, 0.22, foot))
+		kick.back = smoothstep(-0.34, -0.20, foot) * (1.0 - smoothstep(-0.20, -0.08, foot))
 		for i in 4:
-			var a: float = lead - [0.0, 0.62, 1.15, 1.85][i] - 0.22 * _whim(i + 4, t * 0.5)
+			var a: float = lead - [0.95, 1.85, 2.75, 0.0][i] - (0.16 * _whim(i + 4, t * 0.5) if i < 3 else 0.0)
 			var here: Vector3 = lap.call(a, i, t)
 			var ahead: Vector3 = lap.call(a + 0.12, i, t) - here
 			var stride := sin(t * [9.4, 8.1, 8.8, 10.3][i] + i * 1.9)
 			pack[i].position = here + Vector3.UP * 0.08 * absf(stride)
 			pack[i].rotation = Vector3(0.10 * stride, atan2(-ahead.x, -ahead.z), 0.13 + 0.05 * stride)
-			# De temps en temps, Moutarde préfère la galipette.
-			var roll := fposmod(t, 4.7) / 0.55
-			if i == 3 and roll < 1.0:
-				pack[i].position.y = 0.34 * sin(roll * PI)
-				pack[i].rotation.x = -TAU * roll
+			if i == 3:
+				# Il se penche en arrière pour frapper.
+				pack[i].rotation.x += 0.30 * kick.swing - 0.12 * kick.back
 		var way := den.mamie.to_local(ball.global_position)
 		den.mamie.gaze = Vector3(-0.22, clampf(atan2(-way.x, -way.z), -0.8, 0.8), 0.06 * sin(t * 1.3))
-	_cut(_shot(den, Vector3(-3.9, 3.0, 7.4), Vector3(-2.3, 0.3, 1.0)), 41.0)
-	_glide(_shot(den, Vector3(-3.3, 2.8, 7.1), Vector3(-2.3, 0.3, 1.0)), 12.0)
+	_cut(_shot(den, Vector3(-3.9, 3.0, 7.8), Vector3(-2.35, 0.12, 1.1)), 41.0)
+	_glide(_shot(den, Vector3(-3.3, 2.8, 7.5), Vector3(-2.35, 0.12, 1.1)), 12.0)
 
 
 ## La toise : à chaque trait ils prennent une taille, puis ils attendent le joueur.
@@ -280,7 +324,7 @@ func _growing() -> void:
 	den.mamie.put_down(true)
 	var row: Array[Node3D] = []
 	for i in 4:
-		row.append(_kid(i, Vector3(0.35 + [0.0, -0.95, 0.95, 1.85][i], 0, Den.EDGE + [0.62, 0.55, 0.6, 0.5][i]), PI + [0.0, 0.22, -0.2, -0.35][i], AGES[0], 1.22))
+		row.append(_kid(i, Vector3(0.35 + [-0.65, -1.95, 0.65, 1.95][i], 0, Den.EDGE + 0.6), PI + [0.08, 0.2, -0.08, -0.2][i], AGES[0], 1.22))
 	_cut(_shot(den, Vector3(0.45, 1.9, 1.35), Vector3(0.45, 0.55, Den.EDGE + 0.5)), 58.0)
 	var grow := _set.create_tween()
 	for step in range(1, AGES.size()):
@@ -297,9 +341,8 @@ func _growing() -> void:
 	_company(row, [den.to_global(Vector3(0.45, 1.5, Den.EDGE + 0.2)), den.to_global(Vector3(0.45, 1.6, 1.3))])
 	(row[2].get_meta("alive") as Alive).mouth = "o"
 	_beat = func(t: float):
-		# Moutarde triche sur la pointe des pattes, retombe, recommence ; les autres se tortillent un peu.
-		row[3].position.y = 0.10 * smoothstep(-0.1, 0.25, _whim(3, t * 0.9)) + 0.012 * sin(t * 19.0) * float(_whim(3, t * 0.9) > 0.2)
-		for i in 3:
+		# Ils se tortillent un peu ; tenir en place, c'est long.
+		for i in 4:
 			row[i].rotation.z = 0.05 * _whim(i, t * 0.6)
 			row[i].rotation.x = 0.04 * _whim(i + 5, t * 0.5)
 
@@ -311,12 +354,13 @@ func _by_the_lake() -> void:
 	var level: float = world.water_level(SHORE.x, SHORE.z + 4.0)
 	var line: Array[Node3D] = []
 	var rods: Array[Node3D] = []
+	var grips: Array[Grip] = []
 	for i in 3:
 		var at := SHORE + Vector3([0.2, -1.2, 1.55][i], 0, [0.0, -0.4, -0.1][i])
 		at.y = _floor(at)
 		line.append(_kid(i, at, PI + [0.0, -0.10, 0.12][i], AGES[2], 1.1))
 		rods.append(_rod(at, level, i))
-		Grip.give(line[i], rods[i].get_node("Bas"), rods[i].get_node("Haut"))
+		grips.append(Grip.give(line[i], rods[i].get_node("Bas"), rods[i].get_node("Haut")))
 		(line[i].get_meta("alive") as Alive).sights = [rods[i].get_node("Bouchon"), rods[i].get_node("Bouchon"), SHORE + Vector3(0, 1.0, 9.0)]
 	(line[1].get_meta("alive") as Alive).eyes = "down"
 	var float_: Node3D = line[0].find_child("Flotteur", true, false)
@@ -330,7 +374,7 @@ func _by_the_lake() -> void:
 	for one in hands:
 		_set.add_child(one)
 	Grip.give(swimmer, hands[0], hands[1]).elbow = Vector3(1.0, 0.2, -0.2)
-	# Mamie, au bord, les pattes en l'air.
+	# Mamie, au bord, les pattes jointes sous le menton.
 	var mamie := _rabbit(Mamie.MODEL, SHORE + Vector3(2.95, 0, -0.55), 0.0, Mamie.SIZE)
 	mamie.position.y = _floor(mamie.position)
 	mamie.rotation.y = atan2(-(deep - mamie.position).x, -(deep - mamie.position).z) + 0.35
@@ -338,29 +382,30 @@ func _by_the_lake() -> void:
 	her.eyes = "wide"
 	her.mouth = "o"
 	her.stare = swimmer
-	var fear := _wave(mamie, 1.0)
-	fear.set_meta("both", true)
-	var shore_y := mamie.position.y
+	var hands_up := _clap(mamie)
 	var carp := FishSprite.make(FishDB.get_fish(0).id, 0.75, 0, 0.15)
 	_set.add_child(carp)
-	var wet := [0.0, 0.0]
+	var churn := Splash.churn(_set, 0.88)
+	var wet := [0.0]
+	# De combien la canne de Pruneau est couchée.
+	var laid := [0.0]
 	_beat = func(t: float):
 		# Il s'enfonce jusqu'aux oreilles, puis jaillit en avalant de l'air.
 		var up := sin(t * 2.7) * 0.5 + sin(t * 4.3 + 1.0) * 0.22
-		swimmer.position = Vector3(deep.x + 0.16 * _whim(3, t * 0.7), level - 0.62 + 0.30 * up, deep.z + 0.12 * _whim(6, t * 0.6))
+		swimmer.position = Vector3(deep.x + 0.16 * _whim(3, t * 0.7), level - 0.50 + 0.28 * up, deep.z + 0.12 * _whim(6, t * 0.6))
 		swimmer.rotation = Vector3(0.22 * sin(t * 3.1), PI + 0.5 * _whim(8, t * 0.5), 0.24 * sin(t * 2.2 + 0.6))
 		gasp.eyes = "wide" if up > -0.25 else "shut"
 		gasp.mouth = "big" if up > 0.05 else "o"
 		for i in 2:
 			var a := t * 7.4 + i * 2.6
 			hands[i].position = swimmer.position + swimmer.basis.orthonormalized() * Vector3((0.36 if i else -0.36) + 0.08 * cos(a), 0.92 + 0.20 * sin(a), -0.16)
-		if t - wet[1] > 0.52:
-			wet[1] = t
-			Splash.burst(_set, Vector3(swimmer.position.x + randf_range(-0.4, 0.4), level, swimmer.position.z + randf_range(-0.3, 0.3)), randf_range(0.25, 0.55))
-		# Elle trépigne ; les trois autres ont tout leur temps.
-		mamie.position.y = shore_y + 0.11 * absf(sin(t * 6.3)) * (0.6 + 0.4 * _whim(11, t))
+		churn.position = Vector3(swimmer.position.x, level, swimmer.position.z)
+		# Elle se balance d'une patte sur l'autre ; les trois autres ont tout leur temps.
+		mamie.rotation.z = 0.05 * sin(t * 2.4)
+		for one: Array in [[hands_up.right, -1.0], [hands_up.left, 1.0]]:
+			(one[0] as Node3D).position = Vector3(0.09 * one[1], 1.10 + 0.012 * sin(t * 5.0), -0.47)
 		for i in 3:
-			rods[i].rotation.x = 0.035 * sin(t * [1.1, 0.8, 1.3][i] + i * 2.0)
+			rods[i].rotation.x = 0.035 * sin(t * [1.1, 0.8, 1.3][i] + i * 2.0) + (laid[0] if i == 0 else 0.0)
 			line[i].rotation.z = 0.03 * _whim(i, t * 0.4)
 		# Un poisson nargue tout le monde, toutes les trois secondes.
 		var hop := fposmod(t, 3.2)
@@ -371,14 +416,25 @@ func _by_the_lake() -> void:
 		if carp.visible != (wet[0] > 0.0):
 			wet[0] = 1.0 - wet[0]
 			Splash.burst(_set, Vector3(carp.position.x, level, carp.position.z), 0.5)
-	_photo("Neuvième printemps")
+	_photo("La neuvième année")
 	var view := func(from: Vector3, at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, SHORE + from).looking_at(SHORE + at)
 	_cut(view.call(Vector3(2.4, 2.0, 7.7), Vector3(1.5, -0.35, 0.0)), 46.0)
 	_glide(view.call(Vector3(1.9, 1.9, 7.4), Vector3(1.5, -0.35, 0.0)), 12.0)
 	await _pause(0.8)
 	await _tell(Mamie.TITLE, ["Votre première pêche ! Moutarde était dans l'eau avant sa ligne."])
 	await _tell("Moutarde", ["Glou… Tout va bien ! Glou glou…"], 1.5)
-	# Il apparaît autour de son cou.
+	# Pruneau pose sa canne par terre, et le flotteur apparaît autour de son cou.
+	for s: float in [-1.0, 1.0]:
+		var palm := Node3D.new()
+		line[0].add_child(palm)
+		palm.position = Vector3(0.24 * s, 0.76, -0.40)
+		if s < 0.0:
+			grips[0].right = palm
+		else:
+			grips[0].left = palm
+	var down := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	down.tween_property(rods[0], "position", rods[0].position + Vector3(-0.55, -0.44, -0.1), 0.4)
+	down.tween_method(func(k: float): laid[0] = k, 0.0, 0.66, 0.4)
 	float_.show()
 	Music.cue(990, 1.3)
 	var own: Alive = line[0].get_meta("alive")
@@ -386,7 +442,7 @@ func _by_the_lake() -> void:
 	own.eyes = "happy"
 	own.mouth = "big"
 	create_tween().tween_method(func(k: float): line[0].scale = Vector3.ONE * AGES[2] * (1.0 + 0.12 * sin(k * PI)), 0.0, 1.0, 0.4)
-	_glide(view.call(Vector3(0.35, 1.05, 3.4), Vector3(0.2, 0.42, 0.0)), 2.2)
+	_glide(view.call(Vector3(0.32, 0.98, 2.75), Vector3(0.2, 0.42, 0.0)), 2.2)
 	await _pause(0.6)
 	await _tell(Mamie.TITLE, ["Et toi, Pruneau, tu as eu le flotteur de ton papa. Tu ne l'as plus jamais quitté."])
 
@@ -459,7 +515,7 @@ func _birthday() -> void:
 				continue
 			party[i].rotation.z = [0.04, 0.09, 0.07, 0.08, 0.05][i] * sin(t * [2.1, 3.1, 2.7, 4.4, 2.3][i] + i * 1.3) + 0.03 * _whim(i, t)
 		for one: Array in claps:
-			_clap_beat(one[1], t * [0, 5.2, 6.4, 0, 4.4][one[0]] + one[0])
+			_clap_beat(one[1], t * [0, 5.2, 6.4, 0, 3.0][one[0]] + one[0], 0.55 if one[0] == 4 else 1.0)
 		# Moutarde ne tient plus en place.
 		if not gone[0]:
 			party[3].position.y = 0.24 * absf(sin(t * 4.2)) * clampf(0.75 + _whim(3, t * 0.8), 0.0, 1.0)
@@ -470,7 +526,7 @@ func _birthday() -> void:
 	_cut(_shot(den, table + Vector3(0.3, 3.2, 5.9), table + Vector3(0, 0.55, -0.3)), 42.0)
 	_glide(_shot(den, table + Vector3(-0.1, 2.8, 5.5), table + Vector3(0, 0.6, -0.3)), 10.0)
 	await _shade(0.0, 1.0)
-	await _tell("Tout le monde", ["Joyeux dix-huitième printemps !!!"], 1.35)
+	await _tell("Tout le monde", ["Joyeux dix-huit ans !!!"], 1.35)
 	# Pruneau prend son souffle, se penche, et souffle.
 	faces[0].stare = den.to_global(cake)
 	faces[0].eyes = "shut"
@@ -529,7 +585,7 @@ func _dash(who: Node3D, by: Array, pace: float) -> Tween:
 	return run
 
 
-## Mamie sort un petit coffre de la poche de son châle ; le Fishodex y dort depuis dix-huit printemps.
+## Mamie sort un petit coffre de la poche de son châle ; le Fishodex y dort depuis dix-huit ans.
 func _gift() -> void:
 	_inside()
 	var she: Mamie = den.mamie
@@ -562,7 +618,7 @@ func _gift() -> void:
 		she.gaze = Vector3(mood[0] + 0.03 * sin(t * 0.8), 0.10 * _whim(2, t * 0.4) + (-0.12 if mood[0] == 0.0 else 0.0), 0.06 * _whim(4, t * 0.4))
 		pruneau.rotation.z = 0.03 * _whim(1, t * 0.5)
 		if book.visible and not book.has_meta("given"):
-			book.position.y = lap.y + 0.40 + 0.03 * sin(t * 2.0)
+			book.position.y = lap.y + 0.36 + 0.03 * sin(t * 2.0)
 	_cut(_shot(den, CHAIR + out * 4.3 + side * 0.75 + Vector3.UP * 1.95, CHAIR + out * 0.4 - side * 0.15 + Vector3.UP * 0.92), 40.0)
 	_glide(_shot(den, CHAIR + out * 4.0 + side * 0.65 + Vector3.UP * 1.9, CHAIR + out * 0.4 - side * 0.15 + Vector3.UP * 0.92), 10.0)
 	await _shade(0.0, 0.8)
@@ -576,10 +632,10 @@ func _gift() -> void:
 	feel.position = _set.to_local(rest[1].global_position)
 	she.grip.left = feel
 	var dig := create_tween().set_trans(Tween.TRANS_SINE)
-	dig.tween_property(feel, "position", pocket, 0.35)
-	for i in 3:
+	dig.tween_property(feel, "position", pocket, 0.6)
+	for i in 2:
 		dig.tween_callback(Music.foley.bind("etoffe", -8.0))
-		dig.tween_property(feel, "position", pocket + Vector3(0.03, 0.06 * (1 if i % 2 else -1), 0.02), 0.2)
+		dig.tween_property(feel, "position", pocket + Vector3(0.02, 0.035 * (1 if i % 2 else -1), 0.01), 0.35)
 	await dig.finished
 	chest.show()
 	Music.cue(700, 1.2)
@@ -597,7 +653,7 @@ func _gift() -> void:
 	_glide(_shot(den, CHAIR + out * 3.3 + side * 0.75 + Vector3.UP * 2.0, CHAIR + out * 0.45 - side * 0.1 + Vector3.UP * 0.95), 2.4)
 	she.feel("open")
 	mood[0] = 0.0
-	await _tell(Mamie.TITLE, ["On l'a laissé devant la porte, la nuit de votre naissance. Je l'ai gardé dix-huit printemps."])
+	await _tell(Mamie.TITLE, ["On l'a laissé devant la porte, la nuit de votre naissance. Je l'ai gardé dix-huit ans."])
 	# Le couvercle se lève, la lumière sort, et le livre avec.
 	she.feel("down")
 	mood[0] = -0.25
@@ -607,7 +663,8 @@ func _gift() -> void:
 	await _pause(0.45)
 	book.show()
 	Music.sfx("catch")
-	book.position = lap + Vector3.UP * 0.1 + out * 0.12
+	# Un peu de côté : son visage reste visible.
+	book.position = lap + Vector3.UP * 0.1 + out * 0.2 - side * 0.24
 	book.rotation = Vector3(0.15, toward, 0)
 	var rise := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	rise.tween_property(book, "scale", Vector3.ONE * 0.46, 0.8)
@@ -809,20 +866,16 @@ func _hold(who: Node3D, thing: Node3D, now := 1.0) -> Grip:
 	return grip
 
 
-## Les pattes en l'air qui s'agitent. S'arrête quand « wanted » retombe à 0.
-func _wave(who: Node3D, wide: float) -> Grip:
-	var hands: Array[Node3D] = []
-	for s: float in [-1.0, 1.0]:
-		var spot := Node3D.new()
-		who.add_child(spot)
-		spot.position = Vector3(0.52 * s, 1.35, -0.42)
-		var wag := spot.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		wag.tween_property(spot, "position", Vector3(0.62 * s, 1.52, -0.40), 0.17 + 0.03 * s).set_delay(0.02)
-		wag.tween_property(spot, "position", Vector3(0.44 * s, 1.30, -0.46), 0.19 - 0.03 * s)
-		hands.append(spot)
-	var grip := Grip.give(who, hands[0], hands[1], true)
-	grip.elbow = Vector3(1.0, -0.4, 0.1)
-	grip.wanted = wide
+## Une patte levée à hauteur d'épaule, qui fait signe doucement ; l'autre reste le long du corps.
+func _beckon(who: Node3D) -> Grip:
+	var spot := Node3D.new()
+	who.add_child(spot)
+	spot.position = Vector3(0.40, 1.08, -0.50)
+	var wag := spot.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	wag.tween_property(spot, "position", Vector3(0.48, 1.12, -0.46), 0.42)
+	wag.tween_property(spot, "position", Vector3(0.38, 1.08, -0.50), 0.42)
+	var grip := Grip.give(who, null, spot, true)
+	grip.wanted = 1.0
 	return grip
 
 
@@ -834,10 +887,17 @@ func _clap(who: Node3D) -> Grip:
 	return Grip.give(who, hands[0], hands[1])
 
 
-func _clap_beat(grip: Grip, beat: float) -> void:
-	var open := 0.09 + 0.17 * absf(sin(beat))
+func _clap_beat(grip: Grip, beat: float, wide := 1.0) -> void:
+	var open := 0.09 + 0.17 * wide * absf(sin(beat))
 	grip.right.position = Vector3(-open, 0.92, -0.46)
 	grip.left.position = Vector3(open, 0.92, -0.46)
+
+
+## La voiture tressaute sur ses ressorts.
+func _shake(car: Node3D) -> void:
+	var jolt := car.create_tween().set_trans(Tween.TRANS_SINE)
+	for by: float in [0.07, -0.02, 0.02, 0.0]:
+		jolt.tween_property(car, "position:y", by, 0.09)
 
 
 func _look(who: Alive, yaw: float, pitch: float, time: float) -> void:

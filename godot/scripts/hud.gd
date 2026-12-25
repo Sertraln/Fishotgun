@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-const FISHODEX := preload("res://assets/models/fishodex.glb")
+const FISHODEX := preload("res://assets/ui/fishodex.png")
 
 var world: Node3D
 var chart: Control
@@ -101,14 +101,13 @@ func _build_badge() -> void:
 	badge.add_child(dex)
 	Ink.place(dex, 168, 0, 60, 78)
 	dex.pivot_offset = Vector2(30, 74)
-	var view := Ink.model_view(func(root: Node3D):
-		var cover := FISHODEX.instantiate()
-		root.add_child(cover)
-		Toon.apply(cover), Vector2i(84, 84), Vector3(0.35, 0.12, -1.0))
-	view.stretch_shrink = 2
-	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	dex.add_child(view)
-	view.position = Vector2(-14, -6)
+	var cover := TextureRect.new()
+	cover.texture = FISHODEX
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	dex.add_child(cover)
+	Ink.place(cover, 0, 0, 60, 74)
 	# La touche, comme un capuchon de clavier posé sur le coin du livre.
 	var cap := Ink.panel(dex, 32, 42, 34, 34, Ink.PAPER)
 	dex_key = Ink.label(cap, "", 19, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -161,7 +160,7 @@ func _lead() -> void:
 		return
 	_step = step
 	compass.lead = step >= 0
-	_notes.top = 178.0 if step >= 0 else 84.0
+	_notes.top = 188.0 if step >= 0 else 84.0
 	match step:
 		Quests.Step.GIFT: route(-1)
 		Quests.Step.STOP: _aim(world.bus_stops.filter(func(s): return s.id == "boutique")[0], "Arrêt Boutique")

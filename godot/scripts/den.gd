@@ -318,7 +318,7 @@ func _hearth() -> void:
 	Props.lamp(self, HEARTH + Vector3(0, 4.4, 2.0), Color("ffe0b0"), 3.6, 1.2)
 	var face := HEARTH + Vector3(0, 3.4, 0.92)
 	_spot(HEARTH + Vector3(0, 0, 2.0), 1.7, "Examiner le portrait", func(): examine("Papa et Maman", [
-		"Papa et Maman, le printemps où ils ont creusé le terrier.",
+		"Papa et Maman, l'année où ils ont creusé le terrier.",
 		"« Partis en voyage », dit Mamie. Quand on demande où, elle tricote plus vite."],
 		[[face + Vector3(0.4, -0.3, 4.4), face + Vector3(0, -0.45, 0), 40.0], [face + Vector3(0, 0, 2.9), face + Vector3(0, -0.3, 0), 38.0]]))
 	# Le panier de bûches.
@@ -624,7 +624,7 @@ func _cosy() -> void:
 				Props.part(self, "ball", sheet + Vector3(0.13, 0.08, 0.012), Vector3(0.12, 0.12, 0.02), Color("ffcf4a"))
 				Props.part(self, "ball", sheet + Vector3(-0.08, -0.04, 0.012), Vector3(0.09, 0.22, 0.02), Color("f08a35")).rotation.z = 0.5
 	Props.lamp(self, Vector3(-0.6, 2.3, -4.0), Color("ffc98a"), 4.2, 1.1)
-	# La toise, sur le pilier : un trait par printemps, une couleur par petit.
+	# La toise, sur le pilier : un trait par année, une couleur par petit.
 	for i in 12:
 		Props.part(self, "box", Vector3(0.35 + 0.05 * (i % 4 - 1.5), 0.5 + 0.105 * i + 0.03 * sin(i * 2.0), EDGE + 0.23), Vector3(0.12, 0.028, 0.02), KIDS[i % 4][1].lightened(0.15))
 	# Le jour tombe en rais de la lucarne.

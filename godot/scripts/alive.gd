@@ -94,6 +94,9 @@ func _toward(what: Variant) -> Vector2:
 	if what is Object and not is_instance_valid(what) or what == null:
 		return Vector2.ZERO
 	var at: Vector3 = what if what is Vector3 else (what as Node3D).global_position
+	# Un autre lapin se regarde dans les yeux, pas aux pieds.
+	if what is Node3D and what.has_meta("alive"):
+		at += (what as Node3D).global_basis.y * 1.4
 	var to := _who.global_transform.affine_inverse() * at - Vector3.UP * 1.4
 	var yaw := atan2(-to.x, -to.z)
 	if absf(yaw) > Attention.LOSE:

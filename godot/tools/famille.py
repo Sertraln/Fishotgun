@@ -225,7 +225,8 @@ def clear(p, gap, part="head", snug=False):
 
 
 def wear(rig, name, parts, bone):
-    """Accroche des morceaux à un os : ils suivent toutes les animations."""
+    """Accroche des morceaux à un os : ils suivent toutes les animations. « bone » peut aussi être une fonction
+    qui donne, pour un point, la part de chaque os : c'est ce qu'il faut à un tissu."""
     bpy.ops.object.select_all(action="DESELECT")
     for p in parts:
         p.select_set(True)
@@ -233,7 +234,13 @@ def wear(rig, name, parts, bone):
     bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active
     o.name = o.data.name = name
-    o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+    if callable(bone):
+        for v in o.data.vertices:
+            for b, k in bone(o.matrix_world @ v.co).items():
+                if k > 0.001:
+                    (o.vertex_groups.get(b) or o.vertex_groups.new(name=b)).add([v.index], k, "REPLACE")
+    else:
+        o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
     o.modifiers.new("Armature", "ARMATURE").object = rig
     o.parent = rig
     o.matrix_parent_inverse = rig.matrix_world.inverted()
@@ -463,7 +470,7 @@ def pruneau():
 
 
 def mamie():
-    """Mamie Clapier : gris perle, de longues oreilles un peu lasses, lunettes, chignon piqué d'aiguilles à
+    """Mamie Clapier : gris perle, de longues oreilles qui tombent, lunettes, chignon piqué d'aiguilles à
     tricoter, une robe unie et son châle."""
     robe, hem = "4f7f78", "f7ecd2"
     fur = coat("cfc3c0", "f7f2ea", muzzle="f7f2ea", tips="b3a5a6")
@@ -507,24 +514,39 @@ def mamie():
             needles += [tube([a, b], [0.006, 0.016], "c98f5a", sides=7), ball(b, (0.040, 0.040, 0.040), "e8743a" if s > 0 else "4f9486")]
         # Châle au crochet, fermé devant, épinglé d'une carotte.
         shawl = [neck(wool, 0.082, 1.05, 0.27)]
+        # Coupé comme un poncho, bras écartés : devant et dos tombent sur la robe, les côtés couvrent les bras.
+        soft = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(max(0.0, min(1.0, (x - a) / (b - a))))
         def cape(u, v):
             a = math.tau * u
-            wave = 0.018 * math.cos(a * 11) * v
-            deep = 0.27 + 0.07 * max(0.0, math.cos(a)) ** 3
+            side, front = math.sin(a), math.cos(a)
+            wave = 0.014 * math.cos(a * 11) * v
+            deep = 0.29 + 0.06 * max(0.0, front) ** 3
             q = BELLY.round(a, 1.03 - deep * v, 0.075 + 0.055 * v)
-            return Vector((q.x * 1.12, q.y * 1.12, q.z + wave))
-        shawl.append(patch(cape, wool, 66, 8))
+            hang = Vector((q.x * 1.12, q.y * 1.12, q.z))
+            # Au-dessus du bras : de l'encolure au coude, en retombant de part et d'autre.
+            reach = 0.25 + 0.21 * v
+            over = Vector((math.copysign(reach, side), front * (0.26 + 0.05 * v), 1.075 - 0.02 * v - 0.55 * abs(front) ** 1.6 * v))
+            p = hang.lerp(over, soft(0.62, 0.95, abs(side)))
+            return p + Vector((0, 0, wave))
+        def drape(p):
+            # La part du bras : pleine au-dessus de lui, nulle sur le ventre et le dos.
+            away = math.hypot(p.y, (p.z - 0.94) * 0.9)
+            arm = soft(0.10, 0.30, abs(p.x)) * (1 - soft(0.15, 0.30, away))
+            fore = arm * soft(0.34, 0.50, abs(p.x)) * 0.6
+            s = "L" if p.x > 0 else "R"
+            return {"Os.007": 1 - arm, "Os.005." + s: arm - fore, "Os.006." + s: fore}
+        shawl.append(patch(cape, wool, 88, 12))
         for v in (0.42, 0.98):
-            shawl.append(tube([cape(i / 66, v) for i in range(67)], 0.016, "f2d9a8", sides=5))
-        for i in range(32):
-            shawl.append(ball(cape(i / 32, 1.0) + Vector((0, 0, -0.022)), (0.020, 0.020, 0.026), "f2d9a8", u=8, v=6))
+            shawl.append(tube([cape(i / 88, v) for i in range(89)], 0.016, "f2d9a8", sides=5))
+        for i in range(40):
+            shawl.append(ball(cape(i / 40, 1.0) + Vector((0, 0, -0.022)), (0.020, 0.020, 0.026), "f2d9a8", u=8, v=6))
         pin = Vector((0, 0.385, 0.985))
         shawl += [tube([pin + Vector((0, 0, 0.045)), pin, pin + Vector((0, 0.005, -0.085))], [0.038, 0.036, 0.005], "f08a35", sides=9)]
         for k in (-1, 0, 1):
             shawl.append(tube([pin + Vector((0, 0, 0.04)), pin + Vector((0.030 * k, 0, 0.10))], [0.013, 0.004], "6fae5a", sides=5))
-        return {"Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": ("Os.007", shawl)}
+        return {"Tete_1chignon": ("Os", bun), "Tete_2aiguilles": ("Os", needles), "Tete_3lunettes": ("Os", glasses), "Chale": (drape, shawl)}
     dress("mamie_clapier", dressed, {"eyes": "shut", "blush": "eab0a8"}, inner="e8bdb8", gun=False, size=0.93, plump=1.12,
-          tall=1.30, ears=[(-1, 0.10, 1.25, 0.62), (1, 0.10, 1.25, 0.62)], stuff=stuff)
+          tall=1.85, ears=[(-1, 0.08, 0.50, 2.50), (1, 0.08, 0.50, 2.50)], stuff=stuff)
 
 
 def papa():

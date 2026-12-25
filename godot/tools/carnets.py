@@ -218,28 +218,19 @@ def letters(words, size, fine=4):
 
 # --- Matières communes ----------------------------------------------------------------------
 
-def leather(s, ramp, pattern):
-    """Cuir : du plus sombre au plus clair, avec un motif estampé."""
+def leather(s, ramp):
+    """Cuir matelassé : du plus sombre au plus clair."""
     n = s.blobs(17, 3) * 0.6 + s.blobs(7, 4) * 0.4
     s.bands(np.ones((s.h, s.w), bool), (n - 0.22) * 1.5, ramp[1:4])
-    if pattern == "scales":
-        for j in range(-1, s.h // 14 + 2):
-            for i in range(-1, s.w // 26 + 2):
-                cx, cy = i * 26 + (13 if j % 2 else 0), j * 14
-                d = np.hypot((s.xs - cx) / 13.0, (s.ys - cy) / 15.0)
-                m = (s.ys >= cy) & (np.abs(d - 0.97) < 0.05)
-                s.shade(m, 0.80)
-                s.shade((s.ys >= cy) & (np.abs(d - 0.86) < 0.045) & (s.xs < cx), 1.13)
-    else:
-        a, b = (s.xs + s.ys) % 36, (s.xs - s.ys) % 36
-        s.shade((a < 2) | (b < 2), 0.72)
-        s.shade((a == 2) | (b == 34), 1.22)
-        for y in range(0, s.h, 18):
-            for x in range(0, s.w + 36, 36):
-                cx = x + (18 if (y // 18) % 2 else 0)
-                s.put(s.disc(cx + 1, y + 1, 4), ramp[0])
-                s.put(s.disc(cx + 0.5, y, 3), "c98a2e")
-                s.put(s.disc(cx, y - 0.5, 1.5), "ffe08a")
+    a, b = (s.xs + s.ys) % 36, (s.xs - s.ys) % 36
+    s.shade((a < 2) | (b < 2), 0.72)
+    s.shade((a == 2) | (b == 34), 1.22)
+    for y in range(0, s.h, 18):
+        for x in range(0, s.w + 36, 36):
+            cx = x + (18 if (y // 18) % 2 else 0)
+            s.put(s.disc(cx + 1, y + 1, 4), ramp[0])
+            s.put(s.disc(cx + 0.5, y, 3), "c98a2e")
+            s.put(s.disc(cx, y - 0.5, 1.5), "ffe08a")
     # Bords usés : clair en haut, sombre en bas.
     edge = np.minimum(np.minimum(s.xs, s.w - 1 - s.xs), np.minimum(s.ys, s.h - 1 - s.ys))
     s.shade(edge < 5, 0.80)
@@ -305,190 +296,188 @@ def tape(s, x, y, w, h, color="e9cf86"):
 
 
 # --- Fishodex ------------------------------------------------------------------------------------
+# Un vieux carnet relié, dessiné à la main : des aplats, un trait d'encre qui tremble un peu, rien qui brille.
 
-def cute_fish(s, cx, cy, clip):
-    """La mascotte : une petite carpe ronde, ravie, qui va mordre."""
-    parts = []
-    def add(m, *tones):
-        parts.append((m & clip, tones))
-    tail = s.poly([(cx + 26, cy + 1), (cx + 44, cy - 20), (cx + 54, cy - 19), (cx + 48, cy), (cx + 54, cy + 19), (cx + 44, cy + 20)])
-    top = s.poly([(cx - 12, cy - 20), (cx - 2, cy - 36), (cx + 12, cy - 35), (cx + 22, cy - 16)])
-    low = s.poly([(cx + 2, cy + 20), (cx + 10, cy + 33), (cx + 20, cy + 30), (cx + 18, cy + 15)])
-    body = s.disc(cx, cy, 36, 26)
-    whole = tail | top | low | body
-    s.put(grow(whole, 3, True) & clip, "5a2417")
-    for m in (tail, top, low):
-        s.put(m & clip, "f08a35")
-        s.put(m & clip & ((s.xs * 2 + s.ys) % 9 < 2), "d9651f")
-    s.put(grow(body, 1) & ~body & (tail | top | low) & clip, "5a2417")
-    s.put(body & clip, "ff9f3f")
-    s.put(body & (s.ys < cy - 13) & clip, "f5832a")
-    s.put(body & s.disc(cx - 6, cy + 18, 33, 17) & clip, "ffe6ad")
-    for k in range(3):
-        m = body & s.disc(cx + 14 + k * 9, cy - 2, 5, 17 - k * 3) & ~s.disc(cx + 9 + k * 9, cy - 2, 5, 18 - k * 3)
-        s.put(m & (s.ys < cy + 12) & clip, "e0701f")
-    s.put(s.disc(cx - 10, cy - 19, 9, 2.6) & body & clip, "ffd08a")
-    # Nageoire de côté, œil immense, joue rose, sourire.
-    wing = s.poly([(cx + 2, cy + 6), (cx + 18, cy + 4), (cx + 20, cy + 14), (cx + 8, cy + 17)])
-    s.put(grow(wing, 1) & clip, "5a2417"); s.put(wing & clip, "f08a35")
-    s.put(s.disc(cx - 14, cy - 3, 10.5, 12) & clip, "3a1a1c"); s.put(s.disc(cx - 14, cy - 3, 8.8, 10.3) & clip, "fffdf6")
-    s.put(s.disc(cx - 16, cy - 2, 6.8, 8.6) & clip, "2a1a24")
-    s.put(s.disc(cx - 18, cy - 6, 2.8) & clip, "ffffff"); s.put(s.disc(cx - 13.5, cy + 2, 1.5) & clip, "ffffff")
-    s.put(s.disc(cx - 5, cy + 11, 5, 3) & clip, "ff8f86")
-    s.put(s.line(arc(cx - 25, cy + 7, 5.5, 4.5, 10, 150), 2) & clip, "5a2417")
+CLOTH, BIND, PAPER, PEN = "b8433a", "6a2b2c", "f6ead0", "33231f"
+
+
+def hand(points, seed=0, shake=1.1):
+    """Le tremblé de la main : la même ligne, repassée pas à pas."""
+    rng, out = np.random.default_rng(seed), []
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        n = max(1, int(math.hypot(bx - ax, by - ay) / 9))
+        out += [(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(n)]
+    out.append(points[-1])
+    push = rng.normal(0, shake, (len(out), 2))
+    push = (push + np.roll(push, 1, 0)) / 2
+    if points[0] == points[-1]:
+        push[-1] = push[0]
+    return [(x + dx, y + dy) for (x, y), (dx, dy) in zip(out, push)]
+
+
+def frame(x, y, w, h, seed=0, shake=1.1):
+    return hand([(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)], seed, shake)
+
+
+def crayon(s, mask, color, step=9, width=2.2, lean=0.7, seed=0):
+    """Quelques hachures dans une forme, comme au crayon de couleur."""
+    wave = 1.6 * np.sin(s.xs * 0.11 + seed) + 1.2 * np.sin(s.ys * 0.17)
+    s.put(mask & ((s.ys + s.xs * lean + wave) % step < width) & (s.blobs(max(6, int(step * 2)), seed) > 0.34), color)
+
+
+def ink_fish(s, cx, cy, k=1.0, pen=3.2, fine=True):
+    """Le poisson de la couverture, à l'encre et au crayon. k = sa taille ; fine : avec ses écailles."""
+    P = lambda pts: [(cx + x * k, cy + y * k) for x, y in pts]
+    back = [(-58 + 94 * t, -31 * math.sin(math.pi * t ** 0.80) ** 0.85 - 3 * t) for t in [i / 16 for i in range(17)]]
+    belly = [(-58 + 94 * t, 29 * math.sin(math.pi * t ** 0.86) ** 0.85 + 5 * t) for t in [i / 16 for i in range(16, -1, -1)]]
+    body = back + belly
+    tail = [(34, -4), (46, -18), (63, -27), (59, -10), (56, 2), (60, 14), (62, 29), (45, 19), (34, 6)]
+    top = [(-22, -27), (-10, -43), (6, -46), (20, -40), (24, -22)]
+    low = [(-8, 28), (0, 40), (12, 42), (16, 22)]
+    for part in (tail, top, low):
+        m = s.poly(P(part))
+        s.put(m, "e2752f"); crayon(s, m, "c95a24", 8 * k, 2.4 * k, -1.6)
+    m = s.poly(P(body))
+    s.put(m, "f2953f")
+    s.put(m & s.poly(P([(-60, 6), (-30, 11), (10, 12), (40, 6), (40, 40), (-60, 40)])), "fbe3b4")
+    crayon(s, m & (s.ys < cy - 8 * k), "e2752f", 9 * k, 2.4 * k, 0.8, 3)
+    draw = lambda pts, wide=1.0: s.put(s.line(P(pts), pen * wide), PEN)
+    draw(tail); draw(top); draw(low); draw(body + body[:1])
+    for y in (-14, -4, 14, 22) if fine else ():
+        draw([(42, y * 0.5), (55, y)], 0.6)
+    # L'ouïe, quelques écailles, la nageoire, l'œil rond et le sourire.
+    draw(arc(-34, 0, 16, 24, -52, 52), 0.8)
+    for x, y in ((-6, -14), (8, -14), (22, -10), (1, -4), (15, -3), (28, 0)) if fine else ():
+        draw(arc(x, y, 5, 5, 20, 160, 6), 0.7)
+    wing = arc(-10, 12, 15, 9, -80, 80, 8)
+    m = s.poly(P(wing + [(-14, 12)]))
+    s.put(m, "e2752f"); draw([(-14, 12)] + wing + [(-14, 12)], 0.8)
+    if fine:
+        draw([(-8, 10), (0, 9)], 0.6); draw([(-8, 14), (0, 15)], 0.6)
+    s.put(s.disc(cx - 38 * k, cy - 7 * k, 7.5 * k), PEN); s.put(s.disc(cx - 38 * k, cy - 7 * k, 5.6 * k), "fffdf6")
+    s.put(s.disc(cx - 39 * k, cy - 6 * k, 3.3 * k), PEN)
+    draw(arc(-52, 5, 8, 6, 20, 120, 6), 0.8)
+
+
+def bound(s, x, y, w, h, back, seed=5):
+    """La toile, le dos et les coins de cuir d'un livre relié, dans ce rectangle."""
+    all_ = s.box(x, y, w, h)
+    s.put(all_, CLOTH); crayon(s, all_, "a93a33", 13, 2.0, 0.9, seed)
+    dark = all_ & (s.xs < x + back)
+    cut = back * 1.25
+    for sy in (0, 1):
+        away = (x + w - s.xs) + (s.ys - y if sy == 0 else y + h - s.ys)
+        dark |= all_ & (away < cut)
+    s.put(dark, BIND); crayon(s, dark, "592224", 11, 2.0, -0.8, seed + 1)
 
 
 def fishodex_cover():
     s = Sheet()
-    leather(s, ["3c2015", "633c22", "7c4c2b", "8f5a34", "b98550"], "scales")
-    spine(s, None)
-    stitches(s, 8, "f3dfae", "3c2015")
-    s.title("FISHODEX", 129, 50, 28, 15.5, 9, ["fff6cf", "ffe27a", "ffc93c", "f7a02c", "9a4b16"], gap=4)
-    cx, cy, r = 133, 164, 84
-    glass = porthole(s, cx, cy, r)
-    s.bands(glass, (s.ys - cy + r) / (2 * r), ["9be3dc", "6fcbd0", "49adc2", "3a8fb0", "2f6f98"])
-    # Rais de lumière, fond de sable, algues et bulles.
-    for k, (a, w) in enumerate(((-46, 9), (-14, 14), (24, 7))):
-        m = glass & (np.abs(s.xs - (cx + a) - (s.ys - cy + r) * 0.33) < w) & (s.ys < cy + 34 - k * 8)
-        s.c[m] = s.c[m] * 0.78 + 255 * 0.22
-    floor = glass & (s.ys > cy + 49 + 4 * np.sin(s.xs * 0.09))
-    s.put(floor, "f0d28c"); s.put(floor & (s.ys < cy + 52 + 4 * np.sin(s.xs * 0.09)), "fff0bd"); s.put(floor & (s.blobs(4, 2) > 0.72), "d9b366")
-    for x, high, col in ((-52, 40, "3f9a5f"), (-44, 27, "5fbf6f"), (50, 34, "3f9a5f"), (42, 22, "5fbf6f")):
-        weed = s.line([(cx + x + 4 * math.sin(i * 0.9), cy + 58 - high * i / 8) for i in range(9)], 5.5)
-        s.put(grow(weed, 1) & glass, "1f5a48"); s.put(weed & glass, col)
-    star = [(cx + 20 + (8 if i % 2 == 0 else 3.6) * math.sin(math.tau * i / 10), cy + 61 - (8 if i % 2 == 0 else 3.6) * math.cos(math.tau * i / 10)) for i in range(10)]
-    s.put(grow(s.poly(star), 1) & glass, "8f3a2a"); s.put(s.poly(star) & glass, "ff7f5c")
-    for x, y, q in ((-26, -34, 5), (-37, -46, 3.4), (-20, -52, 2.6), (46, -30, 4), (53, -42, 2.6), (28, -50, 3)):
-        s.put(s.disc(cx + x, cy + y, q) & glass, "e2fbf6"); s.put(s.disc(cx + x + 0.8, cy + y + 0.8, q - 1.4) & glass, "8fd9dc")
-    cute_fish(s, cx + 14, cy + 6, glass)
-    # L'hameçon, appâté d'une carotte.
-    hx = cx - 47
-    s.put(grow(s.line([(hx, cy - 74), (hx, cy - 8)], 2), 1) & glass, "3a5a6e"); s.put(s.line([(hx, cy - 74), (hx, cy - 8)], 2) & glass, "fffdf6")
-    hook = s.line([(hx, cy - 8), (hx, cy + 10)] + arc(hx + 7, cy + 10, 7, 8, 180, 0) + [(hx + 14, cy + 5)], 3.4)
-    s.put(grow(hook, 2) & glass, "2a3a4a"); s.put(hook & glass, "dfe6ee"); s.put(hook & (s.xs < hx) & glass, "ffffff")
-    root = s.poly([(hx - 7, cy + 3), (hx + 6, cy + 3), (hx + 3, cy + 20), (hx - 1, cy + 29), (hx - 4, cy + 20)])
-    leaf = s.line([(hx - 1, cy + 3), (hx - 7, cy - 7)], 4) | s.line([(hx, cy + 3), (hx + 5, cy - 8)], 4) | s.line([(hx, cy + 3), (hx - 1, cy - 11)], 4)
-    s.put(grow(root | leaf, 2, True) & glass, "4a2414"); s.put(leaf & glass, "6fbf4f"); s.put(root & glass, "ff8f35")
-    s.put(root & (s.xs < hx - 3) & glass, "ffb767"); s.put(root & np.isin(s.ys - int(cy), (8, 9, 15, 21)) & (s.xs > hx - 1) & glass, "d9651f")
-    # Reflet du hublot.
-    shine = glass & s.disc(cx - 22, cy - 22, 60) & ~s.disc(cx - 16, cy - 15, 62)
-    s.c[shine] = s.c[shine] * 0.35 + 255 * 0.65
-    # Étiquette collée.
-    s.put(s.box(64, 268, 142, 27, 3), INK); s.put(s.box(66, 270, 138, 23, 2), "f7ecd0"); s.shade(s.box(66, 290, 138, 3), 0.86)
-    s.text("Carnet de voyage", 135, 280, 17, "5a3420", most=118)
-    tape(s, 54, 264, 20, 12); tape(s, 196, 264, 20, 12)
+    bound(s, 0, 0, PW, PH, 30)
+    s.put(s.line(hand([(31, 0), (31, PH)], 2, 0.8), 3), PEN)
+    for y, to in ((0, 1), (PH, -1)):
+        s.put(s.line(hand([(PW - 38, y), (PW, y + 38 * to)], 3, 0.6), 3), PEN)
+    # Une étiquette découpée aux ciseaux, avec son double filet.
+    label = frame(50, 46, 168, 186, 4, 1.6)
+    s.shade(np.roll(np.roll(s.poly(label[:-1]), 4, 0), 3, 1), 0.72)
+    s.put(s.poly(label[:-1]), PAPER); s.put(s.line(label, 3.4), PEN)
+    s.put(s.line(frame(58, 54, 152, 170, 5, 0.8), 1.5), "a8573c")
+    s.text("Fishodex", 134, 86, 43, PEN, most=138)
+    s.put(s.line(hand([(74, 108), (112, 111), (152, 107), (196, 110)], 6, 0.7), 2.6), CLOTH)
+    ink_fish(s, 134, 163, 1.08)
+    # Un petit fond d'eau, trois bulles.
+    for y, a, b in ((205, 78, 122), (211, 112, 188), (203, 146, 176)):
+        s.put(s.line(hand([(a + (b - a) * i / 8, y + 2.2 * math.sin(i * 1.6)) for i in range(9)], y, 0.3), 2), "5f93a3")
+    for x, y, r in ((67, 146, 3.2), (72, 134, 2.4), (66, 125, 1.8)):
+        s.put(s.disc(x, y, r) & ~s.disc(x, y, r - 1.4), "5f93a3")
+    s.text("Carnet de pêche", 134, 262, 21, PAPER, most=150)
     return s.save("fishodex_couverture")
 
 
-def palm(s, x, y, high, lean, clip):
-    trunk = [(x + lean * (i / 8) ** 2, y - high * i / 8) for i in range(9)]
-    m = np.zeros((s.h, s.w), bool)
-    for i, (a, b) in enumerate(zip(trunk, trunk[1:])):
-        m |= s.line([a, b], 9 - i * 0.5)
-    s.put(grow(m, 2) & clip, INK); s.put(m & clip, "a9703c"); s.put(m & (s.ys % 7 < 2) & clip, "7d4c28")
-    tx, ty = trunk[-1]
-    leaves = np.zeros_like(m)
-    for a, r in ((200, 34), (232, 30), (275, 24), (318, 31), (348, 35), (165, 26), (22, 27)):
-        ex, ey = tx + r * math.cos(math.radians(a)), ty + r * 0.75 * math.sin(math.radians(a)) + 9
-        mx, my = tx + r * 0.55 * math.cos(math.radians(a)), ty + r * 0.8 * math.sin(math.radians(a)) - 3
-        leaves |= s.line([(tx, ty), (mx, my)], 7) | s.line([(mx, my), (ex, ey)], 5)
-    s.put(grow(leaves, 2) & clip, INK); s.put(leaves & clip, "4fa85a")
-    s.put(leaves & ~np.roll(leaves, 2, 0) & clip, "9be07a"); s.put(leaves & ~np.roll(leaves, -2, 0) & clip, "2f7a4f")
-    for dx, dy in ((-4, 4), (4, 5), (0, 8)):
-        s.put(s.disc(tx + dx, ty + dy, 4.6) & clip, INK); s.put(s.disc(tx + dx, ty + dy, 3.2) & clip, "8a5230"); s.put(s.disc(tx + dx - 1, ty + dy - 1, 1.2) & clip, "d9a066")
+def fishodex_icon():
+    """Le même carnet pour l'écran de jeu : moins de détails, un trait plus gros."""
+    s = Sheet(204, 252)
+    # Le signet, l'épaisseur des pages, puis le plat.
+    mark = s.poly([(118, 214), (142, 214), (142, 250), (130, 239), (118, 250)])
+    s.put(grow(mark, 5, True), PEN); s.put(mark, "f0b840")
+    block = s.box(16, 14, 180, 220, 9)
+    s.put(grow(block, 6, True), PEN); s.put(block, PAPER)
+    s.put(block & (s.xs > 186) & (s.xs % 4 < 1), "cdb58a"); s.put(block & (s.ys > 222) & (s.ys % 4 < 1), "cdb58a")
+    board_ = s.box(8, 8, 178, 214, 9)
+    s.put(grow(board_, 6, True), PEN)
+    art = Sheet(204, 252)
+    bound(art, 8, 8, 178, 214, 30)
+    s.c[board_] = art.c[board_]
+    s.put(s.box(38, 8, 6, 214), PEN)
+    label = s.box(54, 44, 118, 142, 6)
+    s.put(grow(label, 5, True), PEN); s.put(label, PAPER)
+    ink_fish(s, 112, 106, 0.90, 6.0, False)
+    for y, wide in ((148, 74), (164, 50)):
+        s.put(s.line(hand([(112 - wide / 2, y), (112 + wide / 2, y)], y, 0.8), 6), "a8573c")
+    im = s.save("fishodex_icone")
+    im.filepath_raw, im.file_format = os.path.join(ART, "ui", "fishodex.png"), "PNG"
+    im.save()
+
+
+def notebook(seed):
+    """Une page de cahier : papier crème, lignes bleu pâle, marge rouge."""
+    s = Sheet(fill=PAPER, seed=seed)
+    s.put((s.blobs(26, seed) > 0.66), "f1e2c2")
+    s.put((s.ys % 20 == 12) & (s.ys > 40), "c9d6d3")
+    s.put(s.xs == 26, "dd9c8c")
+    return s
 
 
 def fishodex_promise():
-    """Page de garde : une affiche de vacances, trop belle pour être honnête."""
-    s = parchment(11)
-    x0, y0, w, h = 15, 17, 210, 222
-    s.shade(s.box(x0 + 3, y0 + 4, w, h), 0.80)
-    s.put(s.box(x0, y0, w, h), INK); s.put(s.box(x0 + 2, y0 + 2, w - 4, h - 4), "fff3cf")
-    pic = s.box(x0 + 7, y0 + 7, w - 14, h - 14)
-    s.put(s.box(x0 + 6, y0 + 6, w - 12, h - 12), INK)
-    sea = 152
-    s.bands(pic, (s.ys - y0) / (sea - y0), ["2f7f9f", "46a6b4", "7fcfc0", "ffe39a", "ffc46b", "ff9f66"])
-    ang = np.degrees(np.arctan2(sea - s.ys, s.xs - 120.0))
-    rays = pic & (s.ys < sea) & (ang % 20 < 9)
-    s.c[rays] = s.c[rays] * 0.72 + rgb("fff6c8") * 0.28
-    s.put(s.disc(120, sea, 47) & pic, "ffe9a0"); s.put(s.disc(120, sea, 41) & pic, "ffcf4a"); s.put(s.disc(120, sea, 41) & (s.ys > sea - 14) & pic, "ffb23c")
-    water = pic & (s.ys >= sea)
-    s.bands(water, (s.ys - sea) / 46.0, ["6fd0cf", "49b3c4", "3896b4"])
-    s.put(water & (np.abs(s.xs - 120) < 30 - (s.ys - sea) * 0.5) & (s.ys % 5 < 2), "ffe9a0")
-    s.put(water & (s.ys % 7 == 3) & ((s.xs + s.ys * 5) % 34 < 11), "c8f3ea")
-    # Nuages et mouettes.
-    for cx, cy in ((44, 112), (200, 108)):
-        cloud = s.disc(cx, cy, 15, 6) | s.disc(cx - 7, cy - 5, 8, 6) | s.disc(cx + 5, cy - 7, 9, 8)
-        s.put(cloud & pic, "fffaf0"); s.put(cloud & (s.ys > cy + 1) & pic, "f6d9b8")
-    for cx, cy in ((70, 118), (82, 126), (172, 122)):
-        s.put((s.line([(cx - 6, cy - 3), (cx, cy), (cx + 6, cy - 3)], 1.8)) & pic, "3a5a6e")
-    sand = pic & (s.ys > 186 + 5 * np.sin((s.xs - 30) * 0.028))
-    foam = pic & (s.ys > 182 + 5 * np.sin((s.xs - 30) * 0.028)) & ~sand
-    s.put(foam, "fffdf6"); s.put(sand, "f6d88f"); s.put(sand & (s.blobs(4, 6) > 0.74), "e2bb6c"); s.put(sand & (s.ys > 222), "eac77a")
-    palm(s, 40, 214, 84, 13, pic); palm(s, 206, 216, 70, -15, pic)
-    # Le FishoBus en personne, et le panneau du bout du monde.
-    s.put(s.disc(118, 224, 56, 5) & pic, "d3a95c")
-    s.paste(sprite("textures/fish/fishobus.png"), 60, 176)
-    s.rect(177, 180, 6, 46, INK); s.rect(179, 180, 2, 45, "a9703c")
-    s.put(s.box(151, 166, 61, 18, 2), INK); s.put(s.box(153, 168, 57, 14, 1), "c98a4f"); s.shade(s.box(153, 179, 57, 3), 0.82)
-    s.text("Terminus", 181, 174, 13, "fff6dc", most=50)
-    s.title("LE PARADIS", 120, 45, 20, 13, 7, ["ffffff", "fff3c0", "ffe07a", "ffc93c", "b4441f"], gap=3, deep=3)
-    s.text("vous attend", 120, 73, 22, "fffdf0", rim=INK)
-    s.text("au Terminus !", 120, 93, 22, "fffdf0", rim=INK)
-    for x, y in ((8, 11), (206, 11), (8, 230), (206, 230)):
-        tape(s, x, y, 26, 14)
-    s.text("Carnet complet", 116, 256, 19, VIOLET, most=180)
-    s.text("= un aller simple !", 116, 275, 19, VIOLET, most=180)
-    s.text("(retour non prévu)", 116, 293, 13, "a5895a")
+    """Page de garde : la promesse, dessinée au crayon de couleur."""
+    s = notebook(11)
+    s.text("Le paradis", 128, 34, 33, PEN, most=190)
+    s.text("vous attend", 128, 64, 25, PEN, most=190)
+    s.text("au Terminus !", 128, 92, 29, CLOTH, most=190)
+    s.put(s.line(hand([(70, 109), (128, 112), (188, 108)], 8, 0.8), 3), CLOTH)
+    pic = s.poly(frame(36, 124, 186, 122, 9, 1.4)[:-1])
+    s.put(pic, "fdf3da")
+    sun = s.disc(128, 196, 33) & (s.ys < 197)
+    s.put(sun, "f7c548"); crayon(s, sun, "eda838", 8, 2.4, 0.9)
+    for i in range(9):
+        a = math.radians(188 + 20.5 * i)
+        s.put(s.line(hand([(128 + 41 * math.cos(a), 196 + 41 * math.sin(a)), (128 + 58 * math.cos(a), 196 + 58 * math.sin(a))], i, 0.7), 3), "eda838")
+    sea = pic & (s.ys >= 197)
+    s.put(sea, "8fc3cb"); crayon(s, sea, "6faab6", 9, 2.4, 0.15, 2)
+    sand = pic & (s.ys > 222 + 4 * np.sin(s.xs * 0.05))
+    s.put(sand, "f2d493"); crayon(s, sand, "dcb870", 9, 2.0, 0.8, 4)
+    s.put(s.line(hand([(37, 197), (221, 197)], 10, 0.6), 2.4) & pic, PEN)
+    for side, x in ((1, 58), (-1, 202)):
+        trunk = hand([(x, 238), (x + 5 * side, 206), (x + 14 * side, 176)], x, 0.6)
+        s.put(s.line(trunk, 8), PEN); s.put(s.line(trunk, 4), "b98550")
+        tx, ty = trunk[-1]
+        for a in (195, 232, 285, 325, 352):
+            r = 25
+            leaf = [(tx, ty), (tx + r * 0.6 * math.cos(math.radians(a)), ty + r * 0.8 * math.sin(math.radians(a))), (tx + r * math.cos(math.radians(a)), ty + r * 0.55 * math.sin(math.radians(a)) + 7)]
+            s.put(s.line(leaf, 7) & pic, PEN); s.put(s.line(leaf, 3.4) & pic, "6fa45a")
+    s.paste(sprite("textures/fish/fishobus.png"), 72, 194)
+    s.put(s.line(frame(36, 124, 186, 122, 9, 1.4), 3), PEN)
+    s.text("Carnet complet = un aller simple", 128, 266, 17, PEN, most=186)
+    s.text("(retour non prévu)", 128, 288, 14, "a8573c")
     return s.save("fishodex_promesse")
 
 
-def stamp(s, x, y, w, h, back, px, name, cancel=False):
-    """Timbre dentelé, un vrai poisson du jeu dessus."""
-    paper = s.box(x, y, w, h)
-    for i in range(0, w, 7):
-        paper &= ~s.disc(x + i + 3.5, y, 2.2) & ~s.disc(x + i + 3.5, y + h, 2.2)
-    for i in range(0, h, 7):
-        paper &= ~s.disc(x, y + i + 3.5, 2.2) & ~s.disc(x + w, y + i + 3.5, 2.2)
-    s.shade(np.roll(np.roll(paper, 3, 0), 2, 1) & ~paper, 0.78)
-    s.put(paper, "fffaf0")
-    pic = s.box(x + 6, y + 6, w - 12, h - 24)
-    s.put(pic, back[0]); s.put(pic & (s.ys > y + 6 + (h - 24) * 0.62 + 2 * np.sin(s.xs * 0.35)), back[1])
-    s.put(pic & (((s.xs - x) + (s.ys - y) * 2) % 23 < 2) & (s.ys < y + 26), back[2])
-    ph, pw = px.shape[:2]
-    s.paste(px, x + w // 2 - pw // 2, y + 6 + (h - 24) // 2 - ph // 2)
-    s.text(name, x + w / 2, y + h - 11, 13, "4a3a34")
-    if cancel:
-        cx, cy = x + w - 14, y + 14
-        ring = (s.disc(cx, cy, 15) & ~s.disc(cx, cy, 13)) | (s.disc(cx, cy, 9.5) & ~s.disc(cx, cy, 8.3))
-        for k in range(3):
-            ring |= (np.abs(s.ys - (cy - 6 + k * 6) - 1.5 * np.sin((s.xs - cx) * 0.45)) < 1) & (s.xs > cx - 44) & (s.xs < cx - 15)
-        s.c[ring] = s.c[ring] * 0.35 + rgb(VIOLET) * 0.65
-
-
 def fishodex_page():
-    s = parchment(23)
-    s.title("POISSONS", 129, 27, 15, 10, 5, ["8fe0c4", "5fbfa6", "3e9a8a", "3e7f77", "1f4a47"], gap=3, deep=2)
-    fish = [("poisson_clown", "Clown", ("bfe9e2", "8fd2d0", "e6faf5")), ("crabe", "Crabe", ("ffe0a6", "f2c277", "fff2cf")), ("sardine", "Sardine", ("cfe0f6", "a5c3e8", "eaf3ff")),
-            ("baby_shark", "???", None), ("koi_magma", "???", None), ("poisson_radioactif", "???", None)]
-    for i, (name, label, back) in enumerate(fish):
-        x, y = 27 + (i % 2) * 104, 50 + (i // 2) * 84
+    s = notebook(23)
+    s.text("Poissons", 130, 24, 30, PEN)
+    s.put(s.line(hand([(84, 40), (130, 43), (178, 39)], 7, 0.7), 2.6), CLOTH)
+    fish = [("poisson_clown", "Clown"), ("crabe", "Crabe"), ("sardine", "Sardine"), ("baby_shark", ""), ("koi_magma", ""), ("poisson_radioactif", "")]
+    for i, (name, label) in enumerate(fish):
+        x, y = 34 + (i % 2) * 100, 52 + (i // 2) * 84
+        line = frame(x, y, 92, 74, 30 + i, 1.2)
+        s.put(s.poly(line[:-1]), "fffaf0" if label else "efe0c0"); s.put(s.line(line, 2.6), PEN if label else "b39a72")
         px = sprite("textures/fish/%s.png" % name)
-        if back:
-            stamp(s, x, y, 98, 78, back, px, label, i == 0)
-            continue
-        # Place vide : une ombre, et tout reste à pêcher.
-        rim = s.box(x + 2, y + 2, 94, 74, 3) & ~s.box(x + 4, y + 4, 90, 70, 3)
-        s.put(rim & ((s.xs + s.ys) % 9 < 5), "b8965a")
-        if px.shape[1] > 88 or px.shape[0] > 54:
+        if px.shape[1] > 82 or px.shape[0] > 50:
             px = px[::2, ::2]
         ph, pw = px.shape[:2]
-        s.paste(px, x + 49 - pw // 2, y + 31 - ph // 2, "d2b67c")
-        s.text("???", x + 49, y + 66, 14, "a5895a")
-    ring = sprite("ui/carnet/coffee.png")[::3, ::3]
-    m = np.zeros((PH, PW), bool); h, w = ring.shape[:2]
-    m[268:268 + h, 196:196 + w][ring[:PH - 268, :PW - 196, 3] > 0.3] = True
-    s.shade(m, 0.88)
+        if label:
+            s.paste(px, x + 46 - pw // 2, y + 28 - ph // 2)
+        s.text(label or "?", x + 46, y + (62 if label else 38), 15 if label else 40, PEN if label else "b39a72", most=84)
     return s.save("fishodex_page")
 
 
@@ -496,7 +485,7 @@ def fishodex_page():
 
 def lapinodex_cover():
     s = Sheet()
-    leather(s, ["1f1238", "3a2163", "4a2a78", "57348c", "8a62c0"], "quilt")
+    leather(s, ["1f1238", "3a2163", "4a2a78", "57348c", "8a62c0"])
     spine(s, None)
     stitches(s, 8, "ffc93c", "1f1238")
     s.put(s.box(34, 26, 192, 50, 8), "1f1238")
@@ -684,7 +673,8 @@ def corner(parts, x, z, sx, sz, y):
     parts.append(ball((x + 0.040 * sx, y + 0.012, z + 0.040 * sz), (0.023, 0.008, 0.023), "a86a1e", u=12, v=8))
 
 
-def book(name, hide, dark, cover, promise, page, ribbon, rings, extra=None):
+def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None):
+    """« plain » : un simple carnet relié, sans coins de métal, sans nerfs ni hublot."""
     D, T, M = 0.125, 0.040, 0.030
     e = W / 2
     back = [board(W, H, T, (0, -D / 2 - T / 2, 0), hide)]
@@ -692,46 +682,30 @@ def book(name, hide, dark, cover, promise, page, ribbon, rings, extra=None):
         y = -D / 2 + 0.009 + (D - 0.018) * i / 6
         back.append(board(W - 2 * M + (0.006 if i % 2 else 0), H - 2 * M + (0.006 if i % 2 else 0), D / 7, (0.004, y, M), "f3e7c6" if i % 2 else "cdb27a", 0.035, 0.002))
     back.append(sheet((W - 2 * M, H - 2 * M), (0.004, D / 2 + 0.0015, M), page))
-    for sz, z in ((1, 0), (-1, H)):
+    for sz, z in () if plain else ((1, 0), (-1, H)):
         corner(back, -e - 0.004, z - 0.004 * sz, 1, sz, -D / 2 - T / 2)
     # Marque-page qui dépasse en bas.
     back.append(patch(lambda u, v: Vector((-0.02 + 0.05 * u + 0.012 * math.sin(v * 5), 0.01 + 0.17 * v, 0.032 - 0.028 * min(1, v * 2.2) + 0.008 * math.sin(v * 9))), ribbon, 2, 12))
-    if rings:
-        for i in range(8):
-            z = 0.075 + (H - 0.15) * i / 7
-            back.append(tube([(e - 0.040 + 0.072 * math.cos(a), 0.012 + 0.098 * math.sin(a), z) for a in [-2.75 + 5.5 * k / 16 for k in range(17)]], 0.0135, "dfe3ea", sides=8))
-    else:
-        # Dos rond à nerfs dorés.
-        back.append(tube([(e - 0.012, 0.0, 0.006), (e - 0.012, 0.0, H - 0.006)], 0.074, dark, sides=22))
-        for z in (0.10, 0.27, H / 2, H - 0.27, H - 0.10):
-            back.append(tube([(e - 0.012, 0.0, z - 0.013), (e - 0.012, 0.0, z + 0.013)], 0.081, GOLD, sides=22))
+    # Dos rond ; à nerfs dorés pour le Don.
+    back.append(tube([(e - 0.012, 0.0, 0.006), (e - 0.012, 0.0, H - 0.006)], 0.074, dark, sides=22))
+    for z in () if plain else (0.10, 0.27, H / 2, H - 0.27, H - 0.10):
+        back.append(tube([(e - 0.012, 0.0, z - 0.013), (e - 0.012, 0.0, z + 0.013)], 0.081, GOLD, sides=22))
     front = [board(W, H, T, (0, D / 2 + T / 2 + 0.004, 0), hide)]
     y = D / 2 + T + 0.004
     front.append(sheet((W - 0.020, H - 0.020), (0, y + 0.0012, 0.010), cover))
     front.append(sheet((W - 2 * M, H - 2 * M), (0.004, D / 2 + 0.0028, M), promise, -1))
-    for sz, z in ((1, 0), (-1, H)):
-        corner(front, -e - 0.004, z - 0.004 * sz, 1, sz, y - 0.004)
-    # Le cadre du hublot, en relief sur le dessin.
-    px = (W - 0.020) / PW
-    at = Vector((W / 2 - 0.010 - 133 * px, y + 0.004, 0.010 + (PH - (164 if rings else 168)) * (H - 0.020) / PH))
-    front.append(tube([at + Vector((0.2205 * math.cos(a), 0, 0.2215 * math.sin(a))) for a in [math.tau * i / 44 for i in range(45)]], 0.0145, GOLD, sides=8))
+    if not plain:
+        for sz, z in ((1, 0), (-1, H)):
+            corner(front, -e - 0.004, z - 0.004 * sz, 1, sz, y - 0.004)
+        # Le cadre du hublot, en relief sur le dessin.
+        px = (W - 0.020) / PW
+        at = Vector((W / 2 - 0.010 - 133 * px, y + 0.004, 0.010 + (PH - 168) * (H - 0.020) / PH))
+        front.append(tube([at + Vector((0.2205 * math.cos(a), 0, 0.2215 * math.sin(a))) for a in [math.tau * i / 44 for i in range(45)]], 0.0145, GOLD, sides=8))
     group("Livre", back)
     group("Couverture", front, (e - 0.012, D / 2 + 0.002, 0))
     if extra:
         extra(D, e, M)
     export(name + ".glb")
-
-
-def carrot_pencil(D, e, M):
-    """Le crayon-carotte, glissé dans sa boucle de cuir."""
-    x, y = -e - 0.030, -0.030
-    p = [tube([(x, y, 0.72), (x, y, 0.62), (x, y, 0.30)], [0.026, 0.036, 0.022], "ff8f35", sides=12), tube([(x, y, 0.30), (x, y, 0.255)], [0.022, 0.009], "f3d9a0", sides=12), tube([(x, y, 0.258), (x, y, 0.232)], [0.009, 0.002], INK, sides=8)]
-    for k, h in ((-1, 0.10), (0, 0.15), (1, 0.11)):
-        p.append(tube(curve((x, y, 0.715), (x + 0.02 * k, y, 0.715 + h * 0.6), (x + 0.055 * k, y + 0.01, 0.715 + h), 6), [0.010, 0.016, 0.019, 0.017, 0.012, 0.002], "6fbf4f", sides=8))
-    for z in (0.66, 0.58, 0.50, 0.42):
-        p.append(tube([(x + 0.034 * math.cos(a), y + 0.034 * math.sin(a), z) for a in (0.6, 1.1, 1.6, 2.1)], 0.0035, "d9651f", sides=5))
-    p.append(tube([(x, y, 0.445), (x, y, 0.500)], 0.040, "7c4c2b", sides=14))
-    group("Crayon", p, (x, y, 0.47))
 
 
 def quill(D, e, M):
@@ -761,7 +735,8 @@ def quill(D, e, M):
 
 def fishodex():
     reset()
-    book("fishodex", "7c4c2b", "4d3020", fishodex_cover(), fishodex_promise(), fishodex_page(), "d8483f", True, carrot_pencil)
+    fishodex_icon()
+    book("fishodex", CLOTH, BIND, fishodex_cover(), fishodex_promise(), fishodex_page(), "f0b840", True)
 
 
 def lapinodex():
