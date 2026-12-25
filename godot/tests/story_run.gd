@@ -104,7 +104,17 @@ func opening() -> void:
 	var hour: float = game.time_of_day
 	assert(den and den.name == "Den" and w.has_node("Intro") and not w.player.controls_enabled)
 	await until(func(): return talk.active, 20.0, "le titre")
-	await chat([], func(): return w.has_node("Intro") and w.get_node("Intro")._frame.visible, "l'album")
+	# On choisit son lapin au-dessus du panier : à la flèche, puis en confirmant.
+	var screen := func() -> Node: return w.get_node("Intro").ui.find_children("*", "HeroPick", true, false).pop_back()
+	await chat([], func(): return screen.call() != null, "le choix du lapin")
+	await create_timer(0.3).timeout
+	key("ui_right")
+	await process_frame
+	assert(screen.call()._picked != 0 and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	screen.call()._picked = 1
+	screen.call()._go.pressed.emit()
+	await chat([], func(): return w.get_node("Intro")._frame.visible, "l'album")
+	assert(game.hero == "civet")
 	await until(func(): return talk.active, 10.0, "la première photo")
 	var intro = w.get_node("Intro")
 	key("pause")
@@ -118,7 +128,7 @@ func opening() -> void:
 	assert(not paused and talk.active)
 	await chat([], func(): return not w.has_node("Intro"), "la fin du début")
 	assert(w.interior == den and not den.busy and den.book.visible and den.mamie.visible and w.player.visible and w.player.controls_enabled)
-	assert(root.get_camera_3d() == den.eye and absf(game.time_of_day - hour) < 0.3 and w.burrow.get_node("Battant").rotation.y == 0.0)
+	assert(root.get_camera_3d() == den.eye and w.player._hero == "civet" and absf(game.time_of_day - hour) < 0.3 and w.burrow.get_node("Battant").rotation.y == 0.0)
 
 
 ## Le terrier : la partie y commence, on monte vraiment l'escalier, chaque objet se regarde.
@@ -149,7 +159,7 @@ func home() -> void:
 		assert(den.to_local(w.player.global_position).x > den.HEARTH.x + 1.3, way)
 	# La souris dit ce qu'elle montre, et rien quand elle ne montre rien.
 	await stand(den, Vector3(0, 0, 3.6))
-	for one: Array in [["Ton lit", true], ["", false]]:
+	for one: Array in [["Le lit de Pruneau", true], ["", false]]:
 		var spot := Vector2(3, 3)
 		for thing in den.things:
 			if thing[1] == one[0]:
@@ -210,16 +220,13 @@ func first_steps() -> void:
 	assert(game.arms.is_empty() and not game.tutorial_done)
 	w.hud.talk()
 	var limit := Time.get_ticks_msec() + 30000
-	while game.arms.is_empty() or is_instance_valid(w.hud.book) or w.travelling or paused:
+	while w.hud._chatting:
 		assert(Time.get_ticks_msec() < limit, "trop long : le marchand")
-		if is_instance_valid(w.hud.book):
+		if talk._choosing:
+			talk._choice_buttons[0].pressed.emit()
+		elif talk.active or w.has_node("Obtained"):
 			key("interact")
 		await process_frame
-	await process_frame
-	if is_instance_valid(w.hud.book):
-		await until(func():
-			if is_instance_valid(w.hud.book): key("interact")
-			return not is_instance_valid(w.hud.book), 20.0, "son histoire")
 	assert(game.arms == {"lance": 1} and game.weapon == "lance" and game.tutorial_done and w.player.controls_enabled and not paused)
 	assert(step.call() == quests.Step.STOP and w.hud.compass.pin.id == "boutique")
 	var stop = w.hud.compass.pin

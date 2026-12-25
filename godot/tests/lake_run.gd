@@ -214,7 +214,7 @@ func obstacles(w) -> void:
 
 ## On pêche partout, sans point fixe : chaque berge a son banc de poissons, dans le bon lac.
 func shores(w, game) -> void:
-	assert(w.banks.size() == 20)
+	assert(w.banks.size() == 9)
 	var spot = w.fishing_spot
 	for bank in w.banks:
 		w.player.arrive(bank.global_position, bank.global_position + Vector3.FORWARD)
@@ -228,7 +228,7 @@ func shores(w, game) -> void:
 	spot.seek(w.SHOP_POS)
 	assert(not spot.player_inside())
 	signed += 1
-	print("Pêche ouverte sur les 20 berges, pas devant la boutique")
+	print("Pêche ouverte sur les 9 berges, pas devant la boutique")
 
 
 ## Un saut dans le lac éclabousse une seule fois, puis le lapin revient entier sur la rive.
@@ -294,18 +294,23 @@ func arsenal(game, db) -> void:
 		assert(power.values().max() == power.fusil)
 	for id in guns.LIST:
 		assert(guns.LIST[id].ups.size() == guns.MAX_LEVEL - 1 and guns.skin(id, 6) == 0 and guns.skin(id, 7) > 0)
-	# Tailles : chaque palier est environ huit fois plus rare que le précédent. Mutations : 8, 3 et 0,8 %.
+	# Tailles : la moitié est aussi rare que la moitié en plus, et chaque écart de 0,5 l'est cinq fois plus. Mutations : 8, 3 et 0,8 %.
 	seed(7)
 	var over := [0, 0, 0]
+	var near := [0, 0]
 	var muts := [0, 0, 0, 0]
 	for i in 200000:
 		var size: float = db.roll_size()
+		assert(size >= 0.19)
 		for step in 3:
-			over[step] += int(size >= step + 1.5)
+			over[step] += int(size >= 0.5 * step + 1.5)
+		for side in 2:
+			near[side] += int(absf(size - [0.5, 1.5][side]) < 0.1)
 		muts[db.roll_mutation()] += 1
-	print("Tailles >= x1,5 / x2,5 / x3,5 : ", over, "   mutations : ", muts)
+	print("Tailles >= x1,5 / x2 / x2,5 : ", over, "   autour de x0,5 et x1,5 : ", near, "   mutations : ", muts)
 	for step in 2:
-		assert(over[step] > over[step + 1] * 5 and over[step] < over[step + 1] * 12)
+		assert(over[step] > over[step + 1] * 4 and over[step] < over[step + 1] * 6)
+	assert(absf(near[0] / float(near[1]) - 1.0) < 0.08)
 	assert(absi(muts[1] - 16000) < 900 and absi(muts[2] - 6000) < 600 and absi(muts[3] - 1600) < 300)
 	# Une prise vaut davantage selon sa taille et sa mutation.
 	assert(game.price({"id": "sardine", "cm": 35, "mut": 0}) == 70 and game.price({"id": "sardine", "cm": 70, "mut": 3}) == 594)
@@ -372,7 +377,7 @@ func old_save(game) -> void:
 	game.load_profile()
 	assert(game.arms == {"lance": 1, "fusil": 7} and game.weapon == "fusil")
 	assert(game.bag.size() == 3 and game.bag[0].id == "crabe" and game.scales == 1000 + 2 * 70 and game.notice != "")
-	assert(game.best.sardine == 42 and game.unlocked.count(true) == 2 and game.discovered.has(7))
+	assert(game.best.sardine == 42 and game.unlocked.count(true) == 2 and game.discovered.has(5))
 	# L'ancien niveau 3 faisait des pixels de 4 ; tous les niveaux de la jauge se retrouvent.
 	var ds = root.get_node("DSScreen")
 	assert(is_equal_approx(game.ds_size, 4.0))
@@ -396,7 +401,7 @@ func old_save(game) -> void:
 func discovery(w, game) -> void:
 	var stops: Dictionary = game.stops
 	game.stops = {}
-	assert(game.lake_name(8) == "Lune Crochue" and game.lake_name(1) == "???" and game.discover(1) and not game.discover(1))
+	assert(game.lake_name(4) == "Lac des Pins" and game.lake_name(1) == "???" and game.discover(1) and not game.discover(1))
 	assert(game.lake_name(1) == "Grande Mâchoire" and w.hud.fresh_map())
 	game.load_profile()
 	assert(game.discovered == {1: false})
@@ -499,7 +504,15 @@ func anew(game) -> void:
 	assert(menu.choices.visible and not menu.confirm.visible and game.scales == 500 and game.arms.has("fusil"))
 	menu.restart.pressed.emit()
 	await menu._on_play_pressed(true)
+	# Passer l'histoire mène au choix du lapin, que rien ne saute.
 	menu.world.get_node("Intro").skip()
+	var screen := func() -> Node: return menu.world.get_node("Intro").ui.find_children("*", "HeroPick", true, false).pop_back()
+	await until(func(): return screen.call() != null, 10.0)
+	assert(not menu.world.get_node("Intro")._halt.skip.is_valid())
+	screen.call()._picked = 3
+	screen.call()._go.pressed.emit()
+	await until(func(): return not menu.world.has_node("Intro") and not root.get_node("Transition").busy, 10.0)
+	assert(game.hero == "moutarde")
 	# Une fois à l'écran, puis une fois relu depuis le fichier.
 	for again in 2:
 		assert(not menu.world.preview and game.scales == 100 and game.baits == {"ver": 5} and game.catches == 0)
@@ -509,7 +522,6 @@ func anew(game) -> void:
 		assert(not game.tutorial_done and not game.ending_seen and not game.shop_gift and not game.cat_gun)
 		assert(not game.speed_cap and game.music == 40 and game.bindings.get("interact") == KEY_P)
 		game.load_profile()
-	assert(menu.world.has_node("ShopGift"))
 	# On se réveille au terrier ; la porte donne sur le pré.
 	assert(menu.world.interior.name == "Den" and not menu.world.hud.visible)
 	await menu.world.leave_room()
@@ -570,7 +582,7 @@ func trial(w, game) -> void:
 	assert(found[4] > 300 and found[4] < 520 * (1.0 + 0.1 * game.luck) and found[0] > 90000)
 	for i in 500:
 		assert(hunt.roll("etoile") >= 2)
-	for lake in 9:
+	for lake: int in db.LAKES:
 		h.lake = lake
 		for r in 5:
 			assert(db.get_fish(h._species(r)).name != "")
@@ -691,27 +703,23 @@ func run() -> void:
 	game.catches = 0
 	w.hud.talk()
 	await create_timer(0.7).timeout
-	assert(w.hud.book.beat > 0 and w.hud.book.speech.visible_characters > 0)
+	var talk = root.get_node("Dialogue")
+	assert(talk.active and talk.speaker() == "Le marchand" and talk._text.visible_characters > 0)
 	var peak := 0.0
 	for frame in capture.get_buffer(capture.get_frames_available()):
 		peak = maxf(peak,absf(frame.x))
 	print("Voix, crête mesurée : ", peak)
 	assert(peak > 0.001 and peak < 1.0)
 	AudioServer.remove_bus_effect(idx,0)
-	# E finit la bulle, puis passe à la suivante ; la boutique n'ouvre qu'après la dernière.
-	var keeper = w.hud.book
-	assert(keeper.lines.size() == 2)
-	for i in 2:
-		assert(w.hud.book == keeper and keeper.page == i)
-		assert(keeper.speech.visible_characters < keeper.line.length())
-		key("interact")
-		assert(w.hud.book == keeper and keeper.page == i)
-		assert(keeper.speech.visible_characters == keeper.line.length())
-		key("interact")
+	# Comme avec Lionel : une bulle, puis deux réponses ; la première ouvre la boutique.
+	assert(not is_instance_valid(w.hud.book))
+	await until(func(): return talk._choosing, 8.0)
+	assert(talk._choice_buttons.size() == 2 and not w.player.controls_enabled)
+	talk._choice_buttons[0].pressed.emit()
 	await process_frame
-	assert(w.hud.book.page == "shop")
-	# Même règle pour les bulles du FishoBus.
-	var talk = root.get_node("Dialogue")
+	await process_frame
+	assert(w.hud.book.page == "shop" and w.player.controls_enabled)
+	# E finit la bulle, puis passe à la suivante.
 	talk.say("FishoBus", ["Première bulle.", "Deuxième bulle."])
 	for i in 2:
 		assert(talk.active and talk._line == i and talk._text.visible_characters == 0)
@@ -736,7 +744,7 @@ func run() -> void:
 	assert(game.pending_index() == prey_index and game.scales == 3500)
 	w.hud.present_catch()
 	await until(func(): return paused and w.hud.book.collect.visible, 6.0)
-	await w.hud.book._take()
+	await w.hud.book.press()
 	await process_frame
 	assert(not paused and game.scales == 3500 and game.lake_count(4) == 1)
 	game.collect()
@@ -763,15 +771,15 @@ func run() -> void:
 	assert(game.scales == balance and game.arms.fusil == 4 and game.claimed == 1)
 	assert(game.pending.is_empty() and game.bag.is_empty())
 	for i in [0,4,22]:
-		game.reserve(i,7,1.0,0)
+		game.reserve(i,5,1.0,0)
 		w.hud.present_catch()
 		await until(func(): return w.hud.book.collect.visible, 4.0)
-		await w.hud.book._take()
+		await w.hud.book.press()
 		await process_frame
 	var here: Vector3 = w.player.global_position
-	w.hud.route(7)
+	w.hud.route(5)
 	await process_frame
-	assert(w.hud.pin.lake == 7 and here.distance_to(w.player.global_position) < .3)
+	assert(w.hud.pin.lake == 5 and here.distance_to(w.player.global_position) < .3)
 	w.player.arrive(w.casino.global_position+Vector3.BACK*2.7+Vector3.UP*.38,w.casino.global_position)
 	for i in 18:
 		await physics_frame
@@ -810,7 +818,6 @@ func run() -> void:
 	for i in 18:
 		await physics_frame
 	assert(w._current_interactable()==w.bus_stops[0])
-	game.stops.erase("pied")
 	game.stops.erase("volcan")
 	key("interact")
 	await create_timer(3.4).timeout
@@ -819,21 +826,21 @@ func run() -> void:
 	await talk_through(w, func(): return bus.get_child(-1) is CanvasLayer)
 	var page = bus.get_child(-1).get_child(0)
 	assert(page.page == "bus" and page.bus_here == w.bus_stops[0])
-	# Quatre arrêts connus, dont celui où l'on est : trois boutons sur la carte et trois dans la liste.
-	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 3 * 2)
+	# Deux arrêts connus, dont celui où l'on est : un bouton sur la carte et un dans la liste.
+	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 1 * 2)
 	page._board(w.bus_stops[2])
 	await until(func(): return not w.travelling, 16.0)
 	assert(w.player.global_position.distance_to(w.bus_stops[2].arrival_point())<1.)
 	print("Trajet FishoBus OK")
-	game.discovered.erase(3)
+	game.discovered.erase(1)
 	# Approcher d'un arrêt inconnu suffit à faire venir le bus, qui raconte les environs.
-	var hill = w.bus_stops[4]
+	var hill = w.bus_stops[1]
 	w.player.arrive(hill.arrival_point(), hill.global_position)
 	await until(func(): return w.travelling, 2.0)
 	assert(game.stops.has("volcan"))
 	await talk_through(w, func(): return not w.travelling)
 	assert(w.player.camera.current and w.hud.visible)
-	assert(game.lake_name(3) == "Dent de lait")
+	assert(game.lake_name(1) == "Grande Mâchoire")
 	print("Découverte d'un arrêt et de son lac OK")
 	var orchard = load("res://scripts/orchard.gd").new()
 	w.add_child(orchard)

@@ -75,19 +75,14 @@ static func _beginning() -> Dictionary:
 	return q
 
 
-## Sa tête seule, avec un visage dessiné pour être vu en petit.
+## Le marchand tel qu'à sa boutique, casquette comprise ; la vignette cadre sa tête.
 static func _keeper_head(root: Node3D) -> void:
 	var look := KEEPER.instantiate()
-	for name: String in ["head", "ears"]:
-		var made := look.find_child(name, true, false) as MeshInstance3D
-		made.owner = null
-		made.get_parent().remove_child(made)
-		root.add_child(made)
-		Toon.apply(made)
-		if name == "head":
-			made.get_active_material(0).set_shader_parameter("albedo_tex", preload("res://assets/textures/faces/marchand_icon.png"))
-	look.free()
-	Toon.outline(root, 6.0)
+	root.add_child(look)
+	Toon.apply(look)
+	Toon.outline(look)
+	KeeperIdle.setup(look)
+	root.set_meta("focus", AABB(Vector3(-0.5, 1.0, -0.4), Vector3(1.0, 1.1, 0.5)))
 
 
 static func active() -> Array[Dictionary]:

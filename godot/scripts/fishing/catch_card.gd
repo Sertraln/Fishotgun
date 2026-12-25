@@ -1,12 +1,12 @@
 class_name CatchCard
 extends Control
-## La vignette d'une prise. On ne connaît pas encore sa taille : le compteur part de x1, s'emballe
-## vers le vrai chiffre (x0,5 au plus petit, sans limite en haut), puis se change en centimètres.
+## La vignette d'une prise : sa taille d'abord (le compteur part de x1 et s'emballe), puis sa rareté,
+## sa mutation, son prix, et le bouton qui la met dans le sac. Rien d'autre.
 
 signal closed
 
 const WIDE := 560.0
-const HIGH := 484.0
+const HIGH := 522.0
 ## Hauteur repliée, tant que la taille n'est pas tombée.
 const SHORT := 322.0
 const HOLD := 0.45
@@ -14,9 +14,9 @@ const HOLD := 0.45
 ## {"id", "cm", "mut"} et multiple de la longueur de l'espèce.
 var fish := {}
 var size_roll := 1.0
-## Cran de BaitHunt.RANKS, et une ligne sur le combat.
+## Cran de BaitHunt.RANKS.
 var rank := {}
-var deed := ""
+var collect: Button
 
 var _info := {}
 var _clock := -0.35
@@ -31,21 +31,21 @@ var _rest := Vector2.ZERO
 var _art: TextureRect
 var _glints: Glints
 var _count: Label
-var _rule: Control
 var _facts: Array[Control] = []
 
 
-static func show_off(parent: Node, prize: Dictionary, roll: float, of: Dictionary, about: String) -> CatchCard:
+static func show_off(parent: Node, prize: Dictionary, roll: float) -> CatchCard:
 	var c := CatchCard.new()
 	c.fish = prize
 	c.size_roll = roll
-	c.rank = of
-	c.deed = about
+	c.rank = BaitHunt.RANKS[FishDB.get_fish(FishDB.index_of(prize.id)).rarity]
 	parent.add_child(c)
 	return c
 
 
 func _ready() -> void:
+	# Au retour d'une partie quittée en pleine prise, le jeu est en pause derrière elle.
+	process_mode = PROCESS_MODE_ALWAYS
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_info = FishDB.get_fish(FishDB.index_of(fish.id))
@@ -69,12 +69,7 @@ func _ready() -> void:
 	glow.clip_contents = true
 	_paper.add_child(glow)
 	Ink.place(glow, 25, 24, 510, 246)
-	_rule = Control.new()
-	_rule.mouse_filter = MOUSE_FILTER_IGNORE
-	glow.add_child(_rule)
-	Ink.place(_rule, 0, 0, 510, 246)
-	_rule.draw.connect(_draw_rule)
-	_art = Ink.sticker(glow, FishDB.image_path(FishDB.index_of(fish.id)), 145, -16, 220)
+	_art = Ink.sticker(glow, FishDB.image_path(FishDB.index_of(fish.id)), 145, 2, 220)
 	_art.pivot_offset = Vector2(110, 110)
 	if fish.mut:
 		var coat := ShaderMaterial.new()
@@ -91,16 +86,13 @@ func _ready() -> void:
 	Ink.place(_count, 0, 240, WIDE, 70)
 	_count.pivot_offset = Vector2(WIDE / 2.0, 35)
 	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
-	_fact(_info.name + (" " + mutation.name if fish.mut else ""), 29, Ink.RUST, 312)
-	_fact(rank.name + (", 1 sur %d" % rank.one_in if rank.one_in > 1 else ""), 20, rank.color.darkened(0.55), 350)
-	var extra: Array[String] = ["%d \ue000" % Game.price(fish)]
-	if not Game.unlocked[FishDB.index_of(fish.id)]:
-		extra.append("Nouvelle espèce !")
-	elif fish.cm > int(Game.best.get(fish.id, 0)):
-		extra.append("Record battu !")
-	_fact("      ".join(extra), 18, Ink.INK, 378)
-	_fact(deed, 15, Ink.BLUE, 404)
-	_fact(Ink.key("shoot", "Dans le sac !   (%d / %d)" % [Game.bag.size() + 1, Game.bag_slots]), 18, Ink.RUST, 436)
+	_fact(_info.name, 29, Ink.RUST, 308)
+	_fact(rank.name, 20, rank.color.darkened(0.55), 346)
+	_fact("%s%s" % [BagBar.size_text(fish.cm), "      %s, prix x%s" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else ""], 18, Ink.BLUE, 374)
+	_fact("%d \ue000" % Game.price(fish), 28, Ink.INK, 402)
+	collect = Ink.button(_card, Ink.key("shoot", "Collecter"), press, Ink.GOLD, 22)
+	Ink.place(collect, 110, 446, 340, 56)
+	_facts.append(collect)
 	for f in _facts:
 		f.hide()
 	Ink.wear(_card)
@@ -152,21 +144,16 @@ func _process(delta: float) -> void:
 			_glints.burst()
 	elif not _told and _clock > _spin + HOLD:
 		_told = true
-		# Le multiple bascule et montre la vraie longueur.
-		var flip := create_tween()
-		flip.tween_property(_count, "scale:y", 0.0, 0.09)
 		var unfold := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		unfold.tween_property(_paper, "size:y", HIGH, 0.25)
 		unfold.tween_property(_card, "position:y", _rest.y, 0.25)
-		flip.tween_callback(func():
-			_count.text = BagBar.size_text(fish.cm)
-			Music.cue(790, 1.5))
-		flip.tween_property(_count, "scale:y", 1.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Music.cue(790, 1.5)
 		for i in _facts.size():
 			var f := _facts[i]
 			f.show()
 			f.modulate.a = 0.0
 			f.create_tween().tween_property(f, "modulate:a", 1.0, 0.12).set_delay(0.12 + 0.06 * i)
+		collect.grab_focus()
 
 
 ## Un cran du compteur : un tic par demi-ton de taille, plus aigu quand il grandit.
@@ -192,24 +179,9 @@ func _punch(force: float) -> void:
 	_count.create_tween().tween_property(_count, "scale", Vector2.ONE, 0.38).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
-## Le poisson grossit à l'écran, de moins en moins : au-delà, c'est la règle qui rétrécit.
+## Le poisson grossit à l'écran, de moins en moins.
 func _grow(now: float) -> void:
-	_art.scale = Vector2.ONE * clampf(0.82 * pow(now, 0.45), 0.5, 1.5)
-	_rule.set_meta("cm", _info.cm * now)
-	_rule.queue_redraw()
-
-
-## Règle sous le poisson, une graduation tous les dix centimètres (cinquante pour les géants).
-func _draw_rule() -> void:
-	var cm: float = _rule.get_meta("cm", 100.0)
-	var wide := 200.0 * _art.scale.x
-	var unit := 10.0 if cm < 250.0 else 50.0 if cm < 1200.0 else 100.0
-	var from := 255.0 - wide / 2.0
-	_rule.draw_rect(Rect2(from - 6, 189, wide + 12, 21), Gauge.EDGE)
-	_rule.draw_rect(Rect2(from - 3, 192, wide + 6, 15), Color("f2c65a"))
-	for i in int(cm / unit) + 1:
-		var x := roundf((from + wide * i * unit / cm) / 3.0) * 3.0
-		_rule.draw_rect(Rect2(x, 192, 3, 12 if i % 5 == 0 else 6), Gauge.EDGE)
+	_art.scale = Vector2.ONE * clampf(0.92 * pow(now, 0.45), 0.5, 1.5)
 
 
 static func _times(v: float) -> String:

@@ -14,7 +14,7 @@ const MID := 381.0
 ## Ce que chacun a de plus autour des yeux et de la bouche.
 const FOLK := {
 	"pruneau": {}, "civet": {"teeth": true, "brow": "5e3826"}, "terrine": {"lashes": true}, "moutarde": {"grin": true},
-	"mamie_clapier": {"closed": true, "brow": "a89a98"}, "cannelle": {"lashes": true}}
+	"mamie_clapier": {"closed": true, "brow": "a89a98"}, "cannelle": {"lashes": true}, "papa": {}, "maman": {"lashes": true}}
 
 var img: Image
 

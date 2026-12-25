@@ -112,7 +112,7 @@ func _window() -> void:
 		[[at + Vector3(0, -0.5, 4.2), at + Vector3(0, -0.5, 0), 48.0], [at + Vector3(0.3, -0.6, 2.2), at + Vector3(0.2, -0.75, 0), 44.0]]))
 
 
-## La nuit sur le Grand lac, en gros pixels.
+## La nuit sur le lac, en gros pixels.
 static func _night() -> ImageTexture:
 	if not _cloths.has("nuit"):
 		var wide := 70
@@ -293,7 +293,7 @@ func _chart() -> void:
 			for turn in [-1, 1]:
 				Props.part(self, "box", CHART + Vector3(-0.13, at.x - 0.17, at.y), Vector3(0.02, 0.05, 0.26), Color("a51f30")).rotation.x = PI / 4 * turn
 	_spot(CHART - Vector3(1.4, 0, 0), 1.7, "Examiner la carte", func(): examine("La carte", [
-		"Le Grand lac et ses alentours, avec une punaise rouge plantée sur chaque terrier.",
+		"Le Lac Carotte et ses alentours, avec une punaise rouge plantée sur chaque terrier.",
 		"Presque toutes sont barrées d'une croix. Presque : il en reste une, et tu reconnais très bien l'endroit."],
 		[[CHART + Vector3(-4.4, 0.1, 0.4), CHART + Vector3(0, -0.35, 0), 46.0], [CHART + Vector3(-2.4, 0.0, 0.3), CHART + Vector3(0, -0.25, 0.1), 40.0]]))
 

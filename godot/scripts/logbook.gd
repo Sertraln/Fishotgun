@@ -302,18 +302,18 @@ func _dex() -> void:
 		var hint := Ink.label(paper, data.hint, 13, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
 		Ink.place(hint, 4, 309, 352, 20)
 	var rarity := FishDB.stats(selected)
-	Ink.place(Ink.label(paper, Game.lake_name(data.get("only", [4, 0, 3, 7, 1][data.category])), 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
+	Ink.place(Ink.label(paper, "Partout, et nulle part" if data.category == FishDB.Category.LEGENDE else Game.lake_name(data.get("only", [4, 0, 0, 4, 1][data.category])), 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
 	Ink.place(Ink.label(paper, rarity.label, 17, Ink.RARITY_TINTS[data.rarity][2], HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
 	_reward()
 
 ## Les poissons en autocollants sur la page, une rangée par famille.
 func _fish_board() -> void:
 	for row in FishDB.FAMILIES.size():
-		var y := 84.0 + row * 85.0
+		var y := 84.0 + row * 70.5
 		_family_line(row, y)
 		for col in 6:
 			var i := row * 6 + col
-			_fish_slot(i, Rect2(31 + col * 97, y + 15, 92, 70))
+			_fish_slot(i, Rect2(31 + col * 97, y + 14, 92, 57))
 
 ## Nom de la famille écrit à la main, prolongé par un trait de crayon.
 func _family_line(row: int, y: float) -> void:
@@ -346,7 +346,7 @@ func _fish_slot(i: int, rect: Rect2) -> void:
 	Ink.place(b, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
 	if selected == i:
 		b.draw.connect(func(): b.draw_texture(CIRCLE, ((rect.size - CIRCLE.get_size()) * 0.5).round()))
-	var side := 76.0
+	var side := 66.0
 	var image := Ink.sticker(b, FishDB.image_path(i), (rect.size.x - side) * 0.5, (rect.size.y - side) * 0.5 - 2, side)
 	if not known:
 		Ink.cutout(image, side, Ink.Look.PRINT, 1.12)

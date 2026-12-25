@@ -10,7 +10,7 @@ const TICK := 0.42
 ## Hauteur du parchemin enroulé, et du rouleau qui pend au bout.
 const ROLLED := 43.0
 const ROLL := 12.0
-const VIEW := 120
+const VIEW := 88
 
 signal resized_live
 ## De 0, déroulé, à 1, enroulé.
@@ -68,9 +68,9 @@ static func make(parent: Node, q: Dictionary, wide: float, key := "") -> QuestCa
 		roll.mouse_filter = MOUSE_FILTER_IGNORE
 		roll.draw.connect(c._draw_roll.bind(roll, wide))
 		c.add_child(roll)
-	var view := Ink.model_view(q.head, Vector2i(VIEW, VIEW), Vector3(0, 0.1, -1.0))
+	var view := Ink.medal(q.head, VIEW, q.tint)
 	c.add_child(view)
-	view.pivot_offset = Vector2(60, 102)
+	view.pivot_offset = Vector2.ONE * VIEW / 2.0
 	c._face = view
 	c.pose(0.0)
 	return c

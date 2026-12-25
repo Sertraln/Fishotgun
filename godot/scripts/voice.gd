@@ -8,6 +8,7 @@ extends RefCounted
 ## slide : la note monte (+) ou descend (-) dans la syllabe ; swing : chant de la phrase.
 const CAST := {
 	"Lionel": {"note": 78.0, "throat": 0.74, "growl": 0.35, "breath": 0.05, "long": 0.13, "every": 4, "slide": -0.12, "swing": 0.07, "db": -3.0},
+	"Le marchand": {"note": 205.0, "throat": 1.12, "growl": 0.0, "breath": 0.06, "long": 0.1, "every": 3, "slide": 0.1, "swing": 0.2, "db": -6.0},
 	"Don Magouille": {"note": 142.0, "throat": 0.9, "growl": 0.12, "breath": 0.16, "long": 0.105, "every": 3, "slide": 0.22, "swing": 0.24, "db": -5.0},
 }
 ## Résonances des voyelles, en Hz.

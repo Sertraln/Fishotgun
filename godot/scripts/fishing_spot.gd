@@ -81,7 +81,7 @@ func seek(from: Vector3) -> void:
 		return
 	_goal.y = world.water_level(_goal.x, _goal.z) + 0.013
 	lake = Trails.lake_at(_goal.x, _goal.z)
-	zone = FishDB.LAKES[lake][1]
+	zone = FishDB.lake_families(lake)[-1]
 	prompt = "[E]   Pêcher   /   " + Game.lake_name(lake)
 
 func _settle() -> void:

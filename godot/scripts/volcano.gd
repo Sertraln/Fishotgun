@@ -21,7 +21,7 @@ const EDGE: PackedVector2Array = [
 const CLIFF := 3.2
 ## La montée du sud, du carrefour au plateau.
 const RAMP: PackedVector2Array = [Vector2(24, 100), Vector2(31, 95), Vector2(38, 88.5), Vector2(46, 84.5), Vector2(54, 83)]
-## Celle du nord, de l'arrêt « Grand lac » au pont (scripts/bridge.gd).
+## Celle du nord, du nord du Lac Carotte au pont (scripts/bridge.gd).
 const NORTH_RAMP: PackedVector2Array = [Vector2(66, 9), Vector2(72, 14), Vector2(77, 20), Vector2(79, 27), Vector2(77.5, 34)]
 const RAMP_HALF := 3.4
 ## Le volcan : centre, demi-axes de l'île, hauteur du bord du cratère au-dessus du plateau.

@@ -37,6 +37,11 @@ func _ready() -> void:
 	_hat()
 	_office()
 	_front()
+	# Tout ce qui ne bouge pas s'affiche en un lot ; restent les battants et les ampoules, qui clignotent.
+	var keep: Array[String] = []
+	for one: Node3D in doors + bulbs:
+		keep.append(String(one.name))
+	Props.batch(self, keep)
 
 
 func _walls() -> void:

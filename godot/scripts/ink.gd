@@ -18,8 +18,6 @@ const FADED := Color("d8bf8a")
 const TAG_PAD := Vector2(26, 11)
 const LABEL := preload("res://assets/ui/carnet/label.png")
 const SCRAP := preload("res://assets/ui/carnet/scrap.png")
-## Abondant, discret, insaisissable.
-const RARITY := [MINT, GOLD, Color("de9aff")]
 
 static func box(color: Color, edge := DARK, width := 3, relief := 4) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -188,6 +186,8 @@ const RARITY_TINTS := {
 	FishDB.Rarity.ABONDANTS: [Color("fffdf6"), Color("9e7a52"), Color("24544f")],
 	FishDB.Rarity.DISCRETS: [Color("ffcb2e"), Color("8f5c0c"), Color("8a5a06")],
 	FishDB.Rarity.INSAISISSABLES: [Color("b873f2"), Color("5a2d8c"), Color("6d35a8")],
+	FishDB.Rarity.INESPERES: [Color("ff9a3d"), Color("8a3a0c"), Color("a8480e")],
+	FishDB.Rarity.IMPOSSIBLES: [Color("ff6fb5"), Color("8c1f58"), Color("b02a70")],
 }
 
 ## Image découpée posée sur le papier : autocollant, ou silhouette imprimée à l'encre.
@@ -313,6 +313,8 @@ static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := 
 			p = p.get_parent()
 		bounds = b if first else bounds.merge(b)
 		first = false
+	# « focus » : ce que la vignette cadre, quand le reste peut en sortir.
+	bounds = model.get_meta("focus", bounds)
 	var center := bounds.get_center()
 	var radius := maxf(bounds.size.length() * 0.5, 0.3)
 	var cam := Camera3D.new()
@@ -332,4 +334,13 @@ static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := 
 	env.environment.ambient_light_color = Color.WHITE
 	env.environment.ambient_light_energy = 0.7
 	view.add_child(env)
+	return box
+
+## Le même personnage que dans le jeu, en buste dans un médaillon à sa couleur.
+static func medal(build: Callable, side: int, tint: Color) -> TextureRect:
+	var box := model_view(build, Vector2i(side, side), Vector3(0.22, 0.12, -1.0))
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/medal.gdshader")
+	paint.set_shader_parameter("tint", tint)
+	box.material = paint
 	return box

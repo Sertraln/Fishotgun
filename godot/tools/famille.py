@@ -463,9 +463,10 @@ def moutarde():
     """Le casse-cou : jaune moutarde, un épi, une écharpe verte et un grand sourire."""
     def stuff():
         tuft = []
-        for x, lean, h in ((-0.10, -0.20, 0.20), (0.0, 0.02, 0.29), (0.10, 0.24, 0.21), (0.03, 0.42, 0.13)):
-            root = Vector((x * 0.6, 0.10, 1.97))
-            tuft.append(lock((root, root + Vector((x * 0.4 + lean * 0.10, 0.05, h * 0.6)), root + Vector((lean * 0.8, 0.16, h * 0.95))), [0.062, 0.068, 0.056, 0.036, 0.004], "b87a1f"))
+        # Entre les oreilles, qui partent à 0,20 du milieu : il pousse vers le haut et vers l'avant.
+        for x, lean, h in ((-0.10, -0.09, 0.18), (0.0, 0.03, 0.28), (0.09, 0.11, 0.21), (0.03, 0.06, 0.12)):
+            root = Vector((x * 0.6, 0.15, 1.955))
+            tuft.append(lock((root, root + Vector((x * 0.4 + lean * 0.10, 0.07, h * 0.6)), root + Vector((lean * 0.8, 0.20, h * 0.95))), [0.062, 0.068, 0.056, 0.036, 0.004], "b87a1f"))
         scarf = [neck("4f8f4a", 0.082)]
         for k in range(8):
             a = math.tau * k / 8 + 0.2

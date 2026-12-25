@@ -23,7 +23,7 @@ const LIST := [
 		"hint": "Loin à l'ouest, un rocher garde quelque chose de pointu."},
 	{"id": "wilson", "name": "Ballon de volley", "pos": Vector3(48, 0, 67.8),
 		"note": "Quelqu'un a dessiné un visage dessus avec sa main. « WILSON ! »",
-		"hint": "Au pied du volcan, sur la plage du Grand lac, quelqu'un attend son ami."},
+		"hint": "Au pied du volcan, sur la plage du Lac Carotte, quelqu'un attend son ami."},
 	{"id": "cube", "name": "Cube de compagnie", "pos": Vector3(-96, 0, -40),
 		"note": "Un cube gris orné d'un cœur rose. Il ne parle pas. Il ne parlera jamais. Mais il t'aime bien.",
 		"hint": "À l'ouest, côté nord, un compagnon fidèle patiente."},
@@ -41,7 +41,7 @@ const LIST := [
 		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
 	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(117, 0, -45),
 		"note": "Colle-la à ton oreille : « Ici l'entraineur Oleander ! Le camp psychique attend ta recrue ! »",
-		"hint": "Au nord-est du Grand lac, posée sur une pierre."},
+		"hint": "Au nord-est du Lac Carotte, posée sur une pierre."},
 ]
 
 var world: Node3D

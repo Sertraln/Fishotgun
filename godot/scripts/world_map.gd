@@ -32,14 +32,15 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 	chart.focus = chart.player_pos
 	chart.pan(Vector2.ZERO)
 	chart.picked.connect(_show)
-	_frame(all)
+	logs(self, Rect2(EDGE - 12, EDGE - 12, all.x - EDGE * 2 + 24, all.y - EDGE * 2 + 24))
 	Ink.place(Ink.scrap(self, EDGE + 30, EDGE + 26, 168, 62), EDGE + 30, EDGE + 26, 168, 62)
 	Ink.place(Ink.label(self, "Carte", 32, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), EDGE + 30, EDGE + 35, 168, 44)
 	var side := all.x - EDGE - 30
 	Ink.place(Ink.button(self, Ink.key("back", "Fermer"), left.emit, Ink.PAPER, 17), side - 200, EDGE + 28, 200, 49)
-	for row: Array in [["+", 92, func(): chart.zoom_by(1.4)], ["-", 148, func(): chart.zoom_by(1.0 / 1.4)]]:
-		Ink.place(Ink.button(self, row[0], row[2], Ink.PAPER, 28), side - 52, EDGE + row[1], 52, 49)
-	Ink.place(Ink.button(self, "Me retrouver", _find_me, Ink.MINT, 17), side - 170, EDGE + 204, 170, 49)
+	var low := all.y - EDGE - 28
+	for row: Array in [["+", 104, func(): chart.zoom_by(1.4)], ["-", 49, func(): chart.zoom_by(1.0 / 1.4)]]:
+		Ink.place(Ink.button(self, row[0], row[2], Ink.PAPER, 28), side - 52, low - row[1], 52, 49)
+	Ink.place(Ink.button(self, "Me retrouver", _find_me, Ink.MINT, 17), side - 230, low - 49, 170, 49)
 	var how := Ink.label(self, "[Stick]   Déplacer        [LT / RT]   Zoom        [A]   Choisir" if Pad.showing() else "Maintiens et glisse pour te déplacer        Molette : zoom        Clique sur un lieu pour y aller", 16)
 	Ink.tag(how)
 	how.position = Vector2(EDGE + 64, all.y - EDGE - 60)
@@ -57,23 +58,23 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 
 
 ## Le cadre de rondins, le même que celui de la minimap.
-func _frame(all: Vector2) -> void:
-	var logs := NinePatchRect.new()
-	logs.texture = preload("res://assets/ui/minimap/cadre_rondins.png")
-	logs.texture_filter = TEXTURE_FILTER_NEAREST
-	logs.draw_center = false
-	logs.mouse_filter = MOUSE_FILTER_IGNORE
+static func logs(on: Control, at: Rect2) -> void:
+	var wood := NinePatchRect.new()
+	wood.texture = preload("res://assets/ui/minimap/cadre_rondins.png")
+	wood.texture_filter = TEXTURE_FILTER_NEAREST
+	wood.draw_center = false
+	wood.mouse_filter = MOUSE_FILTER_IGNORE
 	for edge in 4:
-		logs.set_patch_margin(edge, 19)
-	logs.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
-	logs.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
-	add_child(logs)
-	Ink.place(logs, EDGE - 12, EDGE - 12, (all.x - EDGE * 2 + 24) / 2.0, (all.y - EDGE * 2 + 24) / 2.0)
-	logs.scale = Vector2.ONE * 2.0
+		wood.set_patch_margin(edge, 19)
+	wood.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	wood.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	on.add_child(wood)
+	Ink.place(wood, at.position.x, at.position.y, at.size.x / 2.0, at.size.y / 2.0)
+	wood.scale = Vector2.ONE * 2.0
 
 
 func _build_card(all: Vector2) -> void:
-	_card = Ink.scrap(self, all.x - EDGE - 430, all.y - EDGE - 222, 396, 128)
+	_card = Ink.scrap(self, all.x - EDGE - 492, all.y - EDGE - 222, 396, 128)
 	_name = Ink.label(_card, "", 24, Ink.RUST)
 	_name.position = Vector2(24, 14)
 	_note = Ink.label(_card, "", 15, Ink.INK)

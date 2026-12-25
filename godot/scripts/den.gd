@@ -29,13 +29,13 @@ const LEAF := Color("6aa04f")
 const KIDS := [["Pruneau", Color("6f83d6")], ["Civet", Color("c9713f")], ["Terrine", Color("e08cab")], ["Moutarde", Color("e6b63c")]]
 ## Celui de Pruneau est sous la lucarne.
 const BEDS := [0.4, -2.0, 2.75, 4.85]
-## La toise : un âge, et la taille des petits à cet âge.
+## La toise : un âge, et ce que mesure Pruneau à cet âge, par rapport à aujourd'hui.
 const AGES := [[2, 0.42], [4, 0.55], [7, 0.70], [9, 0.80], [13, 0.91], [17, 1.0]]
 const TRIFLES := [
-	"Ton lit, juste sous la lucarne. La couverture a gardé la forme de tes oreilles.",
-	"Le lit de Civet. Il y a des miettes. Beaucoup de miettes.",
-	"Le lit de Terrine, au carré. Elle a rangé ses chaussettes par couleur.",
-	"Le lit de Moutarde. Une truite en peluche dort à sa place."]
+	"Juste sous la lucarne. La couverture a gardé la forme d'une paire d'oreilles.",
+	"Il y a des miettes. Beaucoup de miettes.",
+	"Au carré, avec les chaussettes rangées par couleur.",
+	"Une truite en peluche dort sur l'oreiller."]
 
 var _fire: OmniLight3D
 var _stew: Stew
@@ -214,14 +214,26 @@ func _bed(i: int) -> void:
 			Props.part(self, "box", at + Vector3(-0.42, 0.84, -0.6), Vector3(0.28, 0.28, 0.08), Color("5f9aae")).rotation.z = PI / 4
 			Props.part(self, "ball", at + Vector3(0.32, 0.9, -0.46), Vector3.ONE * 0.09, Color("2a2230"))
 	var head := at + Vector3(0, 0.6, 0)
-	var lines := PackedStringArray([TRIFLES[i]])
+	var lines := PackedStringArray([""])
 	var views := [[head + Vector3(0.7, 2.1, 3.4), head, 42.0]]
 	if i == 0:
 		# Debout sur l'oreiller, on regarde dehors.
 		lines.append_array(["Par la vitre, le pré, juste à hauteur de moustaches. Au loin, l'enseigne du casino clignote.",
 			"Certains soirs, une longue voiture noire s'arrête au bord du chemin. Puis repart."])
 		views.append_array([[SKYLIGHT + Vector3(0.5, 0.3, 4.2), SKYLIGHT + Vector3(0, -0.25, 0), 40.0], [SKYLIGHT + Vector3(0, 0, 2.6), SKYLIGHT + Vector3(0, -0.2, 0), 40.0]])
-	_spot(at + Vector3(0, 0, 1.6), 1.05, "Examiner le lit", func(): examine(KIDS[i][0], lines, views))
+	_spot(at + Vector3(0, 0, 1.6), 1.05, "Examiner le lit", func():
+		lines[0] = "%s. %s" % [bed_name(i), TRIFLES[i]]
+		examine(KIDS[i][0], lines, views))
+
+
+## Le lapin choisi au début du jeu a son lit à lui.
+func name_beds() -> void:
+	for i in 4:
+		things[i][1] = bed_name(i)
+
+
+static func bed_name(i: int) -> String:
+	return "Ton lit" if i == Kin.hero() else "Le lit de %s" % KIDS[i][0]
 
 
 ## La lucarne ronde : le ciel de l'heure qu'il est.
@@ -545,8 +557,8 @@ func _fishodex() -> void:
 	Props.lamp(self, STAND + Vector3(0, 2.2, 1.3), Color("ffe6a8"), 3.8, 1.7)
 	var cover := STAND + Vector3(0, 1.65, 0)
 	_spot(STAND + Vector3(0, 0, 1.0), 1.5, "Examiner le Fishodex", func(): examine("Le Fishodex", [
-		"Le Fishodex, sur son coussin. Un cadeau, paraît-il. Mamie n'a jamais dit de qui.",
-		"Sur la page de garde : « Le paradis vous attend au Terminus ! ». Mamie a renversé du thé dessus. Exprès, on dirait."],
+		"Le Fishodex, sur son coussin. Il est tombé d'une voiture noire, la nuit où Papa et Maman ont disparu.",
+		"Sur la page de garde : « Le paradis vous attend au Terminus ! ». Mamie a tant relu cette page que le coin en est usé."],
 		[[cover + Vector3(0.7, 0.9, 3.0), cover + Vector3(0, -0.25, 0), 38.0], [cover + Vector3(0.1, 0.5, 1.9), cover + Vector3(0, -0.12, 0), 38.0]]))
 
 
@@ -590,21 +602,25 @@ func _entry() -> void:
 		Props.part(self, "ball", rod.position + Vector3(0.05, 0.4, 0.06), Vector3(0.14, 0.2, 0.14), KIDS[i][1])
 
 
-## La toise, clouée au pilier : une planche graduée, et à chaque âge un trait au crayon à la taille des petits.
+## La toise, clouée au pilier : une planche graduée, et à chaque âge un trait au crayon par petit, à sa vraie taille.
+## Celui de Moutarde se prend au bout des oreilles : c'est donc le plus haut.
 func _gauge() -> void:
 	var at := Vector3(0.35, 0, EDGE + 0.24)
-	Props.part(self, "box", at + Vector3(0, 1.02, 0), Vector3(0.60, 1.60, 0.05), Color("8f5c36"))
-	Props.part(self, "box", at + Vector3(0, 1.02, 0.025), Vector3(0.52, 1.52, 0.03), CREAM)
-	for i in 29:
+	Props.part(self, "box", at + Vector3(0, 1.42, 0), Vector3(1.36, 2.40, 0.05), Color("8f5c36"))
+	Props.part(self, "box", at + Vector3(0, 1.42, 0.025), Vector3(1.28, 2.32, 0.03), CREAM)
+	for i in 4:
+		# La couleur de chacun, en haut de sa colonne.
+		Props.part(self, "ball", at + Vector3(-0.10 + 0.21 * i, 2.49, 0.045), Vector3(0.12, 0.12, 0.02), KIDS[i][1])
+	for i in 45:
 		var long := 0.12 if i % 5 == 0 else 0.06
-		Props.part(self, "box", at + Vector3(-0.26 + long / 2.0, 0.30 + 0.05 * i, 0.045), Vector3(long, 0.012, 0.01), DARK)
+		Props.part(self, "box", at + Vector3(-0.64 + long / 2.0, 0.30 + 0.05 * i, 0.045), Vector3(long, 0.012, 0.01), DARK)
 	for i in AGES.size():
 		var line := Node3D.new()
 		add_child(line)
-		var high: float = 1.52 * AGES[i][1]
-		var pencil: Color = [Color("c23b3b"), Color("2f6fb0"), Color("3f8a45"), Color("8a4fb0"), Color("c23b3b"), Color("2f6fb0")][i]
-		Props.part(line, "box", at + Vector3(0.05, high, 0.05), Vector3(0.40, 0.026, 0.012), pencil)
-		Props.label(line, "%d ans" % AGES[i][0], at + Vector3(0.08, high + 0.065, 0.055), 0.115, pencil).outline_size = 0
+		for k in 4:
+			var high: float = (2.59 if k == 3 else 1.94) * AGES[i][1] * Kin.LIST[k].size
+			Props.part(line, "box", at + Vector3(-0.10 + 0.21 * k, high, 0.05), Vector3(0.18, 0.030, 0.012), (KIDS[k][1] as Color).darkened(0.12))
+		Props.label(line, "%d ans" % AGES[i][0], at + Vector3(-0.36, 1.94 * AGES[i][1], 0.055), 0.125, DARK).outline_size = 0
 		notches.append(line)
 
 
@@ -716,10 +732,10 @@ func _store() -> void:
 		Props.part(self, "drum", one[0] + Vector3.UP * (LOFT + 0.42 * one[1]), Vector3(0.12, 0.3, 0.12) * one[1], LEAF)
 
 
-## Ce que la souris annonce : l'essentiel, le reste se regarde.
+## Ce que la souris annonce : l'essentiel, le reste se regarde. Les quatre lits d'abord (name_beds).
 func _name_things() -> void:
 	for i in 4:
-		_thing(["Ton lit", "Le lit de Civet", "Le lit de Terrine", "Le lit de Moutarde"][i], Vector3(BEDS[i], LOFT + 0.55, BACK + 1.25), Vector3(1.5, 1.1, 2.4))
+		_thing(bed_name(i), Vector3(BEDS[i], LOFT + 0.55, BACK + 1.25), Vector3(1.5, 1.1, 2.4))
 	for one: Array in [["Papa et Maman", HEARTH + Vector3(0, 3.4, 0.9), Vector3(1.9, 1.7, 0.3)], ["Mamie", Vector3(-1.75, 1.2, 0.05), Vector3(1.7, 2.4, 1.6)],
 		["La marmite", _stew.position + Vector3.UP * 0.25, Vector3(0.8, 0.6, 0.8)], ["Le Fishodex", STAND + Vector3(0, 1.0, 0), Vector3(1.0, 2.0, 1.0)],
 		["Dehors", Vector3(0, 0.05, 4.75), Vector3(2.5, 0.2, 1.2)]]:

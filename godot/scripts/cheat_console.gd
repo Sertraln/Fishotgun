@@ -10,18 +10,18 @@ SAC            scales <n> : écailles      bag <n> : places du sac, bag empty le
                weapons <1 à 7>      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
 TEMPS          time <h>, time stop, time go      day      night      weather <rain / sun>      slow <x> : 0.2 ralentit, 3 accélère
 LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit / shopkeeper / old_shopkeeper>
-SCÈNES         intro : le début      intro album : l'enfance      intro birthday : ce matin
+SCÈNES         intro : le début      intro choix : le lapin      intro album : l'enfance      intro birthday : ce matin
                ending : la fin entière      ending tree : derrière l'arbre      ending road : la route      ending town : l'autre ville      ending credits
 OUTILS         info : images/s, position, état      hud : cache l'écran de jeu      reset yes : efface la partie
 Tab complète la commande. Échap ferme."""
 ## Commandes, et les mots que Tab propose après chacune.
 const COMMANDS := {
-	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "est", "ouest", "prairie", "volcan", "pied"], "enter": ["terrier", "casino", "bureau"], "fly": [],
+	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "volcan", "pied"], "enter": ["terrier", "casino", "bureau"], "fly": [],
 	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [],
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["album", "birthday"],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
 const LINES := 14
@@ -188,7 +188,7 @@ func _run(text: String) -> void:
 		"map":
 			for one in world.BUS_STOPS:
 				Game.stops[one.id] = true
-			for i in FishDB.LAKES.size():
+			for i in FishDB.LAKES:
 				Game.discovered[i] = true
 			_print("Tous les arrêts et tous les lacs sont sur la carte.")
 		"cave":

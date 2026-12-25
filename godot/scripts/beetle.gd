@@ -115,13 +115,11 @@ static func _plain(mi: MeshInstance3D) -> void:
 ## Sa tête seule, pour les parchemins de quête.
 static func head(root: Node3D) -> void:
 	var look := LOOK.instantiate()
-	var made := look.find_child("Tete", true, false) as MeshInstance3D
-	made.owner = null
-	made.get_parent().remove_child(made)
-	root.add_child(made)
-	look.free()
-	Toon.apply(made)
-	_plain(made)
+	root.add_child(look)
+	Toon.apply(look)
+	Toon.outline(look)
+	var top := look.find_child("Tete", true, false) as MeshInstance3D
+	root.set_meta("focus", top.transform * top.get_aabb())
 
 
 func refresh() -> void:

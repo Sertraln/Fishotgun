@@ -14,6 +14,10 @@ const SIDE := HALF * 2 + 1 # une case de recherche par mètre
 const FINE := SIDE * 2     # pixels de l'image d'usure
 const GROVES := 17
 const LONERS := 26
+## Trois croisements de la plaine : au nord du grand lac, dans la forêt de l'ouest, dans la prairie.
+const EAST := Vector2(62, 1.6)
+const WEST := Vector2(-120, -19.4)
+const PRAIRIE := Vector2(-100, 51.6)
 
 var world: Node3D
 var heights := PackedFloat32Array()
@@ -144,19 +148,19 @@ func _trace_all() -> void:
 	var fork := flat(world._nearest_land(Vector3(20, 0, 100))) + Vector2(0, 1.6)
 	# Grands chemins entre les lieux du village.
 	# Celui du sud-ouest en premier : sinon il ferait le détour par les chemins déjà tracés.
-	_trace(stops.prairie, fork, true)
+	_trace(PRAIRIE, fork, true)
 	_trace(shop, stops.boutique, true)
 	_trace(shop, casino, true)
 	_trace(casino, stops.boutique, true)
-	_trace(stops.boutique, stops.est, true)
+	_trace(stops.boutique, EAST, true)
 	_trace(stops.boutique, fork, true)
-	_trace(shop, stops.ouest, true)
-	_trace(shop, stops.prairie, true)
-	_trace(stops.ouest, stops.prairie, true)
+	_trace(shop, WEST, true)
+	_trace(shop, PRAIRIE, true)
+	_trace(WEST, PRAIRIE, true)
 	# La montée du volcan.
 	_trace(fork, stops.volcan, true)
 	# Le tour par le pont : montée du nord, puis d'une berge à l'autre.
-	_trace(stops.est, Bridge.NORTH, true)
+	_trace(EAST, Bridge.NORTH, true)
 	_trace(Bridge.SOUTH, stops.volcan, true)
 	# Les deux bouts du gué, puis le chemin de la grotte.
 	_trace(stops.volcan, Volcano.FORD_FROM, true)

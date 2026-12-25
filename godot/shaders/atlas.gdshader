@@ -1,9 +1,11 @@
-// Carte des lacs : tout se voit, sauf la région du volcan, sous de gros nuages en pixel art tant qu'on
-// n'y a pas mis les pattes. Ils se dissipent en rétrécissant, à partir de là où est le lapin.
+// Carte des lacs, sous de gros nuages en pixel art : ceux du pays partent quand le FishoBus l'a présenté,
+// ceux du volcan quand on y a mis les pattes. Ils se dissipent en rétrécissant, à partir de là où est le lapin.
 shader_type canvas_item;
 uniform sampler2D areas : filter_nearest;
 // 1 : tout est couvert, 0 : tout est levé. gust : d'où vient le vent qui les chasse, en mètres.
 uniform float veil = 1.0;
+// La même chose pour tout ce qui n'est pas le volcan.
+uniform float mist = 0.0;
 uniform vec2 gust = vec2(0.0);
 uniform float side = 341.0;
 // Grande carte : une couronne de nuages, qui ne part jamais, cache le bout du monde.
@@ -37,11 +39,13 @@ float cloud(vec2 m) {
 			high = max(high, 0.86 + 0.26 * r.y - length(g - at - 0.08 * sin(TIME * vec2(0.5, 0.7) + r * 6.28)));
 			continue;
 		}
-		if (spot.y < 6.0 || max(spot.x, spot.y) > 238.0 || abs(texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 - 25.0) > 8.0) {
+		bool lava = !(spot.y < 6.0 || max(spot.x, spot.y) > 238.0 || abs(texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 - 25.0) > 8.0);
+		float over = lava ? veil : mist;
+		if (over <= 0.0) {
 			continue;
 		}
 		at += 0.10 * sin(TIME * vec2(0.5, 0.7) + r * 6.28);
-		float gone = smoothstep(0.0, 0.4, (1.0 - veil) * 1.4 - length(spot - gust) / 260.0);
+		float gone = smoothstep(0.0, 0.4, (1.0 - over) * 1.4 - length(spot - gust) / 260.0);
 		high = max(high, (0.80 + 0.32 * r.y) * (1.0 - gone) - length(g - at));
 	}
 	return high;
@@ -67,7 +71,7 @@ void fragment() {
 		COLOR.rgb = best;
 	}
 	vec2 m = (UV - 0.5) * span * side;
-	if ((veil > 0.0 && min(m.x, m.y) > -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
+	if (mist > 0.0 || (veil > 0.0 && min(m.x, m.y) > -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
 		float high = cloud(m);
 		if (high > 0.0) {
 			// Le dessus de chaque boule prend le soleil, son ventre est bleuté.

@@ -674,7 +674,7 @@ def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None, reli
 
 def grimoire(y):
     """La couverture du Fishodex : ce que le Don a martelé, cousu, cloué et tordu à la main, sans une règle.
-    Un poisson de laiton enroulé autour d'une perle, et un hameçon pour fermoir. « y » : le dessus du plat."""
+    Un poisson de laiton enroulé autour d'une perle, et un hameçon à la place du I. « y » : le dessus du plat."""
     rng = np.random.default_rng(7)
     # u : du dos à la tranche ; v : de haut en bas ; h : au-dessus du cuir.
     P = lambda u, v, h=0.0: Vector((W / 2 - u * W, y + h, H * (1 - v)))
@@ -714,6 +714,17 @@ def grimoire(y):
         k, strokes = LETTERS[c]
         lean, up = rng.uniform(-0.13, 0.13), 0.010 * math.sin(i * 2.3) - 0.022 * math.sin(math.pi * (i + 0.5) / 8)
         spot = lambda px, py, h: P(x, 0.185 + up, h) + Vector((-(px * k * wide), 0, -(py - 0.5) * tall)) @ turn_y(lean)
+        if c == "I":
+            # Un hameçon : l'œillet en haut, la tige, et la pointe à ardillon qui remonte sous la barre du F.
+            q = lambda dx, dz, h: P(x, 0.185 + up, h) + Vector((-(0.026 + dx), 0, dz))
+            bend = [q(0.0, 0.052 - 0.105 * n / 4, 0) for n in range(5)] + [q(-0.021 + 0.021 * math.cos(a), -0.056 - 0.021 * math.sin(a), 0) for a in (0.6, 1.2, 1.8, 2.4, 3.0)] + [q(-0.043, -0.036, 0)]
+            for thick, color, h in ((0.0125, DIM, 0.008), (0.0088, "eef3f2", 0.017)):
+                lift = Vector((0, h, 0))
+                parts.append(tube([p + lift for p in bend], [thick] * 9 + [thick * 0.7, 0.002], color, sides=8))
+                parts.append(tube([q(-0.043, -0.036, h), q(-0.030, -0.050, h)], [0.002, thick * 0.6], color, sides=6))
+                parts.append(tube([q(0.0, 0.066, h) + Vector((0.014 * math.cos(a), 0, 0.014 * math.sin(a))) for a in [math.tau * n / 14 for n in range(15)]], thick * 0.62, color, sides=6))
+            x += (0.052 + 0.020) / W
+            continue
         for line in strokes:
             parts.append(tube([spot(px, py, 0.006) for px, py in line], 0.0125, DIM, sides=8))
             parts.append(tube([spot(px, py, 0.014) for px, py in line], 0.0088, LIT, sides=8))
@@ -722,7 +733,7 @@ def grimoire(y):
     hub, ring = P(0.545, 0.590), 0.172
     def body(t, a, puff=0.0):
         """t : de la queue (0) au museau (1) ; a : autour du corps, 0 vers l'extérieur du rond."""
-        turn = math.radians(118 - 318 * t)
+        turn = math.radians(96 - 296 * t)
         r = float(np.interp(t, [0, 0.10, 0.30, 0.62, 0.80, 0.90, 0.97, 1.0], [0.014, 0.022, 0.042, 0.058, 0.066, 0.062, 0.040, 0.006])) + puff
         out = ring + r * math.cos(a) * 1.05
         return hub + Vector((-math.cos(turn) * out, 0.012 + max(-0.4, math.sin(a)) * r * 0.75, math.sin(turn) * out))
@@ -746,12 +757,16 @@ def grimoire(y):
     high = [hub + (p - hub) * (1.0 + (0.19 if i % 2 else 0.09) * math.sin(math.pi * (0.12 + 0.8 * i / 10))) for i, p in enumerate(back)]
     for i in range(10):
         blade([back[i], back[i + 1], high[i + 1], high[i]], DIM if i % 2 else OLD)
-    tail = body(0.0, 0)
-    for a, long in ((62, 0.105), (96, 0.075), (130, 0.110)):
-        q = math.radians(a)
-        tip = tail + Vector((-math.cos(q), 0, math.sin(q))) * long
-        side = Vector((math.sin(q), 0, math.cos(q))) * 0.020
-        blade([tail - side * 0.4, tip - side, tip + side * 0.8, tail + side * 0.4], LIT if a == 96 else OLD)
+    # La queue prolonge le rond : deux lobes qui s'ouvrent en éventail, une nervure dans chacun.
+    q = math.radians(96)
+    way, wide = Vector((math.sin(q), 0, math.cos(q))), Vector((-math.cos(q), 0, math.sin(q)))
+    root = hub + wide * ring - way * 0.012
+    for s, k in ((1, 1.0), (-1, 0.88)):
+        at = lambda a, b: root + way * a * k + wide * b * s * k
+        blade([at(0.0, -0.008), at(0.0, 0.016), at(0.030, 0.036), at(0.075, 0.066), at(0.118, 0.080), at(0.104, 0.046), at(0.078, 0.012), at(0.070, -0.002)], OLD if s > 0 else "c4832a")
+        for a, b in ((0.092, 0.062), (0.080, 0.032)):
+            parts.append(tube([at(0.022, 0.012) + Vector((0, 0.022, 0)), at(a, b) + Vector((0, 0.022, 0))], [0.0055, 0.003], DIM, sides=5))
+    parts.append(tube([root + wide * 0.022 + Vector((0, 0.020, 0)), root + Vector((0, 0.028, 0)), root - wide * 0.022 + Vector((0, 0.020, 0))], 0.008, LIT, sides=6))
     # La perle, dans sa griffe de fil.
     parts.append(tube([hub + Vector((0.083 * math.cos(a), 0.010, 0.083 * math.sin(a) + 0.002 * math.sin(a * 5))) for a in [math.tau * i / 30 for i in range(31)]], 0.012, DIM, sides=7))
     parts.append(ball(hub, (0.077, 0.050, 0.077), "8fe3d6", u=24, v=14))
@@ -767,26 +782,9 @@ def grimoire(y):
         return strap[i].lerp(strap[i + 1], v * 4 - i)
     for color, w, lift in ((BIND, 0.052, 0.0), ("8a4d2b", 0.042, 0.003)):
         parts.append(patch(lambda u, v: along(v) + Vector((-lift * (v > 0.6), lift * (v <= 0.6), (u - 0.5) * 2 * w)), color, 2, 16))
-    hook = [P(0.905, 0.455), P(0.905, 0.50), P(0.905, 0.57), P(0.900, 0.610), P(0.870, 0.640), P(0.830, 0.632), P(0.812, 0.600), P(0.815, 0.572)]
-    for grow_, color, h in ((0.0145, DIM, 0.026), (0.0105, "e8eef0", 0.033)):
-        parts.append(tube([p + Vector((0, h, 0)) for p in hook], [grow_] * 7 + [0.003], color, sides=8))
-        parts.append(tube([P(0.815, 0.578, h), P(0.838, 0.602, h)], [0.003, grow_ * 0.8], color, sides=6))
-        parts.append(tube([P(0.905, 0.437, h) + Vector((0.019 * math.cos(a), 0, 0.019 * math.sin(a))) for a in [math.tau * i / 14 for i in range(15)]], grow_ * 0.6, color, sides=6))
-    # Une pièce de cuir recousue en croix, en bas à gauche.
-    bit = [P(0.315, 0.800), P(0.475, 0.812), P(0.462, 0.925), P(0.300, 0.910)]
-    parts.append(fin([(p.x, p.z) for p in bit], (0, y, 0), "2f8494", None, 0.012))
-    for a, b in zip(bit, bit[1:] + bit[:1]):
-        for q in (0.25, 0.75):
-            c = a.lerp(b, q) + Vector((0, 0.006, 0))
-            for s in (-1, 1):
-                parts.append(tube([c + Vector((0.013 * s, 0, 0.013)), c - Vector((0.013 * s, -0.003, 0.013))], 0.0045, "e8743a", sides=5))
-    # Le cachet de cire du Don : deux oreilles. Personne ne demande jamais qui l'a posé là.
-    wax = P(0.60, 0.905)
-    parts.append(ball(wax, (0.058, 0.016, 0.052), "5b3694", u=16, v=8, bend=lambda p: p * (1 + 0.07 * math.sin(math.atan2(p.z, p.x) * 5))))
-    parts.append(tube([wax + Vector((0.040 * math.cos(a), 0.014, 0.037 * math.sin(a))) for a in [math.tau * i / 20 for i in range(21)]], 0.005, "7c55ba", sides=6))
-    parts.append(ball(wax + Vector((0, 0.013, -0.012)), (0.017, 0.008, 0.013), "b79be4", u=12, v=6))
-    for s in (-1, 1):
-        parts.append(ball(wax + Vector((0.011 * s, 0.013, 0.011)), (0.006, 0.007, 0.017), "b79be4", turn=turn_y(0.25 * s), u=10, v=6))
+    # Un gros bouton de laiton la tient.
+    parts.append(ball(P(0.862, 0.561, 0.016), (0.030, 0.016, 0.030), DIM, u=16, v=8))
+    parts.append(ball(P(0.862, 0.561, 0.024), (0.022, 0.014, 0.022), LIT, u=16, v=8))
     return parts
 
 

@@ -41,8 +41,12 @@ func plant(w: Node3D) -> void:
 	add_child(pine)
 	pine.position = PINE
 	pine.scale = Vector3.ONE * 0.95
-	for body: Array in [[Vector3(0, 0, -0.4), 4.1, 4.0], [Vector3(-3.0, 0, 0.6), 2.0, 3.0], [Vector3(3.0, 0, 0.6), 2.0, 3.0], [Vector3(0, 0, 2.3), 1.6, 3.6]]:
-		Props.pillar(self, body[0], body[1], body[2])
+	# On se cogne à la colline telle qu'on la voit, à son arche, et au bord du potager.
+	Props._fit(Props.obstacle(self), _hill_mesh().create_trimesh_shape())
+	for block: Array in [[Vector3(0, 1.55, 3.35), Vector3(4.1, 3.1, 1.15)], [Vector3(-6.9, 0.2, 3.0), Vector3(3.4, 0.5, 2.6)], [Vector3(-6.2, 0.24, 4.65), Vector3(0.6, 0.5, 0.5)]]:
+		var form := BoxShape3D.new()
+		form.size = block[1]
+		Props._fit(Props.obstacle(self), form, block[0])
 	Props.pillar(self, POST, 0.2, 1.2)
 	var door := Interactable.new()
 	door.name = "Door"

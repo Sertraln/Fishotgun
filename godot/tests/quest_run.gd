@@ -47,17 +47,20 @@ func put(x: float, z: float) -> void:
 		await physics_frame
 
 
-## Volcaniques seulement dans l'eau du volcan, et le cœlacanthe seulement dans la grotte.
+## Volcaniques seulement dans l'eau du volcan, le cœlacanthe seulement dans la grotte, les légendes partout.
 func waters() -> void:
-	assert(db.count() == 30)
+	assert(db.count() == 36)
 	var coela: int = db.index_of("coelacanthe_obsidienne")
 	var seen := {}
 	for lake in [0, 1, 4, db.COELACAVE]:
 		seen[lake] = {}
 		for i in db.count():
-			if db.lives_in(i, db.lake_zone(lake), lake):
+			if db.lives_in(i, lake):
 				seen[lake][i] = true
 	for i in db.count():
+		if db.get_fish(i).category == db.Category.LEGENDE:
+			assert(seen.values().all(func(ones): return ones.has(i)), db.get_fish(i).name)
+			continue
 		assert(db.get_fish(i).hint.length() in range(5, 60), db.get_fish(i).name)
 		var hot: bool = db.get_fish(i).category == db.Category.VOLCANIQUE
 		assert(not (hot and (seen[0].has(i) or seen[4].has(i))), db.get_fish(i).name)
@@ -119,7 +122,7 @@ func run() -> void:
 	game.load_profile()
 	game.fishing_taught = true
 	waters()
-	for id in ["boutique", "est", "ouest", "prairie", "volcan"]:
+	for id in ["boutique", "volcan"]:
 		game.stops[id] = true
 	game.give_lance()
 	game.catches = 1
@@ -188,7 +191,8 @@ func run() -> void:
 	var hunt = w.get_child(-1)
 	await until(func(): return hunt.step == hunt.Step.AIM, 5.0, "ligne prête")
 	for rank in 5:
-		assert(db.get_fish(hunt._species(rank)).category == db.Category.VOLCANIQUE)
+		# Au dernier rang, ce sont les légendes qui mordent, ici comme ailleurs.
+		assert(db.get_fish(hunt._species(rank)).category in ([db.Category.VOLCANIQUE, db.Category.LEGENDE] if rank >= 3 else [db.Category.VOLCANIQUE]), str(rank))
 	# L'appât, les ombres et les bonds restent dans l'eau, où qu'on vise.
 	for aim: Vector2 in [Vector2(80, 100), Vector2(640, 330), Vector2(1200, 500)]:
 		assert(hunt._free(hunt._landing(aim)), str(aim))
@@ -244,7 +248,7 @@ func run() -> void:
 			key("interact")
 		await create_timer(0.1).timeout
 	assert(foot.known() and w.player.camera.current)
-	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 6)
+	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 3)
 	# La terrasse donne dans le volcan, et on en ressort au même endroit.
 	var crater = w.get_node("Crater")
 	var sill: Vector3 = crater.to_global(Vector3(0, 0, 2.8))

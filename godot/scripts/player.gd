@@ -22,6 +22,8 @@ const SKINS := {
 	"old_shopkeeper": "res://assets/models/Shopkeeper.glb",
 }
 var _skin := "rabbit"
+## Le lapin de la portée que montre la peau « rabbit » (kin.gd).
+var _hero := "pruneau"
 var seated := false
 var _seat_return := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
@@ -135,10 +137,12 @@ var _load: Node3D
 var _load_of := {}
 var _arms: ArmsOut
 var _neck: Attention.Neck
+var _size := 1.0
 
 func _refresh_hands() -> void:
-	if Game.skin != _skin and SKINS.has(Game.skin):
+	if (Game.skin != _skin or Game.hero != _hero) and SKINS.has(Game.skin):
 		_skin = Game.skin
+		_hero = Game.hero
 		set_skin(SKINS[_skin])
 		return
 	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
@@ -242,8 +246,11 @@ func set_skin(path: String) -> void:
 	for child in model.get_children():
 		model.remove_child(child)
 		child.queue_free()
-	var skin: Node3D = (load(path) as PackedScene).instantiate()
+	var family := _skin == "rabbit"
+	var skin: Node3D = (Kin.LIST[Kin.hero()].model if family else load(path) as PackedScene).instantiate()
 	model.add_child(skin)
+	_size = Kin.LIST[Kin.hero()].size if family else 1.0
+	skin.scale = Vector3.ONE * _size
 	model.position.y = 0.0
 	_fit_model_on_feet()
 	# Le pivot de caméra est indépendant (top_level) : seule sa hauteur compte ici.
@@ -273,7 +280,7 @@ func _give_arms() -> void:
 		skel[0].add_child(_arms)
 		_neck = Attention.neck(model)
 	if _skin == "rabbit":
-		Alive.give(model, "pruneau")
+		Alive.give(model, _hero)
 
 
 ## Redresse l'arme à plat contre le dos. À appeler après _fit_model_on_feet, qui mesure le modèle d'origine.
@@ -594,7 +601,7 @@ func sit_on(seat_top: Vector3, facing: Vector3) -> void:
 	model.scale = Vector3.ONE
 	model.rotation = Vector3(0.0, atan2(facing.x, facing.z) + deg_to_rad(model_yaw_offset), 0.0)
 	# Le dessous du corps se pose sur l'assise, très légèrement enfoncé.
-	global_position = seat_top - Vector3.UP * (model.position.y + SitPose.BASE + 0.015)
+	global_position = seat_top - Vector3.UP * (model.position.y + SitPose.BASE * _size + 0.015)
 
 
 func stand_up() -> void:

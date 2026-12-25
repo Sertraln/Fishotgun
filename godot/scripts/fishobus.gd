@@ -505,18 +505,22 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 55
 	add_child(layer)
+	var fresh := []
 	for shot: Array in stop.tour:
 		_fly_over(shot[0], shot[1])
-		# Un lac de plus sur la carte : son nom apparaît pendant qu'on le survole.
-		var card: LakeCard = null
-		if shot.size() > 3 and Game.discover(shot[3]):
-			card = LakeCard.new()
-			layer.add_child(card)
-			card.reveal(shot[3])
+		if shot.size() > 3 and Game.discovered.get(shot[3]) != true:
+			fresh.append(shot[3])
 		await _say([shot[2]], false)
-		if card:
-			card.leave()
-	await _say(["Maintenant que tu connais le chemin, appelle-moi à n'importe quel arrêt pour revenir ici. Et regarde ta carte ! Bloup !"])
+	if fresh:
+		var map := MapReveal.new()
+		layer.add_child(map)
+		if FishDB.CLOUDED in fresh:
+			await map.show_off(w, fresh, Vector2(100, 92), 1.25)
+		else:
+			await map.show_off(w, fresh, Vector2(-12, 20), 1.6)
+		await _say(["Et voilà, c'est noté sur ta carte. Fini, les nuages ! Bloup !"], false)
+		await map.leave()
+	await _say(["Appelle-moi à n'importe quel arrêt, et je te ramène ici."])
 	if Quests.first_steps() == Quests.Step.FISH:
 		await _say(["Et cette belle lance, elle est encore toute sèche ! File au petit étang, juste à côté, et sors-moi ton premier poisson."])
 	await _leave()

@@ -162,15 +162,11 @@ func _listen_in() -> void:
 	_fidgeting = false
 
 
-## Sa tête seule, crinière et lunettes, pour les parchemins de quête.
+## Lui-même, bras croisés, cadré sur sa crinière : pour les parchemins de quête.
 static func head(root: Node3D) -> void:
-	var look := LOOK.instantiate()
-	var made := look.find_child("Tete", true, false) as Node3D
-	made.owner = null
-	made.get_parent().remove_child(made)
-	root.add_child(made)
-	look.free()
-	Toon.apply(made)
+	var made := Lionel.new()
+	made.plant(root, null, Vector3.ZERO, 0.0)
+	root.set_meta("focus", (made._bits.Tete as MeshInstance3D).transform * (made._bits.Tete as MeshInstance3D).get_aabb())
 
 
 # --- Gestes -----------------------------------------------------------------------

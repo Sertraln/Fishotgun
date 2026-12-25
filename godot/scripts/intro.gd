@@ -1,9 +1,9 @@
 extends Cinema
-## Le début de l'histoire. La nuit de la naissance, une voiture noire quitte le terrier et un Fishodex tombe ;
-## Mamie le ramasse, et raconte un voyage aux quatre petits. Suivent les photos de leur enfance avec elle,
-## l'anniversaire de ce matin, et le Fishodex qui change de mains. Tout se joue dans les vrais décors :
+## Le début de l'histoire, raconté par Mamie : la nuit de la voiture noire, le Fishodex tombé sur le chemin, et le
+## panier où l'on choisit son lapin (hero_pick.gd). Suivent les photos de l'enfance, l'anniversaire de ce matin,
+## et le Fishodex que Mamie confie, pour aller retrouver les parents. Tout se joue dans les vrais décors :
 ## le devant du terrier (burrow.gd), sa rive et l'intérieur (den.gd). Aucun plan ne passe tout seul.
-## Le joueur, lui, n'apprend rien de plus que ce que Mamie veut bien dire.
+## Mamie ne sait que ce qu'elle a vu et ce que dit le livre : ni pourquoi, ni comment.
 
 const FISHODEX := preload("res://assets/models/fishodex.glb")
 ## Dans l'ordre de Den.KIDS.
@@ -33,6 +33,9 @@ var _clock := 0.0
 var _set: Node3D
 var _hour := 0.0
 var _done := false
+var _from := ""
+## Le joueur a choisi son lapin : avant ça, passer la scène mène au choix.
+var _chosen := false
 ## Rien ne bouge en cadence : chacun lit son hasard à un autre endroit.
 var _noise := FastNoiseLite.new()
 
@@ -59,9 +62,34 @@ class Kick extends SkeletonModifier3D:
 		skel.set_bone_pose_rotation(leg, skel.get_bone_pose_rotation(leg).slerp(Quaternion(Vector3.RIGHT, 1.45 * swing - 0.7 * back) * pose, clampf(swing + back, 0.0, 1.0)))
 
 
-## À lancer au terrier, écran noir. « from » : « » au début, « album » pour l'enfance seule, « birthday » pour ce matin.
+## Elle se baisse pour de bon : le dos plonge, les genoux plient, les pieds restent à leur place.
+class Stoop extends SkeletonModifier3D:
+	var by := 0.0
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var skel := get_skeleton()
+		for i in skel.get_bone_count() if by > 0.0 else 0:
+			var bone := skel.get_bone_name(i)
+			var turn := 0.0
+			var shift := Vector3.ZERO
+			if bone == "Os.007":
+				turn = -0.80
+				shift = Vector3(0, -0.20, 0.16)
+			elif bone.begins_with("Os.003"):
+				turn = SitPose.HIP * 0.82
+				shift = Vector3(0, -0.17, 0.14)
+			elif bone.begins_with("Os.004"):
+				turn = SitPose.KNEE
+			else:
+				continue
+			skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(Vector3.RIGHT, turn * by))
+			skel.set_bone_pose_position(i, skel.get_bone_pose_position(i) + shift * by)
+
+
+## À lancer au terrier, écran noir. « from » : « » au début, « choix » pour ne choisir que son lapin, « album » pour l'enfance seule, « birthday » pour ce matin.
 func play(w: Node3D, from := "") -> void:
 	name = "Intro"
+	_from = from
 	world = w
 	den = w.interior
 	dust = Color(0.62, 0.48, 0.36, 0.8)
@@ -79,7 +107,11 @@ func play(w: Node3D, from := "") -> void:
 	cam.make_current()
 	if from == "":
 		await _night()
+	if from in ["", "choix"]:
 		await _cradle()
+	if from == "choix":
+		Transition.play(close)
+		return
 	if from != "birthday":
 		await _album()
 	if from == "album":
@@ -105,14 +137,18 @@ func _night() -> void:
 	var home: Node3D = world.burrow
 	var car := _car(_set, Vector3(-3.7, 0, 8.3), PI / 2.0)
 	var motor := Music.play_file("res://assets/sfx/bus_motor.mp3", -16.0, 0.7, true)
-	# Au ras du chemin : une roue, un bout d'aile, et la porte au fond.
+	# Au ras du chemin : une roue, un bout d'aile, et la porte au fond. Le moteur tourne, tout tremble un peu.
 	_cut(_shot(home, Vector3(0.5, 0.42, 12.4), Vector3(-0.1, 1.25, 5.0)), 48.0)
+	var smoke := Don.puffs(car, 6, Color(0.85, 0.86, 0.95, 0.5), {"period": 2.2, "rise": 0.7, "drift": 0.35, "sizes": Vector2(0.15, 0.6)}, Vector3(0.1, 0, 0.1))
+	smoke.position = Vector3(-0.6, 0.45, 3.1)
+	_beat = func(t: float): car.position.y = 0.012 * sin(t * 34.0) + 0.01 * sin(t * 2.3)
 	await _shade(0.0, 1.6)
-	await _pause(0.7)
+	await _tell(Mamie.TITLE, ["C'était une nuit froide. Vous aviez trois heures, et déjà faim.", "Une voiture noire s'est arrêtée devant la maison. Je ne l'avais jamais vue."])
+	_beat = Callable()
 	# La malle, mal fermée, s'ouvre d'un coup ; le livre en saute et tombe sur le chemin, la couverture vers le ciel.
 	var lid: Node3D = car.find_child("Couvercle", true, false)
 	var book := _cast(FISHODEX, _set)
-	var land := Vector3(0.75, 0.09, 9.9)
+	var land := Vector3(0.75, 0.24, 9.9)
 	var inside := _set.to_local(car.to_global(Vector3(0.1, 1.25, 2.98)))
 	book.transform = Transform3D(Basis.from_euler(Vector3(0.3, PI, 0.2)).scaled(Vector3.ONE * 0.62), inside)
 	book.hide()
@@ -127,7 +163,7 @@ func _night() -> void:
 	hop.tween_property(book, "position", inside + Vector3(0.60, 0.62, 0.40), 0.34)
 	hop.tween_property(book, "scale", Vector3.ONE * 0.85, 0.34)
 	await hop.finished
-	var flat := Quaternion.from_euler(Vector3(PI / 2.0, PI, 0.5))
+	var flat := Quaternion.from_euler(Vector3(PI / 2.0 - 0.12, PI, 0.35))
 	var fall := create_tween().set_parallel()
 	fall.tween_property(book, "position:y", land.y, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_property(book, "position:x", land.x, 0.42)
@@ -144,102 +180,173 @@ func _night() -> void:
 	_roll(car, 34.0, 3.6, Tween.TRANS_QUAD, Tween.EASE_IN, true)
 	create_tween().tween_property(motor, "volume_db", -60.0, 3.4)
 	await _pause(2.7)
-	# Trop tard : la porte s'ouvre, et elle trottine aussi vite qu'elle peut.
+	# Trop tard : la porte s'ouvre sur Mamie, qui presse le pas.
 	var glow := Props.lamp(_set, Vector3(0, 1.6, 5.0), Color("ffd27a"), 6.5, 0.0)
+	var gleam := Props.lamp(_set, land + Vector3(0.1, 0.95, 0.25), Color("ffdf9e"), 2.4, 0.0)
 	create_tween().tween_property(glow, "light_energy", 1.7, 0.15)
 	Music.sfx("knock")
 	create_tween().tween_property(home.get_node("Battant"), "rotation:y", -1.75, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await _pause(0.3)
-	var mamie := _rabbit(Mamie.MODEL, Vector3(0, 0.12, 3.0), PI, Mamie.SIZE)
-	_act(mamie, "walk", 1.35)
+	await _pause(0.55)
+	# Nouveau plan, au ras du chemin : elle est déjà sur le seuil.
+	_cut(_shot(home, Vector3(1.1, 0.55, 11.9), Vector3(0.0, 1.1, 6.0)), 44.0)
+	var mamie := _rabbit(Mamie.MODEL, Vector3(0, 0.12, Burrow.DOOR + 0.62), PI, Mamie.SIZE)
 	var her: Alive = mamie.get_meta("alive")
+	# C'est sa voix d'aujourd'hui qui raconte : sur l'image, elle ne parle pas.
+	her.speakers = []
 	her.eyes = "wide"
 	her.mouth = "o"
-	var run := create_tween()
-	run.tween_property(mamie, "position", Vector3(0.1, 0.1, 5.3), 1.0)
-	run.tween_property(mamie, "position", land + Vector3(-0.35, -0.09, -1.15), 1.9)
-	await run.finished
+	var stop := Vector3(land.x - 0.05, 0.0, land.z - 1.10)
+	_glide(_shot(home, Vector3(1.5, 0.62, 13.0), Vector3(0.1, 1.0, 7.0)), 3.0)
+	await _trot(mamie, [Vector3(0.05, 0.05, 7.2), stop], 1.75).finished
 	motor.queue_free()
 	car.hide()
-	_act(mamie, "reste")
-	await _look(her, -0.9, 0.0, 0.3)
-	var wave := _beckon(mamie)
-	await _tell(Mamie.TITLE, ["Attendez ! … Revenez !"])
-	wave.wanted = 0.0
-	her.eyes = "sad"
-	her.mouth = "frown"
+	# Elle cherche les feux rouges, au bout du chemin.
+	create_tween().tween_property(mamie, "rotation:y", PI - 0.25, 0.5).set_trans(Tween.TRANS_SINE)
+	_look(her, -0.65, 0.06, 0.45)
 	await _pause(0.5)
+	await _tell(Mamie.TITLE, ["Le temps que je sorte, elle était déjà au bout du chemin."])
 	her.eyes = "down"
-	await _look(her, 0.0, -0.45, 0.45)
-	await _pause(0.3)
+	create_tween().tween_property(mamie, "rotation:y", PI, 0.6).set_trans(Tween.TRANS_SINE)
+	_look(her, 0.0, -0.40, 0.6)
+	# De plus haut : le livre est par terre, devant ses pieds, dans la lumière de la porte.
+	create_tween().tween_property(gleam, "light_energy", 1.5, 1.0)
+	_glide(_shot(home, Vector3(1.75, 1.75, 12.7), Vector3(0.72, 0.42, 9.35)), 1.6)
+	await _pause(0.8)
+	await _tell(Mamie.TITLE, ["Et par terre, il y avait ça."])
+	# Elle se baisse, le prend à deux pattes, et se relève avec.
+	var stoop := Stoop.new()
+	mamie.find_children("*", "Skeleton3D", true, false)[0].add_child(stoop)
 	var arms := _hold(mamie, book, 0.0)
-	await create_tween().tween_property(mamie, "rotation:x", -0.35, 0.35).set_trans(Tween.TRANS_SINE).finished
-	Music.foley("etoffe", -8.0)
-	create_tween().tween_property(mamie, "rotation:x", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
-	var lift := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	lift.tween_property(book, "position", mamie.position + Vector3(0, 0.42, 0.72), 0.6)
-	lift.tween_property(book, "quaternion", Quaternion.from_euler(Vector3(-0.35, PI, 0)), 0.6)
 	arms.wanted = 1.0
-	_glide(_shot(home, Vector3(-0.75, 1.3, 12.6), Vector3(0.45, 0.72, 8.8)), 2.6)
+	_look(her, 0.0, 0.0, 0.5)
+	await create_tween().tween_property(stoop, "by", 1.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).finished
+	await _pause(0.25)
+	Music.foley("etoffe", -8.0)
+	_glide(_shot(home, Vector3(-0.35, 1.35, 12.7), Vector3(0.72, 0.72, 8.8)), 2.6)
+	var lift := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	lift.tween_property(stoop, "by", 0.0, 0.95)
+	lift.tween_property(book, "position", mamie.position + Vector3(0, 0.62, 0.58), 0.95)
+	lift.tween_property(book, "scale", Vector3.ONE * 0.56, 0.95)
+	lift.tween_property(book, "quaternion", Quaternion.from_euler(Vector3(-0.35, PI, 0)), 0.95)
 	await lift.finished
-	await _tell(Mamie.TITLE, ["« Le paradis vous attend au Terminus ! »…"])
-	her.eyes = "wide"
-	her.mouth = "wavy"
-	_look(her, 0.0, -0.1, 0.2)
-	await _tell(Mamie.TITLE, ["Oh non. Non, non, non…"])
-	Music.cue(990, 1.2)
-	her.mouth = "o"
-	await _look(her, 2.4, 0.1, 0.35)
-	await _tell("Le terrier", ["Ouiiin ! Ouiiiiin !"], 1.9)
+	her.eyes = "down"
+	_look(her, 0.0, -0.28, 0.4)
+	_beat = func(t: float):
+		mamie.rotation.z = 0.012 * sin(t * 1.1)
+		book.rotation.z = 0.02 * sin(t * 0.9)
+	await _tell(Mamie.TITLE, ["Un livre. À la première page : « Le paradis vous attend au Terminus ! »"])
 	her.eyes = "sad"
+	await _tell(Mamie.TITLE, ["Je n'ai plus jamais revu vos parents."])
+	# Dans la maison, on pleure : elle rentre, le livre contre elle.
+	_beat = Callable()
+	Music.cue(990, 1.2)
+	her.eyes = "wide"
+	her.mouth = "o"
+	await _look(her, 0.9, 0.1, 0.3)
+	await _tell("Le terrier", ["Ouiiin ! Ouiiiiin !"], 1.9)
+	_look(her, 0.0, 0.0, 0.3)
+	her.eyes = "open"
+	her.mouth = "own"
+	book.reparent(mamie)
+	_trot(mamie, [stop + Vector3(-0.55, 0, -0.5), Vector3(0.0, 0.05, 6.6), Vector3(0, 0.12, 3.6)], 1.75)
+	await _pause(1.5)
 	await _shade(1.0, 1.0)
 
 
-## Devant le feu : quatre petits dans un panier, et le premier mensonge.
+## Elle marche par ces points : elle part et s'arrête en douceur, se tourne vers où elle va, et ses pas suivent sa vitesse.
+func _trot(who: Node3D, by: Array, speed: float) -> Tween:
+	var path := Curve3D.new()
+	var spots := [who.position] + by
+	for i in spots.size():
+		var way: Vector3 = (spots[mini(i + 1, spots.size() - 1)] - spots[maxi(i - 1, 0)]) / 6.0
+		path.add_point(spots[i], -way, way)
+	var far := path.get_baked_length()
+	var anim: AnimationPlayer = who.find_children("*", "AnimationPlayer", true, false)[0]
+	_act(who, "walk")
+	var gone := [0.0, _clock]
+	var go := who.create_tween()
+	go.tween_method(func(k: float):
+		# Lancée au bout d'un cinquième du chemin, freinée sur le dernier.
+		var s := far * lerpf(k, smoothstep(0.0, 1.0, k), 0.75)
+		var pace: float = (s - gone[0]) / maxf(_clock - gone[1], 0.001)
+		gone[0] = s
+		gone[1] = _clock
+		# Un cycle de marche couvre 3,8 m à la taille 1 (mesuré) ; de petits pas pressés en plus.
+		anim.speed_scale = clampf(pace * 0.42 / who.scale.x, 0.35, 1.3)
+		who.position = path.sample_baked(s, true)
+		var ahead := path.sample_baked(minf(s + 0.12, far), true) - path.sample_baked(maxf(s - 0.05, 0.0), true)
+		if ahead.length() > 0.02:
+			who.rotation.y = lerp_angle(who.rotation.y, atan2(-ahead.x, -ahead.z), 0.16)
+		who.rotation.x = -0.07 * minf(pace, 1.0), 0.0, 1.0, far / speed)
+	go.tween_callback(func():
+		who.rotation.x = 0.0
+		_act(who, "reste"))
+	return go
+
+
+## Devant le feu : quatre petits au chaud dans le panier à laine. On choisit le sien, et Mamie raconte la suite.
 func _cradle() -> void:
-	_inside()
+	_inside(true)
 	Music.play_cutscene("res://assets/music/take_a_nap.mp3")
-	_cut(_shot(den, Vector3(-1.3, 1.7, 5.7), Vector3(-2.35, 0.72, 0.4)), 46.0)
+	_cut(_shot(den, Vector3(-1.3, 2.0, 5.9), Vector3(-2.35, 0.42, 0.4)), 46.0)
 	_basket()
+	var spots := [Vector2(0.48, 0.12), Vector2(-0.48, 0.14), Vector2(-0.22, -0.34), Vector2(0.23, -0.36)]
 	var babies: Array[Node3D] = []
 	for i in 4:
-		var baby := _kid(i, BASKET + Vector3([-0.18, 0.54, -0.74, 0.16][i], 0.02 + [0.0, 0.0, 0.10, 0.12][i], [0.24, 0.18, -0.16, -0.24][i]), [3.2, 3.8, 3.0, 3.9][i], 0.36, 1.28)
-		babies.append(baby)
-	# Le livre, posé sur l'accoudoir.
+		babies.append(_kid(i, BASKET + Vector3(spots[i].x, 0.05, spots[i].y), [3.35, 3.0, 2.9, 3.45][i], 0.36, 1.28))
+	# Le livre, posé sur l'accoudoir : il y reste.
 	var book := _cast(FISHODEX, _set)
 	book.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.3, 0)).scaled(Vector3.ONE * 0.62), Vector3(-1.05, 1.0, 0.75))
 	den.mamie.put_down(true)
 	den.mamie.feel("sad", "own")
 	# Un qui dort, un qui rit, un qui pleure, et Pruneau qui regarde tout.
-	for i in 4:
-		var one: Alive = babies[i].get_meta("alive")
-		one.eyes = ["open", "shut", "happy", "shut"][i]
-		one.mouth = ["o", "own", "own", "big"][i]
+	var moods := [["open", "o"], ["shut", "own"], ["happy", "big"], ["shut", "big"]]
+	var lift := [0.0, 0.0, 0.0, 0.0]
+	var asking := [false]
 	_company(babies, [den.mamie.wool, book])
 	_beat = func(t: float):
-		# Chacun gigote à sa façon, avec des pauses ; celui qui pleure se secoue vraiment.
+		# Chacun gigote à sa façon, avec des pauses ; celui qu'on regarde se dresse, bien réveillé.
 		for i in 4:
-			var fuss := maxf(0.0, _whim(i, t * 0.5) * 1.6) if i < 3 else 0.7 + 0.3 * _whim(i, t)
-			babies[i].rotation.z = [0.10, 0.03, 0.16, 0.13][i] * sin(t * [2.3, 1.1, 3.4, 6.1][i] + i) * fuss
-			babies[i].rotation.x = 0.10 * _whim(i + 9, t * 0.6)
-			babies[i].position.y = [0.02, 0.02, 0.12, 0.14][i] + [0.05, 0.01, 0.07, 0.03][i] * absf(sin(t * [2.0, 1.1, 3.1, 6.1][i])) * fuss
+			var one: Alive = babies[i].get_meta("alive")
+			var up: float = lift[i]
+			one.eyes = moods[i][0] if up < 0.5 else ["wide", "open", "happy", "open"][i]
+			one.mouth = moods[i][1] if up < 0.5 else ["own", "own", "big", "big"][i]
+			# Pendant le choix, ils lèvent tous le museau vers nous.
+			one.stare = cam if up > 0.5 or asking[0] else null
+			one.tilt.x = 0.45 if one.stare else 0.0
+			var fuss := (maxf(0.0, _whim(i, t * 0.5) * 1.6) if i < 3 else 0.7 + 0.3 * _whim(i, t)) * (1.0 - 0.7 * up)
+			babies[i].rotation.z = [0.08, 0.03, 0.12, 0.09][i] * sin(t * [2.3, 1.1, 3.4, 6.1][i] + i) * fuss
+			babies[i].rotation.x = 0.06 * _whim(i + 9, t * 0.6)
+			babies[i].position.y = 0.05 + [0.05, 0.01, 0.07, 0.03][i] * absf(sin(t * [2.0, 1.1, 3.1, 6.1][i])) * fuss + 0.10 * up
+			babies[i].scale = Vector3.ONE * 0.36 * Kin.LIST[i].size * (1.0 + 0.10 * up)
 		den.mamie.gaze = Vector3(-0.30, 0.05 + 0.30 * _whim(20, t * 0.35), 0.05 * _whim(21, t * 0.3))
-	await _shade(0.0, 1.4)
-	_glide(_shot(den, Vector3(-1.6, 1.5, 5.0), Vector3(-2.35, 0.68, 0.4)), 9.0)
-	await _pause(0.6)
-	await _tell(Mamie.TITLE, ["Chhht… Voilà, voilà. Mamie est là.", "Civet. Terrine. Moutarde. Et toi, la petite tache sur l'œil… Pruneau."])
-	# Du bout de la patte, il disparaît derrière le fauteuil.
-	Music.foley("etoffe", -4.0)
-	var from := book.position
-	create_tween().tween_method(func(t: float):
-		book.position = from.lerp(Vector3(-1.2, 0.2, -1.1), t) + Vector3.UP * 1.1 * sin(t * PI), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_SINE)
-	await _pause(1.0)
-	(babies[3].get_meta("alive") as Alive).mouth = "o"
-	(babies[3].get_meta("alive") as Alive).eyes = "open"
-	den.mamie.feel("wide", "wavy")
-	await _tell(Mamie.TITLE, ["Papa et Maman ? Ils sont… en voyage."])
-	den.mamie.feel("sad", "wavy")
-	await _tell(Mamie.TITLE, ["Voilà. C'est ça. En voyage."])
+	await _shade(0.0, 1.4 if _from == "" else 0.4)
+	if _from == "":
+		_glide(_shot(den, Vector3(-1.6, 1.9, 5.3), Vector3(-2.35, 0.36, 0.4)), 9.0)
+		await _tell(Mamie.TITLE, ["Je vous ai installés au chaud, tous les quatre, dans mon panier à laine.", "Et je vous ai regardés, l'un après l'autre."])
+	asking[0] = true
+	await _glide(_shot(den, BASKET + Vector3(0.45, 3.25, 1.65), BASKET + Vector3(0.44, 0.34, 0.02)), 1.5).finished
+	var screen := HeroPick.new()
+	ui.add_child(screen)
+	Game.hero = Kin.LIST[await screen.pick(cam, babies, lift)].id
+	asking[0] = false
+	_chosen = true
+	Game.save()
+	if _from == "choix":
+		return
+	var i := Kin.hero()
+	lift[i] = 0.6
+	_glide(_shot(den, BASKET + Vector3(spots[i].x + 0.25, 1.75, 2.35), BASKET + Vector3(spots[i].x * 0.6 + 0.05, 0.26, spots[i].y)), 1.6)
+	await _tell(Mamie.TITLE, [[
+		"Toi, tu ne dormais pas. Tu regardais la porte.",
+		"Toi, tu dormais déjà. D'une seule oreille.",
+		"Toi, tu riais. Personne n'avait encore rien dit de drôle.",
+		"Toi, tu pleurais plus fort que les trois autres réunis."][i]])
+	lift[i] = 0.0
+	_glide(_shot(den, Vector3(-1.45, 1.8, 5.2), Vector3(-2.15, 0.46, 0.4)), 2.4)
+	await _tell(Mamie.TITLE, [
+		"Plus tard, quand vous avez demandé où étaient vos parents, j'ai dit : en voyage.",
+		"C'était plus facile à dire que la vérité. La vérité, c'est que je n'en savais rien."])
 	await _shade(1.0, 1.0)
 
 
@@ -258,11 +365,11 @@ func _album() -> void:
 	_first_steps()
 	_photo("La première année")
 	await _shade(0.0, 0.7)
-	await _tell(Mamie.TITLE, ["Vous avez couru avant de savoir marcher. Et ma pelote avec vous."])
+	await _tell(Mamie.TITLE, ["Vous avez couru avant de savoir marcher. Ma pelote ne s'en est jamais remise."])
 	_growing()
 	_photo("De deux à neuf ans")
 	await _pause(1.0)
-	await _tell(Mamie.TITLE, ["Chaque année, un trait de plus sur la toise.", "J'ai dû changer de crayon trois fois."])
+	await _tell(Mamie.TITLE, ["Chaque année, un trait de plus sur la toise.", "Civet poussait trop vite. Terrine trichait, sur la pointe des pattes.", "Et Moutarde exigeait qu'on compte les oreilles."])
 	await _by_the_lake()
 	await _shade(1.0, 0.9)
 	_frame.hide()
@@ -270,7 +377,7 @@ func _album() -> void:
 
 ## Moutarde a volé la pelote de Mamie : il la pousse à coups de patte, les trois autres lui courent après.
 func _first_steps() -> void:
-	_inside()
+	_inside(true)
 	den.mamie.feel("happy", "big")
 	den.mamie.lose_wool(true)
 	var pack: Array[Node3D] = []
@@ -320,12 +427,12 @@ func _first_steps() -> void:
 
 ## La toise : à chaque trait ils prennent une taille, puis ils attendent le joueur.
 func _growing() -> void:
-	_inside()
+	_inside(true)
 	den.mamie.put_down(true)
 	var row: Array[Node3D] = []
 	for i in 4:
-		row.append(_kid(i, Vector3(0.35 + [-0.72, -1.95, 0.72, 1.95][i], 0, Den.EDGE + 0.6), PI + [0.08, 0.2, -0.08, -0.2][i], AGES[0], 1.22))
-	_cut(_shot(den, Vector3(0.48, 1.8, 0.85), Vector3(0.40, 0.55, Den.EDGE + 0.5)), 63.0)
+		row.append(_kid(i, Vector3(0.35 + [-1.06, -2.02, 1.06, 1.98][i], 0, Den.EDGE + 0.6), PI + [0.08, 0.2, -0.08, -0.2][i], AGES[0], 1.22))
+	_cut(_shot(den, Vector3(0.48, 1.75, 1.25), Vector3(0.40, 0.72, Den.EDGE + 0.5)), 60.0)
 	var grow := _set.create_tween()
 	for i in den.notches.size():
 		den.notches[i].visible = i == 0
@@ -338,7 +445,7 @@ func _growing() -> void:
 				(row[i].get_meta("head") as BigHead).by = lerpf(1.22, 1.0, step / 3.0))
 		for i in 4:
 			var pop := grow.parallel() if i else grow
-			pop.tween_property(row[i], "scale", Vector3.ONE * AGES[step], 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			pop.tween_property(row[i], "scale", Vector3.ONE * AGES[step] * Kin.LIST[i].size, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_company(row, [den.to_global(Vector3(0.45, 1.5, Den.EDGE + 0.2)), den.to_global(Vector3(0.45, 1.6, 1.3))])
 	(row[2].get_meta("alive") as Alive).mouth = "o"
 	_beat = func(t: float):
@@ -422,7 +529,7 @@ func _by_the_lake() -> void:
 	_cut(view.call(Vector3(2.4, 2.0, 7.7), Vector3(1.5, -0.35, 0.0)), 46.0)
 	_glide(view.call(Vector3(1.9, 1.9, 7.4), Vector3(1.5, -0.35, 0.0)), 12.0)
 	await _pause(0.8)
-	await _tell(Mamie.TITLE, ["Votre première pêche ! Moutarde était dans l'eau avant sa ligne."])
+	await _tell(Mamie.TITLE, ["Il y a eu votre première pêche. Moutarde était dans l'eau avant sa ligne."])
 	await _tell("Moutarde", ["Glou… Tout va bien ! Glou glou…"], 1.5)
 	# Pruneau pose sa canne par terre, et le flotteur apparaît autour de son cou.
 	for s: float in [-1.0, 1.0]:
@@ -445,7 +552,7 @@ func _by_the_lake() -> void:
 	create_tween().tween_method(func(k: float): line[0].scale = Vector3.ONE * AGES[2] * (1.0 + 0.12 * sin(k * PI)), 0.0, 1.0, 0.4)
 	_glide(view.call(Vector3(0.32, 0.98, 2.75), Vector3(0.2, 0.42, 0.0)), 2.2)
 	await _pause(0.6)
-	await _tell(Mamie.TITLE, ["Et toi, Pruneau, tu as eu le flotteur de ton papa. Tu ne l'as plus jamais quitté."])
+	await _tell(Mamie.TITLE, ["Et toi, Pruneau, tu as eu le flotteur de ton papa. Tu ne l'as plus jamais quitté." if Kin.hero() == 0 else "Pruneau a eu le flotteur de votre papa, et ne l'a plus jamais quitté."])
 
 
 ## Une canne, son fil et son bouchon rouge. « Bas » et « Haut » : où la tenir.
@@ -478,17 +585,19 @@ func _birthday() -> void:
 	den.posy.hide()
 	var table := Den.TABLE
 	var party: Array[Node3D] = []
-	# Tous en fer à cheval, tournés vers le gâteau : Pruneau au milieu, Civet et Terrine sur leurs tabourets,
-	# Moutarde et Mamie debout aux deux bouts. Les places de devant restent à la caméra.
+	var cast := Kin.cast()
+	# Tous en fer à cheval, tournés vers le gâteau : le lapin du joueur au milieu, deux autres sur leurs tabourets,
+	# le dernier et Mamie debout aux deux bouts. Les places de devant restent à la caméra.
 	for i in 3:
 		var a: float = TAU * [2, 1, 3][i] / 5 + PI / 2 + 0.63
 		var seat := table + Vector3(cos(a), 0, sin(a)) * 1.78
-		var who := _rabbit(KIDS[i], seat + Vector3.UP * (0.49 - SitPose.BASE), PI / 2.0 - a, 1.0)
+		var size: float = Kin.LIST[cast[i]].size
+		var who := _rabbit(KIDS[cast[i]], seat + Vector3.UP * (0.49 - SitPose.BASE * size), PI / 2.0 - a, size)
 		SitPose.freeze(who, true)
 		SitPose.apply(who, true)
 		party.append(who)
 	var cake := table + Vector3(0.02, 0.86, 0.10)
-	for one: Array in [[KIDS[3], 1.86, 1.0], [Mamie.MODEL, -1.86, Mamie.SIZE]]:
+	for one: Array in [[KIDS[cast[3]], 1.86, Kin.LIST[cast[3]].size], [Mamie.MODEL, -1.86, Mamie.SIZE]]:
 		var spot := table + Vector3(-sin(one[1]), 0, -cos(one[1])) * 2.1
 		party.append(_rabbit(one[0], spot, atan2(-(cake - spot).x, -(cake - spot).z) - 0.5 * signf(one[1]), one[2]))
 	Props.turned(_set, [Vector2(0.44, 0), Vector2(0.44, 0.02), Vector2(0, 0.02)], cake, Den.CREAM)
@@ -517,7 +626,7 @@ func _birthday() -> void:
 			party[i].rotation.z = [0.04, 0.09, 0.07, 0.08, 0.05][i] * sin(t * [2.1, 3.1, 2.7, 4.4, 2.3][i] + i * 1.3) + 0.03 * _whim(i, t)
 		for one: Array in claps:
 			_clap_beat(one[1], t * [0, 5.2, 6.4, 0, 3.0][one[0]] + one[0], 0.55 if one[0] == 4 else 1.0)
-		# Moutarde ne tient plus en place.
+		# Celui-là ne tient plus en place.
 		if not gone[0]:
 			party[3].position.y = 0.24 * absf(sin(t * 4.2)) * clampf(0.75 + _whim(3, t * 0.8), 0.0, 1.0)
 		for i in 18:
@@ -528,7 +637,7 @@ func _birthday() -> void:
 	_glide(_shot(den, table + Vector3(-0.1, 2.8, 5.5), table + Vector3(0, 0.6, -0.3)), 10.0)
 	await _shade(0.0, 1.0)
 	await _tell("Tout le monde", ["Joyeux dix-huit ans !!!"], 1.35)
-	# Pruneau prend son souffle, se penche, et souffle.
+	# Il prend son souffle, se penche, et souffle.
 	faces[0].stare = den.to_global(cake)
 	faces[0].eyes = "shut"
 	faces[0].mouth = "o"
@@ -547,7 +656,7 @@ func _birthday() -> void:
 		one.mouth = "big"
 	await _pause(0.6)
 	faces[3].eyes = "open"
-	await _tell("Moutarde", ["Dernier dehors, dernier à pêcher !"], 1.5)
+	await _tell(Kin.title(cast[3]), ["Dernier dehors, dernier à pêcher !"], 1.5)
 	# Et il file, sort du champ ; les deux autres sautent de leur tabouret et le suivent.
 	gone[0] = true
 	for one: Array in claps:
@@ -586,7 +695,8 @@ func _dash(who: Node3D, by: Array, pace: float) -> Tween:
 	return run
 
 
-## Mamie sort un petit coffre de la poche de son châle ; le Fishodex y dort depuis dix-huit ans.
+## Mamie sort un petit coffre de la poche de son châle, en tire le Fishodex, et le confie au lapin du joueur :
+## il le mènera au Terminus, où sont ses parents.
 func _gift() -> void:
 	_inside()
 	var she: Mamie = den.mamie
@@ -597,8 +707,9 @@ func _gift() -> void:
 	var side := Vector3(out.z, 0, -out.x)
 	# Un pas de côté : on voit Mamie de face par-dessus son épaule.
 	var spot := CHAIR + out * 1.55 - side * 0.98
-	var pruneau := _rabbit(KIDS[0], spot, atan2(-(CHAIR - spot).x, -(CHAIR - spot).z), 1.0)
-	var him: Alive = pruneau.get_meta("alive")
+	var mine: float = Kin.LIST[Kin.hero()].size
+	var hero := _rabbit(KIDS[Kin.hero()], spot, atan2(-(CHAIR - spot).x, -(CHAIR - spot).z), mine)
+	var him: Alive = hero.get_meta("alive")
 	him.sights = [den.to_global(CHAIR + Vector3.UP * 1.9)]
 	var toward := atan2(-out.x, -out.z)
 	# Repère de Mamie : ses genoux, et sa poche, contre la hanche.
@@ -617,13 +728,13 @@ func _gift() -> void:
 	var mood := [0.0]
 	_beat = func(t: float):
 		she.gaze = Vector3(mood[0] + 0.03 * sin(t * 0.8), 0.10 * _whim(2, t * 0.4) + (-0.12 if mood[0] == 0.0 else 0.0), 0.06 * _whim(4, t * 0.4))
-		pruneau.rotation.z = 0.03 * _whim(1, t * 0.5)
+		hero.rotation.z = 0.03 * _whim(1, t * 0.5)
 		if book.visible and not book.has_meta("given"):
 			book.position.y = lap.y + 0.36 + 0.03 * sin(t * 2.0)
 	_cut(_shot(den, CHAIR + out * 4.3 + side * 0.75 + Vector3.UP * 1.95, CHAIR + out * 0.4 - side * 0.15 + Vector3.UP * 0.92), 40.0)
 	_glide(_shot(den, CHAIR + out * 4.0 + side * 0.65 + Vector3.UP * 1.9, CHAIR + out * 0.4 - side * 0.15 + Vector3.UP * 0.92), 10.0)
 	await _shade(0.0, 0.8)
-	await _tell(Mamie.TITLE, ["Pas si vite, Pruneau. Les trois autres peuvent bien courir. Toi, reste une minute."])
+	await _tell(Mamie.TITLE, ["Pas si vite, %s. Laisse courir les trois autres. J'ai gardé quelque chose pour toi." % Kin.title()])
 	# Une patte plonge dans la poche, fouille, et en ressort bien plus gros que la poche.
 	she.feel("down")
 	mood[0] = -0.28
@@ -654,7 +765,7 @@ func _gift() -> void:
 	_glide(_shot(den, CHAIR + out * 3.3 + side * 0.75 + Vector3.UP * 2.0, CHAIR + out * 0.45 - side * 0.1 + Vector3.UP * 0.95), 2.4)
 	she.feel("open")
 	mood[0] = 0.0
-	await _tell(Mamie.TITLE, ["On l'a laissé devant la porte, la nuit de votre naissance. Je l'ai gardé dix-huit ans."])
+	await _tell(Mamie.TITLE, ["Il dort là-dedans depuis dix-huit ans."])
 	# Le couvercle se lève, la lumière sort, et le livre avec.
 	she.feel("down")
 	mood[0] = -0.25
@@ -674,23 +785,35 @@ func _gift() -> void:
 	him.mouth = "big"
 	him.stare = book
 	await rise.finished
-	she.feel("open", "wavy")
+	she.feel("open")
 	mood[0] = 0.05
-	await _tell(Mamie.TITLE, ["C'est un carnet à remplir de poissons. Un carnet, rien de plus."])
-	she.feel("sad")
-	await _tell(Mamie.TITLE, ["Et si un jour un bus te propose le Terminus… tu prends le suivant. Promis ?"])
+	await _tell(Mamie.TITLE, ["Ce Fishodex, je l'ai ramassé la nuit où vos parents ont disparu."])
+	# Elle lève les yeux, et ce qu'elle imagine s'ouvre au-dessus d'elle.
+	mood[0] = 0.22
+	await _glide(_shot(den, CHAIR + out * 5.3 + side * 1.0 + Vector3.UP * 2.15, CHAIR + out * 0.4 - side * 0.15 + Vector3.UP * 2.02), 1.1).finished
+	Music.cue(880, 1.4)
+	var dream := Dream.open(ui, cam.unproject_position(she.to_global(Vector3(0, 1.62, 0))))
+	him.stare = den.to_global(CHAIR + Vector3.UP * 3.2)
+	await _pause(0.6)
+	await _tell(Mamie.TITLE, ["Il te mènera jusqu'au Terminus. C'est là-bas que sont tes parents."])
+	await _tell(Mamie.TITLE, ["Ce qu'ils y font, et pourquoi ils n'écrivent pas… ça, je l'ignore."])
+	dream.leave()
+	him.stare = book
+	mood[0] = 0.0
+	_glide(_shot(den, CHAIR + out * 3.3 + side * 0.75 + Vector3.UP * 2.0, CHAIR + out * 0.45 - side * 0.1 + Vector3.UP * 0.95), 1.4)
+	await _tell(Mamie.TITLE, ["J'attends ce jour depuis longtemps : celui où tu aurais l'âge d'aller les chercher."])
 	she.feel("happy")
 	him.mouth = "own"
-	await _tell(Mamie.TITLE, ["Allez, file. Et passe saluer le marchand, sur la place : il a bien connu ton père."])
+	await _tell(Mamie.TITLE, ["Remplis-le de poissons, trouve la route, et ramène-les à la maison.", "Commence par le marchand, sur la place. Il a bien connu ton père."])
 	# Il arrive dans ses pattes.
 	book.set_meta("given", true)
-	var hold := spot + pruneau.basis * Vector3(0, 0.62, -0.62)
+	var hold := spot + hero.basis * Vector3(0, 0.62, -0.62)
 	Music.foley("etoffe", -6.0)
-	var arms := _hold(pruneau, book, 0.0)
+	var arms := _hold(hero, book, 0.0)
 	arms.wanted = 1.0
 	var give := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	give.tween_property(book, "position", hold, 0.7)
-	give.tween_property(book, "rotation", Vector3(-0.3, pruneau.rotation.y + PI + TAU, 0), 0.7)
+	give.tween_property(book, "rotation", Vector3(-0.3, hero.rotation.y + PI + TAU, 0), 0.7)
 	give.tween_property(glow, "light_energy", 0.0, 0.7)
 	give.tween_property(book, "scale", Vector3.ONE * 0.62, 0.7)
 	await give.finished
@@ -699,16 +822,16 @@ func _gift() -> void:
 	him.mouth = "big"
 	him.stare = null
 	him.sights = []
-	pruneau.rotation.y = PI - 0.1
-	book.position = spot + pruneau.basis * Vector3(0, 0.55, -0.62)
+	hero.rotation.y = PI - 0.1
+	book.position = spot + hero.basis * Vector3(0, 0.55, -0.62)
 	# La couverture vers nous.
-	book.rotation.y = pruneau.rotation.y
+	book.rotation.y = hero.rotation.y
 	_cut(_shot(den, spot + Vector3(0.75, 1.75, 4.1), spot + Vector3(0.25, 1.45, 0)), 46.0)
 	await _pause(0.9)
 	# « Tu obtiens… », comme pour tous les autres objets.
 	book.hide()
 	arms.wanted = 0.0
-	var joy := _reach(pruneau)
+	var joy := _reach(hero)
 	joy.skyward = true
 	_glide(_shot(den, spot + Vector3(0.75, 1.55, 4.4), spot + Vector3(0.25, 1.75, 0)), 0.6)
 	him.tilt.x = 0.3
@@ -732,30 +855,77 @@ func _gift() -> void:
 	await _glide(den.eye.global_transform, 1.8).finished
 	Music.sfx("catch")
 	world.player.arrive(den.to_global(spot + Vector3.UP * 0.1), den.global_position)
-	world.player.model.rotation.y = pruneau.rotation.y
+	world.player.model.rotation.y = hero.rotation.y
 
 
-## Un petit coffre de bois cerclé de laiton. Il s'ouvre par « Couvercle » ; on le tient par « Caisse ».
+## Un petit coffre de bois cerclé de laiton, creux, doublé de velours, au couvercle bombé fait de douelles.
+## Il s'ouvre par « Couvercle » ; on le tient par « Caisse ».
 func _chest() -> Node3D:
+	const WIDE := 0.54
+	const DEEP := 0.35
+	const TALL := 0.23
+	var brass := Color("e8b848")
+	var shine := Color("ffdc80")
+	var velvet := Color("8c2f46")
 	var chest := Node3D.new()
 	_set.add_child(chest)
 	var box := Node3D.new()
 	box.name = "Caisse"
 	chest.add_child(box)
-	var brass := Color("e8b848")
-	Props.part(box, "box", Vector3(0, 0.11, 0), Vector3(0.52, 0.22, 0.34), Den.LOG)
-	Props.part(box, "box", Vector3(0, 0.222, 0), Vector3(0.44, 0.01, 0.26), Color("ffe08a"), true)
+	var plank := func(at: Node3D, p: Vector3, size: Vector3, k: int) -> MeshInstance3D:
+		var made := Props.part(at, "box", p, size, Color.WHITE)
+		made.material_override = Props.wood([Den.LOG, Den.LOG.lightened(0.10), Den.LOG.darkened(0.10)][k % 3])
+		return made
+	Props.part(box, "box", Vector3(0, 0.03, 0), Vector3(WIDE, 0.05, DEEP), Den.DARK)
+	Props.part(box, "box", Vector3(0, 0.065, 0), Vector3(WIDE - 0.08, 0.03, DEEP - 0.08), velvet)
+	for s: float in [-1.0, 1.0]:
+		# Deux planches par côté, et le velours derrière.
+		for k in 2:
+			plank.call(box, Vector3(0, 0.075 + 0.105 * k, s * (DEEP / 2 - 0.016)), Vector3(WIDE, 0.100, 0.032), k + int(s))
+			plank.call(box, Vector3(s * (WIDE / 2 - 0.016), 0.075 + 0.105 * k, 0), Vector3(0.032, 0.100, DEEP - 0.05), k + 1)
+		Props.part(box, "box", Vector3(0, 0.13, s * (DEEP / 2 - 0.040)), Vector3(WIDE - 0.07, 0.17, 0.018), velvet)
+		Props.part(box, "box", Vector3(s * (WIDE / 2 - 0.040), 0.13, 0), Vector3(0.018, 0.17, DEEP - 0.07), velvet)
+		# Une poignée de corde, passée dans deux anneaux.
+		Props.root(box, [Vector3(s * (WIDE / 2 + 0.005), 0.165, -0.07), Vector3(s * (WIDE / 2 + 0.045), 0.115, 0), Vector3(s * (WIDE / 2 + 0.005), 0.165, 0.07)], 0.022, 0.022, Color("e9d2a0"))
+		for z: float in [-1.0, 1.0]:
+			Props.part(box, "ball", Vector3(s * (WIDE / 2 + 0.004), 0.165, 0.07 * z), Vector3.ONE * 0.036, brass)
+			# Aux coins : une cornière, ses clous, un pied rond.
+			var corner := Vector3(s * (WIDE / 2 - 0.018), 0, z * (DEEP / 2 - 0.018))
+			Props.part(box, "box", corner + Vector3(0, TALL / 2 + 0.005, 0), Vector3(0.052, TALL + 0.006, 0.052), brass)
+			Props.part(box, "ball", corner + Vector3(0.006 * s, 0.0, 0.006 * z), Vector3(0.075, 0.055, 0.075), brass.darkened(0.12))
+			for y: float in [0.05, 0.19]:
+				Props.part(box, "ball", corner + Vector3(0, y, 0.027 * z), Vector3(0.022, 0.022, 0.012), shine)
+	# La serrure.
+	Props.part(box, "box", Vector3(0, 0.150, -DEEP / 2 - 0.006), Vector3(0.12, 0.13, 0.018), brass)
+	Props.part(box, "ball", Vector3(0, 0.150, -DEEP / 2 - 0.016), Vector3(0.036, 0.036, 0.012), Den.DARK)
+	Props.part(box, "box", Vector3(0, 0.128, -DEEP / 2 - 0.016), Vector3(0.014, 0.036, 0.010), Den.DARK)
 	var lid := Node3D.new()
 	lid.name = "Couvercle"
 	chest.add_child(lid)
-	# La charnière, du côté de Mamie.
-	lid.position = Vector3(0, 0.23, 0.17)
-	Props.part(lid, "drum", Vector3(0, 0, -0.17), Vector3(0.34, 0.52, 0.34), Den.PLANK).rotation.z = PI / 2.0
-	for x: float in [-0.19, 0.19]:
-		Props.part(box, "box", Vector3(x, 0.11, 0), Vector3(0.05, 0.235, 0.36), brass)
-		Props.part(lid, "drum", Vector3(x, 0, -0.17), Vector3(0.36, 0.05, 0.36), brass).rotation.z = PI / 2.0
-	Props.part(lid, "box", Vector3(0, -0.02, -0.345), Vector3(0.10, 0.12, 0.03), brass)
-	Props.part(lid, "ball", Vector3(0, -0.02, -0.365), Vector3(0.035, 0.05, 0.02), Den.DARK)
+	# La charnière, du côté de Mamie. Le berceau du couvercle est un demi-rond autour de « axis ».
+	lid.position = Vector3(0, TALL + 0.008, DEEP / 2)
+	var axis := Vector3(0, 0.0, -DEEP / 2)
+	var arch := func(x: float, wide: float, radius: float, thick: float, tint: Variant) -> void:
+		for k in 9:
+			var a := PI * (k + 0.5) / 9.0
+			var p := axis + Vector3(x, sin(a) * radius * 0.86, cos(a) * radius)
+			var size := Vector3(wide, thick, PI * radius / 9.0 * 1.10)
+			var stave: MeshInstance3D = plank.call(lid, p, size, k) if tint == null else Props.part(lid, "box", p, size, tint)
+			stave.rotation.x = PI / 2.0 - a
+	arch.call(0.0, WIDE, DEEP / 2 - 0.012, 0.026, null)
+	arch.call(0.0, WIDE - 0.05, DEEP / 2 - 0.032, 0.014, velvet)
+	for s: float in [-1.0, 1.0]:
+		arch.call(s * (WIDE / 2 - 0.022), 0.050, DEEP / 2 + 0.002, 0.026, brass)
+		arch.call(s * 0.115, 0.034, DEEP / 2 + 0.001, 0.022, brass)
+		# Les joues : des lattes de plus en plus courtes, sous l'arrondi.
+		for k in 5:
+			var y := (k + 0.5) / 5.0
+			plank.call(lid, axis + Vector3(s * (WIDE / 2 - 0.028), y * 0.135, 0), Vector3(0.026, 0.0275, (DEEP - 0.04) * sqrt(1.0 - y * y)), k)
+		for a: float in [0.6, PI / 2.0, PI - 0.6]:
+			Props.part(lid, "ball", axis + Vector3(s * (WIDE / 2 - 0.022), sin(a) * (DEEP / 2 + 0.016) * 0.86, cos(a) * (DEEP / 2 + 0.016)), Vector3.ONE * 0.022, shine)
+		Props.part(lid, "drum", Vector3(s * 0.115, -0.004, 0.012), Vector3(0.034, 0.07, 0.034), brass.darkened(0.15)).rotation.z = PI / 2.0
+	# Le moraillon tombe sur la serrure.
+	Props.part(lid, "box", axis + Vector3(0, 0.012, -DEEP / 2 - 0.012), Vector3(0.060, 0.075, 0.018), shine)
 	return chest
 
 
@@ -772,8 +942,10 @@ func _new_set() -> void:
 	add_child(_set)
 
 
-func _inside() -> void:
+## « told » : Mamie raconte ce qu'on voit, sa bouche ne bouge pas à l'image.
+func _inside(told := false) -> void:
 	_new_set()
+	den.mamie.alive.speakers = [] if told else [Mamie.TITLE, "Tout le monde"]
 	_set.global_position = den.global_position
 	cam.environment = den.eye.environment
 	den.book.hide()
@@ -809,7 +981,7 @@ func _rabbit(model: PackedScene, at: Vector3, turn: float, size: float) -> Node3
 
 
 func _kid(i: int, at: Vector3, turn: float, size: float, head: float) -> Node3D:
-	var made := _rabbit(KIDS[i], at, turn, size)
+	var made := _rabbit(KIDS[i], at, turn, size * Kin.LIST[i].size)
 	# Le flotteur de Papa vient plus tard (_by_the_lake).
 	if i == 0 and size < AGES[2]:
 		(made.find_child("Flotteur", true, false) as Node3D).hide()
@@ -944,7 +1116,8 @@ func _build_ui() -> void:
 	ui.add_child(black)
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_halt = CutscenePause.new()
-	_halt.skip = func(): Transition.play(skip)
+	if _from != "choix":
+		_halt.skip = func(): Transition.play(skip)
 	add_child(_halt)
 
 
@@ -990,7 +1163,12 @@ func skip() -> void:
 	# Fermer une réplique lance la suivante : on les vide toutes avant de ranger.
 	while Dialogue.active:
 		Dialogue.hush()
+	# Passer l'histoire, oui ; mais il faut bien savoir qui l'on joue.
+	var pick := _from == "" and not _chosen
+	name = "Passee"
 	close()
+	if pick:
+		world.play_intro("choix")
 
 
 func close() -> void:
@@ -1001,12 +1179,14 @@ func close() -> void:
 	world.burrow.get_node("Battant").rotation.y = 0.0
 	world.get_node("Sun").shadow_enabled = false
 	den.mamie.calm()
+	den.mamie.alive.speakers = [Mamie.TITLE, "Tout le monde"]
 	den.mamie.wool.global_position = den.to_global(Den.WOOL)
 	den.posy.show()
 	den.mamie.show()
 	den.book.show()
 	for line in den.notches:
 		line.show()
+	den.name_beds()
 	den.eye.make_current()
 	den.busy = false
 	world.travelling = false

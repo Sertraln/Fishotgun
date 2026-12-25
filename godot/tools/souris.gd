@@ -1,6 +1,7 @@
 extends SceneTree
 ## Dessine la souris du jeu, comme celle d'un ordinateur mais posée pixel par pixel, un peu de travers :
-## - assets/ui/souris.png : la flèche ; - assets/ui/souris_clic.png : la main, au-dessus d'un bouton.
+## - assets/ui/souris.png : la flèche ; - assets/ui/souris_clic.png : la main, au-dessus d'un bouton ;
+## - assets/ui/souris_tire.png : la patte fermée, quand on tire la carte.
 ## À relancer si le dessin change, puis réimporter :
 ## godot --headless --path godot --script res://tools/souris.gd
 
@@ -41,9 +42,26 @@ const HAND := [
 	"   #oooo..#",
 	"   ########"]
 
+const FIST := [
+	"",
+	"",
+	"",
+	"   ## ## ##",
+	"  #oo#oo#oo##",
+	"  #oo#oo#oo#o#",
+	" ##oo#oo#oo#o#",
+	"#o#oooooooooo#",
+	"#o#oooooooo.#",
+	"#oooooooooo.#",
+	" #ooooooooo.#",
+	"  #ooooooo.#",
+	"   #ooooo..#",
+	"   #oooo..#",
+	"   ########"]
+
 
 func _initialize() -> void:
-	for one: Array in [["souris", ARROW], ["souris_clic", HAND]]:
+	for one: Array in [["souris", ARROW], ["souris_clic", HAND], ["souris_tire", FIST]]:
 		var art := Image.create_empty(14, 15, false, Image.FORMAT_RGBA8)
 		for y in one[1].size():
 			for x in one[1][y].length():

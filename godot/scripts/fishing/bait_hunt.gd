@@ -8,19 +8,19 @@ extends Node3D
 
 signal finished
 
-## Du banal au mythique. « one_in » : une touche sur tant est au moins aussi rare.
+## Du banal à l'impossible. « one_in » : une touche sur tant est au moins aussi rare.
 ## hp : vie, à user avec la puissance de l'arme (Weapons.punch) ; tell : secondes pour viser ; good, perfect : écart
-## permis, en secondes ; hops : ricochets par bond ; feint : part de cercles qui virent au rouge ; size : ajouté à la
-## taille tirée ; run : longueur d'un bond, en mètres ; reach : jusqu'où il s'écarte de l'appât ; flip : chances de
+## permis, en secondes ; hops : ricochets par bond ; feint : part de cercles qui virent au rouge ;
+## run : longueur d'un bond, en mètres ; reach : jusqu'où il s'écarte de l'appât ; flip : chances de
 ## faire demi-tour ; wild : irrégularité du rythme ; fov : recul de la caméra.
 ## Réglé par simulation pour un joueur moyen (écart de 45 à 50 ms) : un insaisissable est hors de portée de la lance,
 ## tombe une fois sur cinq au fusil, et six fois sur dix au fusil de niveau 7.
 const RANKS := [
-	{"name": "Abondant", "color": Color("fff4d8"), "one_in": 1, "hp": 24, "tell": 1.05, "good": 0.17, "perfect": 0.06, "hops": 1, "feint": 0.0, "size": 0.0, "run": 2.6, "reach": 3.0, "flip": 0.0, "wild": 0.05, "fov": 47.0},
-	{"name": "Discret", "color": Color("ffcb2e"), "one_in": 3, "hp": 90, "tell": 0.92, "good": 0.115, "perfect": 0.046, "hops": 2, "feint": 0.08, "size": 0.0, "run": 3.6, "reach": 4.2, "flip": 0.2, "wild": 0.12, "fov": 50.0},
-	{"name": "Insaisissable", "color": Color("c58bff"), "one_in": 15, "hp": 860, "tell": 0.82, "good": 0.088, "perfect": 0.034, "hops": 3, "feint": 0.25, "size": 0.0, "run": 5.0, "reach": 5.6, "flip": 0.35, "wild": 0.2, "fov": 55.0},
-	{"name": "Légendaire", "color": Color("ff9a3d"), "one_in": 80, "hp": 1150, "tell": 0.74, "good": 0.08, "perfect": 0.031, "hops": 4, "feint": 0.3, "size": 1.5, "run": 6.0, "reach": 6.8, "flip": 0.42, "wild": 0.24, "fov": 60.0},
-	{"name": "Mythique", "color": Color("ff6fb5"), "one_in": 500, "hp": 1500, "tell": 0.67, "good": 0.075, "perfect": 0.029, "hops": 5, "feint": 0.33, "size": 2.2, "run": 7.0, "reach": 8.0, "flip": 0.48, "wild": 0.28, "fov": 65.0},
+	{"name": "Abondant", "color": Color("fff4d8"), "one_in": 1, "hp": 24, "tell": 1.05, "good": 0.17, "perfect": 0.06, "hops": 1, "feint": 0.0, "run": 2.6, "reach": 3.0, "flip": 0.0, "wild": 0.05, "fov": 47.0},
+	{"name": "Discret", "color": Color("ffcb2e"), "one_in": 3, "hp": 90, "tell": 0.92, "good": 0.115, "perfect": 0.046, "hops": 2, "feint": 0.08, "run": 3.6, "reach": 4.2, "flip": 0.2, "wild": 0.12, "fov": 50.0},
+	{"name": "Insaisissable", "color": Color("c58bff"), "one_in": 15, "hp": 860, "tell": 0.82, "good": 0.088, "perfect": 0.034, "hops": 3, "feint": 0.25, "run": 5.0, "reach": 5.6, "flip": 0.35, "wild": 0.2, "fov": 55.0},
+	{"name": "Inespéré", "color": Color("ff9a3d"), "one_in": 80, "hp": 1150, "tell": 0.74, "good": 0.08, "perfect": 0.031, "hops": 4, "feint": 0.3, "run": 6.0, "reach": 6.8, "flip": 0.42, "wild": 0.24, "fov": 60.0},
+	{"name": "Impossible", "color": Color("ff6fb5"), "one_in": 500, "hp": 1500, "tell": 0.67, "good": 0.075, "perfect": 0.029, "hops": 5, "feint": 0.33, "run": 7.0, "reach": 8.0, "flip": 0.48, "wild": 0.28, "fov": 65.0},
 ]
 ## Un seul raté pardonné ; il en profite pour reprendre cette part de sa vie.
 const TRIES := 1
@@ -83,8 +83,6 @@ var _tugged := false
 var _high := 1.0
 var _decoy := Vector3.ZERO
 var _wait := 1.0
-var _shots := 0
-var _perfects := 0
 var _raging := false
 var _freeze := 0.0
 var _shake := 0.0
@@ -431,8 +429,6 @@ func _call_fish() -> void:
 	_blessed = false
 	_leapt = false
 	_streak = 0
-	_shots = 0
-	_perfects = 0
 	_raging = false
 	_long = clampf(fish.cm, 75.0, 270.0) * FishModel.UNITS_PER_CM
 	_shoal = []
@@ -468,20 +464,17 @@ static func roll(with: String) -> int:
 	return 0
 
 
-## Une espèce de ce lac, de cette rareté. Au-delà d'insaisissable, c'est un spécimen géant.
+## Une espèce de ce lac, de cette rareté : les crans de RANKS sont ceux de FishDB.Rarity.
 func _species(at: int) -> int:
-	var zone := FishDB.lake_zone(lake)
-	var rarity := mini(at, FishDB.Rarity.INSAISISSABLES)
-	var all: Array = range(FishDB.count()).filter(func(i): return FishDB.get_fish(i).rarity == rarity and FishDB.lives_in(i, zone, lake))
-	var local := all.filter(func(i): return FishDB.get_fish(i).category == zone)
+	var all: Array = range(FishDB.count()).filter(func(i): return FishDB.get_fish(i).rarity == at and FishDB.lives_in(i, lake))
+	var local := all.filter(func(i): return FishDB.get_fish(i).category in FishDB.lake_families(lake))
 	return (local if local and randf() < 0.66 else all).pick_random()
 
 
 ## Sa taille et sa mutation, que l'appât peut aider.
 func _specimen(kind: int) -> Dictionary:
 	var info := FishDB.get_fish(kind)
-	# De x0,5 pour les minus jusqu'à l'infini ; une prise sur deux dépasse à peine x0,8.
-	size_roll = (RANKS[rank].size + maxf(0.5, FishDB.roll_size() - 0.25)) * Baits.LIST[used].size
+	size_roll = FishDB.roll_size() * Baits.LIST[used].size
 	return {"id": info.id, "cm": maxi(1, roundi(info.cm * size_roll)), "mut": FishDB.roll_mutation(Baits.LIST[used].shine)}
 
 
@@ -647,7 +640,6 @@ func _fire(mouse: Vector2) -> void:
 	fx.from = _screen(_gun.global_position)
 	fx.to = mouse
 	fx.glow = arm.tint
-	_shots += 1
 	var off := _clock - _beat
 	var slack := _slack()
 	var on: bool = mouse.distance_to(here) <= _ring() * 0.85 + 14.0 + arm.wide
@@ -675,7 +667,6 @@ func _hit(perfect: bool) -> void:
 	var force: float = Weapons.punch(arm) * (arm.crit if perfect else 1.0)
 	hp = maxf(0.0, hp - force)
 	_streak = _streak + 1 if perfect else 0
-	_perfects += int(perfect)
 	_tugged = arm.slow > 0.0
 	_judge("%s   -%d" % ["PARFAIT !" if perfect else "Touché !", roundi(force)], Ink.GOLD if perfect else Ink.PAPER)
 	if perfect:
@@ -794,7 +785,7 @@ func _caught() -> void:
 	body.queue_free()
 	_pose(true)
 	step = Step.PRIZE
-	_card = CatchCard.show_off(_ui, fish, size_roll, RANKS[rank], "%d parfait%s sur %d tir%s" % [_perfects, "s" if _perfects > 1 else "", _shots, "s" if _shots > 1 else ""])
+	_card = CatchCard.show_off(_ui, fish, size_roll)
 	await _card.closed
 	_store()
 

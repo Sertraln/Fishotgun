@@ -1,7 +1,7 @@
 class_name Mamie
 extends Node3D
 ## Mamie Clapier dans son fauteuil, au terrier : elle tricote un bonnet à deux trous, suit le lapin des yeux,
-## et répond à ses questions. Sauf à celle du voyage. Elle regarde vers -Z, l'assise est à y = 0.
+## et répond à ses questions. Elle ne sait des parents que ce que dit le Fishodex. Elle regarde vers -Z, l'assise est à y = 0.
 
 const MODEL := preload("res://assets/models/mamie_clapier.glb")
 const TITLE := "Mamie"
@@ -9,10 +9,10 @@ const PITCH := 0.82
 const SIZE := 0.93
 const WOOL := Color("e08cab")
 const QUESTIONS: PackedStringArray = [
-	"Où sont Papa et Maman ?",
+	"Parle-moi de Papa et Maman.",
 	"D'où il vient, ce Fishodex ?",
 	"Raconte quand on était petits !",
-	"Rien. Bisou, Mamie."]
+	"Rien. À tout à l'heure, Mamie."]
 
 var world: Node3D
 ## Son visage et sa tête (alive.gd).
@@ -180,14 +180,14 @@ func feel(eyes := "open", mouth := "own") -> void:
 ## Ce qu'elle dit en levant le nez de son tricot : cela suit l'aventure.
 static func hello() -> String:
 	if Game.ending_seen:
-		return "J'ai rêvé d'un bus dans un sapin… Reste un peu près du feu, mon lapinou."
+		return "J'ai rêvé d'un bus dans un sapin… Reste un peu près du feu, tu veux ?"
 	if Game.gps:
-		return "Tu as les oreilles toutes froides. Qu'est-ce que tu es allé chercher, dis ?"
+		return "Tu as trouvé la route ? Pour de bon ? … Attends, je pose mes aiguilles."
 	if Game.dex_complete():
-		return "Plein ? Déjà ? Mais… rien ne presse, mon lapinou. Rien du tout."
+		return "Plein, jusqu'à la dernière page. Il ne reste plus qu'à trouver la route."
 	if Game.unlocked.has(true):
-		return "%d poisson%s dans ton carnet ! Ton père aurait été fier." % [Game.unlocked.count(true), "s" if Game.unlocked.count(true) > 1 else ""]
-	return "Ah, mon lapinou ! Viens là que je te mesure les oreilles."
+		return "%d poisson%s dans le Fishodex ! Ton père va vouloir tous les voir." % [Game.unlocked.count(true), "s" if Game.unlocked.count(true) > 1 else ""]
+	return "Déjà de retour ? Viens te réchauffer cinq minutes."
 
 
 ## Une longue conversation. Rend vrai si elle doit raconter l'enfance (intro.gd).
@@ -200,12 +200,12 @@ func talk_to() -> bool:
 	while true:
 		asked = await Dialogue.ask(TITLE, "Qu'est-ce qui te trotte entre les oreilles ?", QUESTIONS, PITCH)
 		if asked == 0:
-			await _dodge()
+			await _parents()
 		elif asked == 1:
 			feel("sad", "own")
 			await Dialogue.say(TITLE, [
-				"On l'a laissé devant la porte, la nuit de votre naissance. Un monsieur… de passage.",
-				"Remplis-le si ça t'amuse. Mais ce qu'il promet à la première page, tu oublies. J'ai renversé du thé dessus. Sans faire exprès."], PITCH)
+				"Il est tombé d'une voiture noire, la nuit où ils ont disparu. Elle roulait déjà quand je suis sortie.",
+				"Dix-huit ans que je relis la première page. Le paradis, je n'y crois pas trop. Mais le Terminus, c'est notre seule piste."], PITCH)
 			feel()
 		else:
 			break
@@ -217,21 +217,18 @@ func talk_to() -> bool:
 	return asked == 2
 
 
-## Les parents : plus on en sait, moins elle ment bien.
-func _dodge() -> void:
-	feel("wide" if Game.gps else "sad", "wavy")
-	await _excuse()
-	feel()
-
-
-func _excuse() -> void:
+## Les parents : ce dont elle se souvient, et ce qu'elle ignore.
+func _parents() -> void:
 	if Game.gps:
+		feel("wide", "o")
 		await Dialogue.say(TITLE, [
-			"En voy… Où as-tu trouvé cet appareil ?",
-			"Le Terminus, c'est un arrêt comme les autres. Avec des courants d'air. On n'y va pas, voilà tout."], PITCH)
-		await Dialogue.say("Le tricot", ["Elle vient de perdre onze mailles."], 0.8)
-		return
-	await Dialogue.say(TITLE, [
-		"En voyage, mon lapinou. Un très, très long voyage.",
-		"Ils écriront. La poste est lente, par ici."], PITCH)
-	await Dialogue.say("Le coussin", ["Un coin de vieille photo en dépasse : le casino. Quelqu'un y a rayé la porte, très fort."], 0.8)
+			"Cet appareil montre le Terminus ? Alors ne traîne pas. Va les chercher.",
+			"Et dis-leur que je garde la soupe au chaud. Depuis dix-huit ans."], PITCH)
+		await Dialogue.say("Le tricot", ["Onze mailles viennent de tomber."], 0.8)
+	else:
+		feel("sad", "own")
+		await Dialogue.say(TITLE, [
+			"Ton père chantait faux, et ta mère chantait plus fort pour le couvrir. On les entendait depuis l'étang.",
+			"Ils ne seraient jamais partis sans vous. Ça, j'en suis sûre. Le reste, je me le demande encore."], PITCH)
+		await Dialogue.say("Le coussin", ["Un coin de vieille photo en dépasse : Papa et Maman, devant le casino."], 0.8)
+	feel()

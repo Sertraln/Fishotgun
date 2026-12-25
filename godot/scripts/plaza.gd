@@ -33,6 +33,7 @@ func plant(w: Node3D, decor: Node3D) -> void:
 		_flowers(_around(a, RADIUS - 0.9))
 	# À droite de la boutique, là où le chemin du casino s'en va.
 	_signpost(Vector3(2.7, 0, -9.0))
+	Props.batch(self)
 
 
 ## Un point de la place : angle depuis l'est, dans le sens des aiguilles d'une montre vu du ciel.

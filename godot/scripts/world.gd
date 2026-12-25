@@ -36,33 +36,18 @@ var village_pause: PauseMenu
 ## La salle de la grotte ou du volcan, tant qu'on est dedans (scripts/cavern.gd).
 var cave: Node3D
 const SHELL_COUNT := 25
-## Arrêts du Fishobus : positions de la branche "bus" de la version Ursina (x inversé),
-## plus un arrêt devant la boutique, un sur le plateau du volcan et un à son pied. Chaque arrêt est recalé sur la terre ferme
+## Arrêts du Fishobus : devant la boutique, sur le plateau du volcan et à son pied. Chacun est recalé sur la terre ferme
 ## la plus proche. « tour » : ce que le Fishobus montre du ciel à la découverte de l'arrêt
-## (point visé, recul de la caméra, réplique, et le lac dont le nom est révélé).
+## (point visé, recul de la caméra, réplique, et le lac que sa carte va révéler).
 const BUS_STOPS := [
 	{"id": "boutique", "name": "Boutique", "pos": Vector3(-16.5, 0, 17.6), "tour": [
-		[Vector3(-23, 1, 0), Vector3(8, 12, 21), "Ici, c'est la place du village ! Le marchand rachète tes prises et vend de quoi en attraper de plus grosses."],
-		[Vector3(-12, 4, -33), Vector3(-9, 7, 21), "Juste à côté, le Casino Magouilles. Entre riche, sors pauvre. Bloup."],
-		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Et à deux sauts de lapin, un petit étang tranquille pour se faire la main.", 5],
-		[Vector3(-1, 0, -70), Vector3(16, 26, 38), "Au nord, un lac si lisse qu'on s'y voit double. La nuit, il s'y passe des choses magiques.", 7]]},
-	{"id": "est", "name": "Grand lac", "pos": Vector3(62, 0, 0), "tour": [
-		[Vector3(30, 0, 16), Vector3(-30, 26, 34), "Le plus grand lac de la plaine ! Les pinces y claquent toute la journée.", 0],
-		[Vector3(62, 4, 49), Vector3(-34, 13, -12), "Au fond, une cascade d'eau chaude tombe du volcan. Le bain est gratuit."],
-		[Vector3(101, 0, -34), Vector3(14, 28, 38), "À l'est, un lac long et fin comme une lame, coincé contre la montagne.", 2]]},
-	{"id": "ouest", "name": "Forêt de l'ouest", "pos": Vector3(-120, 0, -21), "tour": [
-		[Vector3(-69, 0, -38), Vector3(-18, 24, 34), "La forêt de l'ouest ! Son lac se tord comme une virgule entre les sapins.", 6],
-		[Vector3(-116, 1, -18), Vector3(8, 9, 15), "Un feu, deux souches : l'endroit parfait pour regarder les étoiles."],
-		[Vector3(-104, 0, -112), Vector3(30, 34, 42), "Et tout au nord, des eaux étranges où la lune se baigne. On y voit de drôles de lueurs.", 8]]},
-	{"id": "prairie", "name": "Prairie du sud-ouest", "pos": Vector3(-100, 0, 50), "tour": [
-		[Vector3(-58, 0, 57), Vector3(-26, 26, 36), "La grande prairie ! Du vent, des fleurs, et un lac rond rempli de poissons bien dodus.", 4],
-		[Vector3(-108, 1, 46), Vector3(12, 9, 16), "Pose ton panier ici : la meilleure table de pique-nique du coin."],
-		[Vector3(-138, 1, 20), Vector3(16, 15, 26), "Plus loin, plus personne ne va. Il paraît qu'on y a oublié quelque chose de pointu."]]},
+		[Vector3(-20, 1, -8), Vector3(8, 14, 27), "Ta place du village : le marchand, et le casino juste derrière. Entre riche, sors pauvre !"],
+		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Un petit étang tranquille, pour se faire la main.", 5],
+		[Vector3(-48, 0, 57), Vector3(-26, 26, 36), "Un lac tout rond. La nuit, on y voit de drôles de lueurs.", 4],
+		[Vector3(20, 0, 22), Vector3(-34, 30, 36), "Et le grand : des pinces, des dents, et une cascade d'eau chaude au bout.", 0]]},
 	{"id": "volcan", "name": "Volcan", "pos": Vector3(66, 0, 82), "tour": [
 		[Vector3(153, 24, 119), Vector3(-46, 26, 44), "Voilà le volcan ! Il fume, il grogne, mais il n'a mangé personne. Cette semaine."],
-		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. L'eau est claire, chaude, et ce qui y nage a le cuir épais.", 1],
-		[Vector3(62, 5, 49), Vector3(-26, 12, -22), "Le trop-plein se jette dans le lac d'en bas et refroidit en tombant. Pratique !"],
-		[Vector3(-14, 0, 111), Vector3(18, 24, 36), "Et en bas, au sud, c'est le coin des dents pointues. Ce lac-là a l'air calme... l'air, seulement.", 3]]},
+		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. Ce qui y nage a le cuir épais.", 1]]},
 	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 140), "tour": [
 		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17), "Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !"],
 		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant."]]},
@@ -128,6 +113,8 @@ func _ready() -> void:
 	Toon.uncover($Shopkeeper)
 	day_night.set_process(not preview)
 	_follow_curve(self)
+	for building in ["Casino", "Burrow", "Shop", "Volcano", "Crater"]:
+		_stay_in_sight(get_node(building))
 	if preview:
 		hud.hide()
 		$BusStops.hide()
@@ -142,6 +129,15 @@ func _ready() -> void:
 func _follow_curve(root: Node) -> void:
 	for n in root.find_children("*", "Label3D", true, false) + root.find_children("*", "Sprite3D", true, false):
 		CurveFollow.attach(n as Node3D)
+
+
+## Le monde en rouleau descend les choses lointaines de plusieurs mètres au moment du dessin : le moteur, qui l'ignore,
+## les croyait hors de l'écran et les effaçait par morceaux. Cette marge couvre la descente jusqu'à 125 m.
+func _stay_in_sight(root: Node) -> void:
+	for one: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		# La marge est comptée dans le repère du modèle, donc avant son échelle.
+		var size := one.global_basis.get_scale().abs()
+		one.extra_cull_margin = maxf(one.extra_cull_margin, 14.0 / maxf(minf(size.x, minf(size.y, size.z)), 0.05))
 
 
 func enter_game() -> void:
@@ -371,47 +367,6 @@ func _spawn_shop() -> void:
 	add_child(talk)
 	talk.global_position = keeper.global_position + Vector3(0, 1, 0)
 	talk.interacted.connect(func(_by): hud.talk())
-	_shop_gift_zone(keeper.global_position)
-
-
-## Première entrée dans la boutique : le marchand offre un bel appât, une seule fois.
-const SHOP_GIFT := "carotte"
-
-func _shop_gift_zone(at: Vector3) -> void:
-	var zone := Area3D.new()
-	zone.name = "ShopGift"
-	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = 3.2
-	shape.shape = sphere
-	zone.add_child(shape)
-	add_child(zone)
-	zone.global_position = at + Vector3(0, 1, 0)
-	zone.body_entered.connect(func(body: Node3D):
-		# La lance d'abord : elle vaut bien une histoire.
-		if body != player or Game.shop_gift or Game.arms.is_empty():
-			return
-		Game.shop_gift = true
-		Game.baits[SHOP_GIFT] = int(Game.baits.get(SHOP_GIFT, 0)) + 1
-		Game.changed.emit()
-		Game.save()
-		Music.sfx("coins")
-		zone.queue_free()
-		Obtained.show_off(self, Baits.LIST[SHOP_GIFT].name, "Cadeau de la maison, pour bien commencer !", _bait_gift))
-
-
-## Le dessin de l'appât, des deux côtés d'une même carte.
-func _bait_gift(root: Node3D) -> void:
-	var card := MeshInstance3D.new()
-	card.mesh = QuadMesh.new()
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_texture = load(Baits.icon(SHOP_GIFT))
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	card.material_override = paint
-	root.add_child(card)
 
 
 func _spawn_banks() -> void:

@@ -179,9 +179,9 @@ var _grunt: AudioStreamWAV
 
 
 func _voice(cabin: Node3D, pitch: float, db: float) -> void:
-	# Même voix synthétique que le marchand, mais bien plus grave et traînante.
+	# Une voix comme les autres, mais bien plus grave et traînante.
 	if _grunt == null:
-		_grunt = preload("res://scripts/shopkeeper.gd")._voice_sample(4, 92.0, 0.55)
+		_grunt = Voice.wav(Voice.speak({"throat": 0.82, "growl": 0.3, "breath": 0.08}, Voice.VOWELS["u"], 0.55, 92.0, 78.0))
 	Music.play_at(_grunt, cabin, 1.0, db, pitch)
 
 

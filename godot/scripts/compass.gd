@@ -2,7 +2,7 @@ class_name Compass
 extends Control
 ## La boussole, en haut au milieu : une planche qui défile avec le regard, avec les points cardinaux. Au-dessus,
 ## les repères : le terrier et l'arrêt le plus proche, toujours ; le reste seulement quand on en approche.
-## Dessous, le nom et la distance de la cible ; pendant les premiers pas, une flèche en 3D montre aussi le chemin.
+## Dessous, le nom et la distance de la cible ; pendant les premiers pas, une flèche-carotte montre aussi le chemin.
 
 const WIDE := 420.0
 const HIGH := 60.0
@@ -10,6 +10,8 @@ const HIGH := 60.0
 const TOP := 28.0
 ## L'image de la flèche, bien plus large qu'elle : elle tourne et avance sans jamais toucher le bord.
 const VIEW := Vector2i(200, 120)
+## Côté d'un de ses pixels, en pixels d'interface.
+const PIXEL := 2
 ## Sous cette distance, en mètres, un endroit moins important se montre aussi.
 const CLOSE := 45.0
 ## Ce qu'on voit de part et d'autre du regard, en radians.
@@ -50,6 +52,11 @@ func _ready() -> void:
 	var eye := _view.find_children("*", "Camera3D", true, false)[0] as Camera3D
 	eye.look_at_from_position(Vector3(0, 1.0, 1.1).normalized() * 7.2, Vector3.ZERO, Vector3.UP)
 	add_child(_view)
+	# Les mêmes gros pixels que le reste du monde.
+	var shot := _view.get_child(0) as SubViewport
+	shot.msaa_3d = Viewport.MSAA_DISABLED
+	shot.size = VIEW / PIXEL
+	_view.texture_filter = TEXTURE_FILTER_NEAREST
 	# Sous le nom de la cible, qui reste lisible.
 	_view.position = Vector2((WIDE - VIEW.x) / 2.0, HIGH + 28)
 	place = Ink.label(self, "", 17, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -172,34 +179,47 @@ func _stamp(image: Texture2D, x: float, solid := false) -> void:
 	_strip.draw_texture_rect(image, Rect2(Vector2(x, 12.0) - size / 2.0, size), false, Color(1, 1, 1, 1.0 if solid else _fade(x)))
 
 
-## La flèche : une aiguille de boussole, courte et large, taillée à facettes, cernée de blanc. Pointe vers -Z.
+## La flèche : une carotte taillée en pointe, ses stries en travers et ses fanes derrière. Pointe vers -Z.
 static func _needle() -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dart := PackedVector2Array([Vector2(0, -0.92), Vector2(0.70, 0.74), Vector2(0, 0.36), Vector2(-0.70, 0.74)])
 	var put := func(points: Array, tint: Color):
 		st.set_color(tint)
 		for p: Vector3 in points:
 			st.add_vertex(p)
-	# Le trait noir, puis le liseré blanc : la même forme, élargie à coins ronds.
-	for ply: Array in [[0.27, -0.24, 0.02, Toon.INK, Toon.INK], [0.17, -0.14, 0.05, Color("fff8e6"), Color("d8c39a")]]:
-		var edge: PackedVector2Array = Geometry2D.offset_polygon(dart, ply[0], Geometry2D.JOIN_ROUND)[0]
-		for i in edge.size():
-			var a := edge[i]
-			var b := edge[(i + 1) % edge.size()]
-			var low := [Vector3(a.x, ply[1], a.y), Vector3(b.x, ply[1], b.y)]
-			var high := [Vector3(a.x, ply[2], a.y), Vector3(b.x, ply[2], b.y)]
-			put.call([low[0], low[1], high[1], low[0], high[1], high[0]], ply[4])
-		var flat := Geometry2D.triangulate_polygon(edge)
-		for k in range(0, flat.size(), 3):
-			put.call([0, 1, 2].map(func(j): return Vector3(edge[flat[k + j]].x, ply[2], edge[flat[k + j]].y)), ply[3])
-	# Les facettes : claires à gauche, sombres à droite, l'arête au milieu.
-	var rim: Array = Array(dart).map(func(p): return Vector3(p.x, 0.07, p.y))
-	var peak := Vector3(0, 0.34, 0.12)
-	put.call([rim[0], peak, rim[3]], Color("ffd865"))
-	put.call([rim[0], rim[1], peak], Color("f29a2e"))
-	put.call([rim[3], peak, rim[2]], Color("f7b63e"))
-	put.call([rim[1], rim[2], peak], Color("cf7420"))
+	# Une feuille plate : son contour noir dessous, sa couleur dessus.
+	var leaf := func(shape: PackedVector2Array, high: float, tint: Color, rim: float):
+		var edge: PackedVector2Array = Geometry2D.offset_polygon(shape, rim, Geometry2D.JOIN_ROUND)[0]
+		for ply: Array in [[edge, high - 0.07, Toon.INK], [shape, high, tint]]:
+			var flat := Geometry2D.triangulate_polygon(ply[0])
+			for k in range(0, flat.size(), 3):
+				put.call([0, 1, 2].map(func(j): return Vector3(ply[0][flat[k + j]].x, ply[1], ply[0][flat[k + j]].y)), ply[2])
+	for one: Array in [[-0.62, "4f8a3c"], [0.62, "4f8a3c"], [0.0, "7fb94e"]]:
+		var way := Vector2(sin(one[0]), cos(one[0]))
+		var side := way.orthogonal()
+		var from := Vector2(0, 0.42)
+		leaf.call(PackedVector2Array([from - side * 0.09, from + way * 0.55 - side * 0.22, from + way * 1.05, from + way * 0.55 + side * 0.22, from + side * 0.09]), 0.02 if one[0] else 0.06, Color(one[1]), 0.09)
+	var dart := PackedVector2Array([Vector2(0, -1.0), Vector2(0.30, -0.42), Vector2(0.66, 0.40), Vector2(0.40, 0.62), Vector2(0, 0.54), Vector2(-0.40, 0.62), Vector2(-0.66, 0.40), Vector2(-0.30, -0.42)])
+	leaf.call(dart, 0.10, Color("f08a35"), 0.11)
+	# Deux facettes de part et d'autre de l'arête : claire à gauche, sombre à droite.
+	var peak := [Vector3(0, 0.12, -1.0), Vector3(0, 0.38, 0.10), Vector3(0, 0.14, 0.54)]
+	for s: float in [-1.0, 1.0]:
+		var tint := Color("ffab52") if s < 0.0 else Color("d96a22")
+		var rim := [Vector3(0.30 * s, 0.12, -0.42), Vector3(0.66 * s, 0.12, 0.40), Vector3(0.40 * s, 0.12, 0.62)]
+		put.call([peak[0], rim[0], peak[1]], tint)
+		put.call([rim[0], rim[1], peak[1]], tint)
+		put.call([rim[1], rim[2], peak[1]], tint)
+		put.call([rim[2], peak[2], peak[1]], tint)
+	# Les stries, d'un bord ou de l'autre, jamais jusqu'au milieu.
+	for one: Array in [[-0.52, -1.0, 0.18], [-0.24, 1.0, 0.26], [0.02, -1.0, 0.30], [0.26, 1.0, 0.34]]:
+		var z: float = one[0]
+		# Posées juste sur la facette, dont le bord et l'arête montent vers les fanes.
+		var wide := lerpf(0.30, 0.66, inverse_lerp(-0.42, 0.40, z))
+		var ridge := lerpf(0.12, 0.38, clampf((z + 1.0) / 1.1, 0.0, 1.0))
+		var on := func(x: float) -> Vector3: return Vector3(x * one[1], lerpf(ridge, 0.12, x / wide) + 0.03, z)
+		var far: Vector3 = on.call(wide * 0.96)
+		var near: Vector3 = on.call(maxf(0.04, wide - one[2]))
+		put.call([far + Vector3(0, 0, -0.06), far + Vector3(0, 0, 0.06), near], Color("a8480e"))
 	var made := MeshInstance3D.new()
 	made.mesh = st.commit()
 	var paint := StandardMaterial3D.new()

@@ -126,8 +126,8 @@ func _share_out(shore: Image) -> Error:
 		above[i] = 1 if Volcano.high(at.x, at.y) or Volcano.shape(at.x, at.y, 0.0).x > 1.5 else 0
 	# L'eau de chaque lac, à partir du point de son nom.
 	# Par le nœud : les autoloads n’existent pas encore quand un outil est compilé.
-	var lakes: Array = root.get_node("FishDB").LAKES
-	for lake in lakes.size():
+	var lakes: Dictionary = root.get_node("FishDB").LAKES
+	for lake: int in lakes:
 		var line: Array[int] = []
 		var heart: Vector2 = lakes[lake][2] + Vector2.ONE * 170.0
 		var best := INF

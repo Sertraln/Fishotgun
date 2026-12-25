@@ -69,6 +69,12 @@ var center := Vector2.ZERO
 var spin := 0.0
 ## Les nuages du volcan, de 1 (couvert) à 0 (dissipés).
 var veil := 1.0
+## Ceux de tout le reste : ils partent quand le FishoBus a présenté le pays (map_reveal.gd).
+var mist := 1.0
+## Un nom en train de s'écrire : combien de ses lettres sont connues. Le reste est en « ? ».
+var letters := {}
+## Taille des noms de lacs, pour une carte qui les présente.
+var big := 0
 ## Ce qu'on peut montrer et désigner : {at, icon, tint, name, note, go}. « go » lance le guidage.
 var places: Array[Dictionary] = []
 ## Le lieu choisi sur la grande carte.
@@ -88,18 +94,7 @@ static func framed(sheet: Control) -> Control:
 	var chart: Control = load("res://scripts/lake_map.gd").new()
 	sheet.add_child(chart)
 	Ink.place(chart, 44, 107, 442, 442)
-	var logs := NinePatchRect.new()
-	logs.texture = preload("res://assets/ui/minimap/cadre_rondins.png")
-	logs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	logs.draw_center = false
-	logs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in 4:
-		logs.set_patch_margin(side, 19)
-	logs.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
-	logs.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
-	sheet.add_child(logs)
-	Ink.place(logs, 18, 81, 247, 247)
-	logs.scale = Vector2.ONE * 2.0
+	WorldMap.logs(sheet, Rect2(18, 81, 494, 494))
 	return chart
 
 ## Minimap de « side » pixels d'interface, posée dans « parent » : une petite image agrandie sans lissage.
@@ -184,15 +179,18 @@ func _recall() -> void:
 		veil = 0.0
 	elif known == false and mini and veil == 1.0:
 		lift()
+	if Game.discovered.has(Quests.POND):
+		mist = 0.0
 	land.material.set_shader_parameter("veil", veil)
+	land.material.set_shader_parameter("mist", mist)
 
-## Le vent les chasse, à partir du lapin. Renvoie quand c'est fini.
-func lift() -> void:
+## Le vent chasse les nuages d'une région (« veil » ou « mist »), à partir du lapin. Renvoie quand c'est fini.
+func lift(region: StringName = "veil") -> void:
 	land.material.set_shader_parameter("gust", player_pos)
 	var blow := create_tween()
 	blow.tween_method(func(t: float):
-		veil = t
-		land.material.set_shader_parameter("veil", t)
+		set(region, t)
+		land.material.set_shader_parameter(region, t)
 		queue_redraw(), 0.999, 0.0, 3.4 if Game.motion else 0.01).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await blow.finished
 	places = _places()
@@ -305,7 +303,9 @@ func _draw() -> void:
 		# Les noms des lacs d'abord : les repères passent devant.
 		for one in places:
 			if one.icon == null:
-				caption(one.name, plot(one.at), 13 if scale_m < 2.0 else 15 if scale_m < 3.5 else 19, Ink.GOLD if one.name == chosen else Color("d8f2f7"))
+				var known: int = letters.get(one.name, 99)
+				var copy: String = one.name.left(known) + "?".repeat(maxi(0, one.name.length() - known))
+				caption(copy, plot(one.at), big if big else 13 if scale_m < 2.0 else 15 if scale_m < 3.5 else 19, Ink.GOLD if one.name == chosen else Color("d8f2f7"))
 		for one in places:
 			if one.icon != null:
 				_badge(one)
@@ -350,7 +350,7 @@ func _badge(one: Dictionary) -> void:
 
 ## Ce point n'est pas sous les nuages.
 func _clear(p: Vector2) -> bool:
-	return veil < 0.5 or p.y < 6.0 or Trails.lake_at(p.x, p.y) != FishDB.CLOUDED
+	return (veil if p.y >= 6.0 and Trails.lake_at(p.x, p.y) == FishDB.CLOUDED else mist) < 0.5
 
 func _places() -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
@@ -363,11 +363,11 @@ func _places() -> Array[Dictionary]:
 		return all
 	var hud: Node = world.hud
 	if not mini:
-		for i in FishDB.LAKES.size():
+		for i in FishDB.LAKES:
 			var lake: Array = FishDB.LAKES[i]
 			var n := Game.lake_count(i)
 			# Le grand lac du volcan est plein d'îles : son nom se pose au large.
-			add.call(lake[2] + (Vector2(20, -22) if i == FishDB.CLOUDED else Vector2.ZERO), null, FishDB.TINTS[lake[1]], lake[0], "%s, %s" % [FishDB.FAMILIES[lake[1]], "%d prise%s" % [n, "s" if n > 1 else ""] if n else "encore aucune prise"], hud.route.bind(i))
+			add.call(lake[2] + (Vector2(20, -22) if i == FishDB.CLOUDED else Vector2.ZERO), null, FishDB.TINTS[lake[1][0]], lake[0], "%s, %s" % [" et ".join(lake[1].map(func(one): return FishDB.FAMILIES[one])), "%d prise%s" % [n, "s" if n > 1 else ""] if n else "encore aucune prise"], hud.route.bind(i))
 		if Game.cave_open:
 			add.call(Volcano.MOUND, "?", Color("7a4f9e"), Game.lake_name(FishDB.COELACAVE), "Une grotte, et son étang noir", hud._aim.bind(world.get_node_or_null("Coelacave"), Game.lake_name(FishDB.COELACAVE)))
 	# L'arrêt n'existe pas encore pour qui n'a pas vu le marchand.
@@ -390,7 +390,7 @@ func _places() -> Array[Dictionary]:
 		# Le marchand et Lionel ont déjà leur pastille.
 		if q.state != Quests.State.DONE and q.node == "Beetle":
 			add.call(flat(q.at), "!" if q.state == Quests.State.OPEN else "?", Color("e0912f"), q.who, q.title, hud.route.bind(-5 - i))
-	if veil > 0.5:
+	if veil > 0.5 and mist < 0.5:
 		all.append({"at": Vector2(118, 112), "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y mettras les pattes", "go": Callable()})
 	return all
 
