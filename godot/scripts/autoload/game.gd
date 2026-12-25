@@ -288,8 +288,9 @@ func _notification(what: int) -> void:
 
 
 ## Armes possédées et leur niveau (voir scripts/weapons.gd), puis celle qui est en main.
-var arms := {"lance": 1}
-var weapon := "lance"
+## Au début, rien : c'est le marchand qui offre la lance (hud.gd).
+var arms := {}
+var weapon := ""
 ## Écailles (la monnaie du jeu).
 var scales := 100
 ## Le sac : une prise par case, {"id", "cm", "mut"}.
@@ -502,6 +503,14 @@ func upgrade(id: String) -> void:
 	save()
 
 
+## Le cadeau du marchand.
+func give_lance() -> void:
+	arms.get_or_add("lance", 1)
+	weapon = "lance"
+	tutorial_done = true
+	save()
+
+
 func equip(id: String) -> void:
 	if arms.has(id):
 		weapon = id
@@ -591,11 +600,15 @@ func load_profile() -> void:
 		if unlocked[i]:
 			totals.get_or_add(id, 1)
 			best.get_or_add(id, FishDB.get_fish(i).cm)
-	if not arms.has("lance"):
-		arms.lance = 1
-	weapon = str(cfg.get_value("village","weapon","fusil"))
-	if not arms.has(weapon):
-		weapon = "lance"
+	# Rien pêché et jamais parlé au marchand : sa lance attend encore à la boutique.
+	if catches == 0 and pending.is_empty() and cfg.get_value("village","tutorial_done",false) != true and arms.keys() in [[], ["lance"]]:
+		arms = {}
+		weapon = ""
+	else:
+		arms.get_or_add("lance", 1)
+		weapon = str(cfg.get_value("village","weapon","fusil"))
+		if not arms.has(weapon):
+			weapon = "lance"
 	shells = maxi(0,int(cfg.get_value("village","shells",0)))
 	luck = clampi(int(cfg.get_value("village","luck",0)),0,5)
 	ambience = clampi(int(cfg.get_value("village","ambience",70)),0,100)

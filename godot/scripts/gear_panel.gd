@@ -31,6 +31,9 @@ func _ready() -> void:
 
 
 func refresh() -> void:
+	modulate.a = 0.0 if Game.weapon.is_empty() else 1.0
+	if Game.weapon.is_empty():
+		return
 	var level := Weapons.level(Game.weapon)
 	var look := "%s%d" % [Game.weapon, Weapons.skin(Game.weapon, level)]
 	if look != _shown:
@@ -41,7 +44,7 @@ func refresh() -> void:
 		add_child(_view)
 		_view.position = Vector2(-2, 4)
 		move_child(_view, 1)
-	_title.text = "%s  •  Niv. %d" % [Weapons.LIST[Game.weapon].kind, level]
+	_title.text = "%s   Niv. %d" % [Weapons.LIST[Game.weapon].kind, level]
 	_bait.texture = load(Baits.icon(Game.bait))
 	# Les miettes ne se comptent pas.
 	_count.text = "" if Game.bait == Baits.FREE else "x%d" % int(Game.baits.get(Game.bait, 0))

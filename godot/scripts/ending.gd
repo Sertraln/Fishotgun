@@ -196,6 +196,8 @@ func _ride() -> void:
 	rabbit.rotation.y = -PI / 2.0 + 0.35
 	SitPose.freeze(rabbit, true)
 	SitPose.apply(rabbit, true)
+	# Il regarde la route, la vitre, un peu tout : c'est son premier grand voyage.
+	Alive.give(rabbit, "pruneau").sights = [inside.to_global(Vector3(3.0, 0.6, -0.4)), inside.to_global(Vector3(1.4, 0.5, -2.0)), inside.to_global(Vector3(2.4, 0.3, 0.6))]
 	# Le dessous du corps posé sur l'assise (dessus à -0,17), genoux au bord de la banquette.
 	rabbit.position = Vector3(0.86, -0.17 - (SitPose.BASE + 0.015) * 0.6, -0.38)
 	# Gros plan sur le buste, de face, depuis l'avant du bus ; la vitre occupe le tiers droit.

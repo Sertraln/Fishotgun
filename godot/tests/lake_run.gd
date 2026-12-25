@@ -503,7 +503,7 @@ func anew(game) -> void:
 	# Une fois à l'écran, puis une fois relu depuis le fichier.
 	for again in 2:
 		assert(not menu.world.preview and game.scales == 100 and game.baits == {"ver": 5} and game.catches == 0)
-		assert(game.arms == {"lance": 1} and game.weapon == "lance" and game.bag.is_empty() and game.bag_slots == 3 and game.luck == 0)
+		assert(game.arms.is_empty() and game.weapon == "" and game.bag.is_empty() and game.bag_slots == 3 and game.luck == 0)
 		assert(game.day == 1 and absf(game.time_of_day - 9.0) < 0.1 and game.unlocked.count(true) == 0 and game.claimed == 0)
 		assert(game.stops.is_empty() and game.discovered.is_empty() and game.curios.is_empty() and game.pending.is_empty())
 		assert(not game.tutorial_done and not game.ending_seen and not game.shop_gift and not game.cat_gun)
@@ -642,6 +642,9 @@ func run() -> void:
 	await process_frame
 	game.profile = "user://test_lake_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
+	assert(game.arms.is_empty() and game.weapon == "")
+	# La lance du marchand : le début guidé est joué par story_run.
+	game.give_lance()
 	arsenal(game, root.get_node("FishDB"))
 	old_save(game)
 	satchel(game)
@@ -683,6 +686,8 @@ func run() -> void:
 	capture.buffer_length = 1.5
 	var idx := AudioServer.get_bus_index("Effects")
 	AudioServer.add_bus_effect(idx,capture)
+	# Sans prise, le marchand donne ses deux conseils au lieu d'une phrase de commerçant.
+	game.catches = 0
 	w.hud.talk()
 	await create_timer(0.7).timeout
 	assert(w.hud.book.beat > 0 and w.hud.book.speech.visible_characters > 0)
@@ -694,8 +699,8 @@ func run() -> void:
 	AudioServer.remove_bus_effect(idx,0)
 	# E finit la bulle, puis passe à la suivante ; la boutique n'ouvre qu'après la dernière.
 	var keeper = w.hud.book
-	assert(keeper.lines.size() == 3)
-	for i in 3:
+	assert(keeper.lines.size() == 2)
+	for i in 2:
 		assert(w.hud.book == keeper and keeper.page == i)
 		assert(keeper.speech.visible_characters < keeper.line.length())
 		key("interact")

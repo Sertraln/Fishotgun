@@ -15,6 +15,8 @@ const HEARTH := Vector3(-4.3, 0, -2.75)
 const STAIRS := Vector2(6.7, 8.4)
 const TABLE := Vector3(1.0, 0, 1.55)
 const STAND := Vector3(4.55, 0, 0.5)
+## La pelote de Mamie, entre le fauteuil et la table.
+const WOOL := Vector3(-1.52, 0.18, 1.42)
 
 const WALL := Color("d39c70")
 const LOG := Color("8a5a38")
@@ -36,6 +38,8 @@ const TRIFLES := [
 var _fire: OmniLight3D
 var _stew: Stew
 var mamie: Mamie
+## Le bouquet et la bougie de la table, rangés le jour du gâteau.
+var posy: Node3D
 ## Le Fishodex sur sa souche.
 var book: Node3D
 var _clock := 0.0
@@ -362,9 +366,7 @@ func _armchair() -> void:
 	mamie.position = Vector3(0, 0.76, 0.12)
 	mamie.rotation.y = PI
 	mamie.settle(world)
-	var wool := Vector3(-0.72, 0.17, 1.05)
-	Props.part(self, "ball", wool, Vector3.ONE * 0.36, Color("e08cab"))
-	Props.root(self, [wool, wool + Vector3(-0.3, -0.13, 0.12), wool + Vector3(-0.5, 0.1, -0.35), seat.to_global(Vector3(0.1, 0.98, 0.95)) - global_position], 0.03, 0.03, Color("e08cab"))
+	mamie.wool.global_position = to_global(WOOL)
 	_spot(Vector3(-2.3, 0, 1.0), 1.5, "Parler à Mamie", _talk)
 
 
@@ -463,12 +465,14 @@ func _table() -> void:
 		Props.part(self, "drum", stool + Vector3.UP * 0.44, Vector3(0.68, 0.1, 0.68), KIDS[i][1] if i < 4 else Color("7e9a5a"))
 		_place(TABLE + out * 0.84 + Vector3.UP * 0.86, -a, KIDS[i][1] if i < 4 else Color("7e9a5a"))
 	# Au milieu, un bouquet de fanes et une bougie.
-	Props.part(self, "drum", TABLE + Vector3(-0.1, 1.02, 0), Vector3(0.28, 0.32, 0.28), Color("6fa7b8"))
+	posy = Node3D.new()
+	add_child(posy)
+	Props.part(posy, "drum", TABLE + Vector3(-0.1, 1.02, 0), Vector3(0.28, 0.32, 0.28), Color("6fa7b8"))
 	for i in 5:
-		var stem := Props.part(self, "ball", TABLE + Vector3(-0.1 + 0.09 * (i - 2), 1.36 - 0.03 * absi(i - 2), 0.05 * (i % 2)), Vector3(0.13, 0.46, 0.1), LEAF if i % 2 else Color("85bf5e"))
+		var stem := Props.part(posy, "ball", TABLE + Vector3(-0.1 + 0.09 * (i - 2), 1.36 - 0.03 * absi(i - 2), 0.05 * (i % 2)), Vector3(0.13, 0.46, 0.1), LEAF if i % 2 else Color("85bf5e"))
 		stem.rotation.z = 0.25 * (2 - i)
-	Props.part(self, "drum", TABLE + Vector3(0.28, 0.98, 0.06), Vector3(0.12, 0.24, 0.12), CREAM)
-	Props.part(self, "ball", TABLE + Vector3(0.28, 1.17, 0.06), Vector3(0.09, 0.18, 0.09), Color("ffd35e"), true)
+	Props.part(posy, "drum", TABLE + Vector3(0.28, 0.98, 0.06), Vector3(0.12, 0.24, 0.12), CREAM)
+	Props.part(posy, "ball", TABLE + Vector3(0.28, 1.17, 0.06), Vector3(0.09, 0.18, 0.09), Color("ffd35e"), true)
 	_spot(TABLE + Vector3(0, 0, 1.75), 0.95, "Regarder la table", func(): examine("La table", [
 		"Cinq assiettes. Il y en a toujours eu cinq, jamais sept."],
 		[[TABLE + Vector3(0.3, 3.0, 3.0), TABLE + Vector3(0, 0.6, 0.4), 44.0]]))

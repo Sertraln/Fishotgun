@@ -120,7 +120,8 @@ func run() -> void:
 	waters()
 	for id in ["boutique", "est", "ouest", "prairie", "volcan"]:
 		game.stops[id] = true
-	game.tutorial_done = true
+	game.give_lance()
+	game.catches = 1
 	game.shop_gift = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 20.0, "menu")

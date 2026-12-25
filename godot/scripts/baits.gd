@@ -39,7 +39,7 @@ static func perks(id: String) -> String:
 		parts.append("Taille +%d %%" % roundi((of.size - 1.0) * 100.0))
 	if of.shine > 1.0:
 		parts.append("Mutations x%s" % _times(of.shine))
-	return "  •  ".join(parts)
+	return ", ".join(parts)
 
 
 static func _times(v: float) -> String:

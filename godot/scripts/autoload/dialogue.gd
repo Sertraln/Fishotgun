@@ -187,6 +187,11 @@ func ask(speaker: String, question: String, options: PackedStringArray, pitch :=
 	return idx
 
 
+## Celui dont le nom est sur la bulle, ou personne.
+func speaker() -> String:
+	return _name.text if active else ""
+
+
 ## Fait taire la réplique en cours : la scène est passée.
 func hush() -> void:
 	if active and not _choosing:

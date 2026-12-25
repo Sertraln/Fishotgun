@@ -61,6 +61,7 @@ func run() -> void:
 	Engine.time_scale = 4.0
 	await opening()
 	await home()
+	await first_steps()
 	await bouncer()
 	await office()
 	await kicked_out()
@@ -192,6 +193,42 @@ func rests(room: Node3D) -> void:
 	key("pause")
 	await process_frame
 	assert(not paused and not w.hud.visible and w.interior and is_instance_valid(room) and w.player.controls_enabled)
+
+
+## Les premiers pas : pas de pêche sans lance, le marchand l'offre, le bus indique l'étang, la première prise finit le guidage.
+func first_steps() -> void:
+	var step := func(): return quests.first_steps()
+	assert(game.arms.is_empty() and game.weapon == "" and step.call() == quests.Step.GIFT and quests.active().size() == 1)
+	assert(w.hud.compass.lead and w.hud.compass.pin == w.get_node("ShopkeeperTalk"))
+	w.start_fishing(5)
+	assert(not w.fishing)
+	# Relue depuis le fichier, une partie sans lance reste sans lance.
+	game.save()
+	game.load_profile()
+	assert(game.arms.is_empty() and not game.tutorial_done)
+	w.hud.talk()
+	var limit := Time.get_ticks_msec() + 30000
+	while game.arms.is_empty() or is_instance_valid(w.hud.book) or w.travelling or paused:
+		assert(Time.get_ticks_msec() < limit, "trop long : le marchand")
+		if is_instance_valid(w.hud.book):
+			key("interact")
+		await process_frame
+	await process_frame
+	if is_instance_valid(w.hud.book):
+		await until(func():
+			if is_instance_valid(w.hud.book): key("interact")
+			return not is_instance_valid(w.hud.book), 20.0, "son histoire")
+	assert(game.arms == {"lance": 1} and game.weapon == "lance" and game.tutorial_done and w.player.controls_enabled and not paused)
+	assert(step.call() == quests.Step.STOP and w.hud.compass.pin.id == "boutique")
+	var stop = w.hud.compass.pin
+	w.player.arrive(stop.global_position + Vector3(0, 0.5, 3.0), stop.global_position)
+	await until(func(): return w.travelling, 8.0, "le bus arrive")
+	await chat([], func(): return not w.travelling, "le bus")
+	assert(game.stops.has("boutique") and step.call() == quests.Step.FISH and w.hud.compass.pin.lake == 5)
+	game.catches = 1
+	game.changed.emit()
+	await process_frame
+	assert(step.call() == quests.Step.NONE and quests.active().is_empty() and not w.hud.compass.lead)
 
 
 ## Fishodex incomplet : trois questions, et le cordon reste en place. Complet : il s'ouvre.

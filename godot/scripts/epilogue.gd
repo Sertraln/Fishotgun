@@ -594,11 +594,11 @@ func _someone_wakes(home: Node3D, gift: Node3D) -> void:
 		anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR
 	var arms := preload("res://scripts/player.gd").ArmsOut.new()
 	rabbit.find_children("*", "Skeleton3D", true, false)[0].add_child(arms)
-	var neck := Attention.neck(rabbit)
+	var life := Alive.give(rabbit, "cannelle")
 	var look := func(yaw: float, pitch: float, time: float):
 		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-		tw.tween_property(neck, "yaw", yaw, time)
-		tw.tween_property(neck, "pitch", pitch, time)
+		tw.tween_property(life, "tilt:y", yaw, time)
+		tw.tween_property(life, "tilt:x", pitch, time)
 	var leaf: Node3D = home.get_node("Battant")
 	Music.sfx("knock")
 	create_tween().tween_property(leaf, "rotation:y", -1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -615,6 +615,8 @@ func _someone_wakes(home: Node3D, gift: Node3D) -> void:
 	look.call(0.1, -0.5, 0.3)
 	Music.cue(880, 1.3)
 	await _pause(0.5)
+	life.eyes = "wide"
+	life.mouth = "o"
 	found.emit()
 	arms.wanted = 1.0
 	await create_tween().tween_property(rabbit, "rotation:x", -0.3, 0.3).set_trans(Tween.TRANS_SINE).finished
@@ -626,6 +628,8 @@ func _someone_wakes(home: Node3D, gift: Node3D) -> void:
 	await lift.finished
 	await _pause(0.7)
 	# Un petit bond de joie, le livre serré devant lui.
+	life.eyes = "happy"
+	life.mouth = "big"
 	var feet := rabbit.position.y
 	var hands := gift.position.y
 	Music.sfx("jump")

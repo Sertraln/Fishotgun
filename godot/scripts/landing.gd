@@ -37,7 +37,7 @@ func open() -> void:
 	var tag: String = FishDB.rarity_title(index)
 	mutation = Game.pending.mut
 	if mutation > 0:
-		tag = "%s   •   %s" % [FishDB.MUTATIONS[mutation].name, tag]
+		tag = "%s, %s" % [FishDB.MUTATIONS[mutation].name, tag]
 		accent = FishDB.MUTATIONS[mutation].color
 	var heading := Ink.label(stage,tag,29,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(heading,0,24,820,44)
@@ -56,7 +56,7 @@ func open() -> void:
 	Ink.stroke(nameplate,10)
 	var cm := int(Game.pending.cm)
 	var size := cm / float(info.cm)
-	var where := "%s   •   %s   •   %d \ue000" % [Game.lake_name(lake),BagBar.size_text(cm),Game.price(Game.pending)]
+	var where := "%s,  %s,  %d \ue000" % [Game.lake_name(lake),BagBar.size_text(cm),Game.price(Game.pending)]
 	var sub := Ink.label(stage,where,22,accent,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(sub,0,433,820,40)
 	Ink.stroke(sub)
@@ -71,7 +71,7 @@ func open() -> void:
 		extra.append("Record battu")
 	if Game.lake_count(lake) == 0:
 		extra.append("Première prise du lac")
-	var unlock := Ink.label(stage,"   •   ".join(extra),18,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
+	var unlock := Ink.label(stage,"      ".join(extra),18,Ink.PAPER,HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(unlock,0,476,820,33)
 	Ink.stroke(unlock)
 	collect = Ink.button(stage,"Récupérer",_take,Ink.GOLD,27)

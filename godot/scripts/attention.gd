@@ -21,6 +21,8 @@ var turn: Callable
 ## Reçoit le nom d'un visage ("" pour celui de tous les jours). Facultatif.
 var face: Callable
 var talking := false
+## « sad » le temps d'un mauvais souvenir (le marchand seulement) : la tête basse, et le visage qui va avec.
+var mood := ""
 var _tall := 2.0
 var _look := Vector3.ZERO
 var _open := 0.0
@@ -131,6 +133,7 @@ func release() -> void:
 	if not talking:
 		return
 	talking = false
+	mood = ""
 	who.process_mode = Node.PROCESS_MODE_INHERIT
 	_wear("")
 	if _cam:
@@ -179,7 +182,7 @@ func _process(delta: float) -> void:
 		if _cam:
 			goal.y = glance(who, _cam.global_position)
 		_nod = move_toward(_nod, 0.0, delta * 2.4)
-		goal.x = -0.16 * sin(_nod * PI)
+		goal.x = -0.16 * sin(_nod * PI) - (0.13 if mood else 0.0)
 		_mouth -= delta
 	elif far < SEE and world.player.is_visible_in_tree():
 		goal.y = glance(who, at)
@@ -192,7 +195,7 @@ func _process(delta: float) -> void:
 	_bubble.scale = Vector3.ONE * maxf(0.01, _open * (1.0 + 0.7 * sin(_open * PI) * (1.0 - _open) * 2.0))
 	_bubble.frame = int(_clock * PACE) % 8
 	# Il cligne des yeux de temps en temps.
-	_wear("talk" if talking and _mouth > 0.0 else "blink" if fmod(_clock, 3.7) < 0.13 else "")
+	_wear(mood + "talk" if talking and _mouth > 0.0 else "blink" if fmod(_clock, 3.7) < 0.13 else mood)
 
 
 ## Affolé : il tremble, secoue la tête, et ne quitte pas l'accident des yeux.

@@ -255,7 +255,7 @@ func _keys() -> void:
 		var copy := Ink.key(action, ["Agir","Appâts","Sac","Fishodex","Carte","Clins d'œil","Quêtes","Photo"][i])
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
 		Ink.place(b,75+218*(i%4),222+56*(i/4),208,48)
-	var moves := "[Stick G]   Bouger   •   [RT]   Courir   •   [A]   Sauter   •   [Stick D]   Caméra" if Pad.showing() else "[ZQSD]   Bouger   •   [Maj]   Courir   •   [Espace]   Sauter"
+	var moves := "[Stick G]   Bouger        [RT]   Courir        [A]   Sauter        [Stick D]   Caméra" if Pad.showing() else "[ZQSD]   Bouger        [Maj]   Courir        [Espace]   Sauter"
 	Ink.label(sheet,moves,17,Ink.MINT).position = Vector2(75,402)
 
 func _wait(action: String) -> void:
@@ -576,7 +576,7 @@ func _armory() -> void:
 	var up: Array = info.ups[level - 1] if level in range(1, Weapons.MAX_LEVEL) else []
 	var line := "Prochain :  %s  (%s)" % [up[0], Weapons.describe(up)] if up else "Au sommet de son art." if level else "Pas encore à toi."
 	Ink.label(card, line, 17, Color("8f4015")).position = Vector2(344, 204)
-	var buy := Ink.button(card, "Au maximum" if due < 0 else ("Acheter   •   %d \ue000" if level == 0 else "Améliorer   •   %d \ue000") % due, _forge.bind(id), Ink.GOLD, 20)
+	var buy := Ink.button(card, "Au maximum" if due < 0 else ("Acheter      %d \ue000" if level == 0 else "Améliorer      %d \ue000") % due, _forge.bind(id), Ink.GOLD, 20)
 	buy.disabled = due < 0 or Game.scales < due
 	Ink.place(buy, 344, 236, 340, 48)
 	if level > 0:
@@ -701,7 +701,7 @@ func _bag() -> void:
 		icon.position = Vector2(10, 10)
 		Ink.place(Ink.label(b, "En main" if id == Game.weapon else "Niv. %d" % at if at else "En boutique", 14, Ink.DARK if at else Ink.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 0, 92, 138, 20)
 		x += 146
-	Ink.label(sheet, "%s   •   Chance %d/5" % [Baits.LIST[Game.bait].name + ("" if Game.bait == Baits.FREE else " x%d" % Game.baits[Game.bait]), Game.luck], 18, Ink.MINT).position = Vector2(42, 500)
+	Ink.label(sheet, "%s      Chance %d/5" % [Baits.LIST[Game.bait].name + ("" if Game.bait == Baits.FREE else " x%d" % Game.baits[Game.bait]), Game.luck], 18, Ink.MINT).position = Vector2(42, 500)
 	var keys := "Sans ouvrir le sac :   [%s]  poisson" % (Game.key_name("hold_next") if Pad.showing() else "1 à 9")
 	Ink.label(sheet, keys, 14, Ink.MUTED).position = Vector2(42, 532)
 	var card := _scrap(640, 95, 346, 460)
@@ -716,7 +716,7 @@ func _bag() -> void:
 	Ink.place(Ink.label(card, info.name, 24, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 206, 334, 34)
 	var trait_: String = "%s   (x%s)" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else FishDB.RARITY_STATS[info.rarity].label
 	Ink.place(Ink.label(card, trait_, 18, [Color("6b5840"), Color("4d7f93"), Color("a06a00"), Color("7a3fc0")][fish.mut], HORIZONTAL_ALIGNMENT_CENTER), 6, 242, 334, 26)
-	Ink.place(Ink.label(card, ("%s   •   taille x%.1f" % [BagBar.size_text(fish.cm), float(fish.cm) / info.cm]).replace(".", ","), 19, Ink.BLUE, HORIZONTAL_ALIGNMENT_CENTER), 6, 276, 334, 28)
+	Ink.place(Ink.label(card, ("%s, taille x%.1f" % [BagBar.size_text(fish.cm), float(fish.cm) / info.cm]).replace(".", ","), 19, Ink.BLUE, HORIZONTAL_ALIGNMENT_CENTER), 6, 276, 334, 28)
 	Ink.place(Ink.label(card, "%d \ue000" % Game.price(fish), 24, Color("8f4015"), HORIZONTAL_ALIGNMENT_CENTER), 6, 308, 334, 34)
 	Ink.place(Ink.button(card, "Ranger" if Game.held == bag_pick else "Porter et montrer", func():
 		Game.hold(bag_pick)
@@ -772,7 +772,7 @@ func _map() -> void:
 	for i in 4:
 		var b := Ink.button(sheet,["Boutique","Casino","FishoBus","Effacer"][i],_route.bind([-1,-3,-4,-2][i]),Ink.PAPER,16)
 		Ink.place(b,525+i*117,493,109,48)
-	Ink.label(sheet,"Molette : zoom    •    Glisser : déplacer la carte",15,Ink.MUTED).position = Vector2(529,558)
+	Ink.label(sheet,"Molette : zoom        Glisser : déplacer la carte",15,Ink.MUTED).position = Vector2(529,558)
 	if map_tab == 1:
 		return
 	var fresh: Array = Game.discovered.keys().filter(func(i): return not Game.discovered[i])

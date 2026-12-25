@@ -143,7 +143,7 @@ func play_button(text: String, width := 150) -> Button:
 
 func refresh() -> void:
 	if _stake_hint:
-		_stake_hint.text = "[LB] [RB]   −10  +10     •     [LT] [RT]   −100  +100" if Pad.showing() else ""
+		_stake_hint.text = "[LB] [RB]   −10  +10          [LT] [RT]   −100  +100" if Pad.showing() else ""
 		_stake_hint.visible = Pad.showing()
 	if _wallet:
 		_wallet.text = "%d \ue000" % Game.scales

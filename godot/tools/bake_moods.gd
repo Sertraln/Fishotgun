@@ -29,7 +29,7 @@ func _initialize() -> void:
 	_bubble()
 	_winged()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(FACES))
-	for look: String in ["blink", "talk", "panic"]:
+	for look: String in ["blink", "talk", "panic", "sad", "sadtalk"]:
 		_face(look)
 	quit()
 
@@ -111,6 +111,17 @@ func _face(look: String) -> void:
 			"blink":
 				_disc(eye, Vector2(31, 28), dark)
 				_arc(eye + Vector2(0, -12), 25.0, 0.45, PI - 0.45)
+			"sad", "sadtalk":
+				# Le regard tombe, et la paupière descend vers l'extérieur.
+				_disc(eye, Vector2(23, 21), pale)
+				_disc(eye + Vector2(3.0 * inner, 9), Vector2(12, 11), dark)
+				_disc(eye + Vector2(7.0 * inner, 5), Vector2(3, 3), pale)
+				for i in 60:
+					var lid := Vector2(lerpf(-27, 27, i / 59.0) * inner, lerpf(3, -13, i / 59.0))
+					for up in range(0, 30):
+						if (lid - Vector2(0, up)).length() < 31.0:
+							_disc(eye + lid - Vector2(0, up), Vector2(1, 1), dark)
+					_disc(eye + lid, Vector2(3, 3), pale)
 			"panic":
 				_disc(eye, Vector2(23, 21), pale)
 				_disc(eye + Vector2(2.0 * inner, 1), Vector2(6, 6), dark)
@@ -122,7 +133,9 @@ func _face(look: String) -> void:
 				if y > 318 or absi(x - 380) > 10:
 					img.set_pixel(x, y, pale)
 	match look:
-		"talk":
+		"sad":
+			_arc(Vector2(380, 340), 17.0, PI + 0.5, TAU - 0.5, dark)
+		"talk", "sadtalk":
 			_disc(Vector2(380, 328), Vector2(11, 8), dark)
 			_disc(Vector2(380, 333), Vector2(6, 3), Color("d9606a"))
 		"panic":
@@ -138,6 +151,6 @@ func _disc(at: Vector2, r: Vector2, tint: Color) -> void:
 				img.set_pixel(x, y, tint)
 
 
-func _arc(at: Vector2, r: float, from: float, to: float) -> void:
+func _arc(at: Vector2, r: float, from: float, to: float, tint := pale) -> void:
 	for i in 60:
-		_disc(at + Vector2.from_angle(lerpf(from, to, i / 59.0)) * r, Vector2(3.4, 3.4), pale)
+		_disc(at + Vector2.from_angle(lerpf(from, to, i / 59.0)) * r, Vector2(3.4, 3.4), tint)

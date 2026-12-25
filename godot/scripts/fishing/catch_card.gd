@@ -92,13 +92,13 @@ func _ready() -> void:
 	_count.pivot_offset = Vector2(WIDE / 2.0, 35)
 	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
 	_fact(_info.name + (" " + mutation.name if fish.mut else ""), 29, Ink.RUST, 312)
-	_fact(rank.name + ("   •   1 sur %d" % rank.one_in if rank.one_in > 1 else ""), 20, rank.color.darkened(0.55), 350)
+	_fact(rank.name + (", 1 sur %d" % rank.one_in if rank.one_in > 1 else ""), 20, rank.color.darkened(0.55), 350)
 	var extra: Array[String] = ["%d \ue000" % Game.price(fish)]
 	if not Game.unlocked[FishDB.index_of(fish.id)]:
 		extra.append("Nouvelle espèce !")
 	elif fish.cm > int(Game.best.get(fish.id, 0)):
 		extra.append("Record battu !")
-	_fact("   •   ".join(extra), 18, Ink.INK, 378)
+	_fact("      ".join(extra), 18, Ink.INK, 378)
 	_fact(deed, 15, Ink.BLUE, 404)
 	_fact(Ink.key("shoot", "Dans le sac !   (%d / %d)" % [Game.bag.size() + 1, Game.bag_slots]), 18, Ink.RUST, 436)
 	for f in _facts:

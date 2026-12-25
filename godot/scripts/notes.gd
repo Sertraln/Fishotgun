@@ -4,11 +4,13 @@ extends Control
 ## Plus il y en a, plus ils s'enroulent vite.
 
 const MOST := 3
-const WIDTH := 480.0
+const WIDTH := 440.0
 
 ## Du plus récent au plus ancien, et le temps de lecture qui reste à chacun.
 var _notes: Array[Label] = []
 var _left: Array[float] = []
+## Sous la boussole en jeu ; tout en haut ailleurs.
+var top := 14.0
 
 
 func _ready() -> void:
@@ -26,7 +28,7 @@ func add(copy: String) -> void:
 	l.add_theme_stylebox_override("normal", parchment())
 	l.size = Vector2(WIDTH, 0)
 	l.pivot_offset = Vector2(WIDTH / 2.0, 30)
-	l.position = Vector2((get_viewport_rect().size.x - WIDTH) / 2.0, 14)
+	l.position = Vector2((get_viewport_rect().size.x - WIDTH) / 2.0, top)
 	_notes.push_front(l)
 	_left.push_front(time)
 	if Game.motion:
@@ -69,7 +71,7 @@ func tick(delta: float) -> void:
 	# Caché par un carnet ou un dialogue, le message attend qu'on puisse le lire.
 	if not is_visible_in_tree():
 		return
-	var y := 14.0
+	var y := top
 	for l in _notes:
 		l.position.y = lerpf(l.position.y, y, 1.0 - exp(-14.0 * delta))
 		# Le texte ne connaît sa hauteur qu'une fois à sa largeur : on resserre le papier dessus.

@@ -19,7 +19,7 @@ var _number_label: Label
 
 func _ready() -> void:
 	super._ready()
-	header("Roulette", "Chance simple  x2   •   Numéro  x36")
+	header("Roulette", "Chance simple  x2      Numéro  x36")
 	wheel = Control.new()
 	wheel.custom_minimum_size = Vector2(290, 290)
 	wheel.draw.connect(_draw_wheel)
@@ -89,7 +89,7 @@ func spin(kind: String) -> void:
 		"19 à 36": win = stake * 2 if result >= 19 else 0
 		"numéro": win = stake * 36 if result == number else 0
 	var color_name := "vert" if result == 0 else "rouge" if result in REDS else "noir"
-	var message := "%d %s  •  " % [result, color_name]
+	var message := "%d %s !  " % [result, color_name]
 	message += ("Gagné ! +%d \ue000 net" % (win - stake)) if win > 0 else ("Perdu, −%d \ue000" % stake)
 	settle(win, message)
 

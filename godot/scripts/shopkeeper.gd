@@ -19,8 +19,15 @@ var line := ""
 var lines: PackedStringArray = []
 var page := 0
 var next: Button
+## Ce que dit le bouton de la suite, à certaines pages : c'est le lapin qui parle.
+var replies := {}
+## Le mot de la fin, sur la dernière bulle.
+var last_word := "Boutique"
+## Les pages qui lui serrent le cœur.
+var blue := []
 
-func open(world: Node3D) -> void:
+## « told » : ce qu'il a à raconter, au lieu de ses phrases de commerçant.
+func open(world: Node3D, told: PackedStringArray = []) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	npc = world.get_node("Shopkeeper")
 	actor = npc.get_node("Attention")
@@ -33,14 +40,14 @@ func open(world: Node3D) -> void:
 	voice.volume_db = -6
 	add_child(voice)
 	lines = ["Salut, grandes oreilles ! Choisis bien ton appât, et je rachète tes prises !"]
-	if not Game.tutorial_done:
+	if told:
+		lines = told
+	elif Quests.first_steps() == Quests.Step.STOP:
+		lines = ["L'arrêt Boutique est là-bas, au bord de la place. Suis la flèche, et dis bonjour au FishoBus !"]
+	elif Quests.first_steps() == Quests.Step.FISH:
 		lines = [
 			"Lance un appât, attends que ça morde, et tire quand les cercles se touchent ! Des appâts, j'en ai de fameux.",
-			"Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes.",
-			"Aux arrêts, appelle le FishoBus avec %s." % Game.key_name("interact"),
-		]
-		Game.tutorial_done = true
-		Game.save()
+			"Ton sac a trois places : apporte-moi tes prises, et je te vendrai de vraies armes."]
 	elif Game.total_value() > 0:
 		lines = ["Ça sent la marée ! Ton sac vaut %d \ue000. On fait affaire ?" % Game.total_value()]
 	elif Weapons.LIST.keys().any(func(id): return Weapons.cost(id) > 0 and Weapons.cost(id) <= Game.scales):
@@ -74,6 +81,7 @@ func _show_line() -> void:
 	speech.text = line
 	speech.visible_characters = 0
 	cadence = 0.0
+	actor.mood = "sad" if page in blue else ""
 	actor.nod()
 	_label_next()
 
@@ -91,7 +99,7 @@ func _advance() -> void:
 ## Le bouton annonce ce que fera la touche.
 func _label_next() -> void:
 	var last := page + 1 == lines.size() and speech.visible_characters >= line.length()
-	next.text = Ink.key("interact", "Boutique" if last else "Suite")
+	next.text = Ink.key("interact", last_word if last else replies.get(page, "Suite"))
 
 func _process(delta: float) -> void:
 	if done or not npc:

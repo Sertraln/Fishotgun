@@ -6,6 +6,10 @@ class_name Quests
 const TERMINUS := Vector3(138, 0, -142)
 
 enum State { OPEN, ACTIVE, DONE }
+## Les premiers pas : la lance du marchand, l'arrêt de la boutique, la première prise.
+enum Step { NONE = -1, GIFT, STOP, FISH }
+
+const KEEPER := preload("res://assets/models/Shopkeeper_rounded.glb")
 
 
 ## Une entrée par personnage : {who, tint, node, at, head, state, title, goals: [[nom, trouvés, voulus]], hint}.
@@ -14,7 +18,51 @@ static func log_book() -> Array[Dictionary]:
 	var all: Array[Dictionary] = [_beetle()]
 	if Game.dex_complete():
 		all.append(_terminus())
+	if first_steps() != Step.NONE:
+		all.append(_beginning())
 	return all
+
+
+static func first_steps() -> Step:
+	if Game.arms.is_empty():
+		return Step.GIFT
+	if Game.catches > 0 or Game.pending_index() >= 0:
+		return Step.NONE
+	return Step.FISH if Game.stops.has("boutique") else Step.STOP
+
+
+static func _beginning() -> Dictionary:
+	var q := {"who": "Le marchand", "tint": Color("f2a35c"), "node": "ShopkeeperTalk", "at": Vector3(-28, 0, -9), "head": _keeper_head,
+		"state": State.ACTIVE, "title": "Un ami de la famille", "goals": [], "hint": "Va le voir à sa boutique."}
+	match first_steps():
+		Step.STOP:
+			q.title = "Le bus-poisson"
+			q.hint = "Approche-toi de l'arrêt Boutique."
+			q.at = Vector3(-16.5, 0, 17.6)
+		Step.FISH:
+			q.title = "Première pêche"
+			q.hint = "%s : va au bord de l'eau." % Game.lake_name(5)
+			q.at = Vector3(FishDB.LAKES[5][2].x, 0, FishDB.LAKES[5][2].y)
+	return q
+
+
+## Sa tête et sa casquette, sans le reste.
+static func _keeper_head(root: Node3D) -> void:
+	var look := KEEPER.instantiate()
+	for name: String in ["head", "ears", "Plane"]:
+		var made := look.find_child(name, true, false) as MeshInstance3D
+		if made:
+			var pose := made.transform
+			var above := made.get_parent()
+			while above != look:
+				pose = (above as Node3D).transform * pose
+				above = above.get_parent()
+			made.owner = null
+			made.get_parent().remove_child(made)
+			root.add_child(made)
+			made.transform = pose
+			Toon.apply(made)
+	look.free()
 
 
 static func active() -> Array[Dictionary]:

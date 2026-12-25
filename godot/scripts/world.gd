@@ -385,7 +385,8 @@ func _shop_gift_zone(at: Vector3) -> void:
 	add_child(zone)
 	zone.global_position = at + Vector3(0, 1, 0)
 	zone.body_entered.connect(func(body: Node3D):
-		if body != player or Game.shop_gift:
+		# La lance d'abord : elle vaut bien une histoire.
+		if body != player or Game.shop_gift or Game.arms.is_empty():
 			return
 		Game.shop_gift = true
 		Game.baits[SHOP_GIFT] = int(Game.baits.get(SHOP_GIFT, 0)) + 1
@@ -393,7 +394,7 @@ func _shop_gift_zone(at: Vector3) -> void:
 		Game.save()
 		Music.sfx("coins")
 		zone.queue_free()
-		Obtained.show_off(self, Baits.LIST[SHOP_GIFT].name, "Première visite : c'est le marchand qui offre !", _bait_gift))
+		Obtained.show_off(self, Baits.LIST[SHOP_GIFT].name, "Cadeau de la maison, pour bien commencer !", _bait_gift))
 
 
 ## Le dessin de l'appât, des deux côtés d'une même carte.
@@ -526,6 +527,9 @@ func _on_player_fell_in_water() -> void:
 func start_fishing(lake: int) -> void:
 	if fishing or Transition.busy:
 		return
+	if Game.arms.is_empty():
+		hud.toast("Avec quoi ? Passe d'abord voir le marchand, à la boutique.")
+		return
 	if Game.bag_full():
 		hud.toast("Ton sac est plein ! Va vendre tes prises au marchand.")
 		return
@@ -604,14 +608,10 @@ func _on_quit_pressed() -> void:
 
 
 func _setup_day_night() -> void:
-	var clock := Label.new()
-	clock.name = "Clock"
-	hud.add_child(clock)
 	day_night = DayNight.new()
 	day_night.name = "DayNight"
 	day_night.sun = $Sun
 	day_night.environment = $WorldEnvironment.environment
-	day_night.clock_label = clock
 	add_child(day_night)
 	day_night.apply(Game.time_of_day)
 

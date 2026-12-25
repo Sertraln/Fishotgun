@@ -58,7 +58,7 @@ func refresh() -> void:
 func _describe(fish: Dictionary) -> String:
 	var info := FishDB.get_fish(FishDB.index_of(fish.id))
 	var mutation: String = FishDB.MUTATIONS[fish.mut].name
-	return "%s%s   •   %s   •   %d \ue000" % [info.name, " " + mutation if mutation else "", size_text(fish.cm), Game.price(fish)]
+	return "%s%s, %s, %d \ue000" % [info.name, " " + mutation if mutation else "", size_text(fish.cm), Game.price(fish)]
 
 
 static func size_text(cm: int) -> String:

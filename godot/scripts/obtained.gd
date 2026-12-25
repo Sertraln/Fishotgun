@@ -12,6 +12,21 @@ const ABOVE := 3.5
 ## La caméra s'approche le temps de la scène.
 const CLOSE := 8.5
 
+var _spin: Node3D
+var _eye: Camera3D
+var _clock := 0.0
+var _tune := 0
+
+
+## La même fête pendant une cinématique : au-dessus de « feet », devant « eye », et tant que le joueur regarde.
+static func present(host: Node3D, eye: Camera3D, feet: Vector3, title: String, note: String, build: Callable, size := 1.0) -> void:
+	var made := Obtained.new()
+	host.add_child(made)
+	var banner := made._raise(eye, feet, title, note, build, size)
+	await Dialogue.linger()
+	await made._pocket(feet, banner)
+	made.queue_free()
+
 
 static func show_off(world: Node3D, title: String, note: String, build: Callable) -> void:
 	# Jamais pendant un voyage, un dialogue ou un fondu : l'objet attend son tour.
@@ -29,11 +44,30 @@ func _play(world: Node3D, title: String, note: String, build: Callable) -> void:
 	player.set_controls_enabled(false)
 	player.stop_momentum()
 	world.hud.set_overlay_visible(false)
-	global_position = player.global_position + Vector3.UP * ABOVE
-	var spin := Node3D.new()
-	add_child(spin)
-	build.call(spin)
-	_fit(spin)
+	var banner := _raise(player.camera, player.global_position, title, note, build)
+	var zoom: float = player._zoom
+	player.create_tween().tween_property(player, "_zoom", minf(zoom, CLOSE), 0.5).set_trans(Tween.TRANS_SINE)
+	player.cheer(true)
+	while _clock < TIME:
+		await get_tree().process_frame
+		if _clock > LINGER and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept")):
+			break
+	await _pocket(player.global_position, banner)
+	player.cheer(false)
+	player.create_tween().tween_property(player, "_zoom", zoom, 0.5).set_trans(Tween.TRANS_SINE)
+	world.hud.set_overlay_visible(true)
+	world.travelling = false
+	player.set_controls_enabled(true)
+
+
+## L'objet jaillit, avec ses rayons, ses étoiles et son parchemin (rendu).
+func _raise(eye: Camera3D, feet: Vector3, title: String, note: String, build: Callable, size := 1.0) -> CanvasLayer:
+	_eye = eye
+	global_position = feet + Vector3.UP * (ABOVE if size == 1.0 else 2.0 + SIZE * size * 0.6)
+	_spin = Node3D.new()
+	add_child(_spin)
+	build.call(_spin)
+	_fit(_spin)
 	var rays := MeshInstance3D.new()
 	var disc := QuadMesh.new()
 	disc.size = Vector2.ONE * 5.4
@@ -44,38 +78,32 @@ func _play(world: Node3D, title: String, note: String, build: Callable) -> void:
 	rays.material_override = paint
 	add_child(rays)
 	_sparks()
-	var banner := _banner(title, note)
-	var zoom: float = player._zoom
-	player.create_tween().tween_property(player, "_zoom", minf(zoom, CLOSE), 0.5).set_trans(Tween.TRANS_SINE)
-	player.cheer(true)
 	Music.sfx("catch")
 	var pop := create_tween().set_parallel()
-	pop.tween_property(self, "scale", Vector3.ONE, 0.5).from(Vector3.ONE * 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop.tween_property(self, "global_position", global_position, 0.5).from(player.global_position + Vector3.UP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var clock := 0.0
-	var tune := 0
-	while clock < TIME:
-		await get_tree().process_frame
-		clock += get_process_delta_time()
-		# Redressé face à la caméra, qui regarde de haut.
-		spin.global_basis = player.camera.global_basis.orthonormalized().scaled(global_basis.get_scale()) * Basis(Vector3.UP, clock * 2.6)
-		spin.position.y = 0.09 * sin(clock * 3.4)
-		if tune < 4 and clock > 0.25 + tune * 0.13:
-			Music.cue([523, 659, 784, 1047][tune], 1.3)
-			tune += 1
-		if clock > LINGER and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept")):
-			break
-	# L'objet file dans la poche du lapin.
+	pop.tween_property(self, "scale", Vector3.ONE * size, 0.5).from(Vector3.ONE * 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(self, "global_position", global_position, 0.5).from(feet + Vector3.UP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return _banner(title, note)
+
+
+func _process(delta: float) -> void:
+	if not _spin:
+		return
+	_clock += delta
+	# Redressé face à la caméra, qui regarde de haut.
+	_spin.global_basis = _eye.global_basis.orthonormalized().scaled(global_basis.get_scale()) * Basis(Vector3.UP, _clock * 2.6)
+	_spin.position.y = 0.09 * sin(_clock * 3.4)
+	if _tune < 4 and _clock > 0.25 + _tune * 0.13:
+		Music.cue([523, 659, 784, 1047][_tune], 1.3)
+		_tune += 1
+
+
+## L'objet file dans la poche du lapin.
+func _pocket(feet: Vector3, banner: CanvasLayer) -> void:
 	var away := create_tween().set_parallel()
 	away.tween_property(self, "scale", Vector3.ONE * 0.05, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	away.tween_property(self, "global_position", player.global_position + Vector3.UP, 0.28).set_ease(Tween.EASE_IN)
+	away.tween_property(self, "global_position", feet + Vector3.UP, 0.28).set_ease(Tween.EASE_IN)
 	away.tween_property(banner.get_child(0), "modulate:a", 0.0, 0.25)
 	await away.finished
-	player.cheer(false)
-	player.create_tween().tween_property(player, "_zoom", zoom, 0.5).set_trans(Tween.TRANS_SINE)
-	world.hud.set_overlay_visible(true)
-	world.travelling = false
-	player.set_controls_enabled(true)
 
 
 ## Centre l'objet et le ramène à SIZE mètres.

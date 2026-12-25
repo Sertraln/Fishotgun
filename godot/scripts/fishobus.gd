@@ -401,7 +401,7 @@ func _ride(from: BusStop, to: BusStop) -> void:
 	passenger.set_physics_process(true)
 	halt.queue_free()
 	_road.queue_free()
-	world.hud.toast("Arrêt   •   " + to.stop_name)
+	world.hud.toast("Arrêt : " + to.stop_name)
 	Music.sfx("coins")
 
 
@@ -517,6 +517,8 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 		if card:
 			card.leave()
 	await _say(["Maintenant que tu connais le chemin, appelle-moi à n'importe quel arrêt pour revenir ici. Et regarde ta carte ! Bloup !"])
+	if Quests.first_steps() == Quests.Step.FISH:
+		await _say(["Et cette belle lance, elle est encore toute sèche ! File au petit étang, juste à côté, et sors-moi ton premier poisson."])
 	await _leave()
 
 

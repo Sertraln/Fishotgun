@@ -144,9 +144,11 @@ func _refresh_hands() -> void:
 		set_skin(SKINS[_skin])
 		return
 	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
-	var peel := Weapons.skin(Game.weapon, Weapons.level(Game.weapon))
+	var peel := Weapons.skin(Game.weapon, Weapons.level(Game.weapon)) if Game.weapon else 0
 	var look := "%s%d" % [Game.weapon, peel]
-	if gun and look != _gun_look:
+	if gun:
+		gun.visible = not Game.weapon.is_empty()
+	if gun and Game.weapon and look != _gun_look:
 		_gun_look = look
 		Weapons.dress(gun, Game.weapon, peel)
 	update_cat()
@@ -265,6 +267,8 @@ func _give_arms() -> void:
 		_arms = ArmsOut.new()
 		skel[0].add_child(_arms)
 		_neck = Attention.neck(model)
+	if _skin == "rabbit":
+		Alive.give(model, "pruneau")
 
 
 ## Redresse l'arme à plat contre le dos. À appeler après _fit_model_on_feet, qui mesure le modèle d'origine.
