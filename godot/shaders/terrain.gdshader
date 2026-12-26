@@ -39,9 +39,20 @@ uniform bool volcanic = false;
 // Banquise (scripts/glacier.gd) : la couleur des sommets donne la neige et la glace.
 uniform bool snowy = false;
 
+// Le volcan va sauter (scripts/boss/antre.gd) : x = force, y = temps ; il se gonfle, se tasse et tremble autour de son sommet.
+uniform vec2 throb = vec2(0.0);
+uniform vec2 throb_at = vec2(0.0);
+
 varying vec3 world_pos;
 
 void vertex() {
+	if (throb.x != 0.0) {
+		float near = 1.0 - smoothstep(14.0, 27.0, length(VERTEX.xz - throb_at));
+		float tall = max(VERTEX.y - 9.0, 0.0);
+		float beat = sin(throb.y * 11.0);
+		VERTEX.y += throb.x * near * tall * (0.055 * beat + 0.02 * sin(throb.y * 47.0));
+		VERTEX.xz += throb.x * near * ((VERTEX.xz - throb_at) * -0.045 * beat + vec2(sin(throb.y * 53.0), cos(throb.y * 61.0)) * 0.16);
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }

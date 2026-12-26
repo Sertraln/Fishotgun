@@ -75,6 +75,9 @@ func _crew() -> void:
 
 ## Dehors, dans cette pièce, ou en pleine cinématique.
 func _place() -> String:
+	var lair := world.get_node_or_null("Antre") as Antre
+	if lair and lair.fighting:
+		return "Antre"
 	if world.preview or world.has_node("Intro") or world.has_node("Ending") or world.travelling or not world.player.visible:
 		return Net.AWAY
 	return str(world.interior.name) if world.interior else ""

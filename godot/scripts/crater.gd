@@ -1,10 +1,16 @@
 class_name Crater
 extends Cavern
-## Le cœur du volcan : on y entre par la terrasse, au bout du sentier du gué (Volcano.ASCENT).
-## Une salle au bord d'un lac de lave. Rien à y faire encore.
+## L'entrée du volcan, sur la terrasse au bout du sentier du gué (Volcano.ASCENT). Dedans vit le Croque-Magma : on n'y
+## va qu'au complet, et une fois qu'il est battu le couloir est bouché pour toujours.
 
-const POOL := Vector3(0, 0.0, -3.2)
-const POOL_SIZE := Vector2(6.0, 3.1)
+## Jusqu'où l'on peut être de la porte pour être « là ».
+const NEAR := 9.0
+## Ce qu'on annonce à ceux qui jouent en ligne ; la seconde pour qui l'a déjà réveillé une fois.
+const SCENE := "antre"
+const BRIEF := "antre_bref"
+
+var _embers: Array[Node3D] = []
+var _rubble: Node3D
 
 
 func plant(w: Node3D) -> void:
@@ -18,46 +24,95 @@ func plant(w: Node3D) -> void:
 	# On voit rougeoyer le fond du couloir.
 	var glow := [Color("e0692a"), Color("a83c18"), Color("6a2212"), Color("36120d")]
 	for i in 4:
-		Props.part(self, "box", Vector3(0, 0.06, -2.2 + 0.55 * i), Vector3(4.2, 0.04, 0.55), glow[i], true)
-		Props.part(self, "box", Vector3(0, 0.3 + 0.55 * i, -2.47), Vector3(4.2, 0.55, 0.04), glow[i], true)
-	Props.lamp(self, Vector3(0, 1.4, 0.6), Color("ff8a3a"), 6.0, 2.2)
+		_embers.append(Props.part(self, "box", Vector3(0, 0.06, -2.2 + 0.55 * i), Vector3(4.2, 0.04, 0.55), glow[i], true))
+		_embers.append(Props.part(self, "box", Vector3(0, 0.3 + 0.55 * i, -2.47), Vector3(4.2, 0.55, 0.04), glow[i], true))
+	_embers.append(Props.lamp(self, Vector3(0, 1.4, 0.6), Color("ff8a3a"), 6.0, 2.2))
 	_door.prompt = "[E]   Entrer dans le volcan"
 	_door.interacted.connect(func(_by): _enter())
+	Net.called.connect(func(scene: String):
+		if scene.get_slice(":", 0) in [SCENE, BRIEF] and not world.travelling and not world.fishing and not Transition.busy:
+			Net.enter(scene)
+			Antre.new().play(self, scene.begins_with(BRIEF)))
+	settle()
 
 
-func _furnish(room: Node3D, dice: RandomNumberGenerator) -> void:
-	_basin(room, POOL, POOL_SIZE, {"molten": true}, dice)
-	# Deux coulées tombent de la voûte dans le lac.
-	for fall: Array in [[-3.1, 1.5], [2.7, 1.0]]:
-		var sheet := QuadMesh.new()
-		sheet.size = Vector2(fall[1], 7.5)
-		var pour := MeshInstance3D.new()
-		pour.mesh = sheet
-		pour.material_override = liquid({"molten": true, "flow": Vector2(0, -16)}, Vector2(fall[1], 9.0))
-		pour.position = Vector3(fall[0], 3.7, POOL.z - POOL_SIZE.y * sqrt(1.0 - pow(fall[0] / POOL_SIZE.x, 2.0)) + 0.15)
-		room.add_child(pour)
-		for k in 5:
-			_rock(room, k, pour.position + Vector3((k - 2) * 0.42 * fall[1], -3.6 if k % 2 else 3.4, -0.3), Vector3.ONE * 0.5, rocks[k % 3])
-	Props.lamp(room, POOL + Vector3(0, 2.0, 0.6), Color("ff8a3a"), 12.0, 3.2)
-	# Des escarbilles montent du lac.
-	var sparks := CPUParticles3D.new()
-	sparks.amount = 26
-	sparks.lifetime = 3.2
-	sparks.preprocess = 3.0
-	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	sparks.emission_box_extents = Vector3(POOL_SIZE.x * 0.7, 0.1, POOL_SIZE.y * 0.6)
-	sparks.gravity = Vector3(0, 0.5, 0)
-	sparks.direction = Vector3.UP
-	sparks.spread = 25.0
-	sparks.initial_velocity_min = 0.4
-	sparks.initial_velocity_max = 1.2
-	var dot := QuadMesh.new()
-	dot.size = Vector2.ONE * 0.09
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color("ffb14a")
-	glow.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	dot.material = glow
-	sparks.mesh = dot
-	room.add_child(sparks)
-	sparks.position = POOL + Vector3.UP * 0.2
+## Qui manque pour entrer, en toutes lettres ; rien si tout le monde est là, les pattes libres.
+func missing() -> String:
+	var gate := _door.global_position
+	for one: CharacterBody3D in world.players:
+		if one.occupied():
+			return "%s : on n'entre qu'au complet !" % world.busy_mate(null)
+		if one.global_position.distance_to(gate) > NEAR:
+			return "Il manque P%d : on n'entre qu'au complet !" % (one.seat + 1)
+	for i in Net.team.size():
+		if Net.team[i].peer == multiplayer.get_unique_id():
+			continue
+		var there: Dictionary = Net.moves.get(Net.team[i].peer, {})
+		if there.get("fishing", false):
+			return "P%d pêche : on n'entre qu'au complet !" % (i + 1)
+		if there.get("place", Net.AWAY) != "" or there.at.distance_to(gate) > NEAR:
+			return "Il manque P%d : on n'entre qu'au complet !" % (i + 1)
+	return ""
+
+
+func _enter() -> void:
+	if world.travelling or world.fishing or Transition.busy:
+		return
+	var late := missing()
+	if late:
+		world.hud.toast(late)
+		return
+	if Game.weapon.is_empty():
+		world.hud.toast("Pas sans ton arme : il fait trop chaud là-dedans.")
+		return
+	var brief: bool = Game.bosses.has(Antre.BOSS)
+	Net.invite(BRIEF if brief else SCENE)
+	Antre.new().play(self, brief)
+
+
+## L'entrée telle que la partie l'a laissée : ouverte, ou bouchée.
+func settle() -> void:
+	if Game.bosses.get(Antre.BOSS, 0) == 2:
+		if not _rubble:
+			collapse(false)
+	elif _rubble:
+		_rubble.queue_free()
+		_rubble = null
+	for one in _embers:
+		one.visible = not _rubble
+	# Bouchée, la porte ne propose plus rien.
+	if _rubble and _door.is_in_group("interactable"):
+		_door.remove_from_group("interactable")
+	elif not _rubble:
+		_door.add_to_group("interactable")
+
+
+## Les rochers dégringolent et bouchent l'arche.
+func collapse(live: bool) -> void:
+	if _rubble:
+		return
+	_rubble = Node3D.new()
+	add_child(_rubble)
+	for one in _embers:
+		one.hide()
+	var spots := [[-1.7, 0.4, 0.5, 1.9], [0.0, 0.35, 0.8, 2.2], [1.8, 0.45, 0.5, 2.0], [-0.95, 1.55, 0.2, 1.9], [1.0, 1.6, 0.25, 2.0], [-1.9, 1.9, -0.2, 1.6], [2.0, 2.0, -0.2, 1.7], [0.1, 2.65, 0.0, 1.9], [-1.1, 3.1, -0.4, 1.5], [1.2, 3.1, -0.4, 1.5],
+		[-2.6, 0.1, 1.7, 0.7], [1.1, 0.1, 2.1, 0.6], [2.9, 0.1, 1.5, 0.8], [-0.7, 0.05, 2.0, 0.45]]
+	for i in spots.size():
+		var s: Array = spots[i]
+		var at := Vector3(s[0], s[1], s[2])
+		var rock := _rock(_rubble, i, at, Vector3.ONE * float(s[3]), rocks[i % 3])
+		if not live:
+			continue
+		rock.position = at + Vector3(0, 5.0 + 0.4 * i, -0.4)
+		rock.hide()
+		var fall := rock.create_tween()
+		fall.tween_interval(0.07 * i)
+		fall.tween_callback(rock.show)
+		fall.tween_property(rock, "position", at, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall.tween_callback(func():
+			Music.sfx("stone", rock)
+			if i % 3 == 0:
+				var puff := Don.puffs(_rubble, 8, Color(0.62, 0.55, 0.52, 0.85), {"rise": 0.9, "drift": 2.6, "sizes": Vector2(0.6, 2.0)}, Vector3(1.0, 0, 0.5), 1.4)
+				puff.position = at)
+	Props.pillar(_rubble, Vector3(0, 0, 0.6), 2.4, 4.0)
+	world._stay_in_sight(_rubble)

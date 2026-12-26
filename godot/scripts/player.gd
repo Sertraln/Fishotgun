@@ -74,6 +74,8 @@ var fishing := false
 var riding: Node3D
 ## Le monde le ramène sur le chemin : il marche par là tout seul.
 var led := Vector3.ZERO
+## Pendant un combat, ce qu'il ne quitte pas des yeux : il marche de côté sans lui tourner le dos.
+var foe := Vector3.INF
 var spawn_point := Vector3.ZERO
 
 @onready var model: Node3D = $Model
@@ -624,8 +626,9 @@ func return_to_safe_ground() -> void:
 
 func _update_model(dir: Vector3, delta: float) -> void:
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.4
-	if dir.length() > 0.1:
-		var target_yaw := atan2(dir.x, dir.z) + deg_to_rad(model_yaw_offset)
+	var look := foe - global_position if foe.is_finite() else dir
+	if look.length() > 0.1:
+		var target_yaw := atan2(look.x, look.z) + deg_to_rad(model_yaw_offset)
 		model.rotation.y = lerp_angle(model.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var running := speed > walk_speed + 0.25

@@ -12,6 +12,7 @@ TEMPS          time <h>, time stop, time go      day      night      weather <ra
 LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit / shopkeeper / old_shopkeeper>
 SCÈNES         intro : le début      intro choix : le lapin      intro album : l'enfance      intro birthday : ce matin
                ending : la fin entière      ending tree : derrière l'arbre      ending road : la route      ending town : l'autre ville      ending credits
+BOSS           boss : le Croque-Magma      boss combat      boss fin      boss reset : rouvre le volcan
 COOP           coop <1 à 4> : joue à plusieurs sans manettes. Clic droit : libère la souris, puis clique sur le lapin ou la vue à conduire
 OUTILS         info : images/s, position, état      hud : cache l'écran de jeu      reset yes : efface la partie
 Tab complète la commande. Échap ferme."""
@@ -22,10 +23,10 @@ const COMMANDS := {
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "fin", "reset"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 15
+const LINES := 16
 
 var world: Node3D
 var panel: PanelContainer
@@ -314,6 +315,18 @@ func _run(text: String) -> void:
 		"bait":
 			BaitHunt.forced = int(arg) - 1 if arg in COMMANDS.bait else -1
 			_print("Rareté au hasard." if BaitHunt.forced < 0 else "Que du %s." % BaitHunt.RANKS[BaitHunt.forced].name.to_lower())
+		"boss":
+			var crater: Crater = world.get_node("Crater")
+			if arg == "reset":
+				Game.bosses.erase(Antre.BOSS)
+				crater.settle()
+				_print("Le volcan est rouvert.")
+			elif not world.travelling and not world.interior and not Transition.busy:
+				_toggle(false)
+				_was_paused = false
+				get_tree().paused = false
+				Antre.new().play(crater, false, arg if arg in ["combat", "fin"] else "")
+				return
 		"ending":
 			_toggle(false)
 			_was_paused = false

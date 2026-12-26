@@ -8,6 +8,8 @@ const CAR := preload("res://assets/models/voiture_don.glb")
 var world: Node3D
 var cam: Camera3D
 var _move: Tween
+## Le temps de la scène, que celle-ci fait avancer.
+var _clock := 0.0
 ## Ce qu'un choc ou une roue soulève : de la neige, sauf avis contraire.
 var dust := Color(1.5, 1.6, 1.75, 0.8)
 
@@ -84,3 +86,43 @@ func _dust(home: Node3D, at: Vector3, count: int, size := 0.6, time := 1.1) -> v
 	spot.position = at
 	Don.puffs(spot, count, dust, {"rise": 0.35 * size, "drift": 1.9 * size, "sizes": Vector2(0.4, 1.15) * size}, Vector3(0.3, 0, 0.3) * size, time)
 	get_tree().create_timer(time + 0.1, false).timeout.connect(spot.queue_free)
+
+
+func _act(who: Node3D, move: String, pace := 1.0) -> void:
+	var anim: AnimationPlayer = who.find_children("*", "AnimationPlayer", true, false)[0]
+	anim.get_animation(move).loop_mode = Animation.LOOP_LINEAR
+	anim.play(move, 0.15)
+	# Jamais deux lapins sur le même pas, ni sur le même souffle.
+	anim.seek(randf() * anim.get_animation(move).length, true)
+	anim.speed_scale = pace * randf_range(0.88, 1.12)
+
+
+## Elle marche par ces points : elle part et s'arrête en douceur, se tourne vers où elle va, et ses pas suivent sa vitesse.
+func _trot(who: Node3D, by: Array, speed: float) -> Tween:
+	var path := Curve3D.new()
+	var spots := [who.position] + by
+	for i in spots.size():
+		var way: Vector3 = (spots[mini(i + 1, spots.size() - 1)] - spots[maxi(i - 1, 0)]) / 6.0
+		path.add_point(spots[i], -way, way)
+	var far := path.get_baked_length()
+	var anim: AnimationPlayer = who.find_children("*", "AnimationPlayer", true, false)[0]
+	_act(who, "walk")
+	var gone := [0.0, _clock]
+	var go := who.create_tween()
+	go.tween_method(func(k: float):
+		# Lancée au bout d'un cinquième du chemin, freinée sur le dernier.
+		var s := far * lerpf(k, smoothstep(0.0, 1.0, k), 0.75)
+		var pace: float = (s - gone[0]) / maxf(_clock - gone[1], 0.001)
+		gone[0] = s
+		gone[1] = _clock
+		# Un cycle de marche couvre 3,8 m à la taille 1 (mesuré) ; de petits pas pressés en plus.
+		anim.speed_scale = clampf(pace * 0.42 / who.scale.x, 0.35, 1.3)
+		who.position = path.sample_baked(s, true)
+		var ahead := path.sample_baked(minf(s + 0.12, far), true) - path.sample_baked(maxf(s - 0.05, 0.0), true)
+		if ahead.length() > 0.02:
+			who.rotation.y = lerp_angle(who.rotation.y, atan2(-ahead.x, -ahead.z), 0.16)
+		who.rotation.x = -0.07 * minf(pace, 1.0), 0.0, 1.0, far / speed)
+	go.tween_callback(func():
+		who.rotation.x = 0.0
+		_act(who, "reste"))
+	return go

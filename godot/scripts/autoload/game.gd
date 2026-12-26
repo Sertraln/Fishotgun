@@ -221,12 +221,14 @@ var profile := "user://lake.cfg"
 const SLOTS := 3
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh"]
+const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh","bosses"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","catches","records","pending"]
 ## Espèces découvertes que le joueur n'a pas encore vues dans son Fishodex, de la plus ancienne à la dernière.
 var fresh := []
+## Les boss, par identifiant : 1 une fois vus, 2 une fois battus.
+var bosses := {}
 var catches := 0
 var records := {}
 var pending := {}
@@ -392,16 +394,27 @@ func collect() -> void:
 	add_fish(index, int(fish.lake), int(fish.cm), int(fish.mut))
 
 
-## shortcut: les boss ne comptent pas encore, leurs combats n'existent pas ; retirer is_boss quand on pourra les battre.
+## shortcut: les boss ne comptent pas encore, deux combats sur trois manquent ; retirer is_boss quand on pourra les battre.
 func dex_complete() -> bool:
 	_ensure_dex()
 	return range(unlocked.size()).all(func(i): return unlocked[i] or FishDB.is_boss(i))
 
 
 func add_fish(index: int, lake: int, cm: int, mut := 0) -> void:
+	bag.append({"id": FishDB.get_fish(index).id, "cm": cm, "mut": mut})
+	record_fish(index, lake, cm)
+
+
+## Un boss battu ne tient pas dans un sac : il entre au Fishodex comme un trophée.
+func beat_boss(id: String) -> void:
+	bosses[id] = 2
+	var index := FishDB.index_of(id)
+	record_fish(index, -1, FishDB.get_fish(index).cm)
+
+
+func record_fish(index: int, lake: int, cm: int) -> void:
 	_ensure_dex()
 	var id_fish: String = FishDB.get_fish(index).id
-	bag.append({"id": id_fish, "cm": cm, "mut": mut})
 	best[id_fish] = maxi(int(best.get(id_fish,0)), cm)
 	totals[id_fish] = int(totals.get(id_fish,0))+1
 	if not unlocked[index]:
@@ -705,7 +718,7 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given"]:
+	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	# Les lacs d'un arrêt déjà trouvé sont connus.

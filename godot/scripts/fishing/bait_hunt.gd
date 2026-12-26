@@ -240,22 +240,8 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.clip_contents = shared
 	_ui.add_child(_root)
-	var frame := SubViewportContainer.new()
-	frame.stretch = true
-	frame.stretch_shrink = TEXEL
-	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Une couche transparente garde ses couleurs déjà mélangées : sans ce mode, les lueurs viraient au gris.
-	var blend := CanvasItemMaterial.new()
-	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-	frame.material = blend
-	_root.add_child(frame)
-	_frame = frame
-	_pixels = SubViewport.new()
-	_pixels.transparent_bg = true
-	_pixels.disable_3d = true
-	frame.add_child(_pixels)
-	_pixels.canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE / TEXEL)
+	_frame = sheet(_root)
+	_pixels = _frame.get_child(0)
 	# Sans animations, le rouge reste fixe.
 	_danger = _make_rim(26.0 if Game.motion else 0.0)
 	_aura = _make_rim(0.0)
@@ -307,6 +293,26 @@ func _build_ui() -> void:
 	_root.add_child(_cross)
 	Game.changed.connect(_show_tin)
 	_show_tin()
+
+
+## Une couche en gros pixels, où l'on dessine en pixels d'interface : son enfant est à remplir. Le combat du volcan s'en sert aussi.
+static func sheet(parent: Control) -> SubViewportContainer:
+	var frame := SubViewportContainer.new()
+	frame.stretch = true
+	frame.stretch_shrink = TEXEL
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Une couche transparente garde ses couleurs déjà mélangées : sans ce mode, les lueurs viraient au gris.
+	var blend := CanvasItemMaterial.new()
+	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	frame.material = blend
+	parent.add_child(frame)
+	var pixels := SubViewport.new()
+	pixels.transparent_bg = true
+	pixels.disable_3d = true
+	frame.add_child(pixels)
+	pixels.canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE / TEXEL)
+	return frame
 
 
 ## Prend toute la place donnée, en pixels d'interface : la fenêtre entière, ou sa part d'écran.
@@ -1085,10 +1091,14 @@ func _arc(t: float) -> Vector3:
 
 ## Tourne un dessin vers la caméra, le museau dans la direction « way » de l'écran.
 func _face(body: Node3D, at: Vector3, way: Vector2, long: float, twist := 0.0) -> void:
+	face(eye, body, at, way, long, twist)
+
+
+static func face(from: Camera3D, body: Node3D, at: Vector3, way: Vector2, long: float, twist := 0.0) -> void:
 	var left := way.x < 0.0
 	var turn := -atan2(way.y, absf(way.x)) + twist
 	var flat := Basis(Vector3.BACK, -turn if left else turn) * Basis.from_scale(Vector3(-long if left else long, long, long))
-	body.global_transform = Transform3D(eye.global_basis * flat, at)
+	body.global_transform = Transform3D(from.global_basis * flat, at)
 	if body.has_node("Ghost"):
 		body.get_node("Ghost").global_transform = Transform3D(flat, at)
 
@@ -1159,7 +1169,7 @@ func _paint() -> void:
 		# Une cible au crayon, posée à plat sur l'eau.
 		var at := _screen(_landing(_pointer()))
 		_ink.draw_set_transform(at, 0.0, Vector2(1.0, 0.55))
-		_sketch(Vector2.ZERO, 45.0 + 3.0 * sin(Time.get_ticks_msec() * 0.006), Ink.PAPER, 6.0)
+		sketch(_ink, Vector2.ZERO, 45.0 + 3.0 * sin(Time.get_ticks_msec() * 0.006), Ink.PAPER, 6.0)
 		for i in 4:
 			var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
 			_ink.draw_line(way * 12.0, way * 24.0, Gauge.EDGE, 13.0)
@@ -1169,35 +1179,41 @@ func _paint() -> void:
 		var at := _screen(_body.global_position)
 		var goal := _ring()
 		if feint and _clock > BLUFF:
-			# Rouge et barré : la forme le dit aussi à qui distingue mal les couleurs.
-			_sketch(at, goal, Color("ff4b3e"), 12.0)
-			var slash := Vector2(goal, goal) * 0.707
-			_ink.draw_line(at - slash, at + slash, Gauge.EDGE, 19.0)
-			_ink.draw_line(at - slash * 0.98, at + slash * 0.98, Color("ff4b3e"), 11.0)
-			return
-		# Le cercle clair se referme ; il touche le doré au sommet du bond.
-		var left := (_beat - _clock) / _beat
-		var close := absf(_clock - _beat) <= _slack()
-		_sketch(at, goal, Ink.GOLD, 12.0 if close else 9.0)
-		var r := maxf(9.0, goal * (1.0 + left * 1.9))
-		var tint := Color("7df0dc") if close else Ink.PAPER
-		_sketch(at, r, tint, 6.0)
-		# Quatre pointes tournées vers le poisson, qui avancent avec lui.
-		for i in 4:
-			var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
-			var tip := at + way * (r - 3.0)
-			var side := way.orthogonal() * 10.0
-			_ink.draw_colored_polygon(PackedVector2Array([tip - way * 5.0, tip + way * 18.0 + side * 1.5, tip + way * 18.0 - side * 1.5]), Gauge.EDGE)
-			_ink.draw_colored_polygon(PackedVector2Array([tip, tip + way * 14.0 + side, tip + way * 14.0 - side]), tint)
+			crossed(_ink, at, goal)
+		else:
+			closing(_ink, at, goal, (_beat - _clock) / _beat, absf(_clock - _beat) <= _slack())
+
+
+## La cible barrée d'une feinte. Rouge et barrée : la forme le dit aussi à qui distingue mal les couleurs.
+static func crossed(on: CanvasItem, at: Vector2, goal: float) -> void:
+	sketch(on, at, goal, Color("ff4b3e"), 12.0)
+	var slash := Vector2(goal, goal) * 0.707
+	on.draw_line(at - slash, at + slash, Gauge.EDGE, 19.0)
+	on.draw_line(at - slash * 0.98, at + slash * 0.98, Color("ff4b3e"), 11.0)
+
+
+## La cible d'un bond : le cercle clair se referme ; il touche le doré au bon moment. « left » : ce qu'il reste, de 1 à 0.
+static func closing(on: CanvasItem, at: Vector2, goal: float, left: float, close: bool) -> void:
+	sketch(on, at, goal, Ink.GOLD, 12.0 if close else 9.0)
+	var r := maxf(9.0, goal * (1.0 + left * 1.9))
+	var tint := Color("7df0dc") if close else Ink.PAPER
+	sketch(on, at, r, tint, 6.0)
+	# Quatre pointes tournées vers le poisson, qui avancent avec lui.
+	for i in 4:
+		var way := Vector2.from_angle(PI / 4.0 + i * PI / 2.0)
+		var tip := at + way * (r - 3.0)
+		var side := way.orthogonal() * 10.0
+		on.draw_colored_polygon(PackedVector2Array([tip - way * 5.0, tip + way * 18.0 + side * 1.5, tip + way * 18.0 - side * 1.5]), Gauge.EDGE)
+		on.draw_colored_polygon(PackedVector2Array([tip, tip + way * 14.0 + side, tip + way * 14.0 - side]), tint)
 
 
 ## Cercle au crayon : le trait tremble un peu, redessiné six fois par seconde, et son bas est ombré.
-func _sketch(at: Vector2, r: float, tint: Color, wide: float) -> void:
+static func sketch(on: CanvasItem, at: Vector2, r: float, tint: Color, wide: float) -> void:
 	var take := floorf(Time.get_ticks_msec() * 0.006) if Game.motion else 0.0
 	var line := PackedVector2Array()
 	for i in 41:
 		var a := i * TAU / 40.0
 		line.append(at + Vector2.from_angle(a) * (r + 1.6 * sin(a * 3.0 + take * 2.1) + 1.1 * sin(a * 5.0 - take * 3.7)))
-	_ink.draw_polyline(line, Gauge.EDGE, wide + 8.0)
-	_ink.draw_polyline(line, tint, wide)
-	_ink.draw_polyline(line.slice(1, 20), tint.darkened(0.22), wide)
+	on.draw_polyline(line, Gauge.EDGE, wide + 8.0)
+	on.draw_polyline(line, tint, wide)
+	on.draw_polyline(line.slice(1, 20), tint.darkened(0.22), wide)

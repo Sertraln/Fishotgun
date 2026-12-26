@@ -253,23 +253,11 @@ func run() -> void:
 		await create_timer(0.1).timeout
 	assert(foot.known() and w.player.camera.current)
 	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 4)
-	# La terrasse donne dans le volcan, et on en ressort au même endroit.
+	# La terrasse donne dans le volcan ; la suite est dans boss_run.gd.
 	var crater = w.get_node("Crater")
 	var sill: Vector3 = crater.to_global(Vector3(0, 0, 2.8))
 	await put(sill.x, sill.z)
 	assert(w._current_interactable() == crater.get_node("Door"))
-	key("interact")
-	await until(func(): return w.cave != null and not w.travelling, 8.0, "volcan")
-	assert(w.player.global_position.y > 100.0)
-	w.player.arrive(w.cave.global_position + Vector3(0, 0.1, 6.3), w.cave.global_position)
-	for i in 20:
-		await physics_frame
-	key("interact")
-	await until(func(): return w.cave == null and not w.travelling, 8.0, "sortie du volcan")
-	for i in 20:
-		await physics_frame
-	assert(w.player.is_on_floor())
-	assert(Vector2(w.player.global_position.x, w.player.global_position.z).distance_to(Vector2(sill.x, sill.z)) < 2.0)
 	print("Arrêt au pied du volcan et entrée OK")
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)

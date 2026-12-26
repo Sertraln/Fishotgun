@@ -205,42 +205,43 @@ func _on_track_finished() -> void:
 		_music.play()
 
 
-func _switch_to(path: String, loop: bool) -> void:
+func _switch_to(path: String, loop: bool, sharp := false) -> void:
 	_current = path
 	_remaining.erase(path)
 	var stream: AudioStream = load(path)
-	if stream is AudioStreamMP3:
+	if stream is AudioStreamMP3 or stream is AudioStreamOggVorbis:
 		stream = stream.duplicate()
 		stream.loop = loop
 	if _fade:
 		_fade.kill()
-	if _music.playing:
+	if _music.playing and not sharp:
 		_fade = create_tween()
 		_fade.tween_property(_music, "volume_db", -40.0, FADE_TIME * 0.5)
 		_fade.tween_callback(func(): _start(stream))
 	else:
-		_start(stream)
+		_start(stream, sharp)
 
 
-func _start(stream: AudioStream) -> void:
+func _start(stream: AudioStream, sharp := false) -> void:
 	_music.stream = stream
-	_music.volume_db = -40.0
+	_music.volume_db = MUSIC_DB if sharp else -40.0
 	_music.play()
 	_fade = create_tween()
 	_fade.tween_property(_music, "volume_db", MUSIC_DB, FADE_TIME)
 
 
 ## Musique de cinématique, sans enchaîner sur la playlist : en boucle, car le joueur lit à son rythme.
-func play_cutscene(path: String) -> void:
+## « sharp » : d'un coup, sans fondu.
+func play_cutscene(path: String, sharp := false) -> void:
 	mode = Mode.NONE
 	_ambience.stop()
-	_switch_to(path, true)
+	_switch_to(path, true, sharp)
 
 
 ## Joue un fichier son sur le bus des effets ; renvoie le lecteur pour l'arrêter.
 func play_file(path: String, db := 0.0, pitch := 1.0, loop := false, from := 0.0) -> AudioStreamPlayer:
 	var stream: AudioStream = load(path)
-	if loop and stream is AudioStreamMP3:
+	if loop and (stream is AudioStreamMP3 or stream is AudioStreamOggVorbis):
 		stream = stream.duplicate()
 		stream.loop = true
 	var voice := AudioStreamPlayer.new()

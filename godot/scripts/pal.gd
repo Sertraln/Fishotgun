@@ -5,6 +5,8 @@ extends Node3D
 var peer := 0
 var seat := 0
 var hero := -1
+## À terre, pendant le combat d'un boss.
+var down := false
 var _model: Node3D
 var _anim: AnimationPlayer
 var _badge: Label3D
@@ -106,4 +108,6 @@ func follow(now: Dictionary, here: String, delta: float) -> void:
 	if _anim.current_animation != wanted:
 		_anim.play(wanted, 0.2)
 	_anim.speed_scale = 0.25 if now.air else clampf(_speed * 0.24, 0.65, 2.2) if moving else 1.0
+	if down:
+		_model.rotation.x = -PI / 2.0
 	_badge.text = "P%d%s" % [seat + 1, "  pêche…" if now.fishing else ""]

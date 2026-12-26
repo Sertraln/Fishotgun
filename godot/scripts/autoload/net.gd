@@ -18,7 +18,7 @@ signal failed(why: String)
 signal stuck(back: String)
 signal started
 
-const VERSION := 3
+const VERSION := 4
 const PORT := 24816
 ## Si la porte est prise, on essaie les suivantes.
 const DOORS := 8
@@ -587,6 +587,14 @@ func carry(fish: String, cm: int, mut: int, gun: String, skin: int) -> void:
 	var held := {"id": fish, "cm": clampi(cm, 1, 100000), "mut": clampi(mut, 0, 3)} if FishDB.index_of(fish) >= 0 else {}
 	loads[multiplayer.get_remote_sender_id()] = {"fish": held, "gun": gun if Weapons.LIST.has(gun) else "", "skin": clampi(skin, 0, 9)}
 	changed.emit()
+
+
+## Ce qu'on s'annonce pendant le combat d'un boss (scripts/boss/fight.gd, qui vérifie tout ce qui arrive).
+signal fought(peer: int, what: String, data: Array)
+
+@rpc("any_peer", "reliable")
+func fight(what: String, data: Array) -> void:
+	fought.emit(multiplayer.get_remote_sender_id(), what, data)
 
 
 signal caught(who: int, fish: int)

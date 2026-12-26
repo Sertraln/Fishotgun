@@ -32,7 +32,6 @@ var _frame: Control
 var _caption: Label
 ## Ce qui bouge dans le plan en cours, tant que le joueur lit : reçoit le temps écoulé.
 var _beat := Callable()
-var _clock := 0.0
 ## Le décor du plan en cours : tout ce qu'on y pose part avec lui.
 var _set: Node3D
 var _hour := 0.0
@@ -259,37 +258,6 @@ func _night() -> void:
 	_trot(mamie, [stop + Vector3(-0.55, 0, -0.5), Vector3(0.0, 0.05, 6.6), Vector3(0, 0.12, 3.6)], 1.75)
 	await _pause(1.5)
 	await _shade(1.0, 1.0)
-
-
-## Elle marche par ces points : elle part et s'arrête en douceur, se tourne vers où elle va, et ses pas suivent sa vitesse.
-func _trot(who: Node3D, by: Array, speed: float) -> Tween:
-	var path := Curve3D.new()
-	var spots := [who.position] + by
-	for i in spots.size():
-		var way: Vector3 = (spots[mini(i + 1, spots.size() - 1)] - spots[maxi(i - 1, 0)]) / 6.0
-		path.add_point(spots[i], -way, way)
-	var far := path.get_baked_length()
-	var anim: AnimationPlayer = who.find_children("*", "AnimationPlayer", true, false)[0]
-	_act(who, "walk")
-	var gone := [0.0, _clock]
-	var go := who.create_tween()
-	go.tween_method(func(k: float):
-		# Lancée au bout d'un cinquième du chemin, freinée sur le dernier.
-		var s := far * lerpf(k, smoothstep(0.0, 1.0, k), 0.75)
-		var pace: float = (s - gone[0]) / maxf(_clock - gone[1], 0.001)
-		gone[0] = s
-		gone[1] = _clock
-		# Un cycle de marche couvre 3,8 m à la taille 1 (mesuré) ; de petits pas pressés en plus.
-		anim.speed_scale = clampf(pace * 0.42 / who.scale.x, 0.35, 1.3)
-		who.position = path.sample_baked(s, true)
-		var ahead := path.sample_baked(minf(s + 0.12, far), true) - path.sample_baked(maxf(s - 0.05, 0.0), true)
-		if ahead.length() > 0.02:
-			who.rotation.y = lerp_angle(who.rotation.y, atan2(-ahead.x, -ahead.z), 0.16)
-		who.rotation.x = -0.07 * minf(pace, 1.0), 0.0, 1.0, far / speed)
-	go.tween_callback(func():
-		who.rotation.x = 0.0
-		_act(who, "reste"))
-	return go
 
 
 ## Devant le feu : quatre petits au chaud dans le panier à laine. On choisit le sien, et Mamie raconte la suite.
@@ -1204,15 +1172,6 @@ func _kid(i: int, at: Vector3, turn: float, size: float, head: float) -> Node3D:
 	made.find_children("*", "Skeleton3D", true, false)[0].add_child(big)
 	made.set_meta("head", big)
 	return made
-
-
-func _act(who: Node3D, move: String, pace := 1.0) -> void:
-	var anim: AnimationPlayer = who.find_children("*", "AnimationPlayer", true, false)[0]
-	anim.get_animation(move).loop_mode = Animation.LOOP_LINEAR
-	anim.play(move, 0.15)
-	# Jamais deux lapins sur le même pas, ni sur le même souffle.
-	anim.seek(randf() * anim.get_animation(move).length, true)
-	anim.speed_scale = pace * randf_range(0.88, 1.12)
 
 
 ## Les bras tendus devant.
