@@ -21,6 +21,21 @@ static func make(id: String, long: float, mut := 0, lift := 0.0) -> MeshInstance
 	return body
 
 
+## À plusieurs, chacun voit son poisson, et celui des autres en fantôme, à leur couleur (split.gd règle qui voit quoi).
+static func haunt(body: MeshInstance3D, tint: Color, own: int, others: int) -> void:
+	var ghost := MeshInstance3D.new()
+	ghost.name = "Ghost"
+	ghost.mesh = body.mesh
+	ghost.top_level = true
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.extra_cull_margin = 4.0
+	ghost.material_override = body.material_override.duplicate()
+	ghost.material_override.set_shader_parameter("ghost", Color(tint, 0.6))
+	ghost.layers = others
+	body.layers = own
+	body.add_child(ghost)
+
+
 static func _art(id: String) -> Texture2D:
 	return load("res://assets/textures/fish/%s.png" % id)
 

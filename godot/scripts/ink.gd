@@ -80,8 +80,8 @@ static func button(parent: Node, copy: String, cb: Callable, color := PAPER, px 
 	return b
 
 ## Commande : « [R]   Action », partout dans le jeu.
-static func key(action: String, copy: String) -> String:
-	return "[%s]   %s" % [Game.key_name(action), copy]
+static func key(action: String, copy: String, pad := Pad.showing()) -> String:
+	return "[%s]   %s" % [Game.key_name(action, pad), copy]
 
 ## Texture neuf cases teintée. Les bords se répètent au lieu de s'étirer : les pixels restent carrés.
 static func worn(texture: Texture2D, tint: Color, margin: int) -> StyleBoxTexture:

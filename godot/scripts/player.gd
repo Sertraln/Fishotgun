@@ -68,6 +68,8 @@ var water_level_at: Callable
 
 ## Désactivé pendant une scène (pêche, menu) : le lapin ne bouge plus.
 var controls_enabled := true
+## À plusieurs, il pêche dans son coin d'écran : une scène qui rend la main aux autres ne la lui rend pas.
+var fishing := false
 ## Le monde le ramène sur le chemin : il marche par là tout seul.
 var led := Vector3.ZERO
 var spawn_point := Vector3.ZERO
@@ -664,12 +666,12 @@ func stand_up() -> void:
 
 ## « alone » : lui seul s'arrête (il est tombé à l'eau), les autres continuent.
 func set_controls_enabled(on: bool, alone := false) -> void:
-	controls_enabled = on
+	controls_enabled = on and not fishing
 	if not alone:
 		if get_parent().get("player") == self:
 			get_parent().hushed = not on
 		for one in _followers():
-			one.controls_enabled = on
+			one.controls_enabled = on and not one.fishing
 	if on:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -679,6 +681,8 @@ func arrive(bank: Vector3, destination: Vector3, alone := false) -> void:
 	var pals := [] if alone else _followers()
 	for i in pals.size():
 		pals[i].arrive(_beside(bank, destination, i), destination, true)
+	if fishing:
+		get_parent().call_off(self)
 	_safe_positions.clear()
 	_safe_positions.append(bank)
 	global_position = bank

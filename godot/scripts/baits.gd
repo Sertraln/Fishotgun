@@ -47,13 +47,15 @@ static func _times(v: float) -> String:
 
 
 ## Prend un appât dans la boîte. Le dernier parti, on repasse aux miettes.
-static func spend() -> String:
-	var id: String = Game.bait if owned(Game.bait) else FREE
+static func spend(id: String = Game.bait) -> String:
+	if not owned(id):
+		id = FREE
 	if id != FREE:
 		Game.baits[id] -= 1
 	if not owned(id):
 		Game.baits.erase(id)
-		Game.bait = FREE
+		if Game.bait == id:
+			Game.bait = FREE
 	Game.changed.emit()
 	# Quitter le jeu ne rend pas un appât déjà lancé.
 	Game.save_soon()

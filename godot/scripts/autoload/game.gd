@@ -342,6 +342,8 @@ func add_fish(index: int, lake: int, cm: int, mut := 0) -> void:
 	_ensure_dex()
 	var id_fish: String = FishDB.get_fish(index).id
 	bag.append({"id": id_fish, "cm": cm, "mut": mut})
+	if Party.several():
+		bag[-1].crew = Party.size()
 	best[id_fish] = maxi(int(best.get(id_fish,0)), cm)
 	totals[id_fish] = int(totals.get(id_fish,0))+1
 	if not unlocked[index]:
@@ -384,11 +386,15 @@ func _ensure_dex() -> void:
 		unlocked.fill(false)
 
 
+## La bourse est commune : à plusieurs on pêche plus vite, donc chaque prise vaut moins. À deux on gagne 1,4 fois plus
+## vite que seul, à trois 1,65, à quatre 1,8 ; jamais autant que chacun dans son coin.
+const CREW := [1.0, 0.7, 0.55, 0.45]
+
 ## Une prise vaut plus que sa taille : x2 en longueur rapporte presque x3.
 func price(fish: Dictionary) -> int:
 	var i := FishDB.index_of(fish.id)
 	var size := float(fish.cm) / float(FishDB.get_fish(i).cm)
-	return maxi(1, roundi(FishDB.stats(i).price * pow(size, 1.5) * FishDB.MUTATIONS[fish.mut].value))
+	return maxi(1, roundi(FishDB.stats(i).price * pow(size, 1.5) * FishDB.MUTATIONS[fish.mut].value * CREW[int(fish.get("crew", 1)) - 1]))
 
 func total_value() -> int:
 	var total := 25 * shells
@@ -586,6 +592,8 @@ func load_profile() -> void:
 	for fish in cfg.get_value("village","bag",[]):
 		if fish is Dictionary and FishDB.index_of(str(fish.get("id",""))) >= 0:
 			bag.append({"id": str(fish.id), "cm": maxi(1,int(fish.get("cm",1))), "mut": clampi(int(fish.get("mut",0)),0,3)})
+			if fish.has("crew"):
+				bag[-1].crew = clampi(int(fish.crew), 1, Party.MOST)
 	arms = {}
 	var owned: Variant = cfg.get_value("village","arms",{})
 	for id in Weapons.LIST:
@@ -742,8 +750,8 @@ func pad_face(action: String) -> int:
 
 ## Nom de la touche (ou du bouton de manette si une manette est branchée) d'une action.
 ## Accepte aussi « back » (retour, fermer) et « shoot » (tirer à la pêche).
-func key_name(action: String) -> String:
-	if Pad.showing() and PAD_NAMES.has(action):
+func key_name(action: String, pad := Pad.showing()) -> String:
+	if pad and PAD_NAMES.has(action):
 		return PAD_NAMES[action]
 	if KEY_NAMES.has(action):
 		return KEY_NAMES[action]

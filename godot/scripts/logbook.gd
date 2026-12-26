@@ -703,7 +703,7 @@ func _bag() -> void:
 		bag_pick = Game.held if Game.held >= 0 else 0 if Game.bag else -1
 	for i in 9:
 		var spot := Vector2(40 + (i % 5) * 116, 96 + (i / 5) * 116)
-		if i >= Game.bag_slots:
+		if i >= maxi(Game.bag_slots, Game.bag.size()):
 			var shut := Ink.panel(sheet, spot.x, spot.y, 106, 106, Color(0.35, 0.27, 0.18, 0.22), Color(0.35, 0.27, 0.18, 0.35))
 			Ink.place(Ink.label(shut, "À coudre", 13, Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 44, 106, 20)
 			continue

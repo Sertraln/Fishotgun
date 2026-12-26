@@ -4,6 +4,7 @@ extends Node3D
 ## La chance : l'appât coule, deux ou trois ombres viennent tourner, l'une d'elles mord ; la couleur
 ## du remous dit sa rareté. Le combat : elle bondit, un cercle se referme sur elle, on tire quand il
 ## touche le doré. Plus elle est rare, plus elle court partout, feinte et enrage ; au second raté, elle file.
+## À plusieurs, chacun a la sienne dans sa part d'écran (split.gd) et voit celles des autres en fantôme.
 ## Pas de munitions : ce sont les appâts (scripts/baits.gd) qu'on achète et qu'on use.
 
 signal finished
@@ -40,10 +41,17 @@ const ORBIT := 1.9
 const CAVE_ORBIT := 1.1
 ## L'appât met ce temps à couler, en secondes.
 const SINK := 4.2
+## Dans une part d'écran, l'interface est réduite : ses gros pixels font deux points au lieu de trois.
+const TIGHT := 2.0 / 3.0
+## On voit tirer ceux qui pêchent à moins de cette distance.
+const NEARBY := 25.0
 
 enum Step { INTRO, AIM, CAST, WAIT, COME, BITE, DIVE, LEAP, HAUL, PRIZE }
 
 var world: Node3D
+var who: CharacterBody3D
+## Il pêche à côté d'autres joueurs, dans sa part d'écran.
+var shared := false
 var lake := 0
 var step := Step.INTRO
 static var learnt := false
@@ -99,6 +107,11 @@ var _glints: Glints
 var _gun: MeshInstance3D
 var _gun_size := 1.0
 var _ui: CanvasLayer
+## Toute l'interface, à la taille de l'écran ou de sa part.
+var _root: Control
+var _frame: SubViewportContainer
+## L'appât de ce joueur : à plusieurs, chacun choisit le sien.
+var _with := ""
 ## Couche dessinée trois fois plus petit puis agrandie : tout ce qu'on y trace devient du pixel art.
 var _pixels: SubViewport
 var _ink: Control
@@ -124,9 +137,12 @@ var _card: CatchCard
 var _verdict: Label
 
 
-func start(w: Node3D, at_lake: int) -> void:
+func start(w: Node3D, at_lake: int, player: CharacterBody3D) -> void:
 	world = w
+	who = player
 	lake = at_lake
+	shared = Party.several()
+	_with = Game.bait
 	arm = Weapons.stats(Game.weapon, maxi(1, Weapons.level(Game.weapon)))
 	_survey()
 	_build()
@@ -135,7 +151,7 @@ func start(w: Node3D, at_lake: int) -> void:
 	_mouse = _field().get_center()
 	Music.perfect(0, true)
 	_home = _view()
-	await _glide(world.player.camera.global_transform, _home, world.player.camera.fov, 48.0)
+	await _glide(who.camera.global_transform, _home, who.camera.fov, 48.0)
 	if not Game.fishing_taught:
 		await FishLesson.open(self).tree_exited
 		if not is_inside_tree():
@@ -145,8 +161,8 @@ func start(w: Node3D, at_lake: int) -> void:
 
 ## Cherche le côté où l'eau est la plus libre.
 func _survey() -> void:
-	var from: Vector3 = world.player.global_position
-	level = world.cave.global_position.y + Coelacave.POND.y + Coelacave.SURFACE if lake == FishDB.COELACAVE else world.fishing_spot.global_position.y
+	var from: Vector3 = who.global_position
+	level = world.cave.global_position.y + Coelacave.POND.y + Coelacave.SURFACE if lake == FishDB.COELACAVE else world._shoals[who.seat].global_position.y
 	var most := -1.0
 	for i in 32:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 32.0)
@@ -170,7 +186,7 @@ func _free(p: Vector3) -> bool:
 # --- Mise en place -----------------------------------------------------------------
 
 func _build() -> void:
-	var player: CharacterBody3D = world.player
+	var player: CharacterBody3D = who
 	eye = Camera3D.new()
 	eye.far = player.camera.far
 	add_child(eye)
@@ -216,8 +232,14 @@ func _make_shadow() -> MeshInstance3D:
 
 func _build_ui() -> void:
 	_ui = CanvasLayer.new()
-	_ui.layer = 5
+	# À plusieurs, sous les rondins et sous la pause des autres.
+	_ui.layer = -1 if shared else 5
+	_ui.visible = not shared
 	add_child(_ui)
+	_root = Control.new()
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.clip_contents = shared
+	_ui.add_child(_root)
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
 	frame.stretch_shrink = TEXEL
@@ -227,7 +249,8 @@ func _build_ui() -> void:
 	var blend := CanvasItemMaterial.new()
 	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	frame.material = blend
-	_ui.add_child(frame)
+	_root.add_child(frame)
+	_frame = frame
 	_pixels = SubViewport.new()
 	_pixels.transparent_bg = true
 	_pixels.disable_3d = true
@@ -236,21 +259,15 @@ func _build_ui() -> void:
 	# Sans animations, le rouge reste fixe.
 	_danger = _make_rim(26.0 if Game.motion else 0.0)
 	_aura = _make_rim(0.0)
-	var fit := func():
-		var all := get_viewport().get_visible_rect().size
-		# Un multiple exact de la grille, sinon les gros pixels n'ont pas tous la même taille.
-		frame.size = (all / TEXEL).ceil() * TEXEL
-		for rim: ColorRect in [_danger, _aura]:
-			rim.size = all
-			rim.material.set_shader_parameter("screen", all)
-	get_viewport().size_changed.connect(fit)
-	fit.call()
+	if not shared:
+		get_viewport().size_changed.connect(_fit)
+	_fit()
 	_ink = Control.new()
 	_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ink.draw.connect(_paint)
 	_pixels.add_child(_ink)
 	# La boîte d'appâts, et ce qu'il reste de place dans le sac.
-	_tin = Ink.scrap(_ui, 22, 20, 292, 82)
+	_tin = Ink.scrap(_root, 22, 20, 292, 82)
 	_tin_icon = Ink.sticker(_tin, Baits.icon(Baits.FREE), 14, 12, 56)
 	_tin_name = Ink.label(_tin, "", 19, Ink.INK)
 	_tin_name.position = Vector2(82, 13)
@@ -259,21 +276,23 @@ func _build_ui() -> void:
 	Ink.sticker(_tin, "res://assets/ui/icons/bag.png", 194, 41, 28)
 	_sack = Ink.label(_tin, "", 20, Ink.BLUE)
 	_sack.position = Vector2(226, 43)
-	_swap = Ink.label(_ui, "", 16)
+	# Réduit avec sa part d'écran, un texte écrit plus gros reste lisible.
+	var px := 22 if shared else 16
+	_swap = Ink.label(_root, "", px)
 	Ink.tag(_swap)
 	_swap.position = Vector2(48, 122)
-	_how = Ink.label(_ui, "", 16)
+	_how = Ink.label(_root, "", px)
 	Ink.tag(_how)
-	_how.position = Vector2(48, 166)
-	var out := Ink.label(_ui, Ink.key("back", "Arrêter"), 17)
+	_how.position = Vector2(48, 150 + px)
+	var out := Ink.label(_root, Ink.key("back", "Arrêter", _padded()), px + 1)
 	Ink.tag(out)
 	out.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	out.position = Vector2(48, out.position.y - 32)
 	_life = FishLife.new()
-	_ui.add_child(_life)
+	_root.add_child(_life)
 	_life.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE)
 	_life.position.y += 8
-	_verdict = Ink.label(_ui, "", 34, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	_verdict = Ink.label(_root, "", 34, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.stroke(_verdict, 12)
 	_verdict.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	# Juste sous le nom du poisson.
@@ -281,9 +300,38 @@ func _build_ui() -> void:
 	_verdict.offset_bottom = 168
 	_verdict.modulate.a = 0.0
 	_cross = Crosshair.new()
-	_ui.add_child(_cross)
+	_root.add_child(_cross)
 	Game.changed.connect(_show_tin)
 	_show_tin()
+
+
+## Prend toute la place donnée, en pixels d'interface : la fenêtre entière, ou sa part d'écran.
+func _fit(pane := get_viewport().get_visible_rect()) -> void:
+	var by := TIGHT if shared else 1.0
+	_root.position = pane.position
+	if _root.size == pane.size / by:
+		return
+	_root.scale = Vector2.ONE * by
+	_root.size = pane.size / by
+	# Un multiple exact de la grille, sinon les gros pixels n'ont pas tous la même taille.
+	_frame.size = (_root.size / TEXEL).ceil() * TEXEL
+	for rim: ColorRect in [_danger, _aura]:
+		rim.size = _root.size
+		rim.material.set_shader_parameter("screen", _root.size)
+	_mouse = _mouse.clamp(_field().position, _field().end)
+
+
+## Appelé à chaque image par l'écran partagé. « pane » est vide quand sa vue n'est pas à lui seul.
+func settle(pane: Rect2, frozen: bool) -> void:
+	process_mode = PROCESS_MODE_DISABLED if frozen else PROCESS_MODE_INHERIT
+	_ui.visible = pane.has_area()
+	if _ui.visible:
+		_fit(pane)
+
+
+## Il joue à la manette : les autres que P1 en ont toujours une.
+func _padded() -> bool:
+	return who.seat > 0 or Pad.showing()
 
 
 ## Un liseré au bord de l'écran, invisible tant que « strength » vaut 0.
@@ -299,7 +347,7 @@ func _make_rim(swell: float) -> ColorRect:
 
 
 func _show_tin() -> void:
-	var id: String = Game.bait
+	var id := _chosen()
 	_tin_icon.texture = load(Baits.icon(id))
 	_tin_name.text = Baits.LIST[id].name
 	_tin_count.text = "à volonté" if id == Baits.FREE else "x%d" % int(Game.baits.get(id, 0))
@@ -307,25 +355,40 @@ func _show_tin() -> void:
 	_sack.text = "%d / %d" % [Game.bag.size(), Game.bag_slots]
 
 
+func _chosen() -> String:
+	var id := _with if shared else Game.bait
+	return id if Baits.owned(id) else Baits.FREE
+
+
+## À plusieurs, pas de menu qui arrête tout le monde : une touche passe à l'appât suivant.
+func _next_bait() -> void:
+	var ids := Baits.LIST.keys().filter(Baits.owned)
+	_with = ids[(ids.find(_chosen()) + 1) % ids.size()]
+	_show_tin()
+	Ink.pop(_tin)
+	Music.cue(520, 1.4)
+
+
 ## Là où viser sert à quelque chose : l'eau devant le lapin, sous la vie du poisson.
 func _field() -> Rect2:
-	var all := get_viewport().get_visible_rect().size
+	var all := _root.size
 	return Rect2(all * Vector2(0.06, 0.13), all * Vector2(0.88, 0.6))
 
 
 ## Place de la caméra : au-dessus du lapin, rapprochée si un décor gêne.
 func _view() -> Transform3D:
-	var from: Vector3 = world.player.global_position + Vector3.UP * 2.2
+	var from: Vector3 = who.global_position + Vector3.UP * 2.2
 	var back := Vector3.UP * 4.4 - ahead * 5.6
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + back, 1))
 	var at := from + back * (1.0 if hit.is_empty() else clampf(from.distance_to(hit.position) / back.length() - 0.1, 0.4, 1.0))
-	return Transform3D(Basis.IDENTITY, at).looking_at(world.player.global_position + ahead * 6.0, Vector3.UP)
+	return Transform3D(Basis.IDENTITY, at).looking_at(who.global_position + ahead * 6.0, Vector3.UP)
 
 
 func _glide(from: Transform3D, to: Transform3D, wide: float, narrow: float) -> void:
 	eye.global_transform = from
 	eye.fov = wide
-	eye.make_current()
+	if not shared:
+		eye.make_current()
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(eye, "global_transform", to, 0.8)
 	tw.tween_property(eye, "fov", narrow, 0.8)
@@ -335,21 +398,34 @@ func _glide(from: Transform3D, to: Transform3D, wide: float, narrow: float) -> v
 ## Les bras tendus sous l'arme, ou levés sous la prise.
 func _pose(proud: bool) -> void:
 	_gun.visible = not proud
-	if world.player._arms:
-		world.player._arms.skyward = proud
-		world.player._arms.wanted = 1.0
+	if who._arms:
+		who._arms.skyward = proud
+		who._arms.wanted = 1.0
 
 
 # --- Écran et eau --------------------------------------------------------------------
 
 ## Le monde s'enroule vers l'horizon : ce qu'on voit est plus bas que ce qui est.
 func _screen(p: Vector3) -> Vector2:
-	return eye.unproject_position(p - Vector3.UP * CurveFollow.drop(eye, p))
+	var at := eye.get_camera_transform().affine_inverse() * (p - Vector3.UP * CurveFollow.drop(eye, p))
+	return _root.size / 2.0 + Vector2(at.x, -at.y) * _root.size.y / 2.0 / lens(_root.size.aspect()) / maxf(-at.z, 0.01)
+
+
+## La direction que montre ce point de l'écran.
+func _ray(mouse: Vector2) -> Vector3:
+	var off := (mouse - _root.size / 2.0) / (_root.size.y / 2.0) * lens(_root.size.aspect())
+	return (eye.global_basis * Vector3(off.x, -off.y, -1.0)).normalized()
+
+
+## Tangente du demi-angle vertical, dans une image de cette largeur.
+func lens(wide: float) -> float:
+	# À la pêche tout se passe au milieu : on accepte des bords plus étirés pour voir l'eau de plus haut.
+	return Split.lens(eye.fov, wide, 1.45) if shared else tan(deg_to_rad(eye.fov) / 2.0)
 
 
 func _water_under(mouse: Vector2) -> Vector3:
-	var o := eye.project_ray_origin(mouse)
-	var n := eye.project_ray_normal(mouse)
+	var o := eye.get_camera_transform().origin
+	var n := _ray(mouse)
 	n.y = minf(n.y, -0.06)
 	var p := o
 	var drop := 0.0
@@ -362,7 +438,7 @@ func _water_under(mouse: Vector2) -> Vector3:
 
 ## Endroit où l'appât tombera : sous le viseur, ramené dans l'eau libre à bonne distance.
 func _landing(mouse: Vector2) -> Vector3:
-	var foot := Vector3(world.player.global_position.x, level, world.player.global_position.z)
+	var foot := Vector3(who.global_position.x, level, who.global_position.z)
 	var way := _water_under(mouse) - foot
 	var side := clampf(ahead.signed_angle_to(way.normalized(), Vector3.UP), -0.55, 0.55)
 	var far := clampf(way.length(), 4.5, 9.5)
@@ -376,7 +452,7 @@ func _landing(mouse: Vector2) -> Vector3:
 
 ## Où l'on vise. À la manette, le viseur suit tout seul : il ne reste que le bon moment.
 func _pointer() -> Vector2:
-	if not Pad.showing():
+	if not _padded():
 		return _mouse
 	return _screen(_body.global_position) if step == Step.LEAP and _body else _screen(bait) if step > Step.AIM else _field().get_center()
 
@@ -393,14 +469,14 @@ func _ready_to_cast() -> void:
 	step = Step.AIM
 	if not Baits.owned(Game.bait):
 		Game.bait = Baits.FREE
-		_show_tin()
+	_show_tin()
 
 
 ## Lance l'appât choisi. Le lapin le jette, il ne reste que lui dans l'eau.
 func _cast(to: Vector3) -> void:
 	step = Step.CAST
 	bait = to
-	used = Baits.spend()
+	used = Baits.spend(_chosen())
 	_pose(false)
 	_bait.material_override.set_shader_parameter("art", load(Baits.icon(used)))
 	_bait.material_override.set_shader_parameter("sink", 0.0)
@@ -489,7 +565,7 @@ func _bite() -> void:
 	_sign.rank = rank
 	_sign.tint = RANKS[rank].color
 	_sign.position = _screen(bait)
-	_ui.add_child(_sign)
+	_root.add_child(_sign)
 	if rank >= 2:
 		_glow(RANKS[rank].color)
 	Splash.burst(self, bait, 0.6 + 0.1 * rank)
@@ -598,12 +674,15 @@ func _leap() -> void:
 	step = Step.LEAP
 	_shadow.hide()
 	_body = FishSprite.make(fish.id, _long, fish.mut)
+	if shared:
+		FishSprite.haunt(_body, Kin.SEATS[who.seat], Split.OWN << who.seat, Split.GHOSTS << who.seat)
 	add_child(_body)
+	_face(_body, _from, Vector2.RIGHT, _long)
 	Music.sfx("splash")
 	_hop(true)
 	if fish.mut and not _leapt:
 		# Sa mutation se découvre ici, à sa première sortie de l'eau.
-		_glints = Glints.over(_ui, fish.mut, Vector2.ZERO, Vector2.ONE * 50.0, 20.0, 2)
+		_glints = Glints.over(_root, fish.mut, Vector2.ZERO, Vector2.ONE * 50.0, 20.0, 2)
 		_glints.burst()
 		Music.sfx("catch")
 	_leapt = true
@@ -647,6 +726,11 @@ func _fire(mouse: Vector2) -> void:
 	if on and absf(off) <= slack and not feint:
 		fx.to = here
 	_pixels.add_child(fx)
+	# Où part le tir, à la distance du poisson : les autres le voient de chez eux.
+	var spot := eye.global_position + _ray(fx.to) * eye.global_position.distance_to(_body.global_position)
+	for other: BaitHunt in world.hunts.values():
+		if other != self:
+			other.echo(self, spot)
 	if feint:
 		_miss("Une feinte !")
 	elif not on:
@@ -655,6 +739,22 @@ func _fire(mouse: Vector2) -> void:
 		_miss("Trop tôt !" if off < 0.0 else "Trop tard !")
 	else:
 		_hit(absf(off) <= RANKS[rank].perfect * (1.0 + 1.5 * arm.grab))
+
+
+## Quelqu'un tire à côté : on voit passer son coup, léger et à sa couleur.
+func echo(from: BaitHunt, spot: Vector3) -> void:
+	if from.who.global_position.distance_to(who.global_position) > NEARBY or step == Step.PRIZE:
+		return
+	for p in [from._gun.global_position, spot]:
+		if (eye.global_transform.affine_inverse() * p).z > -0.5:
+			return
+	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
+	fx.kind = Game.weapon
+	fx.from = _screen(from._gun.global_position)
+	fx.to = _screen(spot)
+	fx.glow = from.arm.tint
+	fx.modulate = Color(Color.WHITE.lerp(Kin.SEATS[from.who.seat], 0.5), 0.5)
+	_pixels.add_child(fx)
 
 
 ## Écart permis. Une arme à large gerbe pardonne davantage.
@@ -717,7 +817,7 @@ func _send_angel() -> void:
 
 ## Il flotte d'un bord à l'autre, en montagnes russes.
 func _angel_at() -> Vector2:
-	var all := get_viewport().get_visible_rect().size
+	var all := _root.size
 	var x := lerpf(-0.06, 1.06, _angel)
 	return Vector2((x if _angel_way > 0.0 else 1.0 - x) * all.x, all.y * (_angel_y + 0.11 * sin(_angel * 13.0)))
 
@@ -770,7 +870,12 @@ func _caught() -> void:
 	_drop_glints()
 	Music.sfx("splash")
 	# Réservée tout de suite : quitter le jeu maintenant ne la fait pas perdre.
-	Game.reserve(FishDB.index_of(fish.id), lake, size_roll, fish.mut)
+	if shared:
+		# Deux prises peuvent tomber ensemble : celle-ci va droit dans le sac, la vignette ne fait que la montrer.
+		Game.add_fish(FishDB.index_of(fish.id), lake, fish.cm, fish.mut)
+		fish = Game.bag.back().duplicate()
+	else:
+		Game.reserve(FishDB.index_of(fish.id), lake, size_roll, fish.mut)
 	var body := _body
 	_body = null
 	var from := body.global_position
@@ -785,7 +890,7 @@ func _caught() -> void:
 	body.queue_free()
 	_pose(true)
 	step = Step.PRIZE
-	_card = CatchCard.show_off(_ui, fish, size_roll)
+	_card = CatchCard.show_off(_root, fish, size_roll)
 	await _card.closed
 	_store()
 
@@ -793,7 +898,8 @@ func _caught() -> void:
 ## Dans le sac.
 func _store() -> void:
 	step = Step.HAUL
-	Game.collect()
+	if not shared:
+		Game.collect()
 	_pose(false)
 	_ready_to_cast()
 
@@ -813,17 +919,18 @@ func stop() -> void:
 	if step in [Step.INTRO, Step.HAUL, Step.CAST]:
 		return
 	step = Step.INTRO
-	_ui.hide()
-	var camera: Camera3D = world.player.camera
+	_root.hide()
+	var camera: Camera3D = who.camera
 	await _glide(eye.global_transform, camera.global_transform, eye.fov, camera.fov)
-	camera.make_current()
+	if not shared:
+		camera.make_current()
 	finished.emit()
 	queue_free()
 
 
 ## L'arme revient dans le dos, même si le monde est quitté en pleine partie.
 func _exit_tree() -> void:
-	var player: CharacterBody3D = world.player
+	var player: CharacterBody3D = who
 	var gun := player.model.find_child("Shotgun", true, false) as Node3D
 	if gun:
 		gun.show()
@@ -835,22 +942,25 @@ func _exit_tree() -> void:
 # --- Boucle --------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and who.seat == 0:
 		_mouse += event.relative * (Game.mouse_sensitivity / 0.15)
 		_mouse = _mouse.clamp(_field().position, _field().end)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if step == Step.INTRO or get_tree().paused:
+	if step == Step.INTRO or get_tree().paused or shared and Party.seat_of(event) != who.seat:
 		return
 	if event.is_action_pressed("pause"):
 		stop()
 	elif step == Step.AIM and event.is_action_pressed("bait"):
-		BaitMenu.open(self)
+		if shared:
+			_next_bait()
+		else:
+			BaitMenu.open(self)
 	elif step == Step.AIM and event.is_action_pressed("quests"):
 		FishLesson.open(self)
 	elif (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or Pad.face_button(event) == JOY_BUTTON_A:
-		if _angel >= 0.0 and not Pad.showing() and _mouse.distance_to(_angel_at()) < 52.0:
+		if _angel >= 0.0 and not _padded() and _mouse.distance_to(_angel_at()) < 52.0:
 			_catch_angel()
 		elif step == Step.AIM:
 			_cast(_landing(_pointer()))
@@ -858,6 +968,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_fire(_pointer())
 		elif step == Step.PRIZE:
 			_card.press()
+	elif shared and step == Step.PRIZE and event.is_action_pressed("ui_accept"):
+		_card.press()
 	elif _angel >= 0.0 and Pad.face_button(event) == JOY_BUTTON_Y:
 		# À la manette le viseur suit le poisson : Y attrape le cœur, tant qu'il est au milieu.
 		if absf(_angel - 0.5) < 0.2:
@@ -868,7 +980,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _hand() -> Vector3:
-	return world.player.global_position + Vector3.UP * 0.95 + ahead * 0.4
+	return who.global_position + Vector3.UP * 0.95 + ahead * 0.4
 
 
 func _process(delta: float) -> void:
@@ -889,7 +1001,7 @@ func _process(delta: float) -> void:
 	if step != Step.INTRO:
 		# La caméra se penche doucement vers ce qui se passe.
 		var near := step in [Step.COME, Step.BITE, Step.DIVE, Step.LEAP]
-		var rest: Vector3 = world.player.global_position + ahead * 6.0
+		var rest: Vector3 = who.global_position + ahead * 6.0
 		# Et recule quand la bête est rare : elle court bien plus loin.
 		eye.fov = lerpf(eye.fov, RANKS[rank].fov if step in [Step.BITE, Step.DIVE, Step.LEAP] else 48.0, minf(1.0, delta * 2.2))
 		var look := _home.looking_at(rest.lerp(bait, 0.45) if near else rest, Vector3.UP)
@@ -970,12 +1082,15 @@ func _arc(t: float) -> Vector3:
 func _face(body: Node3D, at: Vector3, way: Vector2, long: float, twist := 0.0) -> void:
 	var left := way.x < 0.0
 	var turn := -atan2(way.y, absf(way.x)) + twist
-	body.global_transform = Transform3D(eye.global_basis * Basis(Vector3.BACK, -turn if left else turn) * Basis.from_scale(Vector3(-long if left else long, long, long)), at)
+	var flat := Basis(Vector3.BACK, -turn if left else turn) * Basis.from_scale(Vector3(-long if left else long, long, long))
+	body.global_transform = Transform3D(eye.global_basis * flat, at)
+	if body.has_node("Ghost"):
+		body.get_node("Ghost").global_transform = Transform3D(flat, at)
 
 
 ## L'arme tenue à deux pattes contre le flanc droit, à la hauteur des pattes et non de la tête.
 func _hold() -> void:
-	var player: CharacterBody3D = world.player
+	var player: CharacterBody3D = who
 	var aim := bait if step in [Step.CAST, Step.WAIT, Step.COME, Step.BITE, Step.DIVE] else _body.global_position if step == Step.LEAP and _body else _water_under(_pointer())
 	var flat := ((eye.global_position if step == Step.PRIZE else aim) - player.global_position) * Vector3(1, 0, 1)
 	if flat.length() < 0.2:
@@ -1008,10 +1123,12 @@ func _judge(copy: String, tint: Color, long := 0.6) -> void:
 func _refresh() -> void:
 	_cross.visible = step in [Step.DIVE, Step.LEAP]
 	_swap.visible = step == Step.AIM
-	_swap.text = Ink.key("bait", "Choisir l'appât")
+	_swap.text = Ink.key("bait", "Choisir l'appât" if not shared else "Changer d'appât", _padded())
 	_how.visible = _swap.visible
-	_how.text = Ink.key("quests", "Comment pêcher ?")
+	_how.text = Ink.key("quests", "Comment pêcher ?", _padded())
 	_life.visible = step in [Step.DIVE, Step.LEAP]
+	# Dans un quart d'écran, pas de place pour les deux.
+	_tin.visible = not shared or not (_life.visible or step == Step.PRIZE)
 	if not _life.visible:
 		return
 	var title: String = FishDB.get_fish(FishDB.index_of(fish.id)).name if _leapt else "???"
@@ -1027,7 +1144,7 @@ func _paint() -> void:
 		var art := Vector2(45, 30) * TEXEL
 		var flap: int = [0, 1, 2, 1][int(_angel * ANGEL_TIME * 9.0) % 4]
 		_ink.draw_texture_rect_region(ANGEL, Rect2((_angel_at() - art / 2.0).snappedf(TEXEL), art), Rect2(flap * 45, 0, 45, 30))
-		if Pad.showing():
+		if _padded():
 			# Le bouton Y de la manette, au-dessus de lui.
 			var at := _angel_at() - Vector2(0, 62)
 			_ink.draw_circle(at, 21.0, Gauge.EDGE)

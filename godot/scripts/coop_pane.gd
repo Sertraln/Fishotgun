@@ -43,11 +43,12 @@ func cover(index: int, team: Array, frame: Rect2) -> void:
 	var needle: Compass = hud.compass if index == 0 else _compass
 	needle.who = team[0]
 	place(mine, needle, hud.board if index == 0 else _board)
+	# Qui pêche a autre chose à regarder.
+	needle.visible = hud._overlay and not team[0].fishing
+	(hud.board if index == 0 else _board).visible = needle.visible
 	if index == 0:
 		hud.squeeze(mine.size.x < size.x)
 	if index > 0:
-		_board.visible = hud._overlay
-		_compass.visible = hud._overlay
 		_compass.pin = hud.compass.pin
 		_compass.pin_name = hud.compass.pin_name
 		_compass.lead = hud.compass.lead

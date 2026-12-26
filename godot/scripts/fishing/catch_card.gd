@@ -92,6 +92,7 @@ func _ready() -> void:
 	_fact("%d \ue000" % Game.price(fish), 28, Ink.INK, 402)
 	collect = Ink.button(_card, "Collecter", press, Ink.GOLD, 22)
 	Ink.place(collect, 110, 446, 340, 56)
+	collect.focus_mode = FOCUS_NONE if Party.several() and not Game.pending else FOCUS_ALL
 	_facts.append(collect)
 	for f in _facts:
 		f.hide()
@@ -153,7 +154,9 @@ func _process(delta: float) -> void:
 			f.show()
 			f.modulate.a = 0.0
 			f.create_tween().tween_property(f, "modulate:a", 1.0, 0.12).set_delay(0.12 + 0.06 * i)
-		collect.grab_focus()
+		# À plusieurs, chacun ferme la sienne avec son bouton : pas de sélection commune (bait_hunt.gd).
+		if collect.focus_mode != FOCUS_NONE:
+			collect.grab_focus()
 
 
 ## Un cran du compteur : un tic par demi-ton de taille, plus aigu quand il grandit.

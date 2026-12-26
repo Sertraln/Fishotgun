@@ -76,7 +76,9 @@ var hushed := false
 var split: Split
 var prompts := {}
 var _terrain_body: StaticBody3D
+## Seul, il pêche en plein écran et le monde attend. À plusieurs, chacun a sa pêche : celles en cours, par lapin.
 var fishing := false
+var hunts := {}
 var preview := false
 signal built
 
@@ -395,12 +397,15 @@ func _spawn_banks() -> void:
 func _crew() -> void:
 	while players.size() > Party.size():
 		var gone: CharacterBody3D = players.pop_back()
+		call_off(gone)
 		if player == gone:
 			player = players[0]
 			if gone.camera.current:
 				player.camera.make_current()
 		gone.queue_free()
 		_shoals.pop_back().queue_free()
+		if not Party.several():
+			call_off(players[0])
 	while players.size() < Party.size():
 		var one: CharacterBody3D = (load(PLAYER_SCENE) as PackedScene).instantiate()
 		one.seat = players.size()
@@ -477,7 +482,7 @@ func _process(_delta: float) -> void:
 		_clouds_part()
 	prompts.clear()
 	for one in players if not get_tree().paused and not fishing and not Dialogue.active else []:
-		var target := _current_interactable(one)
+		var target := _current_interactable(one) if not one.fishing else null
 		if target:
 			prompts[one] = "[E]   Se lever" if one.seated else target.prompt
 	# À plusieurs, chaque vue annonce les siennes (coop_pane.gd).
@@ -606,7 +611,7 @@ func _on_player_fell_in_water(who: CharacterBody3D) -> void:
 		who.return_to_safe_ground()
 	else:
 		await Transition.play(func(): who.return_to_safe_ground(), SPLASH_TIME)
-	who.controls_enabled = not hushed
+	who.controls_enabled = not hushed and not who.fishing
 
 
 # --- Pêche -------------------------------------------------------------------
@@ -621,6 +626,9 @@ func start_fishing(lake: int) -> void:
 	if Game.bag_full():
 		hud.toast("Ton sac est plein ! Va vendre tes prises au marchand.")
 		return
+	if Party.several():
+		_fish_beside(player, lake)
+		return
 	fishing = true
 	player.set_controls_enabled(false)
 	player.velocity = Vector3.ZERO
@@ -630,13 +638,46 @@ func start_fishing(lake: int) -> void:
 		shoal.hide()
 	var hunt := BaitHunt.new()
 	add_child(hunt)
-	hunt.start(self, lake)
+	hunt.start(self, lake, player)
 	await hunt.finished
 	for shoal in _shoals:
 		shoal.set_process(true)
 	hud.set_overlay_visible(true)
 	fishing = false
 	player.set_controls_enabled(true)
+
+
+## À plusieurs : lui seul s'arrête, sa vue devient celle de sa pêche (split.gd), les autres continuent.
+func _fish_beside(who: CharacterBody3D, lake: int) -> void:
+	if who.fishing:
+		return
+	who.set_controls_enabled(false, true)
+	who.velocity = Vector3.ZERO
+	who.fishing = true
+	# Son numéro serait devant sa ligne : seuls les autres le voient.
+	who._badge.layers = Split.GHOSTS << who.seat
+	_shoals[who.seat].set_process(false)
+	_shoals[who.seat].hide()
+	var hunt := BaitHunt.new()
+	hunts[who] = hunt
+	add_child(hunt)
+	hunt.finished.connect(_put_away.bind(who))
+	hunt.start(self, lake, who)
+
+
+func _put_away(who: CharacterBody3D) -> void:
+	hunts.erase(who)
+	who.fishing = false
+	who._badge.layers = 1
+	who.controls_enabled = not hushed
+	_shoals[who.seat].set_process(true)
+
+
+## On l'emmène ailleurs, ou il s'en va : sa pêche s'arrête net. Une prise déjà faite est dans le sac.
+func call_off(who: CharacterBody3D) -> void:
+	if hunts.has(who):
+		hunts[who].queue_free()
+		_put_away(who)
 
 
 func _on_resume_pressed() -> void:

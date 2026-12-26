@@ -89,6 +89,7 @@ func run() -> void:
 	w.players[1].global_position = w.players[0].global_position + Vector3(1.2, 0.2, 0)
 	w.players[2].global_position = w.players[0].global_position + Vector3(-1.2, 0.2, 0)
 	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "les retrouvailles")
+	await fish_together()
 	# P3 rentre au terrier : c'est lui qui agit, tout le monde le suit, et la pièce prend tout l'écran.
 	var door: Node3D = w.burrow.get_node("Door")
 	w.players[2].global_position = door.global_position
@@ -116,6 +117,70 @@ func run() -> void:
 		DirAccess.remove_absolute(game.profile + end)
 	print("COOP RUN OK")
 	quit()
+
+
+## P2 puis P1 pêchent chacun leur poisson, P3 se promène ; deux prises d'un coup dans un sac presque plein.
+func fish_together() -> void:
+	var hunt = load("res://scripts/fishing/bait_hunt.gd")
+	game.fishing_taught = true
+	game.catches = 1
+	game.baits = {"ver": 1}
+	game.bag_slots = 3
+	game.bag = [{"id": "crabe", "cm": 30, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}]
+	var whole: int = game.price(game.bag[0])
+	var bank: Node3D = w.banks.filter(func(b): return b.lake == 4)[0]
+	for i in 3:
+		w.players[i].arrive(w._nearest_land(bank.global_position + Vector3(1.2 * i, 0, 0)) + Vector3.UP * 0.2, bank.global_position + Vector3(0, 0, 9), true)
+	await until(func(): return [0, 1].all(func(i): return w._shoals[i].holds(w.players[i])), 4.0, "l'eau à portée")
+	await press(11, JOY_BUTTON_X)
+	assert(w.players[1].fishing and not w.fishing and w.hunts.size() == 1)
+	assert(w.players[0].controls_enabled and w.players[2].controls_enabled and not w.players[1].controls_enabled)
+	w.player = w.players[0]
+	w.start_fishing(4)
+	await until(func(): return w.split._way == 0 and w.split.teams.size() == 3, 4.0, "une vue par pêcheur")
+	var mine = w.hunts[w.players[0]]
+	var pal = w.hunts[w.players[1]]
+	await until(func(): return mine.step == mine.Step.AIM and pal.step == pal.Step.AIM, 4.0, "les lignes prêtes")
+	assert(mine._ui.visible and pal._ui.visible and pal._root.position.y > 300.0)
+	# Le calcul de l'écran et son inverse disent la même chose.
+	var at: Vector2 = pal._root.size * Vector2(0.4, 0.45)
+	assert(pal._screen(pal._water_under(at)).distance_to(at) < 3.0)
+	# Un seul ver, deux pêcheurs : chacun son appât, le second passe aux miettes.
+	hunt.forced = 0
+	await press(11, JOY_BUTTON_A)
+	assert(pal.step == pal.Step.CAST and mine.step == mine.Step.AIM and pal.used == "ver")
+	mine._cast(mine._landing(mine._pointer()))
+	assert(mine.used == "miettes" or mine.used == load("res://scripts/baits.gd").FREE)
+	# Une scène arrête tout le monde : la pêche attend, puis reprend sans rendre ses pattes au pêcheur.
+	w.players[2].set_controls_enabled(true, true)
+	w.player = w.players[2]
+	w.player.set_controls_enabled(false)
+	for i in 3:
+		await process_frame
+	assert(not pal.can_process() and not pal._ui.visible)
+	w.player.set_controls_enabled(true)
+	assert(w.players[2].controls_enabled and not w.players[1].controls_enabled)
+	for h in [mine, pal]:
+		await until(func(): return h.step == h.Step.LEAP, 25.0, "le bond")
+		h.hp = 1.0
+		h._fired = false
+		assert(h._body.has_node("Ghost") and h._body.layers != 1)
+		h._hit(true)
+	assert(game.bag.size() == 4 and game.pending.is_empty())
+	assert(game.bag[3].crew == 3 and game.price(game.bag[3].merged({"id": "crabe", "cm": 30, "mut": 0}, true)) == roundi(whole * 0.55))
+	for h in [mine, pal]:
+		await until(func(): return h._card and h._card._told, 8.0, "la vignette")
+	await press(11, JOY_BUTTON_A)
+	await until(func(): return not w.players[1].fishing, 5.0, "sac plein, P2 range")
+	assert(w.players[1].controls_enabled and w.players[0].fishing)
+	# On emmène P1 ailleurs : sa pêche s'arrête net.
+	w.players[0].arrive(w.players[2].global_position, w.players[2].global_position + Vector3.FORWARD, true)
+	assert(w.hunts.is_empty() and w.players[0].controls_enabled)
+	hunt.forced = -1
+	game.save()
+	game.load_profile()
+	assert(game.bag[3].crew == 3)
+	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "tous ensemble après la pêche")
 
 
 func split_when(who: int, at: Vector3, seats: Array) -> void:

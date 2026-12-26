@@ -13,6 +13,9 @@ const LOG_IN := 0.38
 ## Épaisseur du rondin, en pixels d'interface, et côté de ses gros pixels.
 const THICK := 16.0
 const TEXEL := 2.0
+## Calques de rendu, un par joueur : son poisson, que lui seul voit, et le fantôme qu'en voient les autres.
+const OWN := 1 << 10
+const GHOSTS := 1 << 14
 const EVERYWHERE := Rect2(0, 0, 1, 1)
 ## Ce que chaque vue occupe de l'écran, pour 1, 2, 3 et 4 vues.
 const LAYOUTS := [
@@ -104,6 +107,7 @@ func _process(delta: float) -> void:
 	if ours != on:
 		_turn(ours)
 	if not on:
+		_show_hunts()
 		return
 	var wish := _teams()
 	if _way == 0 and wish != teams:
@@ -130,7 +134,20 @@ func _process(delta: float) -> void:
 			_looks.clear()
 	_share_looks()
 	_film(delta)
+	_show_hunts()
 	_bark.queue_redraw()
+
+
+## Chaque pêche dessine dans la vue de son joueur ; elle attend quand une scène prend tout l'écran.
+func _show_hunts() -> void:
+	for who in world.hunts:
+		var i := teams.find_custom(func(team): return who in team)
+		var frame := Rect2()
+		if on and not world.hushed and i >= 0 and teams[i].size() == 1:
+			# Pas pendant qu'il quitte une vue partagée : l'image n'est pas encore la sienne.
+			if _way == 0 or _whole.any(func(team): return team == teams[i]):
+				frame = Rect2(_frames[i].position * _bark.size, _frames[i].size * _bark.size)
+		world.hunts[who].settle(frame, not on or world.hushed)
 
 
 ## L'équipe a changé : on repart de la bonne découpe, sans transition.
@@ -170,7 +187,7 @@ func _teams() -> Array:
 	for one: Node3D in all:
 		var found := false
 		for team: Array in made:
-			if team.all(func(other): return one.global_position.distance_to(other.global_position) < (APART if together(one, other) or _joining(one, other) else CLOSE)):
+			if not one.fishing and team.all(func(other): return not other.fishing and one.global_position.distance_to(other.global_position) < (APART if together(one, other) or _joining(one, other) else CLOSE)):
 				team.append(one)
 				found = true
 				break
@@ -215,16 +232,22 @@ func _share_looks() -> void:
 			_looks[one] = lead
 
 
+## Une bande très large déformerait les bords : on y regarde d'un angle plus serré.
+static func lens(fov: float, wide: float, most := 1.12) -> float:
+	return minf(tan(deg_to_rad(fov) / 2.0), most / wide)
+
+
 ## D'où cette équipe est filmée : [place, tangente du demi-angle vertical].
 func _shot(team: Array, frame: Rect2, delta: float) -> Array:
 	var lead: CharacterBody3D = world.player if world.hushed and team.size() == world.players.size() else team[0]
 	var wide := _pixels(frame).size.aspect()
-	# Une bande très large déformerait les bords : on y regarde d'un angle plus serré.
-	var lens := func(fov: float) -> float: return minf(tan(deg_to_rad(fov) / 2.0), 1.12 / wide)
+	if team.size() == 1 and lead.fishing:
+		var hunt: BaitHunt = world.hunts[lead]
+		return [hunt.eye.get_camera_transform(), hunt.lens(wide)]
 	if team.size() == 1:
 		lead.room = lerpf(lead.room, clampf(wide / 2.6, 1.0, 1.35), 1.0 - exp(-7.0 * delta))
 	if team.size() == 1 or world.hushed:
-		return [lead.camera.global_transform, lens.call(lead.camera.fov)]
+		return [lead.camera.global_transform, lens(lead.camera.fov, wide)]
 	var middle := Vector3.ZERO
 	for one in team:
 		middle += one.pivot.global_position / team.size()
@@ -242,7 +265,7 @@ func _shot(team: Array, frame: Rect2, delta: float) -> Array:
 	_back[team[0]] = lerpf(_back.get(team[0], goal), goal, 1.0 - exp(-7.0 * delta))
 	var at: Vector3 = middle + basis.z * _back[team[0]]
 	at.y = maxf(at.y, lead.water_level + lead.water_clearance)
-	return [Transform3D(basis, at), lens.call(lead.camera.fov)]
+	return [Transform3D(basis, at), lens(lead.camera.fov, wide)]
 
 
 func _film(delta: float) -> void:
@@ -294,6 +317,10 @@ func _film(delta: float) -> void:
 		if not _images[i].visible:
 			continue
 		_eyes[i].global_transform = place
+		var hidden := 0
+		for seat in Party.MOST:
+			hidden |= (GHOSTS if teams[i].size() == 1 and teams[i][0].seat == seat else OWN) << seat
+		_eyes[i].cull_mask = 0xFFFFF & ~hidden
 		_eyes[i].set_frustum(2.0 * near * half, shift * near, near, far)
 		var pixels := _pixels(frame)
 		if _ports[i].size != Vector2i(pixels.size):
@@ -310,6 +337,8 @@ func _film(delta: float) -> void:
 			panes[i].cover(i, teams[i], LAYOUTS[teams.size() - 1][i])
 		else:
 			panes[i].hide()
+	var foot := func(i: int) -> bool: return LAYOUTS[teams.size() - 1][i].end.y > 0.99 and teams[i].size() == 1 and teams[i][0].fishing
+	world.hud.step_aside(teams[0].size() == 1 and teams[0][0].fishing, teams.size() > 1 and range(teams.size()).any(foot))
 
 
 ## Une part de l'écran, en vrais pixels entiers.

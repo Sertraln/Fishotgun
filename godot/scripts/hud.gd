@@ -214,6 +214,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or Dialogue.active:
 		return
+	# Celui qui pêche garde ses touches pour sa pêche.
+	if not get_tree().paused and world.players[mini(Party.seat_of(event), world.players.size() - 1)].fishing:
+		return
 	if world.interior and not world.interior.idle():
 		return
 	# B sert de retour dans les menus, mais n'ouvre pas la pause en jeu (Start le fait).
@@ -454,8 +457,16 @@ func share_screen(on: bool) -> void:
 		return
 	compass.who = world.players[0]
 	if not on:
+		set_overlay_visible(_overlay)
 		squeeze(false)
 		CoopPane.place(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size), compass, board)
+
+## P1 pêche : le coin de sa vue est pour sa boîte d'appâts. Et quand la vue du bas pêche, le sac lui laisse la place.
+func step_aside(top: bool, bottom: bool) -> void:
+	for one: Control in [badge, _quests]:
+		one.visible = _overlay and not top
+	for one: Control in [bag_bar, gear, sky]:
+		one.visible = _overlay and not bottom
 
 ## Dans un quart d'écran, la bourse et les quêtes se font petites.
 func squeeze(tight: bool) -> void:
