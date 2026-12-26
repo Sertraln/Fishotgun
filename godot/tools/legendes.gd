@@ -6,6 +6,8 @@ extends SceneTree
 ## Les boss (poissons.gd) se dessinent plus grand.
 var SIDE := 128
 const DARK := Color("2a1626")
+## Le contour, à changer pour un dessin ; transparent : il a déjà le sien.
+var ink := DARK
 var image: Image
 ## Là où l'on a le droit de peindre : la dernière forme posée par solid(), un octet par pixel.
 var mask := PackedByteArray()
@@ -19,6 +21,7 @@ func _initialize() -> void:
 func _draw_all(names: Array) -> void:
 	for one: String in names:
 		image = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+		ink = DARK
 		call(one)
 		_outline()
 		image.save_png("res://assets/textures/fish/%s.png" % one)
@@ -100,6 +103,8 @@ func eye(x: int, y: int, iris := DARK) -> void:
 
 
 func _outline() -> void:
+	if ink.a == 0.0:
+		return
 	var before := image.duplicate() as Image
 	for y in SIDE:
 		for x in SIDE:
@@ -109,7 +114,7 @@ func _outline() -> void:
 				if [d, Vector2i(-d.y, d.x), -d, Vector2i(d.y, -d.x)].any(func(o: Vector2i):
 					var q := Vector2i(x, y) + o
 					return q.clamp(Vector2i.ZERO, Vector2i.ONE * (SIDE - 1)) == q and before.get_pixelv(q).a > 0.0):
-					image.set_pixel(x, y, DARK)
+					image.set_pixel(x, y, ink)
 					break
 
 
