@@ -229,6 +229,8 @@ func crabe_moufle() -> void:
 		oval(one[0], one[1], 5.2, 5.2, Color("411c2d"), false)
 		oval(one[0], one[1], 3.9, 3.9, Color("f1f6f0"), false)
 		_dots(one[2], one[3], ["aaa", "aaa", "aaa"], {"a": "202e37"})
+	# Couché, tête vers la droite, comme la raie : en jeu, tous regardent de ce côté.
+	image.rotate_90(CLOCKWISE)
 
 
 func poisson_manchot() -> void:
@@ -275,6 +277,8 @@ func meduse_aurore() -> void:
 	_dots(71, 20, ["a"], {"a": "f1f6f0"})
 	_hull("1c465a", Vector2(0, 1), 70.0)
 	_glow("5dffdb", 9.0)
+	# Couchée, tête vers la droite, comme la raie : en jeu, tous regardent de ce côté.
+	image.rotate_90(CLOCKWISE)
 
 
 ## Un halo autour du dessin, comme celui de la raie ectoplasme.
