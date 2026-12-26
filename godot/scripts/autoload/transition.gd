@@ -75,6 +75,28 @@ func start_game() -> void:
 	await play(_rebuild, 0.0, true)
 
 
+## Sur le noir, qui l'on attend (net.gd) ; une fonction vide pour effacer.
+func wait_for(who: Callable) -> void:
+	_awaited = who
+	if not _notice:
+		_notice = Ink.label(self, "", 26, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+		_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_notice.offset_left = -400
+		_notice.offset_right = 400
+		_notice.offset_top = -86
+		_notice.offset_bottom = -50
+	_notice.visible = who.is_valid()
+
+var _awaited := Callable()
+var _notice: Label
+
+
+func _process(_delta: float) -> void:
+	if _awaited.is_valid():
+		var who: String = _awaited.call()
+		_notice.text = "On attend %s…" % who if who else ""
+
+
 ## Une étape de la construction du village (world.gd).
 func step(share: float) -> void:
 	if _loading:
@@ -118,7 +140,7 @@ func open_slot(slot: int) -> void:
 	await play(func():
 		Game.open_slot(slot)
 		await _rebuild()
-		get_tree().current_scene.begin())
+		await get_tree().current_scene.begin())
 
 
 func _rebuild() -> void:

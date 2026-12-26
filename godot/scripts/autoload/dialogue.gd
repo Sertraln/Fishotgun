@@ -15,6 +15,9 @@ const BUBBLE_COL := Color(1.0, 0.97, 0.86)
 const TEXT_COL := Color(0.32, 0.24, 0.16)
 
 var active := false
+## Les dernières répliques, pour les relire (ui/talk_log.gd) : [qui, texte, ce qu'on a répondu].
+var past := []
+const KEEP := 80
 
 var _panel: PanelContainer
 var _name: Label
@@ -33,6 +36,10 @@ var _choosing := false
 ## Le rappel des touches quand il n'y a pas de bulle (linger).
 var _hint: Label
 var _voice_of := {}
+var _asking := false
+## La page de la scène regardée à plusieurs, en ligne (net.gd).
+var _page := -1
+var _again: Label
 
 
 func _ready() -> void:
@@ -84,6 +91,7 @@ func _build() -> void:
 	_arrow.add_theme_color_override("font_color", Color("a3581c"))
 	v.add_child(_arrow)
 	_point(_arrow, Color("a3581c"))
+	_again = Ink.label(corner, "", 15, Color("a3581c"))
 	_hint = Ink.label(self, "", 20, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	Ink.stroke(_hint, 7)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -119,6 +127,8 @@ func _point(l: Label, color: Color) -> void:
 	room.content_margin_right = 30
 	l.add_theme_stylebox_override("normal", room)
 	l.draw.connect(func():
+		if _led():
+			return
 		var tip := l.size - Vector2(7.0 - 4.0 * sin(Time.get_ticks_msec() * 0.007), l.size.y / 2.0)
 		for one: Array in [[3.0, Ink.DARK], [0.0, color]] if color == Ink.PAPER else [[0.0, color]]:
 			var g: float = one[0]
@@ -146,10 +156,13 @@ func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
 
 
 ## Pas de bulle, mais quelque chose à lire à l'écran : on attend la même touche.
-func linger() -> void:
+func linger(copy := "") -> void:
 	if active:
 		return
 	active = true
+	_page = Net.next_page()
+	if copy:
+		_keep("", copy)
 	_lines = [""]
 	_line = 0
 	_text.text = ""
@@ -162,6 +175,7 @@ func linger() -> void:
 func ask(speaker: String, question: String, options: PackedStringArray, pitch := 1.0) -> int:
 	if active:
 		return -1
+	_asking = true
 	say(speaker, PackedStringArray([question]), pitch)
 	# On attend que la question soit entièrement écrite.
 	while active and _text.visible_characters < _text.text.length():
@@ -178,13 +192,38 @@ func ask(speaker: String, question: String, options: PackedStringArray, pitch :=
 		b.custom_minimum_size.y = 46
 		Ink.style(b, Ink.PAPER, 21)
 		b.pressed.connect(func(): _choose(i))
+		b.disabled = _led()
 		_choices.add_child(b)
 		_choice_buttons.append(b)
 	_choices.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_choice_buttons[0].grab_focus()
 	var idx: int = await chosen
+	if idx >= 0 and past:
+		past[-1][2] = options[idx]
 	return idx
+
+
+func _keep(who: String, copy: String) -> void:
+	past.append([who, copy, ""])
+	if past.size() > KEEP:
+		past.pop_front()
+
+
+## Une scène à plusieurs, en ligne : un seul fait avancer, les autres suivent au même moment.
+func _led() -> bool:
+	return not Net.leading()
+
+
+func _follow() -> void:
+	if Net.passed < _page:
+		return
+	if _choosing:
+		_choose(Net.answers.get(_page, -1))
+	elif _asking:
+		_text.visible_characters = _text.text.length()
+	else:
+		_next()
 
 
 ## Celui dont le nom est sur la bulle, ou personne.
@@ -200,6 +239,7 @@ func hush() -> void:
 
 func _close() -> void:
 	_panel.visible = false
+	_asking = false
 	_hint.hide()
 	active = false
 	finished.emit()
@@ -208,7 +248,9 @@ func _close() -> void:
 func _choose(i: int) -> void:
 	if not _choosing:
 		return
+	Net.turn(_page, i)
 	_choosing = false
+	_asking = false
 	_choices.visible = false
 	_panel.visible = false
 	active = false
@@ -217,6 +259,8 @@ func _choose(i: int) -> void:
 
 
 func _show_line() -> void:
+	_page = Net.next_page()
+	_keep(_name.text, _lines[_line])
 	_text.text = _lines[_line]
 	_text.visible_characters = 0
 	_shown = 0.0
@@ -228,6 +272,15 @@ func _show_line() -> void:
 func _process(delta: float) -> void:
 	if not active:
 		return
+	if _led():
+		_follow()
+		if not active:
+			return
+	for b in _choice_buttons:
+		if is_instance_valid(b) and b.disabled != _led():
+			b.disabled = _led()
+	_again.text = Ink.key("relire", "Relire") if not Pad.showing() else "[%s]   Relire" % Game.pad_word("Y")
+	_again.position = Vector2(44, _text.get_parent().position.y + _text.size.y + 8.0)
 	var total := _text.text.length()
 	if _text.visible_characters < total:
 		_shown += delta * CHARS_PER_SECOND
@@ -254,14 +307,27 @@ func _process(delta: float) -> void:
 			_last_count = n
 		_text.visible_characters = n
 	else:
-		_arrow.visible = not _choosing
+		_arrow.visible = not _choosing or _led()
 		for one: Label in [_arrow, _hint]:
-			one.text = "B" if Pad.showing() else "Appuyer"
+			one.text = "%s %s" % [Net.leader(), "répond" if _choosing else "fait avancer"] if _led() else "B" if Pad.showing() else "Appuyer"
 			one.queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Après les champs de texte, qui gardent leur lettre.
+	if event.is_action_pressed("relire"):
+		get_viewport().set_input_as_handled()
+		TalkLog.toggle()
 
 
 func _input(event: InputEvent) -> void:
 	if not active:
+		return
+	if Pad.face_button(event) == JOY_BUTTON_Y:
+		get_viewport().set_input_as_handled()
+		TalkLog.toggle()
+		return
+	if _choosing and _led():
 		return
 	if _choosing:
 		if event.is_action_pressed("pause"):
@@ -280,10 +346,12 @@ func _input(event: InputEvent) -> void:
 		_shown = _text.text.length()
 		_last_count = int(_shown)
 		return
-	_next()
+	if not _led():
+		_next()
 
 
 func _next() -> void:
+	Net.turn(_page)
 	_line += 1
 	if _line >= _lines.size():
 		_close()

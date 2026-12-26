@@ -19,6 +19,7 @@ var _mates: Array[Panel] = []
 var _how: VBoxContainer
 var _first: Button
 var _photo_button: Button
+var _talk_button: Button
 var _name: LineEdit
 
 
@@ -60,14 +61,16 @@ func _ready() -> void:
 	Party.changed.connect(refresh)
 	Net.changed.connect(refresh)
 	Input.joy_connection_changed.connect(func(_pad, _on): _sit_mates())
-	var actions: Array = [["Reprendre", resume_pressed.emit], ["Réglages", func(): world.hud.open_book("settings")], ["Mode photo", _photo], ["Scène de fin", ending_pressed.emit], ["Écran d'accueil", menu_pressed.emit], ["Quitter le jeu", quit_pressed.emit]]
+	var actions: Array = [["Reprendre", resume_pressed.emit], ["Réglages", func(): world.hud.open_book("settings")], ["Mode photo", _photo], ["Relire les dialogues", TalkLog.toggle], ["Scène de fin", ending_pressed.emit], ["Écran d'accueil", menu_pressed.emit], ["Quitter le jeu", quit_pressed.emit]]
 	for i in actions.size():
 		var b := Ink.button(sheet, actions[i][0], actions[i][1], Ink.GOLD if i == 0 else Ink.MINT, 21)
-		Ink.place(b, 560, 88 + i * 67, 410, 54)
+		Ink.place(b, 560, 88 + i * 66, 410, 54)
 		if i == 0:
 			_first = b
 		elif i == 2:
 			_photo_button = b
+		elif i == 3:
+			_talk_button = b
 	Ink.wear(sheet)
 
 
@@ -165,6 +168,7 @@ func refresh() -> void:
 	_sit_mates()
 	# On ne photographie que dehors.
 	_photo_button.disabled = world.interior != null
+	_talk_button.disabled = Dialogue.past.is_empty()
 
 
 ## Qui joue : le logo de son lapin, son nom (qu'on change en cliquant dessus), et ce qu'il a en main.

@@ -32,4 +32,4 @@ static func title(i := hero()) -> String:
 
 ## Ceux qu'on joue d'abord, P1 en tête, puis les autres dans l'ordre.
 static func cast() -> Array:
-	return Party.heroes() + range(4).filter(func(i): return not i in Party.heroes())
+	return Party.cast() + range(4).filter(func(i): return not i in Party.cast())

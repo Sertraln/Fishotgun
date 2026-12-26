@@ -18,7 +18,7 @@ signal failed(why: String)
 signal stuck(back: String)
 signal started
 
-const VERSION := 1
+const VERSION := 2
 const PORT := 24816
 ## Si la porte est prise, on essaie les suivantes.
 const DOORS := 8
@@ -36,7 +36,8 @@ const GIVE_UP := 240.0
 const STUN := [["stun.cloudflare.com", 3478], ["stun.l.google.com", 19302]]
 const AWAY := "ailleurs"
 
-## Tous les joueurs, P1 d'abord : peer, name, hero, chosen (son histoire a déjà son lapin), ready.
+## Tous les joueurs, P1 d'abord : peer, name, hero, chosen (son histoire a déjà son lapin), ready, scene
+## (ce qu'il regarde avec d'autres).
 var team: Array[Dictionary] = []
 var code := ""
 ## Ce que P1 doit savoir de son code : « internet » s'il marche partout, « retour » si un ami du dehors aura besoin d'un
@@ -94,7 +95,7 @@ func seat() -> int:
 
 
 func _myself() -> Dictionary:
-	return {"peer": multiplayer.get_unique_id(), "name": Game.pseudo, "hero": Kin.hero(), "chosen": Game.started(), "ready": false}
+	return {"peer": multiplayer.get_unique_id(), "name": Game.pseudo, "hero": Kin.hero(), "chosen": Game.started(), "ready": false, "scene": ""}
 
 
 # --- Ouvrir, rejoindre, partir -------------------------------------------------------------
@@ -307,6 +308,7 @@ func leave() -> void:
 		_ear = null
 	var had := on()
 	team.clear()
+	scene = ""
 	moves.clear()
 	loads.clear()
 	cursors.clear()
@@ -398,6 +400,8 @@ static func _clean(what: Dictionary) -> Dictionary:
 		kept.name = (what.name as String).strip_edges().left(14)
 	if what.get("hero") is int:
 		kept.hero = clampi(what.hero, 0, 3)
+	if what.get("scene") is String:
+		kept.scene = (what.scene as String).left(24)
 	for key in ["chosen", "ready"]:
 		if what.get(key) is bool:
 			kept[key] = what[key]
@@ -415,7 +419,7 @@ func _hello(version: int, who: Dictionary) -> void:
 		return
 	if team.any(func(one): return one.peer == peer):
 		return
-	var one := {"peer": peer, "name": "", "hero": 0, "chosen": false, "ready": false}
+	var one := {"peer": peer, "name": "", "hero": 0, "chosen": false, "ready": false, "scene": ""}
 	one.merge(_clean(who), true)
 	# Au choix du lapin, chacun part d'un petit différent.
 	var taken := team.map(func(other): return other.hero)
@@ -454,6 +458,114 @@ signal settled
 @rpc("any_peer", "call_local", "reliable")
 func settle() -> void:
 	settled.emit()
+
+
+# --- Une scène ensemble ----------------------------------------------------------------------
+
+## La scène que je regarde avec d'autres : « intro », ou « lance:12 » quand le joueur 12 l'a lancée.
+## Un seul fait avancer : celui qui l'a lancée, sinon le premier de l'équipe. Les pages (répliques, choix, titres) sont
+## comptées pareil chez tous ; ceux qui suivent tournent la leur dès que la sienne est tournée.
+var scene := ""
+var page := -1
+## La dernière page tournée par celui qui mène, et ses réponses, par page.
+var passed := -1
+var answers := {}
+## Celui qui mène passe la scène.
+signal cut
+## Quelqu'un lance une scène qui nous concerne peut-être aussi.
+signal called(what: String)
+
+
+func enter(what: String) -> void:
+	if not on():
+		return
+	scene = what
+	page = -1
+	passed = -1
+	answers.clear()
+	tell({"scene": what})
+
+
+## J'ouvre une scène et j'y appelle ceux qui ne l'ont pas encore vue.
+func invite(what: String) -> void:
+	if on():
+		enter("%s:%d" % [what, multiplayer.get_unique_id()])
+		_call.rpc(scene)
+
+
+## Attend que tous ceux qui commencent leur histoire soient là, pour la vivre en même temps.
+func gather(what: String, limit := 25.0) -> void:
+	enter(what)
+	var end := Time.get_ticks_msec() + int(limit * 1000.0)
+	while scene and Time.get_ticks_msec() < end and missing():
+		await get_tree().process_frame
+
+
+## Celui qu'on attend encore, comme « P2 ».
+func missing() -> String:
+	var late := team.find_custom(func(one): return not one.chosen and one.scene != scene)
+	return "P%d" % (late + 1) if late >= 0 else ""
+
+
+func part() -> void:
+	if scene:
+		scene = ""
+		tell({"scene": ""})
+
+
+## Ceux qui la regardent avec moi, moi compris.
+func watchers() -> Array[Dictionary]:
+	return team.filter(func(one): return scene and one.scene == scene)
+
+
+func _head() -> Dictionary:
+	var all := watchers()
+	var first := all.find_custom(func(one): return one.peer == int(scene.get_slice(":", 1)))
+	return all[maxi(0, first)] if all else {}
+
+
+func leading() -> bool:
+	return scene == "" or _head().get("peer", multiplayer.get_unique_id()) == multiplayer.get_unique_id()
+
+
+func leader() -> String:
+	return "P%d" % (team.find(_head()) + 1)
+
+
+func next_page() -> int:
+	page += 1
+	return page
+
+
+func turn(at: int, answer := -1) -> void:
+	if scene and leading():
+		_turned.rpc(scene, at, answer)
+
+
+func cut_short() -> void:
+	if scene and leading():
+		_cut.rpc(scene, page)
+
+
+@rpc("any_peer", "reliable")
+func _turned(what: String, at: int, answer: int) -> void:
+	if what == scene and multiplayer.get_remote_sender_id() == _head().get("peer"):
+		passed = maxi(passed, at)
+		answers[at] = answer
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _cut(what: String, at: int) -> void:
+	if what == scene and multiplayer.get_remote_sender_id() == _head().get("peer"):
+		page = at
+		passed = at
+		cut.emit()
+
+
+@rpc("any_peer", "reliable")
+func _call(what: String) -> void:
+	if scene == "":
+		called.emit(what.left(24))
 
 
 # --- En jeu ----------------------------------------------------------------------------------

@@ -80,6 +80,7 @@ func setup() -> void:
 		return world.split.frame_of(world.players[seat]) if world.split.parted() and seat in range(world.players.size()) else Rect2()
 	add_child(_notes)
 	Game.changed.connect(refresh)
+	Net.called.connect(_join_in)
 	Game.save_failed.connect(func(): toast("Sauvegarde impossible !"))
 	refresh()
 	_ready_for_input = true
@@ -266,17 +267,45 @@ func talk() -> void:
 	_chatting = true
 	_step_in()
 	var trade := false
-	if Game.arms.is_empty():
-		await _first_meeting()
-	elif Game.catches > 0 and not Game.shop_gift:
-		await _golden_gift()
-		trade = await _barter("Et maintenant, parlons affaires.")
+	var what := _story()
+	if what:
+		Net.invite(what)
+		await _tell(what)
+		if what == "carotte":
+			trade = await _barter("Et maintenant, parlons affaires.")
 	else:
 		trade = await _barter(_patter())
 	_step_back()
 	_chatting = false
 	if trade:
 		open_book("shop")
+
+
+## Ce que le marchand a à raconter une seule fois : la lance de Papa, puis la première prise.
+func _story() -> String:
+	return "lance" if Game.arms.is_empty() else "carotte" if Game.catches > 0 and not Game.shop_gift else ""
+
+
+func _tell(what: String) -> void:
+	if what == "lance":
+		await _first_meeting()
+	else:
+		await _golden_gift()
+	Net.part()
+
+
+## En ligne, un ami vient d'aller voir le marchand : on vit la scène avec lui, si on ne l'a pas vue et qu'on est libre.
+func _join_in(called: String) -> void:
+	if called.get_slice(":", 0) != _story() or _chatting or is_instance_valid(book) or Transition.busy or Dialogue.active or get_tree().paused:
+		return
+	if world.preview or world.travelling or world.fishing or world.interior or not world.players.all(func(one): return one.controls_enabled):
+		return
+	_chatting = true
+	Net.enter(called)
+	_step_in()
+	await _tell(_story())
+	_step_back()
+	_chatting = false
 
 
 func _step_in() -> void:

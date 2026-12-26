@@ -45,6 +45,7 @@ func _setup_input_map() -> void:
 	_add_keys("bag", [KEY_I, KEY_TAB])
 	_add_keys("bait", [KEY_X])
 	_add_keys("quests", [KEY_J])
+	_add_keys("relire", [KEY_L])
 	_add_keys("photo", [KEY_P])
 	_add_keys("photo_forward", [KEY_W])
 	_add_keys("photo_back", [KEY_S])
@@ -630,6 +631,7 @@ func open_slot(i: int) -> void:
 		_write(cfg)
 		cat_gun = false
 		notice = ""
+		Dialogue.past.clear()
 		load_profile()
 	var last := ConfigFile.new()
 	last.load(_last_slot())

@@ -71,6 +71,19 @@ func heroes() -> Array[int]:
 	return all
 
 
+## Les lapins à l'écran dans une scène : toute l'équipe ici ; en ligne, tous ceux qui la regardent, dans le même ordre
+## chez chacun.
+func cast() -> Array[int]:
+	var far := Net.watchers()
+	if far.is_empty():
+		return heroes()
+	var all: Array[int] = []
+	for one in far:
+		if not one.hero in all:
+			all.append(one.hero)
+	return all
+
+
 ## Le joueur qui a fait ce geste : P1 pour le clavier, la souris et les manettes de personne.
 func seat_of(event: InputEvent) -> int:
 	return maxi(0, pads.find(event.device)) if event is InputEventJoypadButton or event is InputEventJoypadMotion else piloted

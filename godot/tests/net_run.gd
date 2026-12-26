@@ -32,6 +32,13 @@ func check(ok: bool, what: String) -> void:
 		quit(1)
 
 
+func press(talk) -> void:
+	var tap := InputEventAction.new()
+	tap.action = "interact"
+	tap.pressed = true
+	talk._input(tap)
+
+
 func codes() -> void:
 	for address in ["192.168.1.24", "10.0.0.7", "255.255.255.255", "82.64.3.201", "0.0.0.0"]:
 		for door in [0, 24816, 65535]:
@@ -97,13 +104,37 @@ func run() -> void:
 	await until(func(): return menu.active and not root.get_node("Transition").busy, 20.0, "la partie commence")
 	var w = menu.world
 	check(w.has_node("Intro") and w.pals.all.size() == 1, "l'histoire commence, et l'autre est connu")
-	# Droit au choix du lapin.
-	w.get_node("Intro").skip()
+	check(net.scene == "intro" and net.watchers().size() == 2 and net.leading() == (me == "P1"), "la même histoire, menée par P1")
+	# P2 a beau appuyer, sa page ne tourne qu'avec celle de P1.
+	var talk = root.get_node("Dialogue")
+	await until(func(): return talk.active, 30.0, "la première page")
+	var first: int = talk._page
+	check(first == 0, "tous à la première page")
+	if me == "P2":
+		for i in 6:
+			press(talk)
+			await process_frame
+		check(talk.active and talk._page == first, "P2 n'avance pas seul")
+		net.tell({"ready": true})
+		await until(func(): return net.passed >= first, 15.0, "la page de P1")
+		await process_frame
+		await process_frame
+		check(not talk.active or talk._page > first, "P2 suit")
+	else:
+		await until(func(): return net.team[1].ready, 15.0, "P2 a essayé")
+		press(talk)
+		await process_frame
+		press(talk)
+		check(not talk.active or talk._page > first, "P1 avance")
+		await create_timer(1.0).timeout
+		# Droit au choix du lapin, pour les deux.
+		net.cut_short()
 	var screen := func() -> Node: return w.get_node("Intro").ui.find_children("*", "HeroPick", true, false).pop_back()
 	await until(func(): return screen.call() != null, 15.0, "le panier")
 	var pick = screen.call()
 	if me == "P2":
 		# Il hésite sur le lapin de P1, puis en prend un autre.
+		net.tell({"ready": false})
 		pick._take(1, 0)
 		pick._launch()
 		await create_timer(1.0).timeout
@@ -118,6 +149,7 @@ func run() -> void:
 		await until(func(): return pick._missing() == "", 10.0, "P2 prêt")
 		pick._launch()
 	await until(func(): return not w.has_node("Intro") and not root.get_node("Transition").busy, 15.0, "le terrier")
+	check(net.scene == "", "l'histoire est finie")
 	check(game.hero == ("pruneau" if me == "P1" else "terrine"), "chacun son lapin")
 	if me == "P1":
 		game.time_of_day = 14.0
@@ -129,6 +161,22 @@ func run() -> void:
 	await until(func(): return w.pals.all[0].visible, 15.0, "l'autre dehors")
 	# L'heure de P1 est celle de tous.
 	await until(func(): return absf(game.time_of_day - 14.0) < 0.5, 8.0, "la même heure")
+	# P1 parle au marchand : la scène s'ouvre aussi chez P2, qui voit sa réponse et reçoit sa propre lance.
+	talk.past.clear()
+	if me == "P1":
+		await create_timer(1.0).timeout
+		w.hud.talk()
+	await until(func(): return talk.active, 15.0, "le marchand")
+	check(net.leading() == (me == "P1"), "P1 mène aussi celle-ci")
+	var limit := Time.get_ticks_msec() + 45000
+	while w.hud._chatting and Time.get_ticks_msec() < limit:
+		if me == "P1" and talk._choosing:
+			talk._choose(1)
+		elif talk.active:
+			press(talk)
+		await process_frame
+	check(game.arms.has("lance") and not w.hud._chatting and net.scene == "", "chacun sa lance")
+	check(talk.past.any(func(one): return one[2] == "Ils étaient comment ?"), "la réponse de P1 est dans le journal")
 	if me == "P1":
 		w.players[0].global_position += Vector3(3, 0.2, 0)
 		var goal: Vector3 = w.players[0].global_position

@@ -13,6 +13,13 @@ func _ready() -> void:
 	name = "CutscenePause"
 	layer = 70
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# En ligne, celui qui mène la passe pour tous.
+	Net.cut.connect(func():
+		resume()
+		while Transition.busy:
+			await get_tree().process_frame
+		if skip.is_valid() and not is_queued_for_deletion():
+			skip.call())
 
 
 func _input(event: InputEvent) -> void:
@@ -47,10 +54,15 @@ func _open() -> void:
 	column.add_theme_constant_override("separation", 14)
 	var go_on := Ink.button(column, "Reprendre", resume, Ink.GOLD, 30)
 	go_on.custom_minimum_size = Vector2(320, 68)
-	if skip.is_valid():
+	if skip.is_valid() and not Net.leading():
+		Ink.stroke(Ink.label(column, "%s fait avancer la scène pour tous" % Net.leader(), 20, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 7)
+	elif skip.is_valid():
 		Ink.button(column, "Passer la scène", func():
 			resume()
-			skip.call(), Ink.PAPER, 20).custom_minimum_size.y = 46
+			if Net.scene:
+				Net.cut_short()
+			else:
+				skip.call(), Ink.PAPER, 20).custom_minimum_size.y = 46
 	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	go_on.grab_focus()
 

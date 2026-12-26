@@ -277,6 +277,11 @@ func launch(slot: int) -> void:
 ## La partie chargée commence, ou reprend. À appeler pendant un fondu.
 func begin() -> void:
 	var first_day := not Game.started()
+	# En ligne, ceux qui commencent leur histoire la commencent ensemble.
+	if first_day and Net.on():
+		Transition.wait_for(Net.missing)
+		await Net.gather("intro")
+		Transition.wait_for(Callable())
 	resume(world.player.spawn_point)
 	# Une partie toute neuve commence à la maison ; on en sort sur le seuil.
 	if first_day:

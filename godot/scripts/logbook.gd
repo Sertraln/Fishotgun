@@ -56,7 +56,7 @@ func _input(event: InputEvent) -> void:
 		var key: int = event.physical_keycode
 		if key != KEY_ESCAPE:
 			var busy := false
-			for action in ["bag","bait","fishodex","map","curios","quests","photo","interact","jump","sprint","move_forward","move_back","move_left","move_right","skip_hour"]:
+			for action in ["bag","bait","fishodex","map","curios","quests","photo","relire","interact","jump","sprint","move_forward","move_back","move_left","move_right","skip_hour"]:
 				if action != waiting_key and InputMap.event_is_action(event,action):
 					busy = true
 			if busy:
@@ -265,11 +265,11 @@ func _switches(top: float, rows: Array) -> void:
 func _keys() -> void:
 	var how := "Les boutons de la manette sont fixes." if Pad.showing() else "Choisis une action, puis appuie sur sa nouvelle touche."
 	Ink.label(sheet,how,18,Ink.PAPER).position = Vector2(75,175)
-	for i in 8:
-		var action: String = ["interact","bait","bag","fishodex","map","curios","quests","photo"][i]
-		var copy := Ink.key(action, ["Agir","Appâts","Sac","Fishodex","Carte","Clins d'œil","Quêtes","Photo"][i])
+	for i in 9:
+		var action: String = ["interact","bait","bag","fishodex","map","curios","quests","photo","relire"][i]
+		var copy := Ink.key(action, ["Agir","Appâts","Sac","Fishodex","Carte","Clins d'œil","Quêtes","Photo","Relire"][i])
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
-		Ink.place(b,75+218*(i%4),222+56*(i/4),208,48)
+		Ink.place(b,75+175*(i%5),222+56*(i/5),167,48)
 	var moves := "[Stick G]   Bouger        [%s]   Courir        [%s]   Sauter        [Stick D]   Caméra" % [Game.pad_word("RT"), Game.pad_word("A")] if Pad.showing() else "[ZQSD]   Bouger        [Maj]   Courir        [Espace]   Sauter"
 	Ink.label(sheet,moves,17,Ink.MINT).position = Vector2(75,402)
 

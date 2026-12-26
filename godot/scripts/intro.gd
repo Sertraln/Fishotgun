@@ -26,6 +26,8 @@ var den: Den
 var ui: CanvasLayer
 var black: ColorRect
 var _halt: CutscenePause
+## On passe l'histoire, mais il reste à choisir son lapin : la scène à plusieurs continue.
+var _goes_on := false
 var _frame: Control
 var _caption: Label
 ## Ce qui bouge dans le plan en cours, tant que le joueur lit : reçoit le temps écoulé.
@@ -346,7 +348,7 @@ func _cradle() -> void:
 		return
 	create_tween().tween_method(func(k: float): back[0] = k, 1.0, 0.0, 1.2)
 	# Un mot pour chacun de ceux qu'on joue.
-	for i in Party.heroes():
+	for i in Party.cast():
 		lift[i] = 0.6
 		_glide(_shot(den, BASKET + Vector3(spots[i].x + 0.15, 2.15, spots[i].y + 1.55), BASKET + Vector3(spots[i].x + 0.05, 0.22, spots[i].y + 0.10)), 1.6)
 		await _tell(Mamie.TITLE, [[
@@ -654,7 +656,7 @@ func _by_the_lake() -> void:
 	create_tween().tween_method(func(k: float): line[0].scale = Vector3.ONE * AGES[2] * (1.0 + 0.12 * sin(k * PI)), 0.0, 1.0, 0.4)
 	_glide(view.call(Vector3(0.32, 0.98, 2.75), Vector3(0.2, 0.42, 0.0)), 2.2)
 	await _pause(0.6)
-	await _tell(Mamie.TITLE, ["Et toi, Pruneau, tu as eu le flotteur de ton papa. Tu ne l'as plus jamais quitté." if 0 in Party.heroes() else "Pruneau a eu le flotteur de votre papa, et ne l'a plus jamais quitté."])
+	await _tell(Mamie.TITLE, ["Et toi, Pruneau, tu as eu le flotteur de ton papa. Tu ne l'as plus jamais quitté." if 0 in Party.cast() else "Pruneau a eu le flotteur de votre papa, et ne l'a plus jamais quitté."])
 
 
 ## Une canne, son fil et son bouchon rouge. « Bas » et « Haut » : où la tenir.
@@ -689,7 +691,7 @@ func _birthday() -> void:
 	var party: Array[Node3D] = []
 	var cast := Kin.cast()
 	# Ceux qu'on joue restent à table : les premiers de la liste.
-	var ours := Party.size()
+	var ours := Party.cast().size()
 	# Tous en fer à cheval, tournés vers le gâteau : le lapin du joueur au milieu, deux autres sur leurs tabourets,
 	# le dernier et Mamie debout aux deux bouts. Les places de devant restent à la caméra.
 	for i in 3:
@@ -846,14 +848,15 @@ func _gift() -> void:
 	var side := Vector3(out.z, 0, -out.x)
 	# Un pas de côté : on voit Mamie de face par-dessus son épaule.
 	var spot := CHAIR + out * 1.55 - side * 0.98
-	var mine: float = Kin.LIST[Kin.hero()].size
-	var hero := _rabbit(KIDS[Kin.hero()], spot, atan2(-(CHAIR - spot).x, -(CHAIR - spot).z), mine)
+	var ours := Party.cast()
+	var mine: float = Kin.LIST[ours[0]].size
+	var hero := _rabbit(KIDS[ours[0]], spot, atan2(-(CHAIR - spot).x, -(CHAIR - spot).z), mine)
 	var him: Alive = hero.get_meta("alive")
 	# Les autres joueurs, de part et d'autre : ils écoutent, s'étonnent et se réjouissent avec lui.
 	var crew: Array[Node3D] = [hero]
-	for seat in range(1, Party.size()):
+	for seat in range(1, ours.size()):
 		var at: Vector3 = CHAIR + [Vector3.ZERO, out * 1.15 + side * 1.55, out * 0.55 - side * 2.05, out * 0.25 + side * 2.35][seat]
-		var kid := _rabbit(KIDS[Party.hero(seat)], at, atan2(-(CHAIR - at).x, -(CHAIR - at).z), Kin.LIST[Party.hero(seat)].size)
+		var kid := _rabbit(KIDS[ours[seat]], at, atan2(-(CHAIR - at).x, -(CHAIR - at).z), Kin.LIST[ours[seat]].size)
 		crew.append(kid)
 	var several := crew.size() > 1
 	# À plusieurs, la caméra recule et monte : on voit Mamie entre leurs oreilles.
@@ -1032,16 +1035,17 @@ func _gift() -> void:
 	await _glide(den.eye.global_transform, 1.8).finished
 	Music.sfx("catch")
 	world.player.arrive(den.to_global(spot + Vector3.UP * 0.1), den.global_position)
-	for i in crew.size():
-		world.players[i].global_position = den.to_global(crew[i].position + Vector3.UP * 0.1)
-		world.players[i].model.rotation.y = crew[i].rotation.y
+	for one in world.players:
+		var i := maxi(0, ours.find(Party.hero(one.seat)))
+		one.global_position = den.to_global(crew[i].position + Vector3.UP * 0.1)
+		one.model.rotation.y = crew[i].rotation.y
 
 
 ## Mamie retient ceux qu'on joue pendant que les autres courent dehors.
 func _not_so_fast() -> String:
-	var names := Party.heroes().map(func(i): return Kin.title(i))
+	var names := Party.cast().map(func(i): return Kin.title(i))
 	var last: String = names.pop_back()
-	match Party.size():
+	match names.size() + 1:
 		1: return "Pas si vite, %s. Laisse courir les trois autres. J'ai gardé quelque chose pour toi." % last
 		2: return "Pas si vite, %s et %s. Laissez courir les deux autres. J'ai gardé quelque chose pour vous." % [names[0], last]
 		3: return "Pas si vite, %s et %s. Laissez %s courir. J'ai gardé quelque chose pour vous." % [", ".join(names), last, Kin.title(Kin.cast()[3])]
@@ -1328,7 +1332,7 @@ func _title(copy: String) -> void:
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await create_tween().tween_property(line, "modulate:a", 1.0, 1.0).from(0.0).finished
-	await Dialogue.linger()
+	await Dialogue.linger(copy)
 	await create_tween().tween_property(line, "modulate:a", 0.0, 0.6).finished
 	line.queue_free()
 
@@ -1360,6 +1364,7 @@ func skip() -> void:
 	# Passer l'histoire, oui ; mais il faut bien savoir qui l'on joue.
 	var pick := _from == "" and not _chosen
 	name = "Passee"
+	_goes_on = pick
 	close()
 	if pick:
 		world.play_intro("choix")
@@ -1369,6 +1374,8 @@ func close() -> void:
 	if _done:
 		return
 	_done = true
+	if not _goes_on:
+		Net.part()
 	Game.time_of_day = _hour
 	world.burrow.get_node("Battant").rotation.y = 0.0
 	world.get_node("Sun").shadow_enabled = false

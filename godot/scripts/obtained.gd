@@ -24,7 +24,7 @@ static func present(host: Node3D, eye: Camera3D, feet: Vector3, title: String, n
 	var made := Obtained.new()
 	host.add_child(made)
 	var banner := made._raise(eye, feet, title, note, build, size)
-	await Dialogue.linger()
+	await Dialogue.linger("%s : %s" % [title, note])
 	await made._pocket(feet, banner)
 	made.queue_free()
 

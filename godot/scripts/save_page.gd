@@ -12,7 +12,9 @@ const EMPTY := preload("res://assets/ui/parties/neuf.png")
 ## L'image de chaque étape de l'histoire (Quests.saga_step), la dernière servant à toutes les suivantes.
 ## shortcut: une seule étape est illustrée, à compléter ici quand les autres images existeront.
 const SCENES := [preload("res://assets/ui/parties/etape_0.png")]
-const SCREENS := {"one": preload("res://assets/ui/parties/ecran.png"), "mine": preload("res://assets/ui/parties/chez_toi.png"), "theirs": preload("res://assets/ui/parties/chez_lui.png")}
+## Une seule télé pour tous, ou chacun la sienne (tools/salons.gd).
+const TOGETHER := preload("res://assets/ui/parties/ensemble.png")
+const APART := preload("res://assets/ui/parties/en_ligne.png")
 const YELLOW := Color("ffe14d")
 
 var _sheet: Control
@@ -127,25 +129,17 @@ func _pick(i: int) -> void:
 	_page("Partie %d : tu joues comment ?" % (i + 1), 560.0)
 	var here := _card("Ici", 40, 98, 460, 416, picked.emit.bind(i))
 	var far := _card("EnLigne", 520, 98, 460, 416, _door)
-	for one: Array in [[here, "Seul ou en coop", "Devant cet écran : seul, ou jusqu'à quatre côte à côte. Une manette de plus peut rejoindre à tout moment."],
-			[far, "Multi en ligne", "Chacun chez soi, sur son écran. Tu reçois un code à donner à tes amis."]]:
-		Ink.place(Ink.label(one[0], one[1], 30, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), 0, 282, 460, 40)
-		var told := Ink.label(one[0], "", 19, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
-		told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		Ink.place(told, 34, 328, 392, 76)
-		told.text = one[2]
-	_screen(here, SCREENS.one, Rect2(64, 34, 332, 187))
-	# Une ligne de pêche va d'un écran à l'autre.
-	_screen(far, SCREENS.mine, Rect2(30, 36, 210, 118))
-	_screen(far, SCREENS.theirs, Rect2(222, 126, 210, 118))
-	var wire := Control.new()
-	wire.mouse_filter = MOUSE_FILTER_IGNORE
-	far.add_child(wire)
-	wire.draw.connect(func():
-		var line := PackedVector2Array()
-		for k in 25:
-			line.append(Vector2(134, 178).bezier_interpolate(Vector2(134, 262), Vector2(190, 262), Vector2(222, 206), k / 24.0))
-		wire.draw_polyline(line, Ink.INK, 3.0, true))
+	for one: Array in [[here, TOGETHER, "Seul ou en coop", "Une seule télé pour tout le monde.", "De 1 à 4 joueurs."],
+			[far, APART, "Multi en ligne", "Chacun chez soi, sur son écran.", "On se retrouve avec un code."]]:
+		var drawn := TextureRect.new()
+		drawn.texture = one[1]
+		drawn.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		drawn.mouse_filter = MOUSE_FILTER_IGNORE
+		one[0].add_child(drawn)
+		Ink.place(drawn, 8, 12, 444, 255)
+		Ink.place(Ink.label(one[0], one[2], 32, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), 0, 276, 460, 42)
+		for k in 2:
+			Ink.place(Ink.label(one[0], one[3 + k], 21, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 0, 326 + 30 * k, 460, 28)
 	Ink.wear(_sheet)
 	here.grab_focus()
 
@@ -377,16 +371,3 @@ func _print(card: Control, image: Texture2D, rect: Rect2) -> void:
 	card.add_child(photo)
 	Ink.place(photo, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
 	photo.draw.connect(func(): photo.draw_rect(Rect2(Vector2.ZERO, rect.size), Ink.INK, false, 3.0))
-
-
-## Un petit téléviseur : son image, son cadre de bois et son pied.
-func _screen(card: Control, image: Texture2D, rect: Rect2) -> void:
-	var set_ := Control.new()
-	set_.mouse_filter = MOUSE_FILTER_IGNORE
-	card.add_child(set_)
-	Ink.place(set_, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
-	set_.draw.connect(func():
-		var foot := Vector2(rect.size.x / 2.0, rect.size.y)
-		set_.draw_style_box(Ink.box(Color("7a4f30"), Ink.INK, 3, 0), Rect2(foot + Vector2(-34, 4), Vector2(68, 22)))
-		set_.draw_style_box(Ink.box(Color("a8703f"), Ink.INK, 3, 0), Rect2(Vector2(-12, -12), rect.size + Vector2(24, 24))))
-	_print(set_, image, Rect2(Vector2.ZERO, rect.size))
