@@ -212,27 +212,61 @@ func fish_together() -> void:
 	await until(func(): return w.split._k == 0.0, 8.0, "tous ensemble après la pêche")
 
 
-## Le bus emmène toute l'équipe, même celui qui pêchait encore ou se promenait au loin.
+## P1 prend le bus tout seul : il choisit et voyage dans sa vue pendant que P2 pêche et que P3 se promène.
 func ride_together() -> void:
-	w.player = w.players[0]
-	w.players[2].global_position += Vector3(25, 1, 0)
+	var home: Node3D = w.bus_stops[0]
+	var far: Node3D = w.bus_stops[1]
 	w.player = w.players[1]
 	w.start_fishing(4)
+	w.players[0].arrive(home.arrival_point(), home.global_position, true)
+	await until(func(): return w._current_interactable(w.players[0]) == home, 3.0, "l'arrêt à portée")
+	var stay: Vector3 = w.players[2].global_position
 	w.player = w.players[0]
-	w.travelling = true
-	w.player.set_controls_enabled(false)
-	var bus = load("res://scripts/fishobus.gd").new()
-	w.add_child(bus)
-	await bus._arrive(w, w.bus_stops[0])
-	await bus._ride(w.bus_stops[0], w.bus_stops[1])
-	assert(w.hunts.is_empty())
-	bus.queue_free()
-	w.player.camera.make_current()
-	w.travelling = false
-	w.player.set_controls_enabled(true)
-	for one in w.players:
-		assert(one.visible and one.controls_enabled and one.is_physics_processing() and one.model.scale.x > 0.9)
-		assert(one.global_position.distance_to(w.bus_stops[1].global_position) < 4.0)
+	w._take_bus(home)
+	assert(w.players[0].riding and not w.travelling and not w.hushed and not w.players[0].controls_enabled and w.players[2].controls_enabled)
+	var list := func() -> Array: return w.hud.get_children().filter(func(c): return "rows" in c and not c.is_queued_for_deletion())
+	await until(func(): return list.call().size() == 1 and list.call()[0].visible, 6.0, "le choix de l'arrêt")
+	assert(w.split._k == 1.0 and not root.get_node("Dialogue").active and list.call()[0].rows.size() == w.bus_stops.size())
+	# Une porte qui emmènerait tout le monde attend.
+	w.player = w.players[2]
+	assert(w.held_up())
+	w.burrow.enter()
+	assert(not w.interior and not root.get_node("Transition").busy)
+	list.call()[0].chosen.emit(far)
+	await until(func(): return not w.players[0].visible, 6.0, "P1 monte")
+	assert(w.players[1].visible and w.players[2].visible, "les autres restent là")
+	await until(func(): return not w.players[0].riding, 25.0, "le trajet")
+	var rider: Node3D = w.players[0]
+	assert(rider.visible and rider.controls_enabled and rider.is_physics_processing() and rider.model.scale.x > 0.9)
+	assert(rider.global_position.distance_to(far.global_position) < 4.0)
+	assert(w.players[1].fishing and w.hunts.size() == 1, "P2 pêche toujours")
+	assert(w.players[2].global_position.distance_to(stay) < 1.0, "P3 n'a pas bougé")
+	# Un arrêt inconnu, trouvé par P3 : la scène attend que P2 range sa ligne, puis arrête tout le monde sans déplacer personne.
+	game.stops.erase(home.id)
+	w.players[2].arrive(home.arrival_point(), home.global_position, true)
+	await until(func(): return w._new_stop == home, 3.0, "P3 trouve l'arrêt")
+	for i in 30:
+		await process_frame
+	assert(not w.travelling and not home.known() and w.players[1].fishing, "la scène attend le pêcheur")
+	w.call_off(w.players[1])
+	var spots: Array = w.players.slice(0, 2).map(func(one): return one.global_position)
+	await until(func(): return w.travelling, 3.0, "la découverte")
+	assert(w.players.all(func(one): return not one.controls_enabled))
+	var talk = root.get_node("Dialogue")
+	while w.travelling:
+		if talk.active:
+			talk._next()
+		await process_frame
+	assert(home.known() and w.players.all(func(one): return one.controls_enabled))
+	for i in 2:
+		assert(Vector2(w.players[i].global_position.x - spots[i].x, w.players[i].global_position.z - spots[i].z).length() < 1.0, "personne n'est déplacé")
+	# On s'en va pendant son trajet : tout se range.
+	w.player = w.players[2]
+	w._take_bus(home)
+	await create_timer(0.5).timeout
+	w.call_off(w.players[2])
+	await process_frame
+	assert(not w.players[2].riding and w.players[2].controls_enabled and w.players[2].visible and list.call().is_empty())
 
 
 func stand(who: int, at: Vector3) -> void:

@@ -30,8 +30,8 @@ static func present(host: Node3D, eye: Camera3D, feet: Vector3, title: String, n
 
 
 static func show_off(world: Node3D, title: String, note: String, build: Callable) -> void:
-	# Jamais pendant un voyage, un dialogue ou un fondu : l'objet attend son tour.
-	while world.travelling or world.fishing or Transition.busy or Dialogue.active or world.get_tree().paused:
+	# Jamais pendant un voyage, un dialogue, un fondu ou la pêche d'un autre : l'objet attend son tour.
+	while world.travelling or world.fishing or not world.hushed and world.busy_mate(world.player) or Transition.busy or Dialogue.active or world.get_tree().paused:
 		await world.get_tree().process_frame
 	var made := Obtained.new()
 	world.add_child(made)

@@ -96,21 +96,35 @@ func _process(delta: float) -> void:
 	position = position.move_toward(target,delta*minf(8.35,5.6+age*.48))
 	if position.distance_to(target)<.86:
 		set_process(false)
-		world.travelling = true
-		world.player = who
-		who.set_controls_enabled(false)
+		# À plusieurs, lui seul est assommé : pas de rideau, et personne d'autre ne bouge.
+		var alone := Party.several()
+		if not alone:
+			world.travelling = true
+			world.player = who
+		who.set_controls_enabled(false, alone)
 		who.set_physics_process(false)
 		world.hud.toast("K.-O. par une équipe de neuf abeilles !")
 		Music.sfx("ko")
 		var tw := create_tween()
 		tw.tween_property(who.model,"rotation:z",1.4,.28).set_trans(Tween.TRANS_BOUNCE)
 		await get_tree().create_timer(.75).timeout
-		await Transition.play(func():
+		if not is_instance_valid(who):
+			world.swarm = null
+			queue_free()
+			return
+		var wake := func():
 			who.model.rotation.z = 0
-			who.arrive(who.spawn_point,world.SHOP_POS)
-			hide())
+			who.arrive(who.spawn_point,world.SHOP_POS,alone)
+			hide()
+		if alone:
+			wake.call()
+		else:
+			await Transition.play(wake)
 		who.set_physics_process(true)
-		who.set_controls_enabled(true)
-		world.travelling = false
+		if alone:
+			who.controls_enabled = not world.hushed
+		else:
+			who.set_controls_enabled(true)
+			world.travelling = false
 		world.swarm = null
 		queue_free()

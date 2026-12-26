@@ -177,7 +177,7 @@ func _decide(delta: float) -> void:
 	var far := 0.0
 	var busy := false
 	for one: Node3D in world.players:
-		busy = busy or one.fishing
+		busy = busy or one.occupied()
 		for other: Node3D in world.players:
 			far = maxf(far, one.global_position.distance_to(other.global_position))
 	_near = _near + delta if far < CLOSE and not busy else 0.0
@@ -273,6 +273,8 @@ func _own_shot(one: CharacterBody3D, delta: float) -> Array:
 	if one.fishing:
 		var hunt: BaitHunt = world.hunts[one]
 		return [hunt.eye.get_camera_transform(), hunt.lens(wide)]
+	if one.riding:
+		return [one.riding.cam.global_transform, lens(one.riding.cam.fov, wide)]
 	one.room = lerpf(one.room, clampf(wide / 2.6, 1.0, 1.35), 1.0 - exp(-7.0 * delta))
 	return [one.camera.global_transform, lens(one.camera.fov, wide)]
 

@@ -148,6 +148,9 @@ static func wish(left: Dictionary) -> String:
 func talk_to() -> void:
 	if _talking or Dialogue.active or Transition.busy or world.travelling:
 		return
+	# Il va donner sa pioche, ou réveiller les pierres : de grandes scènes.
+	if Game.quest_slots() and world.held_up():
+		return
 	_talking = true
 	var player: CharacterBody3D = world.player
 	player.set_controls_enabled(false)

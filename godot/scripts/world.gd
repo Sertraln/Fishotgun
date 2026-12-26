@@ -199,6 +199,7 @@ func enter_game() -> void:
 	add_child(pals)
 	_show_stops()
 	Game.changed.connect(_show_stops)
+	Net.called.connect(_hear_of_stop)
 	Music.play_game()
 	if Game.pending_index() >= 0:
 		hud.present_catch()
@@ -432,6 +433,8 @@ func _crew() -> void:
 		_shoals.pop_back().queue_free()
 		if not Party.several():
 			call_off(players[0])
+	if players.size() < Party.size() and players[0].riding:
+		call_off(players[0])
 	while players.size() < Party.size():
 		var one: CharacterBody3D = (load(PLAYER_SCENE) as PackedScene).instantiate()
 		one.seat = players.size()
@@ -508,21 +511,21 @@ func _process(_delta: float) -> void:
 		_clouds_part()
 	prompts.clear()
 	for one in players if not get_tree().paused and not fishing and not Dialogue.active else []:
-		var target := _current_interactable(one) if not one.fishing else null
+		var target := _current_interactable(one) if not one.occupied() else null
 		if target:
 			prompts[one] = "[E]   Se lever" if one.seated else target.prompt
 	# À plusieurs, chaque vue annonce les siennes (coop_pane.gd).
 	prompt_label.visible = prompts.has(player) and not split.on
 	if prompt_label.visible:
 		Ink.button_prompt(prompt_label, prompts[player])
-	if fishing or swarm or player.seated or get_tree().paused or Transition.busy or Dialogue.active:
+	if fishing or swarm or hushed or get_tree().paused or Transition.busy or Dialogue.active:
 		return
-	for stop in bus_stops:
+	for stop in bus_stops if not _new_stop else []:
 		for one in players if _open(stop) and not stop.known() else []:
-			if stop.global_position.distance_to(one.global_position) < BusStop.NOTICE:
-				player = one
-				_take_bus(stop)
-				return
+			if not one.occupied() and not one.seated and stop.global_position.distance_to(one.global_position) < BusStop.NOTICE:
+				_found_stop(stop, one)
+	if _new_stop:
+		_present_stop()
 
 
 func _current_interactable(who := player) -> Interactable:
@@ -582,7 +585,7 @@ func _turn_back() -> void:
 	# Coincé derrière un arbre, ou tombé à l'eau : on le repose sur le chemin.
 	if Quests.way_back(player.global_position) != Vector2.ZERO:
 		var spot := Vector2(at.x, at.z) + Quests.way_back(at, 8.0)
-		await Transition.play(func(): player.arrive(_nearest_land(Vector3(spot.x, 0, spot.y)) + Vector3.UP * 0.4, SHOP_POS))
+		await Transition.play(func(): player.arrive(_nearest_land(Vector3(spot.x, 0, spot.y)) + Vector3.UP * 0.4, SHOP_POS, true))
 	travelling = false
 	player.set_controls_enabled(true)
 
@@ -638,7 +641,7 @@ func _on_player_fell_in_water(who: CharacterBody3D) -> void:
 		who.return_to_safe_ground()
 	else:
 		await Transition.play(func(): who.return_to_safe_ground(), SPLASH_TIME)
-	who.controls_enabled = not hushed and not who.fishing
+	who.controls_enabled = not hushed and not who.occupied()
 
 
 # --- Pêche -------------------------------------------------------------------
@@ -705,6 +708,32 @@ func call_off(who: CharacterBody3D) -> void:
 	if hunts.has(who):
 		hunts[who].queue_free()
 		_put_away(who)
+	if who.riding:
+		# Il est au bout de son trajet, ou encore à l'arrêt.
+		var stop: BusStop = who.riding.goal if who.riding.goal else who.riding.from
+		who.riding.queue_free()
+		_step_off(who)
+		who.arrive(stop.arrival_point(), stop.global_position, true)
+
+
+## Quelqu'un d'autre a sa ligne à l'eau, ou roule en FishoBus : une scène qui prend tout l'écran doit l'attendre.
+## Renvoie « P2 pêche » ou « P2 est dans le bus », ou rien. « online » : les amis en ligne aussi.
+func busy_mate(who: CharacterBody3D, online := false) -> String:
+	for one in players:
+		if one != who and one.occupied():
+			return "P%d %s" % [one.seat + 1, "pêche" if one.fishing else "est dans le bus"]
+	for i in Net.team.size() if online else 0:
+		if Net.team[i].peer != multiplayer.get_unique_id() and Net.moves.get(Net.team[i].peer, {}).get("fishing", false):
+			return "P%d pêche" % (i + 1)
+	return ""
+
+
+## La même chose pour celui qui agit, en le lui disant.
+func held_up() -> bool:
+	var late := busy_mate(player)
+	if late:
+		hud.toast("%s : attends un instant !" % late)
+	return late != ""
 
 
 func _on_resume_pressed() -> void:
@@ -932,16 +961,106 @@ func _nearest_land(p: Vector3) -> Vector3:
 	return p
 
 
-## Appelle le Fishobus. La première fois qu'on trouve un arrêt, il vient présenter les environs.
+## Un arrêt qu'on vient de trouver, ou qu'un ami en ligne nous fait découvrir : le FishoBus le présente à toute l'équipe
+## dès que personne ne pêche.
+var _new_stop: BusStop
+var _finder: CharacterBody3D
+## La scène de l'ami (net.gd), et si l'on a déjà dit qu'on attendait.
+var _shared := ""
+var _patient := false
+
+
+func _found_stop(stop: BusStop, one: CharacterBody3D, scene := "") -> void:
+	_new_stop = stop
+	_finder = one
+	_shared = scene
+	_patient = false
+
+
+## Un ami découvre un arrêt. Occupé, on verra la scène dès qu'on sera libre.
+func _hear_of_stop(scene: String) -> void:
+	for stop in bus_stops:
+		if stop.id == scene.get_slice(":", 0) and _open(stop) and not stop.known() and not _new_stop:
+			_found_stop(stop, players[0], scene)
+
+
+func _present_stop() -> void:
+	var stop := _new_stop
+	if stop.known():
+		_new_stop = null
+		return
+	var live: bool = _shared != "" and Net.team.any(func(one): return one.scene == _shared)
+	var late := busy_mate(null, not live)
+	if late:
+		if not _patient:
+			_patient = true
+			hud.toast("Un nouvel arrêt ! %s : le FishoBus attend un peu." % late)
+		return
+	_new_stop = null
+	player = _finder if is_instance_valid(_finder) else players[0]
+	if live:
+		Net.enter(_shared)
+	else:
+		Net.invite(stop.id)
+	await _call_bus(stop)
+	Net.part()
+
+
+## Appelle le Fishobus : chacun le sien, les autres restent où ils sont.
 func _take_bus(stop: BusStop) -> void:
 	if travelling or Transition.busy:
 		return
+	if not stop.known():
+		_found_stop(stop, player)
+	elif Party.several():
+		_ride_beside(player, stop)
+	else:
+		_call_bus(stop)
+
+
+## À plusieurs sur le même écran : le trajet tient dans sa vue (split.gd), et les autres jouent.
+func _ride_beside(who: CharacterBody3D, stop: BusStop) -> void:
+	if who.occupied():
+		return
+	if players.any(func(one): return one.riding and stop in [one.riding.from, one.riding.goal]):
+		hud.toast("Le FishoBus est déjà pris : attends qu'il reparte !", who.seat)
+		return
+	if not Game.gps and not bus_stops.any(func(s): return s != stop and s.known()):
+		hud.toast("Bloup ! Tu ne connais aucun autre arrêt. Trouve-les à pied !", who.seat)
+		return
+	who.set_controls_enabled(false, true)
+	who.stop_momentum()
+	var bus := preload("res://scripts/fishobus.gd").new()
+	bus.beside = true
+	bus.from = stop
+	add_child(bus)
+	bus.set_out(self, who)
+	who.riding = bus
+	await bus.trip(self, stop)
+	bus.queue_free()
+	if bus.to_terminus:
+		travelling = false
+		play_ending()
+	else:
+		_step_off(who)
+
+
+func _step_off(who: CharacterBody3D) -> void:
+	who.riding = null
+	who.show()
+	who.model.scale = Vector3.ONE
+	who.set_physics_process(true)
+	who.controls_enabled = not hushed
+
+
+func _call_bus(stop: BusStop) -> void:
 	travelling = true
 	player.set_controls_enabled(false)
 	player.velocity = Vector3.ZERO
 	hud.hide()
 	var bus := preload("res://scripts/fishobus.gd").new()
 	add_child(bus)
+	bus.set_out(self, player)
 	if stop.known():
 		await bus.trip(self, stop)
 		if bus.to_terminus:
@@ -987,7 +1106,7 @@ func settle_in(room: Room) -> void:
 
 
 func _enter_casino() -> void:
-	if fishing or Transition.busy or interior:
+	if fishing or Transition.busy or interior or held_up():
 		return
 	player.set_controls_enabled(false)
 	hud.hide()

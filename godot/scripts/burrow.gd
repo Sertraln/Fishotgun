@@ -69,7 +69,7 @@ func doorstep() -> Vector3:
 
 
 func enter() -> void:
-	if world.fishing or world.travelling or world.interior or Transition.busy:
+	if world.fishing or world.travelling or world.interior or Transition.busy or world.held_up():
 		return
 	world.player.set_controls_enabled(false)
 	Music.sfx("knock")

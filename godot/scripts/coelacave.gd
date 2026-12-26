@@ -90,7 +90,8 @@ func _use() -> void:
 	if Game.cave_open:
 		_enter()
 	elif Game.has_pickaxe():
-		_dig()
+		if not world.held_up():
+			_dig()
 	else:
 		Music.sfx("knock")
 		world.hud.toast("Vous devez vous munir d'une pioche volcanique pour détruire ces debris")

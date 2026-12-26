@@ -219,7 +219,8 @@ func _input(event: InputEvent) -> void:
 	if not _ready_for_input or is_instance_valid(book) or Transition.busy or world.fishing or world.travelling or Dialogue.active:
 		return
 	# Celui qui pêche garde ses touches pour sa pêche.
-	if not get_tree().paused and world.players[mini(Party.seat_of(event), world.players.size() - 1)].fishing:
+	var presser: CharacterBody3D = world.players[mini(Party.seat_of(event), world.players.size() - 1)]
+	if not get_tree().paused and (presser.fishing or presser.riding and not event.is_action_pressed("pause")):
 		return
 	if world.interior and not world.interior.idle():
 		return
@@ -267,7 +268,8 @@ func talk() -> void:
 	_chatting = true
 	_step_in()
 	var trade := false
-	var what := _story()
+	# Une grande scène ferait perdre son poisson à qui pêche : elle sera pour la prochaine visite.
+	var what := _story() if not world.busy_mate(world.player) else ""
 	if what:
 		Net.invite(what)
 		await _tell(what)

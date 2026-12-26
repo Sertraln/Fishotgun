@@ -70,6 +70,8 @@ var water_level_at: Callable
 var controls_enabled := true
 ## À plusieurs, il pêche dans son coin d'écran : une scène qui rend la main aux autres ne la lui rend pas.
 var fishing := false
+## Le FishoBus qu'il a appelé, à plusieurs sur le même écran : les autres jouent pendant son trajet.
+var riding: Node3D
 ## Le monde le ramène sur le chemin : il marche par là tout seul.
 var led := Vector3.ZERO
 var spawn_point := Vector3.ZERO
@@ -136,7 +138,9 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	visibility_changed.connect(func():
 		for one in _followers():
-			one.visible = visible)
+			# Qui prend le bus n'y emmène personne, et y reste caché.
+			if not riding and not one.riding:
+				one.visible = visible)
 	Game.changed.connect(_refresh_hands)
 	_refresh_hands()
 
@@ -144,6 +148,11 @@ func _ready() -> void:
 ## Ceux qui font comme lui, quand c'est lui qui agit : une scène arrête, cache ou déplace toute l'équipe.
 func _followers() -> Array:
 	return get_parent().players.filter(func(one): return one != self) if Party.several() and get_parent().get("player") == self else []
+
+
+## Sa ligne est à l'eau, ou il est dans le bus : sa vue est à lui, et il ne marche pas.
+func occupied() -> bool:
+	return fishing or riding != null
 
 
 ## Son numéro, son lapin et où il regarde, pour la carte et la boussole (pal.gd dit la même chose).
@@ -333,6 +342,8 @@ func wear_badge() -> void:
 	_badge.text = "P%d" % (number() + 1)
 	_badge.modulate = Kin.SEATS[number()]
 	_badge.visible = Party.crowd()
+	# Juste devant la caméra d'un autre, il boucherait sa vue.
+	_badge.visibility_range_begin = 5.0
 
 
 func _give_arms() -> void:
@@ -680,12 +691,12 @@ func stand_up() -> void:
 
 ## « alone » : lui seul s'arrête (il est tombé à l'eau), les autres continuent.
 func set_controls_enabled(on: bool, alone := false) -> void:
-	controls_enabled = on and not fishing
+	controls_enabled = on and not occupied()
 	if not alone:
 		if get_parent().get("player") == self:
 			get_parent().hushed = not on
 		for one in _followers():
-			one.controls_enabled = on and not one.fishing
+			one.controls_enabled = on and not one.occupied()
 	if on:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -694,6 +705,7 @@ func set_controls_enabled(on: bool, alone := false) -> void:
 func arrive(bank: Vector3, destination: Vector3, alone := false) -> void:
 	var pals := [] if alone else _followers()
 	for i in pals.size():
+		get_parent().call_off(pals[i])
 		pals[i].arrive(_beside(bank, destination, i), destination, true)
 	if fishing:
 		get_parent().call_off(self)

@@ -78,7 +78,7 @@ func _pass(on_black: Callable) -> void:
 
 
 func _enter() -> void:
-	if world.travelling or world.fishing or Transition.busy:
+	if world.travelling or world.fishing or Transition.busy or world.held_up():
 		return
 	await _pass(func():
 		var room := _room()
@@ -94,7 +94,7 @@ func _enter() -> void:
 
 
 func _leave() -> void:
-	if Transition.busy or world.fishing or world.travelling:
+	if Transition.busy or world.fishing or world.travelling or world.held_up():
 		return
 	await _pass(func():
 		world.cave.queue_free()

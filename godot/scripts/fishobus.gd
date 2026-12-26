@@ -46,6 +46,10 @@ var _hurdles: Array[float] = []
 var _actor: Attention
 ## Le lapin a demandé le Terminus : la suite est la scène de fin.
 var to_terminus := false
+## Le trajet d'un seul joueur, dans sa vue, pendant que les autres jouent (world.gd, _ride_beside).
+var beside := false
+var from: BusStop
+var goal: BusStop
 
 
 func _ready() -> void:
@@ -265,23 +269,29 @@ func _move_cam(pose: Variant, time: float) -> Tween:
 	return _glide
 
 
-## Il entre par la gauche, au sol, et freine en douceur devant l'arrêt.
-func _arrive(w: Node3D, stop: BusStop) -> void:
+## Qui l'appelle, et la caméra qui le filme.
+func set_out(w: Node3D, who: CharacterBody3D) -> void:
 	world = w
-	passenger = w.player
+	passenger = who
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.top_level = true
 	cam.fov = passenger.camera.fov
 	cam.global_transform = passenger.camera.global_transform
-	cam.make_current()
+	if not beside:
+		cam.make_current()
 	_actor = Attention.give(self, w, 1.5, func(_look: Vector3): pass)
-	_move_cam(_view(stop), 1.3)
-	# Les lapins s'écartent de la route, côte à côte, et se tournent vers le bus. Qui pêche reste à sa ligne.
-	for one: CharacterBody3D in world.players.filter(func(one): return not one.fishing):
+
+
+## Il entre par la gauche, au sol, et freine en douceur devant l'arrêt.
+func _arrive(stop: BusStop) -> void:
+	_move_cam(_view(stop), clampf(cam.global_position.distance_to(stop.global_position) / 45.0, 1.3, 2.8))
+	# Les lapins tout proches s'écartent de la route, côte à côte, et se tournent vers le bus. Les autres restent où ils sont.
+	for one: CharacterBody3D in [passenger] if beside else world.players:
 		var to := _place(stop, one)
-		# D'où il vient, ou déjà là s'il était trop loin pour qu'on le voie venir.
-		var from := one.global_position if one.global_position.distance_to(to) < 14.0 else to
+		var from := one.global_position
+		if one.seated or from.distance_to(to) > 14.0:
+			continue
 		one.model.rotation.y = 0.0
 		one.set_physics_process(false)
 		var aside := create_tween()
@@ -315,9 +325,13 @@ func _leave() -> void:
 	var out := create_tween()
 	out.tween_method(_roll.bind(position.z), position.x, position.x + AWAY, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await get_tree().create_timer(1.6, false).timeout
-	_move_cam(func(): return passenger.camera.global_transform, 1.3)
+	# Pour qui regardait de loin, le chemin du retour est long.
+	_move_cam(func(): return passenger.camera.global_transform, clampf(cam.global_position.distance_to(passenger.camera.global_position) / 45.0, 1.3, 2.8))
 	await out.finished
-	passenger.camera.make_current()
+	if _glide.is_running():
+		await _glide.finished
+	if not beside:
+		passenger.camera.make_current()
 
 
 ## Un bond du lapin entre l'arrêt et la porte.
@@ -333,20 +347,59 @@ func _hop(one: CharacterBody3D, from: Vector3, to: Vector3, small_at_end: bool) 
 # --- Voyage ----------------------------------------------------------------------
 
 func trip(w: Node3D, stop: BusStop) -> void:
-	await _arrive(w, stop)
+	from = stop
+	await _arrive(stop)
+	if beside:
+		await _choose()
+		if to_terminus:
+			await _say(TERMINUS)
+		elif goal:
+			await _ride(stop, goal)
+			await _leave()
+		else:
+			await _leave()
+		return
 	var open: Array = w.bus_stops.filter(func(s): return s != stop and s.known())
 	if open.is_empty() and not Game.gps:
 		await _say(["Bloup ! Tu ne connais aucun autre arrêt pour l'instant.", "Trouve-les à pied, et je t'y emmènerai quand tu veux !"])
 		await _leave()
 		return
 	await _say(["Bloup ! On va où, grandes oreilles ?"])
-	var goal: BusStop = await _pick(stop)
+	goal = await _pick(stop)
 	if to_terminus:
-		await _say(["Le Terminus ? Bloup… Personne ne me le demande jamais deux fois.", "Allez, monte. C'est toi le client."])
+		await _say(TERMINUS)
 		return
 	if goal:
 		await _ride(stop, goal)
 	await _leave()
+
+
+const TERMINUS: PackedStringArray = ["Le Terminus ? Bloup… Personne ne me le demande jamais deux fois.", "Allez, monte. C'est toi le client."]
+
+## Le choix de l'arrêt dans sa vue. Le Terminus, lui, emmène toute l'équipe : il attend ceux qui pêchent.
+func _choose() -> void:
+	var list := StopPick.new(world, passenger, from)
+	world.hud.add_child(list)
+	tree_exiting.connect(list.queue_free)
+	while true:
+		var what: Variant = await list.chosen
+		to_terminus = what is String
+		var late: String = world.busy_mate(passenger) if to_terminus else ""
+		if late:
+			list.refuse("%s : attends !" % late)
+			continue
+		goal = null if to_terminus else what
+		break
+	list.hide()
+	list.queue_free()
+	if to_terminus:
+		beside = false
+		passenger.riding = null
+		world.player = passenger
+		world.travelling = true
+		passenger.set_controls_enabled(false)
+		world.hud.hide()
+		cam.make_current()
 
 
 ## La carte des arrêts. Renvoie null si le lapin préfère rester.
@@ -363,22 +416,17 @@ func _pick(here: BusStop) -> BusStop:
 	book.open("bus")
 	await book.closed
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	var goal: BusStop = book.bus_goal
+	var picked: BusStop = book.bus_goal
 	to_terminus = book.terminus
 	layer.queue_free()
-	return goal
+	return picked
 
 
 func _ride(from: BusStop, to: BusStop) -> void:
-	for one in world.players:
-		world.call_off(one)
-		one.set_physics_process(false)
-	var halt := CutscenePause.new()
+	passenger.set_physics_process(false)
+	# Dans sa seule vue, c'est la pause ordinaire.
+	var halt: Node = Node.new() if beside else CutscenePause.new()
 	add_child(halt)
-	# À la queue leu leu ; celui qui a appelé ferme la marche.
-	for one in _others():
-		await _hop(one, one.global_position, to_global(DOOR), true)
-		one.hide()
 	await _hop(passenger, passenger.global_position, to_global(DOOR), true)
 	passenger.hide()
 	await _spring()
@@ -414,18 +462,12 @@ func _ride(from: BusStop, to: BusStop) -> void:
 	await land.finished
 	await get_tree().create_timer(0.5, false).timeout
 	passenger.show()
-	for one in _others():
-		one.hide()
 	await _hop(passenger, to_global(DOOR), to.arrival_point(), false)
-	for one in _others():
-		one.show()
-		await _hop(one, to_global(DOOR), _place(to, one), false)
-	passenger.arrive(to.arrival_point(), to.global_position)
-	for one in world.players:
-		one.set_physics_process(true)
+	passenger.arrive(to.arrival_point(), to.global_position, true)
+	passenger.set_physics_process(true)
 	halt.queue_free()
 	_road.queue_free()
-	world.hud.toast("Arrêt : " + to.stop_name)
+	world.hud.toast("Arrêt : " + to.stop_name, passenger.seat)
 	Music.sfx("coins")
 
 
@@ -520,7 +562,7 @@ func _chase(delta: float) -> void:
 ## Le bus vient saluer, puis montre les environs vus du ciel pendant qu'il raconte.
 func welcome(w: Node3D, stop: BusStop) -> void:
 	add_child(CutscenePause.new())
-	await _arrive(w, stop)
+	await _arrive(stop)
 	Music.sfx("catch")
 	var spin := create_tween()
 	spin.tween_property(self, "squash", 0.7, 0.14)

@@ -11,7 +11,7 @@ var me := "P2" if "invite" in OS.get_cmdline_user_args() else "P1"
 
 func _initialize() -> void:
 	# Une condition fausse n'arrête que sa fonction : sans cette limite, l'attente durerait toujours.
-	create_timer(100.0).timeout.connect(func():
+	create_timer(130.0).timeout.connect(func():
 		check(false, "trop long")
 		quit(1))
 	run.call_deferred()
@@ -177,6 +177,27 @@ func run() -> void:
 		await process_frame
 	check(game.arms.has("lance") and not w.hud._chatting and net.scene == "", "chacun sa lance")
 	check(talk.past.any(func(one): return one[2] == "Ils étaient comment ?"), "la réponse de P1 est dans le journal")
+	# P1 découvre un arrêt pendant que P2 pêche : la scène attend, puis se joue chez les deux, sans déplacer P2.
+	var stop: Node3D = w.bus_stops[0]
+	var from: Vector3 = w.players[0].global_position
+	if me == "P2":
+		w.fishing = true
+		await until(func(): return net.moves[1].at.distance_to(stop.global_position) < 6.0, 15.0, "P1 à l'arrêt")
+		await create_timer(1.5).timeout
+		check(not stop.known() and net.scene == "", "on attend P2")
+		w.fishing = false
+	else:
+		await until(func(): return net.moves.values().any(func(m): return m.fishing), 10.0, "P2 pêche")
+		w.players[0].arrive(stop.arrival_point(), stop.global_position)
+	await until(func(): return w.travelling and net.watchers().size() == 2, 15.0, "l'arrêt découvert ensemble")
+	check(net.leading() == (me == "P1"), "P1 mène la découverte")
+	limit = Time.get_ticks_msec() + 45000
+	while w.travelling and Time.get_ticks_msec() < limit:
+		if talk.active:
+			press(talk)
+		await process_frame
+	check(stop.known() and not w.travelling and net.scene == "", "l'arrêt est connu des deux")
+	check(me == "P1" or Vector2(from.x - w.players[0].global_position.x, from.z - w.players[0].global_position.z).length() < 1.0, "P2 n'a pas bougé")
 	if me == "P1":
 		w.players[0].global_position += Vector3(3, 0.2, 0)
 		var goal: Vector3 = w.players[0].global_position
