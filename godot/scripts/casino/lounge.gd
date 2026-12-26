@@ -403,8 +403,13 @@ func _process(delta: float) -> void:
 		_hover(not hint.visible)
 	else:
 		_tip.hide()
-	var here := to_local(world.player.global_position)
-	near = _nearest(here)
+	near = NOTHING
+	var here := Vector3.ZERO
+	for one in world.players:
+		var at := to_local(one.global_position)
+		here += at / world.players.size()
+		if near == NOTHING:
+			near = _nearest(at)
 	eye.position.x = lerpf(eye.position.x,clampf(here.x,PAN.x,PAN.y),1.-exp(-4.*delta))
 	_flash_left -= delta
 	if _flash_left > 0.0:
@@ -441,9 +446,12 @@ func _nearest(here: Vector3) -> int:
 func _unhandled_input(event: InputEvent) -> void:
 	if not world or world.fishing or Transition.busy or busy or lionel.talking or Dialogue.active:
 		return
-	if not event.is_action_pressed("interact"):
+	var by: Array = world.players.filter(func(one): return event.is_action_pressed(Party.act(one.seat, "interact")))
+	if by.is_empty():
 		return
 	get_viewport().set_input_as_handled()
+	world.player = by[0]
+	near = _nearest(to_local(world.player.global_position))
 	if near == EXIT:
 		world.player.set_process_unhandled_input(true)
 		world.leave_room()

@@ -12,8 +12,8 @@ var _babies: Array[Node3D]
 ## Combien chacun se dresse, de 0 à 1 : intro.gd s'en sert pour les poser.
 var _lift: Array
 ## Le lapin de chaque joueur (sa place dans Kin.LIST), P1 en premier, et la manette de chacun.
-var _picks: Array[int] = [Kin.hero()]
-var _pads: Array[int] = [-1]
+var _picks: Array[int] = Party.heroes()
+var _pads: Array[int] = Party.pads.duplicate()
 var _over := -1
 ## Le dernier lapin choisi : c'est lui que la fiche présente quand la souris ne montre personne.
 var _last := Kin.hero()
@@ -29,8 +29,8 @@ var _more: Label
 var _lean := {}
 
 
-## Rend la place du lapin de P1 dans Kin.LIST. shortcut: les autres choisissent aussi, mais rien n'en est gardé tant que le jeu ne se joue pas à plusieurs.
-func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> int:
+## Une fois tout le monde servi, la partie se joue avec ces lapins-là (party.gd).
+func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	_cam = cam
 	_babies = babies
 	_lift = lift
@@ -60,7 +60,7 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> int:
 	_go = Ink.button(self, "C'est parti !", func(): chosen[0] = true, Color("f5a33b"), 26)
 	Ink.place(_go, size.x / 2.0 - 170, size.y - 80, 340, 58)
 	_go.grab_focus()
-	if Pad.showing() and Input.get_connected_joypads():
+	if Pad.showing() and Input.get_connected_joypads() and _picks.size() == 1:
 		_pads[0] = Input.get_connected_joypads()[0]
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	modulate.a = 0.0
@@ -73,7 +73,7 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> int:
 	for i in 4:
 		_lift[i] = 0.0
 	queue_free()
-	return _picks[0]
+	Party.seat_all(_picks, _pads)
 
 
 func _spot(i: int, high: float) -> Vector2:
@@ -120,11 +120,17 @@ func _show(i: int) -> void:
 func _process(delta: float) -> void:
 	_show(_over if _over >= 0 else _last)
 	for i in 4:
-		_tags[i].position = (_spot(i, 3.45) - Vector2(_tags[i].size.x / 2.0, _tags[i].size.y)).round()
+		# Ceux de derrière au-dessus de leurs oreilles, ceux de devant sous leurs pattes : aucun museau n'est caché.
+		_tags[i].position = (_spot(i, 3.45 if i < 2 else -0.35) - Vector2(_tags[i].size.x / 2.0, _tags[i].size.y if i < 2 else 0.0) + Vector2(26 if i % 2 else -26, 0)).round()
 		_tags[i].scale = _tags[i].scale.lerp(Vector2.ONE * (1.12 if i == _shown else 1.0), 1.0 - exp(-14.0 * delta))
 		_lift[i] = move_toward(_lift[i], 1.0 if i == _shown else (0.45 if i in _picks else 0.0), delta * 5.0)
 	var free := Input.get_connected_joypads().any(func(d): return not d in _pads)
-	_more.text = "À plusieurs, c'est pour bientôt :\npour l'instant, seul P1 joue." if _picks.size() > 1 else "Manette : [Y] pour rejoindre" if free and not Pad.showing() else ""
+	var lines := PackedStringArray()
+	if free and _picks.size() < Party.MOST:
+		lines.append("Une manette de plus ?   [Y]   Rejoindre")
+	if _picks.size() > 1:
+		lines.append("P2 à P4 :   [B]   Partir")
+	_more.text = "\n".join(lines)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -142,6 +148,9 @@ func _input(event: InputEvent) -> void:
 	var pad: int = event.device if event is InputEventJoypadButton or event is InputEventJoypadMotion else -1
 	var player := maxi(0, _pads.find(pad))
 	if event is InputEventJoypadButton and event.pressed:
+		# Cette manette bougeait le lapin de P1, qui a donc aussi un clavier : elle devient P2.
+		if event.button_index == JOY_BUTTON_Y and _pads == [pad]:
+			_pads[0] = Party.KEYBOARD
 		if event.button_index == JOY_BUTTON_Y and not pad in _pads and _picks.size() < Kin.SEATS.size():
 			_pads.append(pad)
 			_picks.append(range(4).filter(func(i): return not i in _picks)[0])

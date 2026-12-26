@@ -25,6 +25,7 @@ Transition="*res://scripts/autoload/transition.gd"
 Dialogue="*res://scripts/autoload/dialogue.gd"
 DSScreen="*res://scripts/autoload/ds_screen.gd"
 Pad="*res://scripts/autoload/pad.gd"
+Party="*res://scripts/autoload/party.gd"
 
 [audio]
 
@@ -69,8 +70,8 @@ night_amount={
 "value": 0.0
 }
 player_focus={
-"type": "vec3",
-"value": Vector3(0, -1000, 0)
+"type": "mat4",
+"value": Projection(0, -1000, 0, 1, 0, -1000, 0, 1, 0, -1000, 0, 1, 0, -1000, 0, 1)
 }
 ds_block={
 "type": "float",

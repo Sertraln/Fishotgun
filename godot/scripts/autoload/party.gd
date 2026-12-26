@@ -1,0 +1,165 @@
+extends Node
+## Qui joue, de P1 à P4 : le lapin de chacun et sa manette. P1 a le clavier et la souris, ou une manette ;
+## les autres ont chacun la leur, qu'ils branchent quand ils veulent.
+
+signal changed
+
+const MOST := 4
+const KEYBOARD := -1
+## Aucune manette n'a ce numéro : une action réglée dessus n'écoute que le clavier.
+const NOBODY := 77
+## Ce que chaque joueur fait avec sa propre manette. Le reste (carnets, pause) répond à toutes.
+const OWN := ["move_forward", "move_back", "move_left", "move_right", "look_left", "look_right", "look_up", "look_down", "jump", "interact", "sprint", "hold_next"]
+
+## La manette de chaque joueur, P1 d'abord.
+var pads: Array[int] = [KEYBOARD]
+## Qui porte le poisson sorti du sac.
+var holder := 0
+## Les appareils touchés, du plus récent au plus ancien : on sait ainsi lequel P1 tenait.
+var _recent: Array[int] = [KEYBOARD]
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(func(pad: int, on: bool):
+		var seat := pads.find(pad)
+		if on or seat < 0:
+			return
+		if seat > 0:
+			leave(seat)
+		else:
+			pads[0] = KEYBOARD
+			wire())
+
+
+func _input(event: InputEvent) -> void:
+	var from := source(event)
+	if from != NOBODY and _recent[0] != from:
+		_recent.erase(from)
+		_recent.push_front(from)
+
+
+## L'appareil d'où vient un geste, ou NOBODY s'il ne compte pas (stick au repos, action des tests).
+static func source(event: InputEvent) -> int:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		return event.device
+	return KEYBOARD if event is InputEventKey or event is InputEventMouseButton else NOBODY
+
+
+func size() -> int:
+	return pads.size()
+
+
+func several() -> bool:
+	return pads.size() > 1
+
+
+## Le lapin de ce joueur, dans l'ordre de Kin.LIST.
+func hero(seat: int) -> int:
+	return maxi(0, Kin.LIST.find_custom(func(one): return one.id == (Game.hero if seat == 0 else Game.mates[seat - 1])))
+
+
+## Tous les lapins joués, P1 d'abord.
+func heroes() -> Array[int]:
+	var all: Array[int] = []
+	for seat in size():
+		all.append(hero(seat))
+	return all
+
+
+## Le joueur qui a fait ce geste : P1 pour le clavier, la souris et les manettes de personne.
+func seat_of(event: InputEvent) -> int:
+	return maxi(0, pads.find(event.device)) if event is InputEventJoypadButton or event is InputEventJoypadMotion else 0
+
+
+## Le nom de cette action pour ce joueur.
+func act(seat: int, action: String) -> String:
+	return action if seat == 0 else "p%d_%s" % [seat + 1, action]
+
+
+## Chacun a un lapin, et jamais deux fois le même (une autre partie peut être chargée entre-temps).
+func settle() -> void:
+	for seat in range(1, size()):
+		if Game.mates.size() < seat:
+			Game.mates.append("")
+		var taken := range(seat).map(func(i): return hero(i))
+		if Game.mates[seat - 1] == "" or hero(seat) in taken:
+			Game.mates[seat - 1] = Kin.LIST[range(4).filter(func(i): return not i in taken)[0]].id
+
+
+## Une manette de plus rejoint la partie. Elle retrouve son lapin de la dernière fois, sauf si quelqu'un le joue.
+func join(pad: int) -> bool:
+	if pad in pads or size() >= MOST:
+		return false
+	if not several():
+		# Celle que P1 tenait, pas celle qui vient d'arriver.
+		pads[0] = _recent.filter(func(one): return one != pad)[0] if _recent.size() > 1 else KEYBOARD
+	pads.append(pad)
+	_tell()
+	return true
+
+
+func leave(seat: int) -> void:
+	pads.remove_at(seat)
+	# Son lapin reste noté derrière les autres : ceux d'après gardent le leur.
+	Game.mates.append(Game.mates.pop_at(seat - 1))
+	if not several():
+		pads[0] = KEYBOARD
+	holder = 0
+	_tell()
+
+
+## Ce joueur passe au lapin libre suivant.
+func swap(seat: int) -> void:
+	var taken := heroes()
+	for k in range(1, 4):
+		var next := (hero(seat) + k) % 4
+		if not next in taken:
+			give(seat, next)
+			_tell()
+			return
+
+
+func give(seat: int, which: int) -> void:
+	if seat == 0:
+		Game.hero = Kin.LIST[which].id
+		return
+	while Game.mates.size() < seat:
+		Game.mates.append("")
+	Game.mates[seat - 1] = Kin.LIST[which].id
+
+
+## Tout le monde s'est assis d'un coup : le choix du lapin, au début (hero_pick.gd).
+func seat_all(picks: Array[int], devices: Array[int]) -> void:
+	pads = devices.duplicate()
+	for seat in picks.size():
+		give(seat, picks[seat])
+	_tell()
+
+
+func _tell() -> void:
+	settle()
+	wire()
+	Game.save_soon()
+	changed.emit()
+	Game.changed.emit()
+
+
+## Branche chaque manette sur les actions de son joueur. Seul, on répond à toutes.
+func wire() -> void:
+	for action: String in OWN:
+		for event in InputMap.action_get_events(action):
+			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+				event.device = -1 if not several() else NOBODY if pads[0] == KEYBOARD else pads[0]
+		for seat in range(1, MOST):
+			var mine := act(seat, action)
+			if InputMap.has_action(mine):
+				InputMap.erase_action(mine)
+			if seat >= size():
+				continue
+			InputMap.add_action(mine, 0.3)
+			for event in InputMap.action_get_events(action):
+				if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+					var copy := event.duplicate()
+					copy.device = pads[seat]
+					InputMap.action_add_event(mine, copy)

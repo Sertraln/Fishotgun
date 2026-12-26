@@ -117,20 +117,41 @@ func _spot(at: Vector3, reach: float, prompt: String, act: Callable) -> void:
 	spots.append({"at": at, "reach": reach, "prompt": prompt, "act": act})
 
 
-## Le plus proche des endroits à portée du lapin, annoncé dans la ligne d'aide.
+## Le plus proche des endroits à portée d'un lapin, annoncé dans la ligne d'aide. P1 passe d'abord.
 func _browse() -> void:
-	var here := to_local(world.player.global_position)
 	_near = {}
-	var best := INF
-	for one in spots:
-		var far := Vector2(here.x - one.at.x, here.z - one.at.z).length()
-		# Ce qui est à l'étage ne se touche pas du rez-de-chaussée.
-		if far < one.reach and far < best and absf(here.y - one.at.y) < 1.8:
-			best = far
-			_near = one
+	for one in world.players:
+		_near = _reach_of(one)
+		if _near:
+			break
 	hint.visible = not (busy or Dialogue.active)
 	_hover(busy)
 	Ink.button_prompt(hint, "[E]   " + _near.prompt if _near else "")
+
+
+## Celui dont c'est le geste touche ce qu'il a sous la main, et devient celui qui agit.
+func _touch(event: InputEvent) -> void:
+	for one in world.players:
+		if event.is_action_pressed(Party.act(one.seat, "interact")):
+			var found := _reach_of(one)
+			if found:
+				world.player = one
+				get_viewport().set_input_as_handled()
+				found.act.call()
+			return
+
+
+func _reach_of(one: Node3D) -> Dictionary:
+	var here := to_local(one.global_position)
+	var found := {}
+	var best := INF
+	for spot in spots:
+		var far := Vector2(here.x - spot.at.x, here.z - spot.at.z).length()
+		# Ce qui est à l'étage ne se touche pas du rez-de-chaussée.
+		if far < spot.reach and far < best and absf(here.y - spot.at.y) < 1.8:
+			best = far
+			found = spot
+	return found
 
 
 ## Décrit quelque chose : la caméra s'approche, et suit une vue [d'où, vers quoi, angle] par réplique.

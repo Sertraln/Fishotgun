@@ -235,7 +235,7 @@ func name_beds() -> void:
 
 
 static func bed_name(i: int) -> String:
-	return "Ton lit" if i == Kin.hero() else "Le lit de %s" % KIDS[i][0]
+	return "Ton lit" if Party.heroes() == [i] else "Le lit de %s" % KIDS[i][0]
 
 
 ## La lucarne ronde : le ciel de l'heure qu'il est.
@@ -801,6 +801,4 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if busy or world.travelling or Transition.busy or Dialogue.active:
 		return
-	if event.is_action_pressed("interact") and _near:
-		get_viewport().set_input_as_handled()
-		_near.act.call()
+	_touch(event)

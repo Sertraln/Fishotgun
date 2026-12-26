@@ -9,13 +9,14 @@ signal quit_pressed
 signal ending_pressed
 
 const Book := preload("res://scripts/logbook.gd")
-## Les places d'une partie. shortcut: une seule est jouable, à remplir quand le jeu se jouera à plusieurs.
-const SEATS := 4
 
 var world: Node
 var _facts: Array[Label] = []
 var _seat: Panel
 var _seat_look := ""
+## Les places de P2 à P4, et ce que leur manette peut faire ici.
+var _mates: Array[Panel] = []
+var _how: Label
 var _first: Button
 var _photo_button: Button
 var _name: LineEdit
@@ -50,9 +51,12 @@ func _ready() -> void:
 		_facts.append(fact)
 	Ink.label(sheet, "Dans la partie", 20, Ink.RUST).position = Vector2(46, 252)
 	_seat = Ink.scrap(sheet, 40, 282, 460, 112)
-	for i in SEATS - 1:
-		var free := Ink.scrap(sheet, 40 + i * 156, 408, 148, 72, Color("e6d3a4"))
-		Ink.place(Ink.label(free, "Place libre", 15, Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 25, 148, 22)
+	for i in Party.MOST - 1:
+		_mates.append(Ink.scrap(sheet, 40 + i * 156, 408, 148, 72, Color("e6d3a4")))
+	_how = Ink.label(sheet, "", 16, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.place(_how, 40, 490, 460, 44)
+	Party.changed.connect(refresh)
+	Input.joy_connection_changed.connect(func(_pad, _on): _sit_mates())
 	var actions: Array = [["Reprendre", resume_pressed.emit], ["Réglages", func(): world.hud.open_book("settings")], ["Mode photo", _photo], ["Scène de fin", ending_pressed.emit], ["Écran d'accueil", menu_pressed.emit], ["Quitter le jeu", quit_pressed.emit]]
 	for i in actions.size():
 		var b := Ink.button(sheet, actions[i][0], actions[i][1], Ink.GOLD if i == 0 else Ink.MINT, 21)
@@ -62,6 +66,59 @@ func _ready() -> void:
 		elif i == 2:
 			_photo_button = b
 	Ink.wear(sheet)
+
+
+## La manette d'un autre s'assoit, change de lapin ou s'en va.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not event is InputEventJoypadButton or not event.pressed:
+		return
+	var seat := Party.pads.find(event.device)
+	if event.button_index == JOY_BUTTON_Y and seat != 0:
+		if seat > 0:
+			Party.leave(seat)
+		else:
+			Party.join(event.device)
+	elif event.button_index == JOY_BUTTON_Y and not Party.several():
+		Party.join(event.device)
+	elif event.button_index == JOY_BUTTON_X and seat > 0:
+		Party.swap(seat)
+	else:
+		return
+	Music.sfx("catch")
+	get_viewport().set_input_as_handled()
+
+
+func _sit_mates() -> void:
+	for i in _mates.size():
+		var card := _mates[i]
+		for old in card.get_children():
+			old.queue_free()
+		var seat := i + 1
+		card.self_modulate = Color.WHITE
+		if seat >= Party.size():
+			Ink.place(Ink.label(card, "Place libre", 15, Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 25, 148, 22)
+			continue
+		var who := Party.hero(seat)
+		var disc := Ink.panel(card, 9, 9, 52, 52, (Den.KIDS[who][1] as Color).lightened(0.35))
+		disc.clip_contents = true
+		var face := Ink.sticker(disc, "res://assets/ui/portraits/%s.png" % Kin.LIST[who].id, 4, -1, 58)
+		face.size.x = 44
+		var tag := Ink.label(card, "P%d" % (seat + 1), 15, Ink.PAPER)
+		Ink.stroke(tag, 6)
+		var back := Ink.box(Kin.SEATS[seat], Ink.DARK, 3, 3)
+		back.set_content_margin_all(2)
+		back.content_margin_left = 9
+		back.content_margin_right = 9
+		tag.add_theme_stylebox_override("normal", back)
+		tag.position = Vector2(68, 8)
+		Ink.label(card, Kin.title(who), 14, Ink.INK).position = Vector2(68, 42)
+	var free := Input.get_connected_joypads().any(func(pad): return not pad in Party.pads or not Party.several())
+	var told := PackedStringArray()
+	if free and Party.size() < Party.MOST:
+		told.append("Une manette de plus ?   [Y]   Rejoindre")
+	if Party.several():
+		told.append("P2 à P4 :   [X]   Autre lapin   [Y]   Partir")
+	_how.text = "\n".join(told) if told else "Branche une manette pour jouer à plusieurs."
 
 
 func _photo() -> void:
@@ -81,6 +138,7 @@ func refresh() -> void:
 	for i in told.size():
 		_facts[i].text = told[i]
 	_sit()
+	_sit_mates()
 	# On ne photographie que dehors.
 	_photo_button.disabled = world.interior != null
 

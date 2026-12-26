@@ -19,6 +19,8 @@ const SIGHT := 1.75
 const MAP := preload("res://scripts/lake_map.gd")
 const WINDS := {"N": 0.0, "E": PI / 2.0, "S": PI, "O": -PI / 2.0}
 var world: Node3D
+## Celui qu'elle guide : à plusieurs, chaque vue a la sienne (coop_pane.gd).
+var who: CharacterBody3D
 var pin: Node3D
 var pin_name := ""
 ## Les premiers pas : la flèche sort.
@@ -70,9 +72,11 @@ static func bearing(way: Vector3) -> float:
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree() or not world.player:
+	if not is_instance_valid(who):
+		who = world.players[0] if world.players else null
+	if not is_visible_in_tree() or not who:
 		return
-	var eye := get_viewport().get_camera_3d()
+	var eye: Camera3D = world.split.eye_of(who)
 	if eye:
 		heading = bearing(-eye.global_basis.z)
 	_strip.queue_redraw()
@@ -81,7 +85,7 @@ func _process(delta: float) -> void:
 	if not aimed:
 		place.text = ""
 		return
-	var way: Vector3 = pin.global_position - world.player.global_position
+	var way: Vector3 = pin.global_position - who.global_position
 	place.text = "%s   %d m" % [pin_name, roundi(Vector2(way.x, way.z).length())]
 	if _view.visible:
 		_turn = lerp_angle(_turn, heading - bearing(way), 1.0 - exp(-10.0 * delta))
@@ -111,6 +115,8 @@ func _draw_plank() -> void:
 
 func _draw_strip() -> void:
 	_draw_plank()
+	if not is_instance_valid(who):
+		return
 	var font := get_theme_default_font()
 	for i in 24:
 		var turn := TAU * i / 24.0
@@ -127,7 +133,7 @@ func _draw_strip() -> void:
 		var from := Vector2(x - font.get_string_size(wind, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x / 2.0, HIGH - 8)
 		_strip.draw_string_outline(font, from, wind, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(Ink.DARK, _fade(x)))
 		_strip.draw_string(font, from, wind, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
-	var here: Vector3 = world.player.global_position
+	var here: Vector3 = who.global_position
 	# Le plus lointain d'abord : ce qui est tout près passe devant.
 	var sights := _sights()
 	sights.sort_custom(func(a, b): return here.distance_squared_to(a[1]) > here.distance_squared_to(b[1]))
@@ -144,6 +150,18 @@ func _draw_strip() -> void:
 		# La cible ne quitte jamais la planche : dans le dos, elle attend au bord du bon côté.
 		var off := wrapf(bearing(pin.global_position - here) - heading, -PI, PI)
 		_stamp(MAP.GOAL, WIDE / 2.0 + clampf(off / SIGHT, -0.97, 0.97) * (WIDE / 2.0 - 20.0), true)
+	# Les autres joueurs : leur tête et leur numéro. Dans le dos, ils attendent au bord, du bon côté.
+	for one: CharacterBody3D in world.players:
+		if one == who or (world.split.together(one, who) and here.distance_to(one.global_position) < 6.0):
+			continue
+		var off := wrapf(bearing(one.global_position - here) - heading, -PI, PI)
+		var x := roundf(WIDE / 2.0 + clampf(off / SIGHT, -0.97, 0.97) * (WIDE / 2.0 - 20.0))
+		var face: Texture2D = Kin.LIST[Party.hero(one.seat)].mark
+		_strip.draw_texture_rect(face, Rect2(Vector2(x, 21.0) - face.get_size(), face.get_size() * 2.0), false)
+		var copy := "P%d" % (one.seat + 1)
+		var from := Vector2(x - font.get_string_size(copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / 2.0, 6)
+		_strip.draw_string_outline(font, from, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, Ink.DARK)
+		_strip.draw_string(font, from, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Kin.SEATS[one.seat])
 	# Le regard : une petite dent sous la planche.
 	for i in 5:
 		_strip.draw_rect(Rect2(WIDE / 2.0 - 2.0 * i - 1.0, HIGH - 8.0 + 2.0 * i, 4.0 * i + 2.0, 2), Color("321a16") if i in [0, 4] else Ink.GOLD)
@@ -151,7 +169,7 @@ func _draw_strip() -> void:
 
 ## [image ou signe, où].
 func _sights() -> Array:
-	var here: Vector3 = world.player.global_position
+	var here: Vector3 = who.global_position
 	var all := [[MAP.icon("terrier"), Burrow.SPOT]]
 	var stops: Array = world.bus_stops.filter(func(s): return s.known())
 	stops.sort_custom(func(a, b): return here.distance_squared_to(a.global_position) < here.distance_squared_to(b.global_position))

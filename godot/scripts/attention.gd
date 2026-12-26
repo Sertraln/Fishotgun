@@ -175,7 +175,8 @@ func _process(delta: float) -> void:
 	if _horror != Vector3.INF:
 		_tremble()
 		return
-	var at: Vector3 = world.player.global_position
+	# Il s'intéresse au joueur le plus proche.
+	var at: Vector3 = world.nearest(who.global_position).global_position
 	var far := who.global_position.distance_to(at)
 	var goal := Vector3.ZERO
 	if talking:

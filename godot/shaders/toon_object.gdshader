@@ -65,7 +65,8 @@ vec3 stone_color(vec3 col, vec3 p) {
 
 // Sapins : ils s'effacent en trame quand ils passent entre la caméra et le lapin.
 uniform bool see_through = false;
-global uniform vec3 player_focus;
+// Une colonne par joueur ; les absents attendent très loin sous la carte.
+global uniform mat4 player_focus;
 global uniform float ds_block;
 
 // Trame à la taille des gros pixels de l'écran.
@@ -112,12 +113,14 @@ void fragment() {
 		c.rgb = up > 1.0 - snow ? vec3(0.93, 0.96, 1.0) : c.rgb * vec3(0.82, 0.90, 1.0);
 	}
 	if (see_through && !IN_SHADOW_PASS) {
-		vec3 rabbit = (VIEW_MATRIX * vec4(player_focus, 1.0)).xyz;
-		float t = dot(VERTEX, rabbit) / dot(rabbit, rabbit);
-		if (t > 0.0 && t < 0.95) {
-			float solid = smoothstep(1.0, 2.1, length(VERTEX / t - rabbit));
-			if (veil_pattern(FRAGCOORD.xy) > max(solid, 0.16)) {
-				discard;
+		for (int i = 0; i < 4; i++) {
+			vec3 rabbit = (VIEW_MATRIX * player_focus[i]).xyz;
+			float t = dot(VERTEX, rabbit) / dot(rabbit, rabbit);
+			if (t > 0.0 && t < 0.95) {
+				float solid = smoothstep(1.0, 2.1, length(VERTEX / t - rabbit));
+				if (veil_pattern(FRAGCOORD.xy) > max(solid, 0.16)) {
+					discard;
+				}
 			}
 		}
 	}

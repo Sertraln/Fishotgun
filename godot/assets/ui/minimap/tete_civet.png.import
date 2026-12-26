@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cakyapjdylil5"
-path="res://.godot/imported/repere_lapin.png-8dbb238ce69bb0b56ca47b383f4559fc.ctex"
+uid="uid://la3s4cjyxf48"
+path="res://.godot/imported/tete_civet.png-1ae766dc12e8416d032e11a69c2df162.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/minimap/repere_lapin.png"
-dest_files=["res://.godot/imported/repere_lapin.png-8dbb238ce69bb0b56ca47b383f4559fc.ctex"]
+source_file="res://assets/ui/minimap/tete_civet.png"
+dest_files=["res://.godot/imported/tete_civet.png-1ae766dc12e8416d032e11a69c2df162.ctex"]
 
 [params]
 

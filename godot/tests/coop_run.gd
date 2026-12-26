@@ -1,0 +1,125 @@
+extends SceneTree
+## godot --headless --script res://tests/coop_run.gd
+## La coop locale : on rejoint et on quitte la partie, chacun sa manette, l'écran se coupe et se recolle,
+## celui qui agit est bien celui dont c'est le geste. Profil distinct.
+var game
+var party
+var w
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func until(done: Callable, limit: float, what: String) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000.0)
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "trop long : " + what)
+		await process_frame
+
+
+func press(pad: int, button: int) -> void:
+	for down in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.device = pad
+		ev.button_index = button
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await process_frame
+
+
+func lean(pad: int, x: float) -> void:
+	var ev := InputEventJoypadMotion.new()
+	ev.device = pad
+	ev.axis = JOY_AXIS_LEFT_X
+	ev.axis_value = x
+	Input.parse_input_event(ev)
+
+
+func run() -> void:
+	game = root.get_node("Game")
+	party = root.get_node("Party")
+	await process_frame
+	game.profile = "user://coop_run_%d.cfg" % Time.get_ticks_usec()
+	game.load_profile()
+	game.tutorial_done = true
+	game.arms = {"lance": 1}
+	game.weapon = "lance"
+	for id in ["boutique", "est", "ouest", "prairie", "volcan", "pied"]:
+		game.stops[id] = true
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 60.0, "l'accueil")
+	await current_scene._on_play_pressed()
+	w = current_scene.world
+	# Seul : rien ne change, toutes les manettes jouent P1.
+	assert(w.players.size() == 1 and not w.split.on and not root.disable_3d)
+	assert(InputMap.action_get_events("jump").any(func(ev): return ev is InputEventJoypadButton and ev.device == -1))
+	# Trois manettes rejoignent depuis la pause.
+	w._set_paused(true)
+	for pad in [11, 12, 13]:
+		await press(pad, JOY_BUTTON_Y)
+	assert(party.size() == 4 and w.players.size() == 4)
+	var heroes: Array = party.heroes()
+	for i in 4:
+		assert(i in heroes, "deux joueurs ont le même lapin")
+		assert(w.players[i]._hero == load("res://scripts/kin.gd").LIST[heroes[i]].id)
+	# À quatre, aucun lapin n'est libre ; l'un part, un autre peut changer.
+	await press(12, JOY_BUTTON_X)
+	assert(party.heroes() == heroes)
+	await press(13, JOY_BUTTON_Y)
+	assert(party.size() == 3 and w.players.size() == 3)
+	await press(12, JOY_BUTTON_X)
+	assert(party.hero(2) == heroes[3])
+	w._set_paused(false)
+	await until(func(): return w.split.on, 2.0, "l'écran partagé")
+	assert(root.disable_3d and w.split.teams.size() == 1, "ensemble, on partage une seule vue")
+	# Chaque manette ne bouge que son lapin.
+	var from: Array = w.players.map(func(one): return one.global_position)
+	lean(11, 1.0)
+	for i in 25:
+		await physics_frame
+	lean(11, 0.0)
+	assert(w.players[1].global_position.distance_to(from[1]) > 0.8)
+	assert(Vector2(w.players[0].global_position.x - from[0].x, w.players[0].global_position.z - from[0].z).length() < 0.2)
+	# On s'éloigne : une coupe, puis deux ; P1 garde le haut. On se retrouve : plus de coupe.
+	await split_when(1, Vector3(-60, 0, 14), [[0, 2], [1]])
+	await split_when(2, Vector3(-4, 0, 40), [[0], [1], [2]])
+	assert(w.split._images[0].size.x > w.split._images[1].size.x * 1.9)
+	for pane in 3:
+		assert(w.split.panes[pane].visible and w.split.panes[pane]._team[0].seat == pane)
+	w.players[1].global_position = w.players[0].global_position + Vector3(1.2, 0.2, 0)
+	w.players[2].global_position = w.players[0].global_position + Vector3(-1.2, 0.2, 0)
+	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "les retrouvailles")
+	# P3 rentre au terrier : c'est lui qui agit, tout le monde le suit, et la pièce prend tout l'écran.
+	var door: Node3D = w.burrow.get_node("Door")
+	w.players[2].global_position = door.global_position
+	await until(func(): return w._current_interactable(w.players[2]) == door, 3.0, "la porte du terrier")
+	await press(12, JOY_BUTTON_X)
+	assert(w.player == w.players[2])
+	await until(func(): return w.interior and not root.get_node("Transition").busy and w.player.controls_enabled, 10.0, "le terrier")
+	assert(not w.split.on and not root.disable_3d)
+	for one in w.players:
+		assert(one.controls_enabled and one.global_position.distance_to(w.player.global_position) < 4.0)
+	# Il part : tout redevient comme seul.
+	party.leave(2)
+	party.leave(1)
+	await process_frame
+	assert(w.players.size() == 1 and w.player == w.players[0])
+	assert(InputMap.action_get_events("jump").any(func(ev): return ev is InputEventJoypadButton and ev.device == -1))
+	assert(not InputMap.has_action("p2_jump"))
+	# Le lapin de chacun est gardé avec la partie.
+	game.save()
+	var kept: Array = game.mates.duplicate()
+	game.mates = []
+	game.load_profile()
+	assert(game.mates == kept and kept.size() == 3)
+	for end in ["", ".bak"]:
+		DirAccess.remove_absolute(game.profile + end)
+	print("COOP RUN OK")
+	quit()
+
+
+func split_when(who: int, at: Vector3, seats: Array) -> void:
+	var h: Variant = w.ground_height(at.x, at.z, 60.0)
+	w.players[who].global_position = Vector3(at.x, float(h) + 0.3, at.z)
+	var now := func(): return w.split.teams.map(func(team): return team.map(func(one): return one.seat))
+	await until(func(): return w.split._way == 0 and now.call() == seats, 8.0, "la coupe %s, on a %s" % [seats, now.call()])

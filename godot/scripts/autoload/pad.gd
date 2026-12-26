@@ -53,7 +53,9 @@ func _process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
-		_set_active(true)
+		# Les touches écrites à l'écran sont celles de P1 : la manette d'un autre n'y change rien.
+		if Party.seat_of(event) == 0:
+			_set_active(true)
 		var owner := get_viewport().gui_get_focus_owner()
 		if owner == null or not owner.is_visible_in_tree() or (owner is BaseButton and owner.disabled):
 			var first := first_button()

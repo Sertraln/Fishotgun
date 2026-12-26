@@ -63,8 +63,18 @@ class Bank extends Marker3D:
 	var lake := 0
 
 var banks: Array[Bank] = []
-var fishing_spot: FishingSpot
+## Le banc de poissons du lapin qui agit.
+var fishing_spot: FishingSpot:
+	get: return _shoals[player.seat] if player and player.seat < _shoals.size() else null
+var _shoals: Array[FishingSpot] = []
+## Tous les lapins joués, P1 d'abord ; « player » est celui qui agit, le dernier à avoir touché quelque chose.
+var players: Array[CharacterBody3D] = []
 var player: CharacterBody3D
+## Une scène tient tout le monde : personne ne bouge.
+var hushed := false
+## L'écran partagé de la coop locale, et ce que chacun peut faire là où il est.
+var split: Split
+var prompts := {}
 var _terrain_body: StaticBody3D
 var fishing := false
 var preview := false
@@ -105,6 +115,8 @@ func _ready() -> void:
 	Coelacave.new().plant(self)
 	Crater.new().plant(self)
 	_setup_day_night()
+	split = Split.new(self)
+	add_child(split)
 	_spawn_player()
 	Toon.apply($Shop)
 	Toon.apply($Shopkeeper)
@@ -149,10 +161,8 @@ func enter_game() -> void:
 	$BusStops.show()
 	day_night.set_process(true)
 	_spawn_tree_interactions()
-	fishing_spot = FishingSpot.new()
-	fishing_spot.world = self
-	add_child(fishing_spot)
-	fishing_spot.interacted.connect(func(_by): start_fishing(fishing_spot.lake))
+	_crew()
+	Party.changed.connect(_crew)
 	_spawn_shells()
 	Game.new_day_started.connect(_respawn_shells)
 	_spawn_rain()
@@ -381,16 +391,69 @@ func _spawn_banks() -> void:
 		banks.append(bank)
 
 
+## Un lapin par joueur, chacun avec son banc de poissons. À rappeler quand quelqu'un arrive ou s'en va.
+func _crew() -> void:
+	while players.size() > Party.size():
+		var gone: CharacterBody3D = players.pop_back()
+		if player == gone:
+			player = players[0]
+			if gone.camera.current:
+				player.camera.make_current()
+		gone.queue_free()
+		_shoals.pop_back().queue_free()
+	while players.size() < Party.size():
+		var one: CharacterBody3D = (load(PLAYER_SCENE) as PackedScene).instantiate()
+		one.seat = players.size()
+		(one.get_node("CameraPivot/SpringArm/Camera") as Camera3D).current = false
+		add_child(one)
+		_equip(one)
+		one.spawn_point = players[0].spawn_point
+		var here := players[0].global_position
+		one.arrive(players[0]._beside(here, here - players[0].pivot.global_basis.z, one.seat - 1), here - players[0].pivot.global_basis.z * 40.0, true)
+		one.pivot.rotation = players[0].pivot.rotation
+		one.visible = players[0].visible
+		one.controls_enabled = players[0].controls_enabled
+		players.append(one)
+	for one in players:
+		one._refresh_hands()
+		one.wear_badge()
+		# Un lapin devant l'objectif ne rapproche pas la caméra d'un autre.
+		for other in players:
+			one.arm.add_excluded_object(other.get_rid())
+	while _shoals.size() < players.size():
+		var shoal := FishingSpot.new()
+		shoal.world = self
+		shoal.who = players[_shoals.size()]
+		add_child(shoal)
+		shoal.interacted.connect(func(_by): start_fishing(shoal.lake))
+		_shoals.append(shoal)
+	split.reset()
+
+
+func _equip(one: CharacterBody3D) -> void:
+	one.water_level_at = water_level
+	one.fell_in_water.connect(_on_player_fell_in_water.bind(one))
+	one.splashed.connect(_on_player_splashed)
+
+
+## Le joueur le plus proche de ce point.
+func nearest(at: Vector3) -> CharacterBody3D:
+	var best := player
+	for one in players:
+		if one.global_position.distance_squared_to(at) < best.global_position.distance_squared_to(at):
+			best = one
+	return best
+
+
 func _spawn_player() -> void:
 	player = (load(PLAYER_SCENE) as PackedScene).instantiate()
 	add_child(player)
+	players = [player]
 	var h: Variant = ground_height(SPAWN_POS.x, SPAWN_POS.z)
 	var spawn := Vector3(SPAWN_POS.x, (h if h != null else 0.0) + 0.5, SPAWN_POS.z)
 	player.global_position = spawn
 	player.spawn_point = spawn
-	player.water_level_at = water_level
-	player.fell_in_water.connect(_on_player_fell_in_water)
-	player.splashed.connect(_on_player_splashed)
+	_equip(player)
 	player.snap_camera()
 	player.set_view(Vector3(player.PITCH, 0, 0))
 
@@ -399,39 +462,47 @@ func _spawn_player() -> void:
 
 func _process(_delta: float) -> void:
 	if player:
-		RenderingServer.global_shader_parameter_set("player_focus", Vector3(0, -1000, 0) if preview else player.global_position + Vector3(0, 0.8, 0))
+		var spots: Array[Vector4] = []
+		for i in Party.MOST:
+			var at := players[i].global_position + Vector3(0, 0.8, 0) if i < players.size() and not preview else Vector3(0, -1000, 0)
+			spots.append(Vector4(at.x, at.y, at.z, 1))
+		RenderingServer.global_shader_parameter_set("player_focus", Projection(spots[0], spots[1], spots[2], spots[3]))
 	if preview or travelling or interior:
 		return
 	_update_weather()
 	if not fishing and not Transition.busy and not Dialogue.active and not get_tree().paused:
 		_keep_on_the_way()
-	if not Game.discovered.has(FishDB.CLOUDED) and Volcano.high(player.global_position.x, player.global_position.z):
+	if not Game.discovered.has(FishDB.CLOUDED) and players.any(func(one): return Volcano.high(one.global_position.x, one.global_position.z)):
 		Game.discover(FishDB.CLOUDED)
 		_clouds_part()
-	var target := _current_interactable()
-	if target and not get_tree().paused and not fishing and not Dialogue.active:
-		var copy: String = "[E]   Se lever" if player.seated else target.prompt
-		Ink.button_prompt(prompt_label, copy)
-		prompt_label.show()
-	else:
-		prompt_label.hide()
+	prompts.clear()
+	for one in players if not get_tree().paused and not fishing and not Dialogue.active else []:
+		var target := _current_interactable(one)
+		if target:
+			prompts[one] = "[E]   Se lever" if one.seated else target.prompt
+	# À plusieurs, chaque vue annonce les siennes (coop_pane.gd).
+	prompt_label.visible = prompts.has(player) and not split.on
+	if prompt_label.visible:
+		Ink.button_prompt(prompt_label, prompts[player])
 	if fishing or swarm or player.seated or get_tree().paused or Transition.busy or Dialogue.active:
 		return
 	for stop in bus_stops:
-		if _open(stop) and not stop.known() and stop.global_position.distance_to(player.global_position) < BusStop.NOTICE:
-			_take_bus(stop)
-			return
+		for one in players if _open(stop) and not stop.known() else []:
+			if stop.global_position.distance_to(one.global_position) < BusStop.NOTICE:
+				player = one
+				_take_bus(stop)
+				return
 
 
-func _current_interactable() -> Interactable:
-	if player == null:
+func _current_interactable(who := player) -> Interactable:
+	if who == null:
 		return null
 	var best: Interactable = null
 	var best_d := INF
 	for node in get_tree().get_nodes_in_group("interactable"):
 		var it := node as Interactable
-		if it.player_inside() and _open(it):
-			var d := it.global_position.distance_to(player.global_position)
+		if it.holds(who) and _open(it):
+			var d := it.global_position.distance_to(who.global_position)
 			if d < best_d:
 				best = it
 				best_d = d
@@ -444,7 +515,7 @@ func _open(it: Interactable) -> bool:
 		Quests.Step.NONE: return true
 		Quests.Step.GIFT: return it.name == "ShopkeeperTalk" or it.get_parent() == burrow
 		Quests.Step.STOP: return it is BusStop and it.id == "boutique" or it.get_parent() == burrow
-	return it == fishing_spot and fishing_spot.lake == Quests.POND or it.get_parent() == burrow
+	return it is FishingSpot and it.lake == Quests.POND or it.get_parent() == burrow
 
 
 ## L'arrêt n'existe pas pour qui n'a pas encore vu le marchand.
@@ -457,10 +528,16 @@ func _show_stops() -> void:
 
 ## Pendant les premiers pas, le lapin ne s'égare pas : trop loin du chemin, il fait demi-tour tout seul.
 func _keep_on_the_way() -> void:
+	for one in players:
+		if one.controls_enabled and Quests.way_back(one.global_position) != Vector2.ZERO:
+			player = one
+			await _turn_back()
+			return
+
+
+func _turn_back() -> void:
 	var at := player.global_position
 	var way := Quests.way_back(at)
-	if way == Vector2.ZERO or not player.controls_enabled:
-		return
 	travelling = true
 	player.set_controls_enabled(false)
 	hud.toast(Quests.SCOLD[Quests.first_steps()])
@@ -492,10 +569,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if swarm and event.is_action_pressed("interact"):
 		hud.toast("Sème d’abord les abeilles !")
 		return
-	if event.is_action_pressed("interact") and not get_tree().paused:
-		var target := _current_interactable()
-		if target:
-			target.interact(player)
+	for one in players if not get_tree().paused else []:
+		if not event.is_action_pressed(Party.act(one.seat, "interact")):
+			continue
+		var target := _current_interactable(one)
+		if target and one.controls_enabled:
+			player = one
+			target.interact(one)
 
 
 func _set_paused(on: bool) -> void:
@@ -515,11 +595,18 @@ func _on_player_splashed(at: Vector3, force: float) -> void:
 	Splash.burst(self, at, force)
 
 
-func _on_player_fell_in_water() -> void:
-	player.set_controls_enabled(false)
-	player.sink()
-	await Transition.play(func(): player.return_to_safe_ground(), SPLASH_TIME)
-	player.set_controls_enabled(true)
+func _on_player_fell_in_water(who: CharacterBody3D) -> void:
+	who.set_controls_enabled(false, true)
+	who.sink()
+	if Party.several():
+		# Les autres jouent toujours : pas de rideau, il reparaît sur la berge.
+		await get_tree().create_timer(SPLASH_TIME + 0.5, false).timeout
+		if not is_instance_valid(who):
+			return
+		who.return_to_safe_ground()
+	else:
+		await Transition.play(func(): who.return_to_safe_ground(), SPLASH_TIME)
+	who.controls_enabled = not hushed
 
 
 # --- Pêche -------------------------------------------------------------------
@@ -538,13 +625,15 @@ func start_fishing(lake: int) -> void:
 	player.set_controls_enabled(false)
 	player.velocity = Vector3.ZERO
 	hud.set_overlay_visible(false)
-	fishing_spot.set_process(false)
-	fishing_spot.hide()
+	for shoal in _shoals:
+		shoal.set_process(false)
+		shoal.hide()
 	var hunt := BaitHunt.new()
 	add_child(hunt)
 	hunt.start(self, lake)
 	await hunt.finished
-	fishing_spot.set_process(true)
+	for shoal in _shoals:
+		shoal.set_process(true)
 	hud.set_overlay_visible(true)
 	fishing = false
 	player.set_controls_enabled(true)
@@ -725,11 +814,20 @@ func _spawn_rain() -> void:
 	add_child(rain)
 
 
+var _showers: Array[CPUParticles3D] = []
+
 func _update_weather() -> void:
 	if rain == null or player == null:
 		return
-	rain.emitting = Game.is_raining() and cave == null
-	rain.global_position = player.global_position + Vector3(0, 12, 0)
+	# Chaque joueur a son averse au-dessus de la tête.
+	while _showers.size() < players.size():
+		_showers.append(rain if _showers.is_empty() else rain.duplicate())
+		if _showers.size() > 1:
+			add_child(_showers[-1])
+	for i in _showers.size():
+		_showers[i].emitting = Game.is_raining() and cave == null and i < players.size()
+		if i < players.size():
+			_showers[i].global_position = players[i].global_position + Vector3(0, 12, 0)
 
 
 # --- Fishobus ----------------------------------------------------------------

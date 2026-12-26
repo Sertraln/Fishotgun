@@ -27,5 +27,10 @@ func player_inside() -> bool:
 	return false
 
 
+## Vrai si ce lapin-là est dans la zone.
+func holds(who: Node3D) -> bool:
+	return overlaps_body(who)
+
+
 func interact(by: Node) -> void:
 	interacted.emit(by)

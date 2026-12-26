@@ -38,14 +38,12 @@ func setup() -> void:
 	world = get_parent()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Cadre et étiquette en pixel art (101 et 87 texels de large), la carte dans le trou du cadre.
-	board = Control.new()
-	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(board)
+	var made := make_board(self, true)
+	board = made[0]
+	chart = made[1]
 	board.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	board.position = Vector2(get_viewport().get_visible_rect().size.x - 214, 9)
-	chart = preload("res://scripts/lake_map.gd").tiny(board, 26, 26, 150)
-	var legend := _wood("etiquette", 14, 194)
-	_wood("cadre", 0, 0)
+	var legend: Control = board.get_node("Legende")
 	map_key = Ink.label(legend, "", 14, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.stroke(map_key, 5)
 	Ink.place(map_key, 0, 16, 174, 20)
@@ -113,13 +111,24 @@ func _build_badge() -> void:
 	dex_key = Ink.label(cap, "", 19, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	dex.add_child(DexNews.new())
 
-func _wood(piece: String, x: float, y: float) -> TextureRect:
+## La minimap dans son cadre de rondins : [le cadre, la carte].
+func make_board(parent: Node, legend := false) -> Array:
+	var frame := Control.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(frame)
+	var land: Control = preload("res://scripts/lake_map.gd").tiny(frame, 26, 26, 150)
+	if legend:
+		_wood(frame, "etiquette", 14, 194).name = "Legende"
+	_wood(frame, "cadre", 0, 0)
+	return [frame, land]
+
+func _wood(frame: Control, piece: String, x: float, y: float) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = load("res://assets/ui/minimap/%s_rondins.png" % piece)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	board.add_child(rect)
+	frame.add_child(rect)
 	Ink.place(rect, x, y, rect.texture.get_width() * 2.0, rect.texture.get_height() * 2.0)
 	return rect
 
@@ -229,15 +238,21 @@ func _input(event: InputEvent) -> void:
 			Music.cue(300 if Game.quests_folded else 380)
 			for card: QuestCard in _quests.get_children():
 				card.fold(Game.quests_folded)
-	elif event.is_action_pressed("hold_next"):
+	elif range(Party.size()).any(func(i): return event.is_action_pressed(Party.act(i, "hold_next"))):
+		_hold_by(event)
 		Game.hold(Game.held + 1)
 		Music.cue(430)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var slot: int = event.physical_keycode - KEY_1
 		if slot in range(Game.bag.size()):
 			get_viewport().set_input_as_handled()
+			_hold_by(event)
 			Game.hold(slot)
 			Music.cue(430)
+
+## Le poisson sorti du sac va dans les bras de celui qui l'a demandé.
+func _hold_by(event: InputEvent) -> void:
+	Party.holder = Party.seat_of(event)
 
 const KEEPER := "Le marchand"
 var _chatting := false
@@ -304,7 +319,7 @@ func _patter() -> String:
 ## part les chercher, il lui donne la lance de son père.
 func _first_meeting() -> void:
 	await _hear([
-		"Bonjour, bonj… Oh. Ces oreilles." + (" Ce flotteur autour du cou !" if Kin.hero() == 0 else ""),
+		"Bonjour, bonj… Oh. Ces oreilles." + (" Ce flotteur autour du cou !" if Party.hero(world.player.seat) == 0 else ""),
 		"Tu es de la portée du terrier d'à côté. Ton père et moi, on a usé la même berge pendant des années. Mon meilleur ami."])
 	world.get_node("Shopkeeper/Attention").mood = "sad"
 	if await Dialogue.ask(KEEPER, "Dix-huit ans que je ne les ai pas revus, tes parents. C'est long, dix-huit ans.", ["Que s'est-il passé, cette nuit-là ?", "Ils étaient comment ?"]) == 1:
@@ -433,6 +448,21 @@ func set_overlay_visible(on: bool) -> void:
 	if not on:
 		$Prompt.hide()
 
+## L'écran se partage, ou redevient celui d'un seul : la boussole et la carte reprennent leur place.
+func share_screen(on: bool) -> void:
+	if not compass:
+		return
+	compass.who = world.players[0]
+	if not on:
+		squeeze(false)
+		CoopPane.place(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size), compass, board)
+
+## Dans un quart d'écran, la bourse et les quêtes se font petites.
+func squeeze(tight: bool) -> void:
+	badge.scale = Vector2.ONE * (0.75 if tight else 1.0)
+	_quests.scale = Vector2.ONE * (0.6 if tight else 1.0)
+	_quests.position.y = 104.0 if tight else 134.0
+
 func route(lake: int) -> void:
 	_aim(null, "")
 	if lake <= -5 and Quests.log_book()[-5 - lake].node == "FishoBus":
@@ -469,4 +499,4 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 0.055
-	chart.follow(world.player, pin)
+	chart.follow(world.players[0], pin)

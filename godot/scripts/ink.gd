@@ -232,10 +232,10 @@ const PAD_LETTERS := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", J
 
 ## Invite d'action : « [E]   Examiner » au clavier, pastille du bouton + texte à la manette.
 ## copy contient le repère [E], remplacé par la touche de l'action.
-static func button_prompt(l: Label, copy: String, action := "interact") -> void:
+static func button_prompt(l: Label, copy: String, action := "interact", pad := Pad.showing()) -> void:
 	var badge := l.get_node_or_null("PadBadge") as Panel
 	var face := Game.pad_face(action)
-	if not Pad.showing() or face < 0 or not copy.contains("[E]"):
+	if not pad or face < 0 or not copy.contains("[E]"):
 		l.text = copy.replace("[E]", "[%s]" % Game.key_name(action))
 		if badge:
 			badge.hide()

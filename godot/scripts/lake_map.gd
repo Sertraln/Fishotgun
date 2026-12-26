@@ -57,7 +57,9 @@ static var _icons := {}
 const TEXEL := 2.0
 ## Un gros pixel couvre 1 m, soit exactement 2 pixels de l'atlas : le terrain ne scintille pas en marchant.
 const MINI_SCALE := 1.0
-const BUNNY := preload("res://assets/ui/minimap/repere_lapin.png")
+## Le joueur que la carte suit, et les autres : [place, où, vers où].
+var seat := 0
+var pals: Array[Array] = []
 const GOAL := preload("res://assets/ui/minimap/repere_cible.png")
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
@@ -276,8 +278,13 @@ func pick(at: Vector2) -> void:
 func follow(player: CharacterBody3D, destination: Node3D, outside: Variant = null) -> void:
 	player_pos = flat(player.global_position if outside == null else outside)
 	facing = flat(-player.pivot.global_basis.z).normalized()
+	seat = player.seat
+	pals.clear()
+	for one in player.get_parent().players if outside == null else []:
+		if one != player:
+			pals.append([one.seat, flat(one.global_position), flat(-one.pivot.global_basis.z).normalized()])
 	spin = 0.0
-	var cam := player.get_viewport().get_camera_3d()
+	var cam: Camera3D = player.get_parent().split.eye_of(player)
 	if mini and cam:
 		var ahead := flat(-cam.global_basis.z)
 		if ahead.length() > 0.01:
@@ -357,17 +364,40 @@ func _draw() -> void:
 		_stamp(GOAL, plot(flat(pin.global_position)).clamp(inset, size - inset))
 	var here := (size / 2.0).floor() if mini else plot(player_pos).clamp(Vector2(20, 24), size - Vector2(20, 20))
 	if mini:
-		_stamp(BUNNY, here - Vector2(0, texel))
+		# Les autres d'abord, retenus au bord quand ils sont trop loin : on sait toujours vers où aller.
+		for one in pals:
+			_stamp_head(one[0], plot(one[1]).clamp(Vector2(7, 14), size - Vector2(7, 8)))
+		_stamp_head(seat, here - Vector2(0, texel))
 		return
-	# Le lapin, deux fois plus gros, dans un rond, et une flèche dans la direction de son regard.
-	var way := facing.rotated(spin)
+	for one in pals:
+		_portrait(one[0], plot(one[1]).clamp(Vector2(20, 24), size - Vector2(20, 20)), one[2])
+	_portrait(seat, here, facing)
+
+## Sa tête sur la minimap, et son numéro au-dessus quand on est plusieurs.
+func _stamp_head(who: int, at: Vector2) -> void:
+	_stamp(Kin.LIST[Party.hero(who)].mark, at)
+	if Party.several():
+		# Trois pixels de large par signe : un P, un chiffre.
+		var from := (at + Vector2(-4, -13)).round()
+		draw_rect(Rect2(from - Vector2.ONE, Vector2(9, 7)), Ink.DARK)
+		for sign: Array in [["111101111100100", 0], [["010110010010111", "111001111100111", "111001111001111", "101101111001001"][who], 4]]:
+			for k in 15:
+				if sign[0][k] == "1":
+					draw_rect(Rect2(from + Vector2(sign[1] + k % 3, k / 3), Vector2.ONE), Kin.SEATS[who].lightened(0.25))
+
+## Sa tête en grand, dans un rond, et une flèche dans la direction de son regard.
+func _portrait(who: int, here: Vector2, look: Vector2) -> void:
+	var way := look.rotated(spin)
 	var tip := here + way * 34.0
 	draw_colored_polygon(PackedVector2Array([tip + way * 5.0, here + way * 14.0 + way.orthogonal() * 17.0, here + way * 14.0 - way.orthogonal() * 17.0]), Ink.DARK)
 	draw_circle(here, 24.0, Ink.DARK)
 	draw_colored_polygon(PackedVector2Array([tip, here + way * 16.0 + way.orthogonal() * 12.0, here + way * 16.0 - way.orthogonal() * 12.0]), Ink.GOLD)
-	draw_circle(here, 20.0, Color("7ac0a4"))
-	var art := BUNNY.get_size() * 3.0
-	draw_texture_rect(BUNNY, Rect2(here - art / 2.0, art), false)
+	draw_circle(here, 20.0, Kin.SEATS[who] if Party.several() else Color("7ac0a4"))
+	var face: Texture2D = Kin.LIST[Party.hero(who)].mark
+	var art := face.get_size() * 3.0
+	draw_texture_rect(face, Rect2(here - art / 2.0, art), false)
+	if Party.several():
+		caption("P%d" % (who + 1), here - Vector2(0, 33), 17, Kin.SEATS[who].lightened(0.2))
 
 ## Un nom inconnu, puis son petit éclat : les « ? » rentrent en eux-mêmes, le nom jaillit, huit étincelles s'écartent.
 func _bloom(copy: String, at: Vector2, px: int) -> void:

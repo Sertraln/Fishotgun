@@ -1,12 +1,13 @@
 class_name FishingSpot
 extends Interactable
 ## On pêche partout le long des rives : il n'y a qu'un banc, qui vient nager devant le lapin
-## dès que l'eau est à portée de fusil.
+## dès que l'eau est à portée de fusil. Chaque joueur a le sien.
 const REACH := 3.2          # le bord de l'eau à cette distance suffit
 const SWIM_DEPTH := 1.7     # mètres d'eau libre autour du banc
 const FADE := 0.3
 
 var world: Node3D
+var who: CharacterBody3D
 var zone := 0
 var lake := 0
 var swimmers: Array[MeshInstance3D] = []
@@ -37,11 +38,14 @@ func _ready() -> void:
 func player_inside() -> bool:
 	return _open
 
+func holds(one: Node3D) -> bool:
+	return _open and one == who
+
 func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.12
-		seek(world.player.global_position)
+		seek(who.global_position)
 	# Le banc plonge avant de changer de place, puis remonte.
 	var here := _open and global_position.distance_to(_goal) < 4.5
 	_shown = move_toward(_shown, 1.0 if here else 0.0, delta / FADE)

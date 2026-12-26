@@ -213,7 +213,7 @@ signal save_failed
 var profile := "user://lake.cfg"
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","fresh"]
+const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","catches","records","pending"]
@@ -237,6 +237,8 @@ var speed_cap := true
 var skin := "rabbit"
 ## Le lapin choisi au début (Kin.LIST), et le nom de celui qui le joue.
 var hero := "pruneau"
+## Ceux de P2, P3 et P4 la dernière fois qu'ils ont joué (party.gd).
+var mates := []
 var pseudo := "Joueur 1"
 var totals := {}
 var picked_today := {}
@@ -617,6 +619,8 @@ func load_profile() -> void:
 	speed_cap = cfg.get_value("village","speed_cap",true) == true
 	skin = str(cfg.get_value("village","skin","rabbit"))
 	hero = str(cfg.get_value("village","hero","pruneau"))
+	mates = (cfg.get_value("village","mates",[]) as Array).filter(func(id): return Kin.LIST.any(func(one): return one.id == id)).slice(0, 3)
+	Party.settle.call_deferred()
 	pseudo = str(cfg.get_value("village","pseudo","Joueur 1")).left(14)
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)
 	day = maxi(1,int(cfg.get_value("village","day",1)))
@@ -712,6 +716,7 @@ func rebind(action: String, key: int) -> void:
 	_add_keys(action,[key])
 	if PAD.has(action):
 		_add_pad(action)
+	Party.wire()
 	bindings[action] = key
 
 ## Noms affichés à l'écran quand une manette Xbox est branchée.

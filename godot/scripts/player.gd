@@ -24,6 +24,8 @@ const SKINS := {
 var _skin := "rabbit"
 ## Le lapin de la portée que montre la peau « rabbit » (kin.gd).
 var _hero := "pruneau"
+## P1 à P4, de 0 à 3 (party.gd).
+var seat := 0
 var seated := false
 var _seat_return := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
@@ -87,6 +89,8 @@ var _jump_spot := Vector3.ZERO
 var _from_jump := false
 ## Recul choisi à la molette ; le bras se raccourcit si l'eau est en dessous.
 var _zoom := 0.0
+## Recul en plus, dans la bande basse d'un écran partagé (split.gd).
+var room := 1.0
 var _in_water := false
 ## Une seule éclaboussure par bain : remis à faux quand les pieds ressortent.
 var _splashed := false
@@ -126,9 +130,27 @@ func _ready() -> void:
 			if _anim.has_animation(a):
 				_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		_play("reste")
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if seat == 0:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	visibility_changed.connect(func():
+		for one in _followers():
+			one.visible = visible)
 	Game.changed.connect(_refresh_hands)
 	_refresh_hands()
+
+
+## Ceux qui font comme lui, quand c'est lui qui agit : une scène arrête, cache ou déplace toute l'équipe.
+func _followers() -> Array:
+	return get_parent().players.filter(func(one): return one != self) if Party.several() and get_parent().get("player") == self else []
+
+
+## L'action de sa propre manette.
+func _on(action: String) -> String:
+	return Party.act(seat, action)
+
+
+func _push() -> Vector2:
+	return Input.get_vector(_on("move_left"), _on("move_right"), _on("move_forward"), _on("move_back"))
 
 
 ## Arme dans le dos et poisson dans les bras, selon ce qui est choisi.
@@ -140,9 +162,14 @@ var _neck: Attention.Neck
 var _size := 1.0
 
 func _refresh_hands() -> void:
-	if (Game.skin != _skin or Game.hero != _hero) and SKINS.has(Game.skin):
-		_skin = Game.skin
-		_hero = Game.hero
+	if seat >= Party.size():
+		return
+	# Les peaux de la console ne vont qu'à P1.
+	var coat: String = Game.skin if seat == 0 else "rabbit"
+	var id: String = Kin.LIST[Party.hero(seat)].id
+	if (coat != _skin or id != _hero) and SKINS.has(coat):
+		_skin = coat
+		_hero = id
 		set_skin(SKINS[_skin])
 		return
 	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
@@ -154,7 +181,7 @@ func _refresh_hands() -> void:
 		_gun_look = look
 		Weapons.dress(gun, Game.weapon, peel)
 	update_cat()
-	var fish: Dictionary = Game.bag[Game.held] if Game.held in range(Game.bag.size()) else {}
+	var fish: Dictionary = Game.bag[Game.held] if Game.held in range(Game.bag.size()) and Party.holder == seat else {}
 	if is_same(fish, _load_of) or (fish.is_empty() and _load_of.is_empty()):
 		return
 	_load_of = fish
@@ -247,9 +274,9 @@ func set_skin(path: String) -> void:
 		model.remove_child(child)
 		child.queue_free()
 	var family := _skin == "rabbit"
-	var skin: Node3D = (Kin.LIST[Kin.hero()].model if family else load(path) as PackedScene).instantiate()
+	var skin: Node3D = (Kin.LIST[Party.hero(seat)].model if family else load(path) as PackedScene).instantiate()
 	model.add_child(skin)
-	_size = Kin.LIST[Kin.hero()].size if family else 1.0
+	_size = Kin.LIST[Party.hero(seat)].size if family else 1.0
 	skin.scale = Vector3.ONE * _size
 	model.position.y = 0.0
 	_fit_model_on_feet()
@@ -271,6 +298,25 @@ func set_skin(path: String) -> void:
 	_gun_look = ""
 	_load_of = {}
 	_refresh_hands()
+
+
+## À plusieurs, son numéro flotte au-dessus de ses oreilles, à la couleur du joueur.
+var _badge: Label3D
+
+func wear_badge() -> void:
+	if not _badge:
+		_badge = Label3D.new()
+		_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_badge.font_size = 64
+		_badge.pixel_size = 0.0065
+		_badge.outline_size = 22
+		_badge.outline_modulate = Ink.DARK
+		_badge.position.y = 2.75 * _size
+		add_child(_badge)
+		CurveFollow.attach(_badge)
+	_badge.text = "P%d" % (seat + 1)
+	_badge.modulate = Kin.SEATS[seat]
+	_badge.visible = Party.several()
 
 
 func _give_arms() -> void:
@@ -333,7 +379,7 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not controls_enabled:
+	if not controls_enabled or seat > 0:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -349,17 +395,17 @@ func _physics_process(delta: float) -> void:
 		water_level = water_level_at.call(global_position.x, global_position.z)
 	if seated:
 		# Assis : un pas ou un saut suffit pour se relever.
-		var push := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if controls_enabled else Vector2.ZERO
-		if push.length() > 0.3 or (controls_enabled and Input.is_action_just_pressed("jump")):
+		var push := _push() if controls_enabled else Vector2.ZERO
+		if push.length() > 0.3 or (controls_enabled and Input.is_action_just_pressed(_on("jump"))):
 			stand_up()
 		else:
 			_update_camera(delta)
 			_update_shadow()
 			return
 	if flying and controls_enabled:
-		var push := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var push := _push()
 		var way := get_viewport().get_camera_3d().global_basis * Vector3(push.x, 0, push.y) + Vector3.UP * Input.get_axis("photo_down", "photo_up")
-		global_position += way * (48.0 if Input.is_action_pressed("sprint") else 14.0) * delta
+		global_position += way * (48.0 if Input.is_action_pressed(_on("sprint")) else 14.0) * delta
 		velocity = Vector3.ZERO
 		_update_model(Vector3(way.x, 0, way.z), delta)
 		_update_camera(delta)
@@ -370,9 +416,9 @@ func _physics_process(delta: float) -> void:
 
 	var input := Vector2.ZERO
 	if controls_enabled:
-		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		input = _push()
 		# Maintenir Espace enchaîne les sauts automatiquement.
-		if Input.is_action_pressed("jump") and is_on_floor():
+		if Input.is_action_pressed(_on("jump")) and is_on_floor():
 			# Pas de plafond : chaque saut enchaîné ajoute de la vitesse (bhop).
 			_chain = _chain+1 if _last_ground < 0.12 and input.length() > 0.7 else 0
 			if Game.speed_cap:
@@ -385,16 +431,16 @@ func _physics_process(delta: float) -> void:
 				_from_jump = true
 
 	# Direction relative à la caméra qui filme (fixe dans les salles), à plat ; pas plus rapide en diagonale.
-	var yaw := get_viewport().get_camera_3d().global_basis.get_euler().y
+	var yaw: float = get_parent().split.eye_of(self).global_basis.get_euler().y
 	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, yaw) + led
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var speed := walk_speed * (sprint_multiplier if controls_enabled and Input.is_action_pressed("sprint") else 1.0)
+	var speed := walk_speed * (sprint_multiplier if controls_enabled and Input.is_action_pressed(_on("sprint")) else 1.0)
 	var planar := Vector2(velocity.x,velocity.z)
 	var wish := Vector2(dir.x,dir.z)
 	if is_on_floor() and velocity.y <= 0.0:
 		_last_ground += delta
-		if _chain > 0 and controls_enabled and Input.is_action_pressed("jump") and planar.length() > speed:
+		if _chain > 0 and controls_enabled and Input.is_action_pressed(_on("jump")) and planar.length() > speed:
 			# Atterrissage d'un bhop : on garde l'élan, on ne fait que l'orienter.
 			planar = minf(planar.length(), MAX_AIR_SPEED if Game.speed_cap else INF) * planar.normalized().slerp(wish.normalized() if wish.length() > 0.1 else planar.normalized(), minf(acceleration*delta,1.0))
 		else:
@@ -464,7 +510,7 @@ func sink() -> void:
 func _update_camera(delta: float) -> void:
 	if controls_enabled:
 		# Stick droit de la manette.
-		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		var look := Input.get_vector(_on("look_left"), _on("look_right"), _on("look_up"), _on("look_down"))
 		if look.length() > 0.0:
 			_turn_view(-look.x * 150.0 * delta, -look.y * 90.0 * delta)
 	var target := global_position + _pivot_offset
@@ -477,10 +523,10 @@ func _update_camera(delta: float) -> void:
 func _keep_above_water() -> void:
 	var lowest := water_level + water_clearance
 	pivot.global_position.y = maxf(pivot.global_position.y, lowest)
-	arm.spring_length = _zoom
+	arm.spring_length = _zoom * room
 	var drop := -pivot.global_basis.z.y
 	if drop > 0.0:
-		arm.spring_length = minf(_zoom, (pivot.global_position.y - lowest) / drop)
+		arm.spring_length = minf(_zoom * room, (pivot.global_position.y - lowest) / drop)
 
 
 ## Oriente la caméra d'un coup (degrés).
@@ -616,13 +662,23 @@ func stand_up() -> void:
 		_current_anim = "reste"
 
 
-func set_controls_enabled(on: bool) -> void:
+## « alone » : lui seul s'arrête (il est tombé à l'eau), les autres continuent.
+func set_controls_enabled(on: bool, alone := false) -> void:
 	controls_enabled = on
+	if not alone:
+		if get_parent().get("player") == self:
+			get_parent().hushed = not on
+		for one in _followers():
+			one.controls_enabled = on
 	if on:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func arrive(bank: Vector3, destination: Vector3) -> void:
+## Les autres arrivent avec lui, à ses côtés.
+func arrive(bank: Vector3, destination: Vector3, alone := false) -> void:
+	var pals := [] if alone else _followers()
+	for i in pals.size():
+		pals[i].arrive(_beside(bank, destination, i), destination, true)
 	_safe_positions.clear()
 	_safe_positions.append(bank)
 	global_position = bank
@@ -631,3 +687,18 @@ func arrive(bank: Vector3, destination: Vector3) -> void:
 	pivot.look_at(destination, Vector3.UP)
 	pivot.rotation.x = deg_to_rad(PITCH)
 	model.rotation.y = pivot.rotation.y
+
+
+## Une place libre à côté de « bank », sur le même sol ; à défaut, la même.
+func _beside(bank: Vector3, destination: Vector3, i: int) -> Vector3:
+	var ahead := (destination - bank) * Vector3(1, 0, 1)
+	var side := ahead.normalized().cross(Vector3.UP) if ahead.length() > 0.01 else Vector3.RIGHT
+	var space := get_world_3d().direct_space_state
+	for step: Vector3 in [side * [0.95, -0.95, 1.9][i], side * [-0.95, 1.9, -1.9][i], -ahead.normalized() * (0.9 + 0.5 * i), side * 0.5 * (i + 1)]:
+		var there := bank + step
+		var down := PhysicsRayQueryParameters3D.create(there + Vector3.UP * 1.2, there + Vector3.DOWN * 1.5, collision_mask)
+		down.exclude = get_parent().players.map(func(one): return one.get_rid())
+		var hit := space.intersect_ray(down)
+		if hit and hit.position.y > (water_level_at.call(there.x, there.z) if water_level_at.is_valid() else -INF) + 0.1:
+			return Vector3(there.x, hit.position.y + 0.1, there.z)
+	return bank

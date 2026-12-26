@@ -8,6 +8,8 @@ const FLAT_ZONE := 17.0
 var _target: Node3D
 var _base := Vector3.ZERO
 static var _curve := -1.0
+## Les caméras d'un écran partagé (split.gd). Vide : celle de la fenêtre.
+static var eyes: Array[Camera3D] = []
 
 
 static func attach(target: Node3D) -> void:
@@ -40,4 +42,8 @@ func _process(_delta: float) -> void:
 	var holder := _target.get_parent() as Node3D
 	if cam == null or holder == null:
 		return
+	# shortcut: une seule place pour toutes les vues, juste pour la plus proche ; un shader par texte réglerait les autres.
+	for i in eyes.size():
+		if i == 0 or eyes[i].global_position.distance_squared_to(holder.global_position) < cam.global_position.distance_squared_to(holder.global_position):
+			cam = eyes[i]
 	_target.position = _base + holder.global_basis.inverse() * Vector3(0, -drop(cam, holder.to_global(_base)), 0)

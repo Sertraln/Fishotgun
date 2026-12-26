@@ -211,7 +211,7 @@ func _family(at: Vector2, big: float, drawn: float) -> void:
 		_pen.draw_colored_polygon(PackedVector2Array([hub + Vector2(-r * 0.72 - g, r * 0.62), hub + Vector2(r * 0.72 + g, r * 0.62), at + Vector2(0, g * 1.4)]), one[1])
 		_pen.draw_circle(hub, r + g, one[1])
 	_pen.draw_circle(hub, r - 2.2, Color("4b3b68") if gone else Color("5b3590"))
-	var head: Texture2D = preload("res://scripts/lake_map.gd").BUNNY
+	var head: Texture2D = Kin.LIST[Kin.hero()].mark
 	var size := head.get_size() * roundf(big) * (17.0 / head.get_height())
 	_pen.draw_texture_rect(head, Rect2((hub - size / 2.0 - Vector2(0, 0.5)).round(), size.round()), false, Color("a79fc0") if gone and back > 0.5 else Color.WHITE)
 	_cross(hub, r * 1.12, drawn)
@@ -297,7 +297,7 @@ func _frame() -> void:
 	_pen.draw_style_box(card, Rect2(8, SCREEN.y - tall - 7, SCREEN.x - 16, tall))
 	_words(_note, Vector2(SCREEN.x / 2.0, SCREEN.y - tall + 17), 23, Color("fff4d8"))
 	if _under != "":
-		var head: Texture2D = preload("res://scripts/lake_map.gd").BUNNY
+		var head: Texture2D = Kin.LIST[Kin.hero()].mark
 		_words(_under, Vector2(SCREEN.x / 2.0 + 38, SCREEN.y - 14), 20, GOLD)
 		for i in 3:
 			var grown := clampf(kin - i, 0.0, 1.0)
