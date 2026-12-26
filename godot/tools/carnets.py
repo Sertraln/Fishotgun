@@ -186,6 +186,11 @@ LETTERS = {
     "P": (0.85, [[(0, 1), (0, 0), (0.45, 0)] + arc(0.45, 0.28, 0.55, 0.28, -90, 90) + [(0, 0.56)]]),
     "R": (0.9, [[(0, 1), (0, 0), (0.45, 0)] + arc(0.45, 0.27, 0.50, 0.27, -90, 90) + [(0, 0.54)], [(0.45, 0.54), (1, 1)]]),
     "S": (0.85, [arc(0.5, 0.26, 0.48, 0.26, -25, -270, 12) + arc(0.5, 0.75, 0.50, 0.25, -90, 155, 12)]),
+    "M": (1.2, [[(0, 1), (0, 0), (0.5, 0.65), (1, 0), (1, 1)]]),
+    "T": (0.85, [[(0, 0), (1, 0)], [(0.5, 0), (0.5, 1)]]),
+    "U": (0.95, [[(0, 0), (0, 0.62)] + arc(0.5, 0.62, 0.5, 0.38, 180, 0) + [(1, 0)]]),
+    "V": (1.0, [[(0, 0), (0.5, 1), (1, 0)]]),
+    "!": (0.0, [[(0, 0), (0, 0.62)], [(0, 1), (0, 1.02)]]),
     "X": (0.95, [[(0, 0), (1, 1)], [(1, 0), (0, 1)]]),
 }
 
@@ -371,65 +376,111 @@ def fishodex_cover():
     return s.save("fishodex_couverture")
 
 
-def notebook(seed):
-    """Une page de cahier : papier crème, lignes bleu pâle, marge rouge."""
-    s = Sheet(fill=PAPER, seed=seed)
-    s.put((s.blobs(26, seed) > 0.66), "f1e2c2")
-    s.put((s.ys % 20 == 12) & (s.ys > 40), "c9d6d3")
-    s.put(s.xs == 26, "dd9c8c")
+def old_paper(seed, gutter):
+    """Le vieux papier du carnet : crème passé, bords roussis, l'ombre de la reliure du côté « gutter » (0 ou PW)."""
+    s = Sheet(fill="ecdcb6", seed=seed)
+    s.put(s.blobs(40, seed) > 0.64, "e6d3a8")
+    edge = np.minimum(np.abs(PW - gutter - s.xs), np.minimum(s.ys, PH - 1 - s.ys)) + (s.blobs(22, seed + 2) - 0.5) * 7 + (s.blobs(5, seed + 4) - 0.5) * 2
+    s.put(edge < 3.5, "dcc592"); s.put(edge < 0.8, "bf9f68")
+    near = np.abs(s.xs - gutter)
+    s.shade(near < 13, 0.90); s.shade(near < 6, 0.84)
     return s
 
 
+def block(s, words, x, y, high, wide, brush, color, shade=None, drop=2, gap=3):
+    """Lettres d'affiche, à bouts carrés et d'une seule couleur ; « shade » : la deuxième encre, décalée."""
+    size = [LETTERS[c][0] * wide + brush + gap if c != " " else wide * 0.6 for c in words]
+    at, m = x - (sum(size) - gap) / 2 + brush / 2, np.zeros((s.h, s.w), bool)
+    for c, step in zip(words, size):
+        for stroke in LETTERS[c][1] if c != " " else ():
+            m |= s.line([(at + px * LETTERS[c][0] * wide, y - high / 2 + py * high) for px, py in stroke], brush)
+        at += step
+    if shade:
+        under = np.zeros_like(m)
+        for d in range(1, drop + 1):
+            under[d:, d:] |= m[:-d, :-d]
+        s.put(under, shade)
+    s.put(m, color)
+
+
+def palm(s, clip, x, y, lean, high, k, dark, light):
+    """Un palmier d'affiche : un tronc qui penche, des palmes dentelées, deux encres."""
+    trunk = [(x + lean * t * t, y - high * t) for t in [i / 8 for i in range(9)]]
+    s.put(s.poly([(px - 4.5 + 2 * i / 8, py) for i, (px, py) in enumerate(trunk)] + [(px + 4.5 - 2 * i / 8, py) for i, (px, py) in reversed(list(enumerate(trunk)))]) & clip, dark)
+    tx, ty = trunk[-1]
+    for i, (dx, up, down) in enumerate(((-30, 4, 40), (28, 4, 42), (-48, 12, 24), (46, 13, 22), (-42, 22, 2), (40, 23, 0), (-20, 24, -14), (19, 24, -15))):
+        rib = [(tx + dx * k * t, ty - up * k * 4 * t * (1 - t) + down * k * t * t) for t in [j / 12 for j in range(13)]]
+        fat = lambda t: 13 * k * math.sin(math.pi * min(1, t * 0.9 + 0.08)) ** 0.7
+        low = [(px, py + fat(j / 12) * (1 if j % 2 else 0.5)) for j, (px, py) in enumerate(rib)]
+        s.put(s.poly([(px, py - fat(j / 12) * 0.35) for j, (px, py) in enumerate(rib)] + low[::-1]) & clip, dark)
+        s.put(s.line(rib[1:-2], 1.6) & clip, light)
+    for dx, dy in ((-4, 5), (4, 6), (0, 9)):
+        s.put(s.disc(tx + dx, ty + dy, 4.2) & clip, dark); s.put(s.disc(tx + dx - 0.6, ty + dy - 0.8, 2) & clip, light)
+
+
 def fishodex_promise():
-    """Page de garde : la promesse, dessinée au crayon de couleur."""
-    s = notebook(11)
-    s.text("Le paradis", 128, 34, 33, PEN, most=190)
-    s.text("vous attend", 128, 64, 25, PEN, most=190)
-    s.text("au Terminus !", 128, 92, 29, CLOTH, most=190)
-    s.put(s.line(hand([(70, 109), (128, 112), (188, 108)], 8, 0.8), 3), CLOTH)
-    pic = s.poly(frame(36, 124, 186, 122, 9, 1.4)[:-1])
-    s.put(pic, "fdf3da")
-    sun = s.disc(128, 196, 33) & (s.ys < 197)
-    s.put(sun, "f7c548"); crayon(s, sun, "eda838", 8, 2.4, 0.9)
-    for i in range(9):
-        a = math.radians(188 + 20.5 * i)
-        s.put(s.line(hand([(128 + 41 * math.cos(a), 196 + 41 * math.sin(a)), (128 + 58 * math.cos(a), 196 + 58 * math.sin(a))], i, 0.7), 3), "eda838")
-    sea = pic & (s.ys >= 197)
-    s.put(sea, "8fc3cb"); crayon(s, sea, "6faab6", 9, 2.4, 0.15, 2)
-    sand = pic & (s.ys > 222 + 4 * np.sin(s.xs * 0.05))
-    s.put(sand, "f2d493"); crayon(s, sand, "dcb870", 9, 2.0, 0.8, 4)
-    s.put(s.line(hand([(37, 197), (221, 197)], 10, 0.6), 2.4) & pic, PEN)
-    for side, x in ((1, 58), (-1, 202)):
-        trunk = hand([(x, 238), (x + 5 * side, 206), (x + 14 * side, 176)], x, 0.6)
-        s.put(s.line(trunk, 8), PEN); s.put(s.line(trunk, 4), "b98550")
-        tx, ty = trunk[-1]
-        for a in (195, 232, 285, 325, 352):
-            r = 25
-            leaf = [(tx, ty), (tx + r * 0.6 * math.cos(math.radians(a)), ty + r * 0.8 * math.sin(math.radians(a))), (tx + r * math.cos(math.radians(a)), ty + r * 0.55 * math.sin(math.radians(a)) + 7)]
-            s.put(s.line(leaf, 7) & pic, PEN); s.put(s.line(leaf, 3.4) & pic, "6fa45a")
-    s.paste(sprite("textures/fish/fishobus.png"), 72, 194)
-    s.put(s.line(frame(36, 124, 186, 122, 9, 1.4), 3), PEN)
-    s.text("Carnet complet = un aller simple", 128, 266, 17, PEN, most=186)
-    s.text("(retour non prévu)", 128, 288, 14, "a8573c")
+    """La réclame du Terminus : une affiche de voyage à l'ancienne, imprimée en six encres, collée sur la page et usée au pli."""
+    s = old_paper(11, PW)
+    NIGHT, CREAM, RED, GOLDEN, SKY, SEA = "15424a", "fbefcb", "cf4430", "efab45", "f6cb74", "1f8088"
+    sheet_ = s.poly(hand([(13, 10), (222, 13), (220, 300), (11, 297)], 4, 0.5))
+    s.shade(np.roll(sheet_, (3, 2), (0, 1)), 0.80)
+    s.put(sheet_, CREAM)
+    pic = s.poly([(20, 17), (215, 20), (213, 281), (18, 278)])
+    # Le ciel en rayons, le soleil rouge, la mer rayée de son reflet.
+    cx, hor = 117, 196
+    way = np.degrees(np.arctan2(s.ys - hor + 6, s.xs - cx))
+    s.put(pic, SKY); s.put(pic & ((way + 184) % 16 < 8), GOLDEN)
+    s.put(pic & s.disc(cx, hor - 16, 55), CREAM); s.put(pic & s.disc(cx, hor - 16, 50), RED)
+    sea = pic & (s.ys >= hor)
+    s.put(sea, SEA)
+    for i, (y, half) in enumerate(((199, 46), (203, 34), (208, 40), (213, 24), (218, 30))):
+        s.rect(cx - half + (i % 2) * 5, y, half * 2, 2, RED if i % 2 == 0 else GOLDEN)
+    for x, y, w in ((26, 201, 24), (176, 205, 30), (30, 211, 16), (190, 214, 20)):
+        s.rect(x, y, w, 2, "7cc0b6")
+    shore = 219 + 3 * np.sin(s.xs * 0.06)
+    s.put(pic & (s.ys > shore), CREAM); s.put(pic & (s.ys > shore + 3), SKY)
+    s.put(pic & (s.ys > 236), NIGHT)
+    palm(s, pic, 36, 246, 16, 122, 0.98, NIGHT, SEA)
+    palm(s, pic, 203, 246, -12, 96, 0.80, NIGHT, SEA)
+    s.paste(sprite("textures/fish/fishobus.png"), 62, 199)
+    block(s, "LE PARADIS", 118, 43, 28, 11, 6.5, NIGHT, None)
+    block(s, "VOUS ATTEND", 118, 72, 11, 7, 3.2, RED, None, gap=3.4)
+    # Le bandeau : la seule chose que Mamie en a retenue.
+    s.put(s.poly([(18, 247), (215, 249), (213, 281), (18, 278)]), RED)
+    s.put(s.line([(18, 246), (215, 248)], 2.4), CREAM)
+    block(s, "AU TERMINUS !", 117, 264, 17, 9.5, 4.6, CREAM, "8f2a20")
+    s.text("Aller simple, retour non prévu", 117, 290, 14, NIGHT, most=190)
+    # Pliée en quatre pendant des années : l'encre est partie aux plis et au coin.
+    fold = (np.abs(s.xs - 118 - 1.2 * np.sin(s.ys * 0.09)) < 1) | (np.abs(s.ys - 150 - 1.2 * np.sin(s.xs * 0.07)) < 1)
+    s.put(fold & sheet_ & (s.blobs(5, 3) > 0.42), CREAM)
+    s.shade(np.roll(fold, 1, 1) & sheet_, 0.93)
+    s.put(sheet_ & (s.blobs(4, 8) > 0.90), CREAM)
+    curl = s.poly([(222, 13), (222, 36), (199, 13)])
+    s.put(curl, "ecdcb6"); s.put(s.poly([(199, 13), (222, 36), (203, 33)]), "d9c28e"); s.put(s.line([(199, 13), (222, 36)], 1.6), "b9985f")
+    for x, y, a in ((14, 11, 1), (219, 298, 1), (13, 296, -1)):
+        s.put(s.poly([(x - 13, y + 9 * a - 5), (x + 9, y - 9 * a - 5), (x + 13, y - 9 * a + 5), (x - 9, y + 9 * a + 5)]), "c9b27a")
     return s.save("fishodex_promesse")
 
 
 def fishodex_page():
-    s = notebook(23)
-    s.text("Poissons", 130, 24, 30, PEN)
-    s.put(s.line(hand([(84, 40), (130, 43), (178, 39)], 7, 0.7), 2.6), CLOTH)
-    fish = [("poisson_clown", "Clown"), ("crabe", "Crabe"), ("sardine", "Sardine"), ("baby_shark", ""), ("koi_magma", ""), ("poisson_radioactif", "")]
-    for i, (name, label) in enumerate(fish):
-        x, y = 34 + (i % 2) * 100, 52 + (i // 2) * 84
-        line = frame(x, y, 92, 74, 30 + i, 1.2)
-        s.put(s.poly(line[:-1]), "fffaf0" if label else "efe0c0"); s.put(s.line(line, 2.6), PEN if label else "b39a72")
+    """Le registre à remplir : une ligne par poisson, son ombre pour seul indice, et rien d'écrit."""
+    s = old_paper(23, 0)
+    PRINT, GHOST = "4a3527", "c0a270"
+    block(s, "POISSONS", 126, 24, 20, 10, 4.6, PRINT)
+    s.text("à collecter", 126, 49, 20, "a8402f")
+    s.put(s.line(hand([(19, 63), (226, 64)], 60, 0.5), 3), PRINT); s.put(s.line(hand([(21, 68), (224, 68)], 61, 0.5), 1.2), PRINT)
+    rows = ["sardine", "crabe", "baby_shark", "requin_blanc", "poisson_lune", "barracuda", "raie_ectoplasme"]
+    for i, name in enumerate(rows):
+        y = 69 + i * 31
         px = sprite("textures/fish/%s.png" % name)
-        if px.shape[1] > 82 or px.shape[0] > 50:
-            px = px[::2, ::2]
-        ph, pw = px.shape[:2]
-        if label:
-            s.paste(px, x + 46 - pw // 2, y + 28 - ph // 2)
-        s.text(label or "?", x + 46, y + (62 if label else 38), 15 if label else 40, PEN if label else "b39a72", most=84)
+        k = max(px.shape[1] / 60, px.shape[0] / 27)
+        px = px[(np.arange(int(px.shape[0] / k)) * k).astype(int)][:, (np.arange(int(px.shape[1] / k)) * k).astype(int)]
+        s.paste(px, 77 - px.shape[1] // 2, y + 16 - px.shape[0] // 2, GHOST)
+        # La case à cocher, puis la place du nom : une ligne vide.
+        s.put(s.line(frame(22 + i % 2, y + 8 + (i * 2) % 3, 15, 14, 40 + i, 1.1), 2.2), PRINT)
+        s.put((s.ys == y + 21) & (s.xs >= 116) & (s.xs < 222) & (s.xs % 4 < 2), PRINT)
+        s.put(s.line(hand([(20, y + 30), (225, y + 31)], 70 + i, 0.6), 1.2), "a98f62")
+    s.text("la suite au dos", 222, 299, 13, "8d7449", align=1)
     return s.save("fishodex_page")
 
 

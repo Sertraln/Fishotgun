@@ -914,8 +914,8 @@ func _gift() -> void:
 	# Par ses yeux à lui : on ne le voit plus.
 	hero.hide()
 	Den.leaf(book, true)
-	page -= side * 0.30 + Vector3.UP * 0.06
-	await _glide(_shot(den, page + out * 0.88 + Vector3.UP * 0.10, page), 1.1).finished
+	page -= side * 0.30 + Vector3.UP * 0.13
+	await _glide(_shot(den, page + out * 0.84 + Vector3.UP * 0.10, page), 1.1).finished
 	await _tell(Mamie.TITLE, ["Dix-huit ans que je relis la première page. « Le paradis vous attend au Terminus ! »"])
 	Den.leaf(book, false)
 	hero.show()

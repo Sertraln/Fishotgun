@@ -376,7 +376,7 @@ func _bloom(copy: String, at: Vector2, px: int) -> void:
 	# Le nom dépasse un peu sa taille avant de s'y poser.
 	var grown := 1.0 - k * k if out else 1.0 + 2.4 * pow(minf(k * 2.0, 1.0) - 1.0, 3.0) + 1.4 * pow(minf(k * 2.0, 1.0) - 1.0, 2.0)
 	draw_set_transform(at, 0.0, Vector2.ONE * maxf(grown, 0.01))
-	caption("?".repeat(copy.length()) if out else copy, Vector2.ZERO, px, Color("d8f2f7") if out else Ink.GOLD.lerp(Color("d8f2f7"), smoothstep(0.4, 1.0, k)))
+	caption("???" if out else copy, Vector2.ZERO, px, Color("d8f2f7") if out else Ink.GOLD.lerp(Color("d8f2f7"), smoothstep(0.4, 1.0, k)))
 	draw_set_transform(Vector2.ZERO)
 	if out:
 		return

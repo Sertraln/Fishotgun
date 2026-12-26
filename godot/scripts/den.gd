@@ -570,7 +570,7 @@ func _read(close: Camera3D) -> void:
 	if await Dialogue.ask("Le Fishodex", "Il sent encore le cuir et la vase.", ["L'ouvrir", "Le reposer"]) != 0:
 		return
 	var page := book.position + Vector3(0, 0.46, 0)
-	_glide(close, page + Vector3(-0.42, 0.42, 2.0), page + Vector3(-0.42, 0.05, 0), 40.0, 0.9)
+	_glide(close, page + Vector3(-0.36, 0.22, 1.62), page + Vector3(-0.36, 0.0, 0), 40.0, 0.9)
 	await leaf(book, true).finished
 	await get_tree().create_timer(0.9, false).timeout
 	world.hud.show()
