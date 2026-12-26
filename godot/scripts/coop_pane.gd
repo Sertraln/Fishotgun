@@ -76,7 +76,7 @@ func _tell(mine: Rect2) -> void:
 		if copy == "":
 			continue
 		var seat: int = _team[i].seat
-		Ink.button_prompt(line, copy if _team.size() == 1 else copy.replace("[E]", "[E]   P%d  " % (seat + 1)), "interact", Party.pads[seat] != Party.KEYBOARD)
+		Ink.button_prompt(line, copy if _team.size() == 1 else copy.replace("[E]", "[E]   P%d  " % (seat + 1)), "interact", Party.padded(seat), Party.pads[seat])
 		Ink.place(line, mine.position.x, foot, mine.size.x, 40)
 		foot -= 46.0
 

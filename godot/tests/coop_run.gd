@@ -48,7 +48,7 @@ func run() -> void:
 		game.stops[id] = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 60.0, "l'accueil")
-	await current_scene._on_play_pressed()
+	await current_scene.launch(game.slot())
 	w = current_scene.world
 	# Seul : rien ne change, toutes les manettes jouent P1.
 	assert(w.players.size() == 1 and not w.split.on and not root.disable_3d)
@@ -56,18 +56,18 @@ func run() -> void:
 	# Trois manettes rejoignent depuis la pause.
 	w._set_paused(true)
 	for pad in [11, 12, 13]:
-		await press(pad, JOY_BUTTON_Y)
+		await press(pad, JOY_BUTTON_X)
 	assert(party.size() == 4 and w.players.size() == 4)
 	var heroes: Array = party.heroes()
 	for i in 4:
 		assert(i in heroes, "deux joueurs ont le même lapin")
 		assert(w.players[i]._hero == load("res://scripts/kin.gd").LIST[heroes[i]].id)
 	# À quatre, aucun lapin n'est libre ; l'un part, un autre peut changer.
-	await press(12, JOY_BUTTON_X)
+	await press(12, JOY_BUTTON_Y)
 	assert(party.heroes() == heroes)
-	await press(13, JOY_BUTTON_Y)
+	await press(13, JOY_BUTTON_X)
 	assert(party.size() == 3 and w.players.size() == 3)
-	await press(12, JOY_BUTTON_X)
+	await press(12, JOY_BUTTON_Y)
 	assert(party.hero(2) == heroes[3])
 	w._set_paused(false)
 	await until(func(): return w.split.on, 2.0, "l'écran partagé")
@@ -108,6 +108,16 @@ func run() -> void:
 	assert(w.players.size() == 1 and w.player == w.players[0])
 	assert(InputMap.action_get_events("jump").any(func(ev): return ev is InputEventJoypadButton and ev.device == -1))
 	assert(not InputMap.has_action("p2_jump"))
+	# Essai à soi seul : de fausses manettes, et le clavier passe d'un lapin à l'autre.
+	var keys := func(action: String) -> int: return InputMap.action_get_events(action).filter(func(ev): return ev is InputEventKey).size()
+	var usual: int = keys.call("jump")
+	party.mock(3)
+	party.pilot(2)
+	assert(party.size() == 3 and keys.call("jump") == 0 and keys.call("p3_jump") == usual and party.padded(0) and not party.padded(2))
+	party.pilot(1)
+	assert(keys.call("p3_jump") == 0 and keys.call("p2_jump") == usual)
+	party.mock(1)
+	assert(party.size() == 1 and party.piloted == 0 and keys.call("jump") == usual)
 	# Le lapin de chacun est gardé avec la partie.
 	game.save()
 	var kept: Array = game.mates.duplicate()

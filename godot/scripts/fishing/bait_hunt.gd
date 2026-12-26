@@ -331,7 +331,7 @@ func settle(pane: Rect2, frozen: bool) -> void:
 
 ## Il joue à la manette : les autres que P1 en ont toujours une.
 func _padded() -> bool:
-	return who.seat > 0 or Pad.showing()
+	return who.seat != Party.piloted or Pad.showing()
 
 
 ## Un liseré au bord de l'écran, invisible tant que « strength » vaut 0.
@@ -942,7 +942,7 @@ func _exit_tree() -> void:
 # --- Boucle --------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and who.seat == 0:
+	if event is InputEventMouseMotion and who.seat == Party.piloted:
 		_mouse += event.relative * (Game.mouse_sensitivity / 0.15)
 		_mouse = _mouse.clamp(_field().position, _field().end)
 
@@ -1148,7 +1148,7 @@ func _paint() -> void:
 			# Le bouton Y de la manette, au-dessus de lui.
 			var at := _angel_at() - Vector2(0, 62)
 			_ink.draw_circle(at, 21.0, Gauge.EDGE)
-			_ink.draw_circle(at, 15.0, Ink.PAD_COLORS[JOY_BUTTON_Y])
+			_ink.draw_circle(at, 15.0, Ink.PAD_COLORS[JOY_BUTTON_Y] if Pad.kind() == Pad.Kind.XBOX else Color("3b3d4c"))
 	if step == Step.AIM:
 		# Une cible au crayon, posée à plat sur l'eau.
 		var at := _screen(_landing(_pointer()))

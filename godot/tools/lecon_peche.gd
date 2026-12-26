@@ -65,7 +65,7 @@ func run() -> void:
 	game.effects = 0
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy)
-	await current_scene._on_play_pressed()
+	await current_scene.launch(0)
 	var w = current_scene.world
 	game.time_of_day = 10.5
 	if w.interior:

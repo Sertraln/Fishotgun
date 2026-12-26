@@ -266,7 +266,7 @@ func _keys() -> void:
 		var copy := Ink.key(action, ["Agir","Appâts","Sac","Fishodex","Carte","Clins d'œil","Quêtes","Photo"][i])
 		var b := Ink.button(sheet,copy,_wait.bind(action),Ink.PAPER,16)
 		Ink.place(b,75+218*(i%4),222+56*(i/4),208,48)
-	var moves := "[Stick G]   Bouger        [RT]   Courir        [A]   Sauter        [Stick D]   Caméra" if Pad.showing() else "[ZQSD]   Bouger        [Maj]   Courir        [Espace]   Sauter"
+	var moves := "[Stick G]   Bouger        [%s]   Courir        [%s]   Sauter        [Stick D]   Caméra" % [Game.pad_word("RT"), Game.pad_word("A")] if Pad.showing() else "[ZQSD]   Bouger        [Maj]   Courir        [Espace]   Sauter"
 	Ink.label(sheet,moves,17,Ink.MINT).position = Vector2(75,402)
 
 func _wait(action: String) -> void:

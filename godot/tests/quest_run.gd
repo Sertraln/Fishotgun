@@ -129,7 +129,7 @@ func run() -> void:
 	game.shop_gift = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 20.0, "menu")
-	await current_scene._on_play_pressed()
+	await current_scene.launch(game.slot())
 	w = current_scene.world
 	Engine.time_scale = 4.0
 	var cave = w.get_node("Coelacave")

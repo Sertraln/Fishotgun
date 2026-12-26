@@ -56,7 +56,7 @@ func run() -> void:
 	game.motion = false
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.get("ready_to_play") and not root.get_node("Transition").busy, 40.0, "menu")
-	await current_scene._on_play_pressed()
+	await current_scene.launch(game.slot())
 	w = current_scene.world
 	Engine.time_scale = 4.0
 	await opening()
@@ -111,12 +111,29 @@ func opening() -> void:
 	key("ui_right")
 	await process_frame
 	assert(screen.call()._picks == [1] and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
-	# À deux : prendre le lapin d'un autre, c'est échanger. Jamais deux joueurs sur le même.
-	screen.call()._picks.append(2)
+	# P2 rejoint. Il peut se mettre sur le même lapin le temps de choisir, mais on ne part qu'à deux lapins, et tous prêts.
+	var join := func(button: int) -> void:
+		var ev := InputEventJoypadButton.new()
+		ev.device = 11
+		ev.button_index = button
+		ev.pressed = true
+		screen.call()._input(ev)
+	join.call(JOY_BUTTON_X)
+	assert(screen.call()._picks.size() == 2 and screen.call()._pads[1] == 11)
 	screen.call()._take(1, 1)
-	assert(screen.call()._picks == [2, 1])
-	screen.call()._take(0, 1)
-	assert(screen.call()._picks == [1, 2])
+	assert(screen.call()._picks == [1, 1])
+	join.call(JOY_BUTTON_A)
+	screen.call()._go.pressed.emit()
+	assert(not screen.call()._chosen)
+	screen.call()._take(1, 2)
+	screen.call()._go.pressed.emit()
+	assert(not screen.call()._chosen)
+	join.call(JOY_BUTTON_A)
+	assert(screen.call()._missing() == "")
+	# Il se ravise, puis s'en va.
+	join.call(JOY_BUTTON_B)
+	join.call(JOY_BUTTON_B)
+	assert(screen.call()._picks == [1] and screen.call()._pads.size() == 1)
 	screen.call()._go.pressed.emit()
 	await chat([], func(): return w.get_node("Intro")._frame.visible, "l'album")
 	assert(game.hero == "civet")

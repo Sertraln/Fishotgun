@@ -15,6 +15,10 @@ func _ready() -> void:
 	_setup_input_map()
 	# Brancher ou débrancher une manette met à jour les commandes affichées.
 	Input.joy_connection_changed.connect(func(_device, _on): changed.emit())
+	# La dernière partie jouée.
+	var last := ConfigFile.new()
+	if last.load(_last_slot()) == OK:
+		profile = slot_file(clampi(int(last.get_value("slot", "last", 0)), 0, SLOTS - 1))
 	# FishDB est le singleton suivant dans project.godot.
 	call_deferred("load_profile")
 
@@ -211,6 +215,8 @@ signal changed
 signal save_failed
 
 var profile := "user://lake.cfg"
+## Trois parties ; la première garde le fichier d'avant.
+const SLOTS := 3
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
 const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh"]
@@ -528,6 +534,73 @@ func equip(id: String) -> void:
 		save()
 
 
+## Le nom commun aux trois fichiers : « lake.cfg », « lake_2.cfg », « lake_3.cfg ».
+func _root_name() -> String:
+	return profile.trim_suffix(".cfg").trim_suffix("_2").trim_suffix("_3")
+
+
+func _last_slot() -> String:
+	return _root_name() + "_slot.cfg"
+
+
+func slot_file(i: int) -> String:
+	return _root_name() + ("_%d.cfg" % (i + 1) if i else ".cfg")
+
+
+## La partie ouverte, de 0 à 2.
+func slot() -> int:
+	return maxi(0, range(SLOTS).find_custom(func(i): return slot_file(i) == profile))
+
+
+## Ce qu'il y a dans cette partie, sans l'ouvrir ; vide si elle attend encore son histoire.
+func peek(i: int) -> Dictionary:
+	var blank: Node = get_script().new()
+	var seen := {"hero": hero, "mates": mates, "day": day, "scales": scales, "species": unlocked.count(true)}
+	var found := started()
+	if i != slot():
+		var cfg := _read(slot_file(i))
+		for key in ["hero", "mates", "day"]:
+			seen[key] = cfg.get_value("village", key, blank.get(key))
+		seen.scales = cfg.get_value("game", "scales", blank.scales)
+		seen.species = 0
+		if cfg.has_section("dex"):
+			seen.species = Array(cfg.get_section_keys("dex")).filter(func(id): return cfg.get_value("dex", id) == true).size()
+		found = seen.species > 0 or PROGRESS.any(func(key): return cfg.get_value("village", key, blank.get(key)) != blank.get(key)) \
+			or PROGRESS_GAME.any(func(key): return cfg.get_value("game", "lakes" if key == "records" else key, blank.get(key)) != blank.get(key))
+	blank.free()
+	return seen if found else {}
+
+
+## Change de partie. Les réglages sont ceux du joueur, pas de la partie : ils le suivent.
+func open_slot(i: int) -> void:
+	if i != slot():
+		save()
+		var cfg := _read(slot_file(i))
+		_put_settings(cfg)
+		profile = slot_file(i)
+		_write(cfg)
+		cat_gun = false
+		notice = ""
+		load_profile()
+	var last := ConfigFile.new()
+	last.load(_last_slot())
+	if int(last.get_value("slot", "last", 0)) != i:
+		last.set_value("slot", "last", i)
+		last.save(_last_slot())
+
+
+func erase_slot(i: int) -> void:
+	if i == slot():
+		new_game()
+		return
+	var mine := profile
+	var cfg := ConfigFile.new()
+	_put_settings(cfg)
+	profile = slot_file(i)
+	_write(cfg)
+	profile = mine
+
+
 ## Y a-t-il une partie à continuer ? Vrai dès que la progression n'est plus celle du départ.
 func started() -> bool:
 	var blank: Node = get_script().new()
@@ -547,12 +620,17 @@ func new_game() -> void:
 	save()
 
 
+func _read(file: String) -> ConfigFile:
+	var cfg := ConfigFile.new()
+	if cfg.load(file) != OK:
+		cfg = ConfigFile.new()
+		cfg.load(file + ".bak")
+	return cfg
+
+
 func load_profile() -> void:
 	_ensure_dex()
-	var cfg := ConfigFile.new()
-	if cfg.load(profile) != OK:
-		cfg = ConfigFile.new()
-		cfg.load(profile + ".bak")
+	var cfg := _read(profile)
 	for i in FishDB.count():
 		var id: String = FishDB.get_fish(i).id
 		unlocked[i] = int(cfg.get_value("bag", id, 0)) > 0 or cfg.get_value("dex", id, false) == true
@@ -694,17 +772,28 @@ func save() -> void:
 	for i in FishDB.count():
 		cfg.set_value("dex", FishDB.get_fish(i).id, unlocked[i])
 	_elapsed = 0
-	for key in PROGRESS + SETTINGS:
+	for key in PROGRESS:
 		cfg.set_value("village",key,get(key))
+	_put_settings(cfg)
 	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "catches", catches)
 	cfg.set_value("game", "lakes", records)
 	cfg.set_value("game", "pending", pending)
+	changed.emit()
+	_write(cfg)
+
+
+func _put_settings(cfg: ConfigFile) -> void:
+	for key in SETTINGS:
+		cfg.set_value("village", key, get(key))
 	cfg.set_value("audio", "music", music)
 	cfg.set_value("audio", "effects", effects)
 	cfg.set_value("input", "mouse", mouse_sensitivity)
 	cfg.set_value("input", "motion", motion)
-	changed.emit()
+
+
+## L'ancien fichier devient la copie de secours ; il n'est remplacé qu'une fois le nouveau bien écrit.
+func _write(cfg: ConfigFile) -> void:
 	var tmp := profile + ".tmp"
 	var backup := profile + ".bak"
 	var err := cfg.save(tmp)
@@ -734,6 +823,17 @@ const PAD_NAMES := {
 	"sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
 	"bait": "LB", "bag": "L3", "hold_next": "↓", "quests": "RB",
 }
+## Ce qui s'écrit autrement sur les manettes PlayStation et Switch, dans l'ordre de Pad.Kind.
+const PAD_WORDS := [{},
+	{"A": "Croix", "B": "Rond", "X": "Carré", "Y": "Triangle", "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2", "Menu": "Options"},
+	{"A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LT": "ZL", "RT": "ZR", "Menu": "+"}]
+
+
+## Le nom Xbox d'un bouton, comme il est écrit sur la manette tenue.
+func pad_word(xbox: String, kind := Pad.kind()) -> String:
+	return PAD_WORDS[kind].get(xbox, xbox)
+
+
 ## Noms au clavier et à la souris des commandes qui ne sont pas des touches réglables.
 const KEY_NAMES := {"back": "Échap", "shoot": "Clic gauche"}
 
@@ -752,7 +852,7 @@ func pad_face(action: String) -> int:
 ## Accepte aussi « back » (retour, fermer) et « shoot » (tirer à la pêche).
 func key_name(action: String, pad := Pad.showing()) -> String:
 	if pad and PAD_NAMES.has(action):
-		return PAD_NAMES[action]
+		return pad_word(PAD_NAMES[action])
 	if KEY_NAMES.has(action):
 		return KEY_NAMES[action]
 	var events := InputMap.action_get_events(action)

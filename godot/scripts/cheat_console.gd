@@ -12,19 +12,20 @@ TEMPS          time <h>, time stop, time go      day      night      weather <ra
 LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit / shopkeeper / old_shopkeeper>
 SCÈNES         intro : le début      intro choix : le lapin      intro album : l'enfance      intro birthday : ce matin
                ending : la fin entière      ending tree : derrière l'arbre      ending road : la route      ending town : l'autre ville      ending credits
+COOP           coop <1 à 4> : joue à plusieurs sans manettes. Clic droit : libère la souris, puis clique sur le lapin ou la vue à conduire
 OUTILS         info : images/s, position, état      hud : cache l'écran de jeu      reset yes : efface la partie
 Tab complète la commande. Échap ferme."""
 ## Commandes, et les mots que Tab propose après chacune.
 const COMMANDS := {
 	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "volcan", "pied"], "enter": ["terrier", "casino", "bureau"], "fly": [],
-	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [],
+	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [], "coop": ["2", "3", "4", "1"],
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
 	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 14
+const LINES := 15
 
 var world: Node3D
 var panel: PanelContainer
@@ -214,6 +215,14 @@ func _run(text: String) -> void:
 		"tp", "enter":
 			_travel(words)
 			return
+		"coop":
+			if not OS.is_debug_build():
+				_print("Seulement depuis Godot.")
+			elif world.preview:
+				_print("Lance d'abord une partie.")
+			else:
+				Party.mock(clampi(int(arg), 1, Party.MOST))
+				_print("%d joueur(s). Clic droit : libère la souris, puis clique sur le lapin ou la vue à conduire." % Party.size())
 		"fly":
 			world.player.flying = not world.player.flying
 			_print("Vol : Espace monte, Ctrl descend, Maj accélère. « fly » pour redescendre." if world.player.flying else "Les pattes sur terre.")

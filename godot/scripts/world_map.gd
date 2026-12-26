@@ -47,7 +47,7 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 	for row: Array in [["+", 104, func(): chart.zoom_by(1.4)], ["-", 49, func(): chart.zoom_by(1.0 / 1.4)]]:
 		Ink.place(Ink.button(self, row[0], row[2], Ink.PAPER, 28), side - 52, low - row[1], 52, 49)
 	Ink.place(Ink.button(self, "Me retrouver", _find_me, Ink.MINT, 17), side - 230, low - 49, 170, 49)
-	var how := Ink.label(self, "[Stick]   Déplacer        [LT / RT]   Zoom        [A]   Choisir" if Pad.showing() else "Maintiens et glisse pour te déplacer        Molette : zoom        Clique sur un lieu pour y aller", 16)
+	var how := Ink.label(self, "[Stick]   Déplacer        [%s / %s]   Zoom        [%s]   Choisir" % [Game.pad_word("LT"), Game.pad_word("RT"), Game.pad_word("A")] if Pad.showing() else "Maintiens et glisse pour te déplacer        Molette : zoom        Clique sur un lieu pour y aller", 16)
 	Ink.tag(how)
 	how.position = Vector2(EDGE + 64, all.y - EDGE - 60)
 	_build_card(all)
@@ -136,7 +136,7 @@ func _part_the_clouds() -> void:
 func _process(delta: float) -> void:
 	if not Pad.showing():
 		return
-	var way := Input.get_vector("move_left", "move_right", "move_forward", "move_back") + Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	var way := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if way.length() > 0.05:
 		chart.pan(-way * 620.0 * delta)
 	var by := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if Pad.face_button(event) == JOY_BUTTON_A and not get_viewport().gui_get_focus_owner():
+	if Pad.face_button(event) == JOY_BUTTON_A and Pad.hands.spots.is_empty() and not get_viewport().gui_get_focus_owner():
 		get_viewport().set_input_as_handled()
 		chart.pick(chart.size / 2.0)
 		if _go.is_visible_in_tree():

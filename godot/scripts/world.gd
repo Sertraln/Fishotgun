@@ -160,6 +160,7 @@ func enter_game() -> void:
 		var console := preload("res://scripts/cheat_console.gd").new(self)
 		console.name = "CheatConsole"
 		add_child(console)
+	add_child(JoinCall.new(self))
 	$BusStops.show()
 	day_night.set_process(true)
 	_spawn_tree_interactions()
@@ -592,6 +593,7 @@ func _set_paused(on: bool) -> void:
 	if interior:
 		# Dans une pièce le reste de l'écran est vide : on ne le montre que le temps de la pause.
 		hud.visible = on
+		interior.hint.visible = not on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 
 

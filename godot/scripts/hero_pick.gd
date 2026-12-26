@@ -1,8 +1,8 @@
 class_name HeroPick
 extends Control
-## Le choix du lapin, vu d'au-dessus du panier : on survole un petit pour le connaître, on clique dessus,
-## et on confirme en bas. Aux flèches ou à la manette, on passe de l'un à l'autre. Une manette de plus rejoint
-## avec Y : chaque joueur a sa couleur, et prendre le lapin d'un autre échange les deux.
+## Le choix du lapin, vu d'au-dessus du panier. Chaque joueur a son jeton à sa couleur, qu'il promène d'un petit à
+## l'autre (stick, croix, flèches, ou un clic). On peut être plusieurs sur le même le temps de se décider ; mais P1 ne
+## lance la partie que lorsque chacun a le sien et que les autres ont dit « prêt ».
 
 ## À cette distance de son museau (en pixels), la souris survole un petit.
 const REACH := 120.0
@@ -11,9 +11,10 @@ var _cam: Camera3D
 var _babies: Array[Node3D]
 ## Combien chacun se dresse, de 0 à 1 : intro.gd s'en sert pour les poser.
 var _lift: Array
-## Le lapin de chaque joueur (sa place dans Kin.LIST), P1 en premier, et la manette de chacun.
+## Le lapin de chaque joueur (sa place dans Kin.LIST), P1 en premier, la manette de chacun, et qui est prêt.
 var _picks: Array[int] = Party.heroes()
 var _pads: Array[int] = Party.pads.duplicate()
+var _ready_: Array[bool] = []
 var _over := -1
 ## Le dernier lapin choisi : c'est lui que la fiche présente quand la souris ne montre personne.
 var _last := Kin.hero()
@@ -23,8 +24,11 @@ var _name: Label
 var _coat: Label
 var _about: Label
 var _tags: Array[Label] = []
+var _tokens: Array[Label] = []
 var _go: Button
-var _more: Label
+var _more: VBoxContainer
+var _more_look := ""
+var _chosen := false
 ## Où penche chaque stick, pour ne bouger qu'une fois par geste.
 var _lean := {}
 
@@ -36,6 +40,8 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	_lift = lift
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	# Le stick droit y choisit comme le gauche : pas de curseur de manette ici.
+	add_to_group("no_hands")
 	var ask := Ink.label(self, "Qui es-tu, dans cette histoire ?", 38, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.stroke(ask, 10)
 	Ink.place(ask, 0, 12, size.x, 54)
@@ -50,15 +56,16 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	Ink.place(_coat, 30, 40, 320, 56)
 	Ink.place(_about, 30, 104, 320, 150)
 	for i in 4:
-		var tag := Ink.label(self, "", 23, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-		Ink.stroke(tag, 8)
-		_tags.append(tag)
-	_more = Ink.label(self, "", 18, Ink.PAPER)
-	Ink.stroke(_more, 8)
-	Ink.place(_more, 34, size.y - 84, 420, 60)
-	var chosen := [false]
-	_go = Ink.button(self, "C'est parti !", func(): chosen[0] = true, Color("f5a33b"), 26)
-	Ink.place(_go, size.x / 2.0 - 170, size.y - 80, 340, 58)
+		_tags.append(_pill(23, Color(Ink.DARK, 0.55), 0))
+	for i in 4:
+		_tokens.append(_pill(21, Kin.SEATS[i], 3))
+	_more = VBoxContainer.new()
+	_more.mouse_filter = MOUSE_FILTER_IGNORE
+	_more.alignment = BoxContainer.ALIGNMENT_END
+	add_child(_more)
+	Ink.place(_more, 34, size.y - 150, 460, 124)
+	_go = Ink.button(self, "", _launch, Color("f5a33b"), 26)
+	Ink.place(_go, size.x / 2.0 - 190, size.y - 80, 380, 58)
 	_go.grab_focus()
 	if Pad.showing() and Input.get_connected_joypads() and _picks.size() == 1:
 		_pads[0] = Input.get_connected_joypads()[0]
@@ -66,7 +73,7 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
 	_name_them()
-	while not chosen[0]:
+	while not _chosen:
 		await get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	Music.sfx("catch")
@@ -76,33 +83,68 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	Party.seat_all(_picks, _pads)
 
 
+func _pill(px: int, color: Color, edge: int) -> Label:
+	var tag := Ink.label(self, "", px, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.stroke(tag, 8)
+	var back := Ink.box(color, Ink.DARK, edge, edge)
+	back.set_content_margin_all(5)
+	back.content_margin_left = 14
+	back.content_margin_right = 14
+	tag.add_theme_stylebox_override("normal", back)
+	return tag
+
+
 func _spot(i: int, high: float) -> Vector2:
 	return _cam.unproject_position(_babies[i].to_global(Vector3.UP * high))
 
 
-## Ce joueur prend ce lapin ; s'il était à un autre, ils échangent.
+## Ce joueur se met sur ce lapin, même si un autre y est déjà.
 func _take(player: int, i: int) -> void:
-	var other := _picks.find(i)
-	if other >= 0:
-		_picks[other] = _picks[player]
 	_picks[player] = i
+	_ready_[player] = false
 	_last = i
 	Music.sfx("knock")
 	_name_them()
 
 
-## Au-dessus de chacun, son nom ; et devant, le joueur qui l'a pris, à sa couleur.
+## Ce qui empêche de partir, ou rien.
+func _missing() -> String:
+	for i in _picks.size():
+		if _picks.count(_picks[i]) > 1:
+			return "Un lapin chacun !"
+	for i in range(1, _picks.size()):
+		if not _ready_[i]:
+			return "P%d n'est pas prêt" % (i + 1)
+	return ""
+
+
+## P1 lance la partie.
+func _launch() -> void:
+	if _missing() == "":
+		_chosen = true
+		return
+	Music.sfx("buzz")
+	_go.pivot_offset = _go.size / 2.0
+	var shake := _go.create_tween()
+	for turn: float in [0.03, -0.03, 0.0]:
+		shake.tween_property(_go, "rotation", turn, 0.06)
+
+
+## Sous chaque petit, son nom ; et à côté, les jetons des joueurs qui le veulent.
 func _name_them() -> void:
+	while _ready_.size() < _picks.size():
+		_ready_.append(false)
 	for i in 4:
-		var player := _picks.find(i)
-		_tags[i].text = Kin.title(i) if player < 0 else "P%d  %s" % [player + 1, Kin.title(i)]
-		var back := Ink.box(Color(Ink.DARK, 0.55) if player < 0 else Kin.SEATS[player], Ink.DARK, 0 if player < 0 else 3, 0 if player < 0 else 3)
-		back.set_content_margin_all(5)
-		back.content_margin_left = 14
-		back.content_margin_right = 14
-		_tags[i].add_theme_stylebox_override("normal", back)
+		_tags[i].text = Kin.title(i)
 		_tags[i].reset_size()
 		_tags[i].pivot_offset = _tags[i].size / 2.0
+		_tokens[i].visible = i < _picks.size()
+		if i < _picks.size():
+			_tokens[i].text = "P%d prêt" % (i + 1) if i > 0 and _ready_[i] else "P%d" % (i + 1)
+			_tokens[i].reset_size()
+	var lack := _missing()
+	_go.text = lack if lack else "C'est parti !"
+	_go.modulate = Color(0.86, 0.82, 0.78) if lack else Color.WHITE
 
 
 func _show(i: int) -> void:
@@ -121,16 +163,44 @@ func _process(delta: float) -> void:
 	_show(_over if _over >= 0 else _last)
 	for i in 4:
 		# Ceux de derrière au-dessus de leurs oreilles, ceux de devant sous leurs pattes : aucun museau n'est caché.
-		_tags[i].position = (_spot(i, 3.45 if i < 2 else -0.35) - Vector2(_tags[i].size.x / 2.0, _tags[i].size.y if i < 2 else 0.0) + Vector2(26 if i % 2 else -26, 0)).round()
+		var foot := _spot(i, 3.45 if i < 2 else -0.35) + Vector2(26 if i % 2 else -26, 0)
+		_tags[i].position = (foot - Vector2(_tags[i].size.x / 2.0, _tags[i].size.y if i < 2 else 0.0)).round()
 		_tags[i].scale = _tags[i].scale.lerp(Vector2.ONE * (1.12 if i == _shown else 1.0), 1.0 - exp(-14.0 * delta))
 		_lift[i] = move_toward(_lift[i], 1.0 if i == _shown else (0.45 if i in _picks else 0.0), delta * 5.0)
-	var free := Input.get_connected_joypads().any(func(d): return not d in _pads)
-	var lines := PackedStringArray()
-	if free and _picks.size() < Party.MOST:
-		lines.append("Une manette de plus ?   [Y]   Rejoindre")
+		# Les jetons en rang, de l'autre côté du nom ; ils y glissent.
+		var here := range(_picks.size()).filter(func(p): return _picks[p] == i)
+		var wide := -6.0
+		for p: int in here:
+			wide += _tokens[p].size.x + 6.0
+		var x := foot.x - wide / 2.0
+		for p: int in here:
+			var goal := Vector2(x, _tags[i].position.y - _tokens[p].size.y - 6.0)
+			# Devant, il n'y a pas la place au-dessous : les jetons sont du côté libre du nom.
+			if i >= 2:
+				goal = Vector2(x + (1 if i % 2 else -1) * (wide + _tags[i].size.x + 16.0) / 2.0, _tags[i].position.y)
+			_tokens[p].position = goal if _tokens[p].position == Vector2.ZERO else _tokens[p].position.lerp(goal, 1.0 - exp(-18.0 * delta))
+			x += _tokens[p].size.x + 6.0
+	_say_more()
+
+
+## En bas à gauche : comment rejoindre, dire « prêt » ou partir, avec les boutons de la manette concernée.
+func _say_more() -> void:
+	var free := Input.get_connected_joypads().filter(func(d): return not d in _pads)
+	var lines := []
 	if _picks.size() > 1:
-		lines.append("P2 à P4 :   [B]   Partir")
-	_more.text = "\n".join(lines)
+		var pad: int = _pads[1]
+		lines.append(["P2 à P4 :", JOY_BUTTON_A, "Prêt", pad])
+		lines.append(["", JOY_BUTTON_B, "Partir", pad])
+	if _picks.size() < Party.MOST and free:
+		lines.append(["Appuyez sur", JOY_BUTTON_X, "pour rejoindre", free[0]])
+	var look := str(lines.map(func(line): return [line[0], line[1], Pad.kind(line[3])]))
+	if look == _more_look:
+		return
+	_more_look = look
+	for old in _more.get_children():
+		old.queue_free()
+	for line: Array in lines:
+		Ink.press_line(_more, line[0], line[1], line[2], 20, Pad.kind(line[3])).alignment = BoxContainer.ALIGNMENT_BEGIN
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -139,7 +209,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		near.sort_custom(func(a, b): return _spot(a, 1.3).distance_to(event.position) < _spot(b, 1.3).distance_to(event.position))
 		_over = near[0] if _spot(near[0], 1.3).distance_to(event.position) < REACH else -1
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _over >= 0:
-			_take(0, _over)
+			_take(mini(Party.piloted, _picks.size() - 1), _over)
+			accept_event()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and Party.pads.any(func(pad): return pad >= Party.MOCK):
+			# Essai à soi seul : le clic droit passe au joueur suivant, qui se retrouve prêt.
+			_ready_[Party.piloted] = true
+			Party.pilot((Party.piloted + 1) % _picks.size())
+			_name_them()
 			accept_event()
 
 
@@ -147,24 +223,10 @@ func _input(event: InputEvent) -> void:
 	# Avant les boutons, qui prendraient les flèches pour eux.
 	var pad: int = event.device if event is InputEventJoypadButton or event is InputEventJoypadMotion else -1
 	var player := maxi(0, _pads.find(pad))
-	if event is InputEventJoypadButton and event.pressed:
-		# Cette manette bougeait le lapin de P1, qui a donc aussi un clavier : elle devient P2.
-		if event.button_index == JOY_BUTTON_Y and _pads == [pad]:
-			_pads[0] = Party.KEYBOARD
-		if event.button_index == JOY_BUTTON_Y and not pad in _pads and _picks.size() < Kin.SEATS.size():
-			_pads.append(pad)
-			_picks.append(range(4).filter(func(i): return not i in _picks)[0])
-			_last = _picks[-1]
-			Music.sfx("catch")
-			_name_them()
-			get_viewport().set_input_as_handled()
-			return
-		if event.button_index == JOY_BUTTON_B and player > 0:
-			_pads.remove_at(player)
-			_picks.remove_at(player)
-			_name_them()
-			get_viewport().set_input_as_handled()
-			return
+	if event is InputEventJoypadButton and event.pressed and _press(event.button_index, pad, player):
+		_name_them()
+		get_viewport().set_input_as_handled()
+		return
 	var way := Vector2i(int(event.is_action_pressed("ui_right")) - int(event.is_action_pressed("ui_left")), int(event.is_action_pressed("ui_down")) - int(event.is_action_pressed("ui_up")))
 	if event is InputEventJoypadMotion:
 		var stick := pad * 10 + int(event.axis)
@@ -178,5 +240,35 @@ func _input(event: InputEvent) -> void:
 	_over = -1
 	if pad >= 0 and _pads[0] < 0 and player == 0:
 		_pads[0] = pad
+	if pad < 0:
+		player = mini(Party.piloted, _picks.size() - 1)
 	_take(player, _picks[player] ^ (1 if way.x else 2))
 	get_viewport().set_input_as_handled()
+
+
+## Une manette rejoint, dit « prêt », se ravise ou s'en va. Vrai si ce bouton a servi.
+func _press(button: int, pad: int, player: int) -> bool:
+	if button == JOY_BUTTON_X and (not pad in _pads or _pads == [pad]) and _picks.size() < Party.MOST:
+		# Cette manette bougeait le lapin de P1, qui a donc aussi un clavier : elle devient P2.
+		if _pads == [pad]:
+			_pads[0] = Party.KEYBOARD
+		_pads.append(pad)
+		_picks.append(range(4).filter(func(i): return not i in _picks)[0])
+		_last = _picks[-1]
+		Music.sfx("catch")
+		return true
+	if player == 0:
+		return false
+	if button == JOY_BUTTON_A:
+		_ready_[player] = not _ready_[player]
+		Music.sfx("catch" if _ready_[player] else "knock")
+		return true
+	if button == JOY_BUTTON_B:
+		if _ready_[player]:
+			_ready_[player] = false
+			return true
+		_pads.remove_at(player)
+		_picks.remove_at(player)
+		_ready_.remove_at(player)
+		return true
+	return false

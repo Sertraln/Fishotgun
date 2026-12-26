@@ -227,16 +227,85 @@ static func pop(c: Control) -> void:
 
 ## Couleurs des boutons de la manette (les mêmes que le QTE de la pêche).
 const PAD_COLORS := {JOY_BUTTON_A: Color("5fc25a"), JOY_BUTTON_B: Color("e5534b"), JOY_BUTTON_X: Color("4b8fe5"), JOY_BUTTON_Y: Color("f2c230")}
-const PAD_LETTERS := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y"}
+## Les quatre signes de la PlayStation, tracés à leur couleur sur un bouton sombre.
+const SONY_COLORS := {JOY_BUTTON_A: Color("9db8ff"), JOY_BUTTON_B: Color("ff8a80"), JOY_BUTTON_X: Color("f4a6d7"), JOY_BUTTON_Y: Color("6fe3b4")}
 
 
-## Invite d'action : « [E]   Examiner » au clavier, pastille du bouton + texte à la manette.
-## copy contient le repère [E], remplacé par la touche de l'action.
-static func button_prompt(l: Label, copy: String, action := "interact", pad := Pad.showing()) -> void:
+## Le bouton A, B, X ou Y, dessiné comme sur cette manette (Pad.Kind).
+static func pad_badge(side: float, face: int, kind: int) -> Panel:
+	var badge := Panel.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", StyleBoxFlat.new())
+	badge.draw.connect(func():
+		var button: int = badge.get_meta("face")
+		var maker: int = badge.get_meta("kind")
+		var wide := badge.size.x
+		var mid := badge.size / 2.0
+		if maker == Pad.Kind.SONY:
+			var r := wide * 0.24
+			var tint: Color = SONY_COLORS[button]
+			var line := maxf(2.0, wide * 0.09)
+			match button:
+				JOY_BUTTON_A:
+					badge.draw_line(mid - Vector2(r, r), mid + Vector2(r, r), tint, line, true)
+					badge.draw_line(mid - Vector2(r, -r), mid + Vector2(r, -r), tint, line, true)
+				JOY_BUTTON_B:
+					badge.draw_arc(mid, r * 1.12, 0.0, TAU, 24, tint, line, true)
+				JOY_BUTTON_X:
+					badge.draw_rect(Rect2(mid - Vector2(r, r), Vector2(r, r) * 2.0), tint, false, line)
+				JOY_BUTTON_Y:
+					var top := mid + Vector2(0, -r * 1.2)
+					badge.draw_polyline([top, mid + Vector2(r * 1.15, r * 0.8), mid + Vector2(-r * 1.15, r * 0.8), top, mid + Vector2(r * 1.15, r * 0.8)], tint, line, true)
+			return
+		var font := badge.get_theme_font("font", "Label")
+		var px := roundi(wide * 0.70)
+		var letter := Game.pad_word({JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y"}[button], maker)
+		var at := mid + Vector2(-font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2.0, (font.get_ascent(px) - font.get_descent(px)) / 2.0)
+		badge.draw_string_outline(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, DARK)
+		badge.draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, px))
+	set_badge(badge, side, face, kind)
+	return badge
+
+
+static func set_badge(badge: Panel, side: float, face: int, kind: int) -> void:
+	badge.set_meta("face", face)
+	badge.set_meta("kind", kind)
+	badge.custom_minimum_size = Vector2(side, side)
+	badge.size = Vector2(side, side)
+	var disc := badge.get_theme_stylebox("panel") as StyleBoxFlat
+	disc.bg_color = PAD_COLORS[face] if kind == Pad.Kind.XBOX else Color("3b3d4c")
+	disc.set_border_width_all(3)
+	disc.border_color = DARK
+	disc.set_corner_radius_all(roundi(side / 2.0))
+	badge.queue_redraw()
+
+
+## Une phrase avec un bouton dedans : « Appuyez sur (X) pour rejoindre ».
+static func press_line(parent: Node, before: String, face: int, after: String, px := 22, kind := Pad.kind(), color := PAPER) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", roundi(px * 0.45))
+	parent.add_child(row)
+	for copy: String in [before, after]:
+		if copy == after:
+			var badge := pad_badge(px * 1.45, face, kind)
+			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(badge)
+		if copy == "":
+			continue
+		var l := label(row, copy, px, color)
+		if color == PAPER:
+			stroke(l, 8)
+	return row
+
+
+## Ligne d'aide : « [E] » devient la touche entre crochets, ou la pastille du bouton de manette.
+static func button_prompt(l: Label, copy: String, action := "interact", pad := Pad.showing(), device := Pad.last) -> void:
 	var badge := l.get_node_or_null("PadBadge") as Panel
 	var face := Game.pad_face(action)
 	if not pad or face < 0 or not copy.contains("[E]"):
-		l.text = copy.replace("[E]", "[%s]" % Game.key_name(action))
+		l.text = copy.replace("[E]", "[%s]" % Game.key_name(action, pad))
 		if badge:
 			badge.hide()
 		return
@@ -245,30 +314,10 @@ static func button_prompt(l: Label, copy: String, action := "interact", pad := P
 	var px := l.get_theme_font_size("font_size")
 	var side := roundi(px * 1.35)
 	if badge == null:
-		badge = Panel.new()
+		badge = pad_badge(side, face, Pad.kind(device))
 		badge.name = "PadBadge"
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var disc := StyleBoxFlat.new()
-		disc.set_border_width_all(3)
-		disc.border_color = DARK
-		badge.add_theme_stylebox_override("panel", disc)
-		var letter := Label.new()
-		letter.name = "Letter"
-		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		letter.add_theme_color_override("font_color", Color.WHITE)
-		stroke(letter, 6)
-		badge.add_child(letter)
 		l.add_child(badge)
-	var style := badge.get_theme_stylebox("panel") as StyleBoxFlat
-	style.bg_color = PAD_COLORS[face]
-	style.set_corner_radius_all(side / 2)
-	var letter := badge.get_node("Letter") as Label
-	letter.text = PAD_LETTERS[face]
-	letter.add_theme_font_size_override("font_size", roundi(px * 0.95))
-	letter.size = Vector2(side, side)
-	letter.position = Vector2.ZERO
-	badge.size = Vector2(side, side)
+	set_badge(badge, side, face, Pad.kind(device))
 	# La pastille se place juste à gauche du texte (centré ou non).
 	var width := l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var start := 0.0

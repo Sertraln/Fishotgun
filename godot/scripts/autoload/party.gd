@@ -15,6 +15,10 @@ const OWN := ["move_forward", "move_back", "move_left", "move_right", "look_left
 var pads: Array[int] = [KEYBOARD]
 ## Qui porte le poisson sorti du sac.
 var holder := 0
+## Pour essayer la coop sur une seule machine (console, « coop ») : le joueur que le clavier et la souris conduisent,
+## les autres ayant des manettes qui n'existent pas.
+var piloted := 0
+const MOCK := 90
 ## Les appareils touchés, du plus récent au plus ancien : on sait ainsi lequel P1 tenait.
 var _recent: Array[int] = [KEYBOARD]
 
@@ -41,6 +45,8 @@ func _input(event: InputEvent) -> void:
 
 ## L'appareil d'où vient un geste, ou NOBODY s'il ne compte pas (stick au repos, action des tests).
 static func source(event: InputEvent) -> int:
+	if event is InputEventMouse and event.device == PadHands.HAND:
+		return NOBODY
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		return event.device
 	return KEYBOARD if event is InputEventKey or event is InputEventMouseButton else NOBODY
@@ -69,7 +75,43 @@ func heroes() -> Array[int]:
 
 ## Le joueur qui a fait ce geste : P1 pour le clavier, la souris et les manettes de personne.
 func seat_of(event: InputEvent) -> int:
-	return maxi(0, pads.find(event.device)) if event is InputEventJoypadButton or event is InputEventJoypadMotion else 0
+	return maxi(0, pads.find(event.device)) if event is InputEventJoypadButton or event is InputEventJoypadMotion else piloted
+
+
+## Ce joueur tient une manette, et non le clavier.
+func padded(seat: int) -> bool:
+	return pads[seat] != KEYBOARD if piloted == 0 else seat != piloted
+
+
+## Une vraie manette attend de rejoindre : la première, ou -1.
+func waiting() -> int:
+	if size() >= MOST:
+		return -1
+	var free := Input.get_connected_joypads().filter(func(pad): return not pad in pads and not (not several() and Pad.showing() and pad == Pad.last))
+	return free[0] if free else -1
+
+
+## Le clavier et la souris passent à ce joueur.
+func pilot(seat: int) -> void:
+	_hand_keys(piloted, seat)
+	piloted = seat
+	Game.changed.emit()
+
+
+func _hand_keys(from: int, to: int) -> void:
+	for action: String in OWN if from != to else []:
+		for event in InputMap.action_get_events(act(from, action)):
+			if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+				InputMap.action_erase_event(act(from, action), event)
+				InputMap.action_add_event(act(to, action), event)
+
+
+## Autant de joueurs que demandé, avec de fausses manettes.
+func mock(count: int) -> void:
+	while size() > count:
+		leave(size() - 1)
+	while size() < count:
+		join(range(MOCK, MOCK + MOST).filter(func(pad): return not pad in pads)[0])
 
 
 ## Le nom de cette action pour ce joueur.
@@ -147,6 +189,9 @@ func _tell() -> void:
 
 ## Branche chaque manette sur les actions de son joueur. Seul, on répond à toutes.
 func wire() -> void:
+	_hand_keys(piloted, 0)
+	if piloted >= size():
+		piloted = 0
 	for action: String in OWN:
 		for event in InputMap.action_get_events(action):
 			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -163,3 +208,4 @@ func wire() -> void:
 					var copy := event.duplicate()
 					copy.device = pads[seat]
 					InputMap.action_add_event(mine, copy)
+	_hand_keys(0, piloted)

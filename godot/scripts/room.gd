@@ -76,8 +76,9 @@ func thing_at(point: Vector2) -> String:
 func _hover(quiet := false) -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and world.player.controls_enabled:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var at := get_viewport().get_mouse_position()
-	_tip.text = "" if quiet or Dialogue.active or Transition.busy or Input.mouse_mode != Input.MOUSE_MODE_VISIBLE else thing_at(at)
+	var shown: Variant = Pad.hands.pointer()
+	var at: Vector2 = shown if shown != null else Vector2.ZERO
+	_tip.text = "" if quiet or Dialogue.active or Transition.busy or shown == null else thing_at(at)
 	_tip.visible = _tip.text != ""
 	if _tip.visible:
 		_tip.reset_size()

@@ -66,6 +66,14 @@ func back_to_village(spot: Vector3, hour: float) -> void:
 		get_tree().current_scene.resume(spot))
 
 
+## Une autre partie : son monde se construit derrière l'iris, et elle commence.
+func open_slot(slot: int) -> void:
+	await play(func():
+		Game.open_slot(slot)
+		await _rebuild()
+		get_tree().current_scene.begin())
+
+
 func _rebuild() -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

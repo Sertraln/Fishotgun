@@ -294,22 +294,22 @@ func _build_ui() -> void:
 	var move := "Stick G" if pad else "%s%s%s%s" % [Game.key_name("photo_forward"), Game.key_name("photo_left"), Game.key_name("photo_back"), Game.key_name("photo_right")]
 	var rows := [
 		[move, "Voler"], ["Stick D" if pad else "Souris", "Regarder"],
-		["RT / LT" if pad else "Espace / Ctrl", "Monter, descendre"],
-		["Croix" if pad else "Flèches", "Tourner le lapin"],
+		["%s / %s" % [Game.pad_word("RT"), Game.pad_word("LT")] if pad else "Espace / Ctrl", "Monter, descendre"],
+		["Flèches", "Tourner le lapin"],
 	]
 	if not pad:
 		rows.insert(3, ["Maj", "Aller plus vite"])
 		rows.insert(4, ["Molette", "Zoomer"])
-	rows += [["Y" if pad else Game.key_name("photo_hide"), "Cacher l'interface"], ["B" if pad else Game.key_name("photo"), "Quitter"]]
+	rows += [[Game.pad_word("Y") if pad else Game.key_name("photo_hide"), "Cacher l'interface"], [Game.pad_word("B") if pad else Game.key_name("photo"), "Quitter"]]
 	var high := 52.0 + rows.size() * 24.0 + 14.0
 	var card := Ink.scrap(_ui, 22, 20, 346, high)
 	Ink.label(card, "Mode photo", 23, Ink.RUST).position = Vector2(20, 12)
 	for i in rows.size():
 		Ink.place(Ink.label(card, rows[i][0], 15, Ink.BLUE), 22, 50 + i * 24, 126, 22)
 		Ink.label(card, rows[i][1], 15, Ink.INK).position = Vector2(156, 50 + i * 24)
-	_filter_name = _chooser("LB" if pad else Game.key_name("photo_filter_back"), "RB" if pad else Game.key_name("photo_filter_next"), -330.0)
+	_filter_name = _chooser(Game.pad_word("LB") if pad else Game.key_name("photo_filter_back"), Game.pad_word("RB") if pad else Game.key_name("photo_filter_next"), -330.0)
 	_pose_name = _chooser("↑", "↓", 30.0)
-	var snap := Ink.label(_ui, "[%s]   Prendre la photo" % ("A" if pad else "Clic gauche"), 21, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var snap := Ink.label(_ui, "[%s]   Prendre la photo" % (Game.pad_word("A") if pad else "Clic gauche"), 21, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.tag(snap)
 	snap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	snap.offset_top = -136

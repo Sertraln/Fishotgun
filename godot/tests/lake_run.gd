@@ -487,7 +487,7 @@ func kept(w, game) -> void:
 	print("Réglages et triches gardés OK")
 
 
-## « Nouvelle partie » demande d'abord, remet toute la progression à zéro et garde réglages et triches.
+## Trois parties : une place libre commence une nouvelle histoire, effacer demande d'abord, et les réglages suivent le joueur.
 func anew(game) -> void:
 	game.speed_cap = false
 	game.music = 40
@@ -503,14 +503,44 @@ func anew(game) -> void:
 	await create_timer(0.1).timeout
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 10.0)
 	var menu = current_scene
-	assert(game.started() and menu.restart.visible and menu.play.text == "Continuer")
+	var first: String = game.profile
+	assert(game.started() and game.slot() == 0 and game.peek(0).hero == game.hero and game.peek(1).is_empty() and game.peek(2).is_empty())
 	menu._show_menu(true)
-	menu.restart.pressed.emit()
-	assert(menu.confirm.visible and not menu.choices.visible and menu.keep.has_focus())
-	menu.keep.pressed.emit()
-	assert(menu.choices.visible and not menu.confirm.visible and game.scales == 500 and game.arms.has("fusil"))
-	menu.restart.pressed.emit()
-	await menu._on_play_pressed(true)
+	menu.play.pressed.emit()
+	var card := func(called: String) -> Button: return menu.saves._sheet.get_node(called)
+	assert(not menu.choices.visible and card.call("Partie1").has_focus() and not menu.saves._sheet.has_node("Effacer2"))
+	# Effacer demande, et « La garder » est choisi d'avance.
+	card.call("Effacer1").pressed.emit()
+	assert(card.call("Garder").has_focus())
+	card.call("Garder").pressed.emit()
+	assert(game.scales == 500 and game.arms.has("fusil"))
+	# Une autre place : la première partie n'y perd rien, et ses réglages suivent.
+	card.call("Partie2").pressed.emit()
+	assert(card.call("Ici").has_focus())
+	menu.saves.back_up()
+	assert(card.call("Partie2").has_focus())
+	game.open_slot(1)
+	assert(game.profile != first and not game.started() and game.scales == 100 and game.music == 40 and game.bindings.get("interact") == KEY_P)
+	assert(game.peek(0).scales == 500 and game.peek(1).is_empty())
+	game.scales = 777
+	game.music = 55
+	game.save()
+	assert(game.peek(1).scales == 777)
+	game.open_slot(0)
+	assert(game.profile == first and game.scales == 500 and game.arms.has("fusil") and game.music == 55)
+	game.music = 40
+	game.erase_slot(1)
+	assert(game.profile == first and game.peek(1).is_empty() and game.scales == 500)
+	for end in ["_2.cfg", "_2.cfg.bak", "_slot.cfg"]:
+		DirAccess.remove_absolute(first.trim_suffix(".cfg") + end)
+	# Effacée pour de bon, la première redevient une place libre.
+	menu.saves._slots(0)
+	card.call("Effacer1").pressed.emit()
+	card.call("Effacer").pressed.emit()
+	assert(game.peek(0).is_empty() and not menu.saves._sheet.has_node("Effacer1"))
+	card.call("Partie1").pressed.emit()
+	card.call("Ici").pressed.emit()
+	await until(func(): return menu.active and not root.get_node("Transition").busy, 20.0)
 	# Passer l'histoire mène au choix du lapin, que rien ne saute.
 	menu.world.get_node("Intro").skip()
 	var screen := func() -> Node: return menu.world.get_node("Intro").ui.find_children("*", "HeroPick", true, false).pop_back()
@@ -672,7 +702,7 @@ func run() -> void:
 	await create_timer(0.1).timeout
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 10.0)
 	var menu = current_scene
-	await menu._on_play_pressed()
+	await menu.launch(game.slot())
 	var w = menu.world
 	# Une partie déjà commencée reprend dehors.
 	assert(not w.interior and w.hud.visible)

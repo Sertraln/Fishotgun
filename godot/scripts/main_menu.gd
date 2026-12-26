@@ -18,10 +18,8 @@ var logo: TextureRect
 var press: Label
 var choices: VBoxContainer
 var play: Button
-var restart: Button
-## « Effacer ta partie ? », à la place des choix.
-var confirm: VBoxContainer
-var keep: Button
+## Les trois parties, puis « Seul ou en coop » ou « Multi en ligne ».
+var saves: SavePage
 var _menu_open := false
 
 func _ready() -> void:
@@ -43,8 +41,6 @@ func _ready() -> void:
 	shot.make_current()
 	_frame()
 	ready_to_play = true
-	restart.visible = Game.started()
-	play.text = "Continuer" if restart.visible else "Jouer"
 
 func until_ready() -> void:
 	while not ready_to_play:
@@ -108,18 +104,9 @@ func _build_front() -> void:
 	Ink.stroke(press, 10)
 
 	choices = _column()
-	play = _choice(choices, "Jouer", _on_play_pressed)
-	restart = _choice(choices, "Nouvelle partie", _ask_restart.bind(true))
-	restart.hide()
+	play = _choice(choices, "Jouer", _open_saves)
 	_choice(choices, "Réglages", _settings)
 	_choice(choices, "Quitter", _on_quit_pressed)
-
-	confirm = _column()
-	var question := Ink.label(confirm, "Effacer ta partie ?", 32, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	question.custom_minimum_size.y = 61
-	Ink.stroke(question, 10)
-	keep = _choice(confirm, "Annuler", _ask_restart.bind(false))
-	_choice(confirm, "Recommencer", _on_play_pressed.bind(true))
 
 	# Mention du moteur en bas à droite (version lue dans le moteur lui-même).
 	var info := Engine.get_version_info()
@@ -172,8 +159,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _menu_open:
 		if back:
 			get_viewport().set_input_as_handled()
-			if confirm.visible:
-				_ask_restart(false)
+			if is_instance_valid(saves):
+				saves.back_up()
 			else:
 				_show_menu(false)
 		return
@@ -197,12 +184,16 @@ func _show_menu(on: bool) -> void:
 		Ink.pop(choices)
 		play.grab_focus()
 
-## Demande avant d'effacer la partie ; « Annuler » est choisi d'avance.
-func _ask_restart(on: bool) -> void:
-	choices.visible = not on
-	confirm.visible = on
-	Ink.pop(confirm if on else choices)
-	(keep if on else restart).grab_focus()
+func _open_saves() -> void:
+	if not ready_to_play or Transition.busy or active:
+		return
+	saves = SavePage.new()
+	add_child(saves)
+	choices.hide()
+	saves.closed.connect(func():
+		saves.queue_free()
+		_show_menu(true))
+	saves.picked.connect(launch)
 
 const BROWN := Color("6e4a2f")
 
@@ -258,26 +249,34 @@ func _settings() -> void:
 	add_child(options)
 	options.open("settings")
 
-func _on_play_pressed(from_zero := false) -> void:
+## Ouvre cette partie-là. Le décor de l'accueil est celui de la partie chargée : pour une autre, il se reconstruit.
+func launch(slot: int, _online := false) -> void:
 	if not ready_to_play or Transition.busy or active:
 		return
-	active = true
-	var first_day := from_zero or not Game.started()
-	await Transition.play(func():
-		if from_zero:
-			Game.new_game()
-		resume(world.player.spawn_point)
-		# Une partie toute neuve commence à la maison ; on en sort sur le seuil.
-		if first_day:
-			world.player.arrive(world.burrow.doorstep(), Burrow.SPOT)
-			world.settle_in(Den.new())
-			world.play_intro())
+	if slot == Game.slot():
+		Game.open_slot(slot)
+		await Transition.play(begin)
+	else:
+		active = true
+		await Transition.open_slot(slot)
+
+## La partie chargée commence, ou reprend. À appeler pendant un fondu.
+func begin() -> void:
+	var first_day := not Game.started()
+	resume(world.player.spawn_point)
+	# Une partie toute neuve commence à la maison ; on en sort sur le seuil.
+	if first_day:
+		world.player.arrive(world.burrow.doorstep(), Burrow.SPOT)
+		world.settle_in(Den.new())
+		world.play_intro()
 
 ## L'accueil s'efface et la partie reprend à cet endroit. À appeler pendant un fondu.
 func resume(spot: Vector3) -> void:
 	active = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	front.queue_free()
+	if is_instance_valid(saves):
+		saves.queue_free()
 	shot.queue_free()
 	world.player.camera.make_current()
 	world.player.arrive(spot, world.SHOP_POS)

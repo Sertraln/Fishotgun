@@ -45,6 +45,8 @@ var _slides: Array[bool] = []
 var panes: Array[CoopPane] = []
 ## Le regard de chacun à l'image d'avant : dans une vue partagée, celui qui tourne la caméra la tourne pour tous.
 var _looks := {}
+## La souris a été libérée pour choisir qui l'on conduit.
+var _choosing := false
 ## Le recul de la vue partagée, qui ne saute jamais.
 var _back := {}
 
@@ -81,6 +83,36 @@ func _ready() -> void:
 	_bark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bark.draw.connect(_draw_logs)
 	over.add_child(_bark)
+
+
+## Essai de la coop à soi seul (console, « coop ») : le clic droit libère la souris, et cliquer sur un lapin, ou dans
+## sa vue, le prend en main.
+func _input(event: InputEvent) -> void:
+	if not Party.pads.any(func(pad): return pad >= Party.MOCK) or world.preview or not (event is InputEventMouseButton and event.pressed):
+		return
+	var loose := Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+	if event.button_index == MOUSE_BUTTON_RIGHT and not loose:
+		_choosing = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and _choosing):
+		var pane := maxi(0, _frames.find_custom(func(frame): return Rect2(frame.position * _bark.size, frame.size * _bark.size).has_point(event.position))) if on else -1
+		var crowd: Array = teams[pane] if on else world.players
+		var cam := _eyes[pane] if on else get_viewport().get_camera_3d()
+		var corner := _frames[pane].position * _bark.size if on else Vector2.ZERO
+		var shown := (_frames[pane].size * _bark.size / Vector2(_ports[pane].size)) if on else Vector2.ONE
+		var far := func(one: Node3D) -> float: return (corner + cam.unproject_position(one.global_position + Vector3.UP) * shown).distance_to(event.position)
+		var best: Node3D = crowd[0]
+		for one: Node3D in crowd:
+			if far.call(one) < far.call(best):
+				best = one
+		Party.pilot(best.seat)
+		if _choosing:
+			_choosing = false
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		world.hud.toast("Clavier et souris : P%d" % (Party.piloted + 1))
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _exit_tree() -> void:

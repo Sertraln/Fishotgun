@@ -16,7 +16,7 @@ var _seat: Panel
 var _seat_look := ""
 ## Les places de P2 à P4, et ce que leur manette peut faire ici.
 var _mates: Array[Panel] = []
-var _how: Label
+var _how: VBoxContainer
 var _first: Button
 var _photo_button: Button
 var _name: LineEdit
@@ -53,8 +53,10 @@ func _ready() -> void:
 	_seat = Ink.scrap(sheet, 40, 282, 460, 112)
 	for i in Party.MOST - 1:
 		_mates.append(Ink.scrap(sheet, 40 + i * 156, 408, 148, 72, Color("e6d3a4")))
-	_how = Ink.label(sheet, "", 16, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.place(_how, 40, 490, 460, 44)
+	_how = VBoxContainer.new()
+	_how.add_theme_constant_override("separation", 6)
+	sheet.add_child(_how)
+	Ink.place(_how, 40, 488, 460, 60)
 	Party.changed.connect(refresh)
 	Input.joy_connection_changed.connect(func(_pad, _on): _sit_mates())
 	var actions: Array = [["Reprendre", resume_pressed.emit], ["Réglages", func(): world.hud.open_book("settings")], ["Mode photo", _photo], ["Scène de fin", ending_pressed.emit], ["Écran d'accueil", menu_pressed.emit], ["Quitter le jeu", quit_pressed.emit]]
@@ -73,14 +75,11 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event is InputEventJoypadButton or not event.pressed:
 		return
 	var seat := Party.pads.find(event.device)
-	if event.button_index == JOY_BUTTON_Y and seat != 0:
-		if seat > 0:
-			Party.leave(seat)
-		else:
-			Party.join(event.device)
-	elif event.button_index == JOY_BUTTON_Y and not Party.several():
+	if event.button_index == JOY_BUTTON_X and seat > 0:
+		Party.leave(seat)
+	elif event.button_index == JOY_BUTTON_X and (seat < 0 or not Party.several()):
 		Party.join(event.device)
-	elif event.button_index == JOY_BUTTON_X and seat > 0:
+	elif event.button_index == JOY_BUTTON_Y and seat > 0:
 		Party.swap(seat)
 	else:
 		return
@@ -112,13 +111,16 @@ func _sit_mates() -> void:
 		tag.add_theme_stylebox_override("normal", back)
 		tag.position = Vector2(68, 8)
 		Ink.label(card, Kin.title(who), 14, Ink.INK).position = Vector2(68, 42)
-	var free := Input.get_connected_joypads().any(func(pad): return not pad in Party.pads or not Party.several())
-	var told := PackedStringArray()
+	for old in _how.get_children():
+		old.free()
+	var free := Input.get_connected_joypads().filter(func(pad): return not pad in Party.pads or not Party.several())
 	if free and Party.size() < Party.MOST:
-		told.append("Une manette de plus ?   [Y]   Rejoindre")
+		Ink.press_line(_how, "Appuyez sur", JOY_BUTTON_X, "pour rejoindre", 16, Pad.kind(free[0]), Ink.INK)
 	if Party.several():
-		told.append("P2 à P4 :   [X]   Autre lapin   [Y]   Partir")
-	_how.text = "\n".join(told) if told else "Branche une manette pour jouer à plusieurs."
+		var row := Ink.press_line(_how, "P2 à P4 :", JOY_BUTTON_Y, "Autre lapin", 16, Pad.kind(Party.pads[1]), Ink.INK)
+		Ink.press_line(row, "", JOY_BUTTON_X, "Partir", 16, Pad.kind(Party.pads[1]), Ink.INK)
+	if _how.get_child_count() == 0:
+		Ink.label(_how, "Branche une manette pour jouer à plusieurs.", 16, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _photo() -> void:
