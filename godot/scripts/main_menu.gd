@@ -21,6 +21,8 @@ var play: Button
 ## Les trois parties, puis « Seul ou en coop » ou « Multi en ligne ».
 var saves: SavePage
 var _menu_open := false
+## La partie dont le décor est construit derrière le menu.
+var _built := Game.slot()
 
 func _ready() -> void:
 	# Au lancement du jeu : noir pendant la construction du monde, puis l'iris s'ouvre.
@@ -160,7 +162,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if back:
 			get_viewport().set_input_as_handled()
 			if is_instance_valid(saves):
-				saves.back_up()
+				if not Transition.busy:
+					saves.back_up()
 			else:
 				_show_menu(false)
 		return
@@ -250,10 +253,10 @@ func _settings() -> void:
 	options.open("settings")
 
 ## Ouvre cette partie-là. Le décor de l'accueil est celui de la partie chargée : pour une autre, il se reconstruit.
-func launch(slot: int, _online := false) -> void:
+func launch(slot: int) -> void:
 	if not ready_to_play or Transition.busy or active:
 		return
-	if slot == Game.slot():
+	if slot == _built:
 		Game.open_slot(slot)
 		await Transition.play(begin)
 	else:

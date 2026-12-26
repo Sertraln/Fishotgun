@@ -151,17 +151,17 @@ func _draw_strip() -> void:
 		var off := wrapf(bearing(pin.global_position - here) - heading, -PI, PI)
 		_stamp(MAP.GOAL, WIDE / 2.0 + clampf(off / SIGHT, -0.97, 0.97) * (WIDE / 2.0 - 20.0), true)
 	# Les autres joueurs : leur tête et leur numéro. Dans le dos, ils attendent au bord, du bon côté.
-	for one: CharacterBody3D in world.players:
-		if one == who or (world.split.together(one, who) and here.distance_to(one.global_position) < 6.0):
+	for one: Node3D in world.company():
+		if one == who or ((one is Pal or world.split.together(one, who)) and here.distance_to(one.global_position) < 6.0):
 			continue
 		var off := wrapf(bearing(one.global_position - here) - heading, -PI, PI)
 		var x := roundf(WIDE / 2.0 + clampf(off / SIGHT, -0.97, 0.97) * (WIDE / 2.0 - 20.0))
-		var face: Texture2D = Kin.LIST[Party.hero(one.seat)].mark
+		var face: Texture2D = Kin.LIST[one.which()].mark
 		_strip.draw_texture_rect(face, Rect2(Vector2(x, 21.0) - face.get_size(), face.get_size() * 2.0), false)
-		var copy := "P%d" % (one.seat + 1)
+		var copy := "P%d" % (one.number() + 1)
 		var from := Vector2(x - font.get_string_size(copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / 2.0, 6)
 		_strip.draw_string_outline(font, from, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, Ink.DARK)
-		_strip.draw_string(font, from, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Kin.SEATS[one.seat])
+		_strip.draw_string(font, from, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Kin.SEATS[one.number()])
 	# Le regard : une petite dent sous la planche.
 	for i in 5:
 		_strip.draw_rect(Rect2(WIDE / 2.0 - 2.0 * i - 1.0, HIGH - 8.0 + 2.0 * i, 4.0 * i + 2.0, 2), Color("321a16") if i in [0, 4] else Ink.GOLD)

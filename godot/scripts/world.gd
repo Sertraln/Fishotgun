@@ -70,6 +70,8 @@ var _shoals: Array[FishingSpot] = []
 ## Tous les lapins joués, P1 d'abord ; « player » est celui qui agit, le dernier à avoir touché quelque chose.
 var players: Array[CharacterBody3D] = []
 var player: CharacterBody3D
+## Ceux qui jouent en ligne avec nous.
+var pals: Pals
 ## Une scène tient tout le monde : personne ne bouge.
 var hushed := false
 ## L'écran partagé de la coop locale, et ce que chacun peut faire là où il est.
@@ -179,6 +181,8 @@ func enter_game() -> void:
 	player.set_controls_enabled(true)
 	hud.show()
 	hud.setup()
+	pals = Pals.new(self)
+	add_child(pals)
 	_show_stops()
 	Game.changed.connect(_show_stops)
 	Music.play_game()
@@ -392,6 +396,11 @@ func _spawn_banks() -> void:
 		parent.add_child(bank)
 		_place_on_ground(bank, float(row.bank_x), float(row.bank_z), 0.35)
 		banks.append(bank)
+
+
+## Tous ceux qu'on voit ici, joueurs en ligne compris.
+func company() -> Array:
+	return players + (pals.all.filter(func(pal): return pal.visible) if pals else [])
 
 
 ## Un lapin par joueur, chacun avec son banc de poissons. À rappeler quand quelqu'un arrive ou s'en va.
@@ -718,6 +727,7 @@ func play_ending(from := "") -> void:
 	player.velocity = Vector3.ZERO
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var ending := preload("res://scripts/ending.gd").new()
+	ending.name = "Ending"
 	ending.from = from
 	await Transition.play(func():
 		if interior:

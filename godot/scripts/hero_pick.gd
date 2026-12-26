@@ -3,6 +3,7 @@ extends Control
 ## Le choix du lapin, vu d'au-dessus du panier. Chaque joueur a son jeton à sa couleur, qu'il promène d'un petit à
 ## l'autre (stick, croix, flèches, ou un clic). On peut être plusieurs sur le même le temps de se décider ; mais P1 ne
 ## lance la partie que lorsque chacun a le sien et que les autres ont dit « prêt ».
+## En ligne, chacun est devant son écran : on voit les jetons des autres, et leur souris en transparence.
 
 ## À cette distance de son museau (en pixels), la souris survole un petit.
 const REACH := 120.0
@@ -29,6 +30,8 @@ var _go: Button
 var _more: VBoxContainer
 var _more_look := ""
 var _chosen := false
+var _ghosts: Control
+var _tick := 0.0
 ## Où penche chaque stick, pour ne bouger qu'une fois par geste.
 var _lean := {}
 
@@ -69,6 +72,8 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	_go.grab_focus()
 	if Pad.showing() and Input.get_connected_joypads() and _picks.size() == 1:
 		_pads[0] = Input.get_connected_joypads()[0]
+	if Net.on():
+		_haunt()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
@@ -80,7 +85,58 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	for i in 4:
 		_lift[i] = 0.0
 	queue_free()
-	Party.seat_all(_picks, _pads)
+	if Net.on():
+		var own: Array[int] = [_picks[Net.seat()]]
+		Party.seat_all(own, [Party.pads[0]] as Array[int])
+		Net.tell({"hero": own[0], "chosen": true})
+	else:
+		Party.seat_all(_picks, _pads)
+
+
+# --- En ligne --------------------------------------------------------------------------------
+
+func _haunt() -> void:
+	Net.changed.connect(_hear)
+	Net.settled.connect(func(): _chosen = _picks.count(_picks[Net.seat()]) == 1)
+	_ghosts = Control.new()
+	_ghosts.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_ghosts)
+	_ghosts.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_ghosts.draw.connect(func():
+		for i in Net.team.size():
+			if i == Net.seat() or Net.team[i].chosen or not Net.cursors.has(Net.team[i].peer):
+				continue
+			var at: Vector2 = Net.cursors[Net.team[i].peer] * size
+			_ghosts.draw_texture(PadHands.ARROW, at, Color(Kin.SEATS[i], 0.4))
+			_ghosts.draw_string(get_theme_default_font(), at + Vector2(26, 34), "P%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Kin.SEATS[i], 0.55)))
+	_hear()
+
+
+## L'équipe telle que P1 la voit. Mon propre jeton ne m'attend pas : je le bouge tout de suite.
+func _hear() -> void:
+	if not Net.on():
+		# P1 est parti : on finit de choisir tout seul.
+		_picks = [_picks[mini(_mine, _picks.size() - 1)]]
+		_ready_ = [false]
+		_mine = 0
+		_name_them()
+		return
+	var own := _picks[_mine] if _heard else int(Net.team[Net.seat()].hero)
+	_heard = true
+	_mine = Net.seat()
+	_picks.assign(Net.team.map(func(one): return one.hero))
+	_ready_.assign(Net.team.map(func(one): return one.ready or one.chosen))
+	_picks[_mine] = own
+	_last = own if _last < 0 else _last
+	_name_them()
+
+var _heard := false
+var _mine := 0
+
+
+## Celui qui lance : le premier de ceux qui choisissent encore.
+func _lead() -> int:
+	return maxi(0, Net.team.find_custom(func(one): return not one.chosen)) if Net.on() else 0
 
 
 func _pill(px: int, color: Color, edge: int) -> Label:
@@ -105,6 +161,8 @@ func _take(player: int, i: int) -> void:
 	_last = i
 	Music.sfx("knock")
 	_name_them()
+	if Net.on():
+		Net.tell({"hero": i, "ready": false})
 
 
 ## Ce qui empêche de partir, ou rien.
@@ -112,16 +170,25 @@ func _missing() -> String:
 	for i in _picks.size():
 		if _picks.count(_picks[i]) > 1:
 			return "Un lapin chacun !"
-	for i in range(1, _picks.size()):
-		if not _ready_[i]:
+	for i in _picks.size():
+		if i != _lead() and not _ready_[i]:
 			return "P%d n'est pas prêt" % (i + 1)
 	return ""
 
 
-## P1 lance la partie.
+## P1 lance la partie. En ligne, le bouton des autres dit seulement qu'ils sont prêts.
 func _launch() -> void:
+	if Net.on() and _mine != _lead():
+		_ready_[_mine] = not _ready_[_mine]
+		Music.sfx("catch" if _ready_[_mine] else "knock")
+		Net.tell({"ready": _ready_[_mine]})
+		_name_them()
+		return
 	if _missing() == "":
-		_chosen = true
+		if Net.on():
+			Net.settle.rpc()
+		else:
+			_chosen = true
 		return
 	Music.sfx("buzz")
 	_go.pivot_offset = _go.size / 2.0
@@ -140,10 +207,14 @@ func _name_them() -> void:
 		_tags[i].pivot_offset = _tags[i].size / 2.0
 		_tokens[i].visible = i < _picks.size()
 		if i < _picks.size():
-			_tokens[i].text = "P%d prêt" % (i + 1) if i > 0 and _ready_[i] else "P%d" % (i + 1)
+			_tokens[i].text = "P%d prêt" % (i + 1) if i != _lead() and _ready_[i] else "P%d" % (i + 1)
 			_tokens[i].reset_size()
 	var lack := _missing()
-	_go.text = lack if lack else "C'est parti !"
+	if Net.on() and _mine != _lead():
+		lack = "En attente de P%d…" % (_lead() + 1) if _ready_[_mine] else ""
+		_go.text = lack if lack else "Je suis prêt !"
+	else:
+		_go.text = lack if lack else "C'est parti !"
 	_go.modulate = Color(0.86, 0.82, 0.78) if lack else Color.WHITE
 
 
@@ -180,7 +251,14 @@ func _process(delta: float) -> void:
 				goal = Vector2(x + (1 if i % 2 else -1) * (wide + _tags[i].size.x + 16.0) / 2.0, _tags[i].position.y)
 			_tokens[p].position = goal if _tokens[p].position == Vector2.ZERO else _tokens[p].position.lerp(goal, 1.0 - exp(-18.0 * delta))
 			x += _tokens[p].size.x + 6.0
-	_say_more()
+	if not Net.on():
+		_say_more()
+		return
+	_ghosts.queue_redraw()
+	_tick -= delta
+	if _tick <= 0.0 and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and multiplayer.get_peers():
+		_tick = 1.0 / 15.0
+		Net.point.rpc(get_local_mouse_position() / size)
 
 
 ## En bas à gauche : comment rejoindre, dire « prêt » ou partir, avec les boutons de la manette concernée.
@@ -209,7 +287,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		near.sort_custom(func(a, b): return _spot(a, 1.3).distance_to(event.position) < _spot(b, 1.3).distance_to(event.position))
 		_over = near[0] if _spot(near[0], 1.3).distance_to(event.position) < REACH else -1
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _over >= 0:
-			_take(mini(Party.piloted, _picks.size() - 1), _over)
+			_take(_mine if Net.on() else mini(Party.piloted, _picks.size() - 1), _over)
 			accept_event()
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and Party.pads.any(func(pad): return pad >= Party.MOCK):
 			# Essai à soi seul : le clic droit passe au joueur suivant, qui se retrouve prêt.
@@ -223,7 +301,7 @@ func _input(event: InputEvent) -> void:
 	# Avant les boutons, qui prendraient les flèches pour eux.
 	var pad: int = event.device if event is InputEventJoypadButton or event is InputEventJoypadMotion else -1
 	var player := maxi(0, _pads.find(pad))
-	if event is InputEventJoypadButton and event.pressed and _press(event.button_index, pad, player):
+	if event is InputEventJoypadButton and event.pressed and not Net.on() and _press(event.button_index, pad, player):
 		_name_them()
 		get_viewport().set_input_as_handled()
 		return
@@ -240,7 +318,9 @@ func _input(event: InputEvent) -> void:
 	_over = -1
 	if pad >= 0 and _pads[0] < 0 and player == 0:
 		_pads[0] = pad
-	if pad < 0:
+	if Net.on():
+		player = _mine
+	elif pad < 0:
 		player = mini(Party.piloted, _picks.size() - 1)
 	_take(player, _picks[player] ^ (1 if way.x else 2))
 	get_viewport().set_input_as_handled()

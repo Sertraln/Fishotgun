@@ -146,6 +146,19 @@ func _followers() -> Array:
 	return get_parent().players.filter(func(one): return one != self) if Party.several() and get_parent().get("player") == self else []
 
 
+## Son numéro, son lapin et où il regarde, pour la carte et la boussole (pal.gd dit la même chose).
+func number() -> int:
+	return Net.seat() if Net.on() else seat
+
+
+func which() -> int:
+	return Party.hero(seat)
+
+
+func heading() -> Vector3:
+	return -pivot.global_basis.z
+
+
 ## L'action de sa propre manette.
 func _on(action: String) -> String:
 	return Party.act(seat, action)
@@ -316,9 +329,9 @@ func wear_badge() -> void:
 		_badge.position.y = 2.75 * _size
 		add_child(_badge)
 		CurveFollow.attach(_badge)
-	_badge.text = "P%d" % (seat + 1)
-	_badge.modulate = Kin.SEATS[seat]
-	_badge.visible = Party.several()
+	_badge.text = "P%d" % (number() + 1)
+	_badge.modulate = Kin.SEATS[number()]
+	_badge.visible = Party.crowd()
 
 
 func _give_arms() -> void:

@@ -278,11 +278,11 @@ func pick(at: Vector2) -> void:
 func follow(player: CharacterBody3D, destination: Node3D, outside: Variant = null) -> void:
 	player_pos = flat(player.global_position if outside == null else outside)
 	facing = flat(-player.pivot.global_basis.z).normalized()
-	seat = player.seat
+	seat = player.number()
 	pals.clear()
-	for one in player.get_parent().players if outside == null else []:
+	for one in player.get_parent().company() if outside == null else []:
 		if one != player:
-			pals.append([one.seat, flat(one.global_position), flat(-one.pivot.global_basis.z).normalized()])
+			pals.append([one.number(), flat(one.global_position), flat(one.heading()).normalized()])
 	spin = 0.0
 	var cam: Camera3D = player.get_parent().split.eye_of(player)
 	if mini and cam:
@@ -375,8 +375,8 @@ func _draw() -> void:
 
 ## Sa tête sur la minimap, et son numéro au-dessus quand on est plusieurs.
 func _stamp_head(who: int, at: Vector2) -> void:
-	_stamp(Kin.LIST[Party.hero(who)].mark, at)
-	if Party.several():
+	_stamp(Kin.LIST[Party.face(who)].mark, at)
+	if Party.crowd():
 		# Trois pixels de large par signe : un P, un chiffre.
 		var from := (at + Vector2(-4, -13)).round()
 		draw_rect(Rect2(from - Vector2.ONE, Vector2(9, 7)), Ink.DARK)
@@ -392,11 +392,11 @@ func _portrait(who: int, here: Vector2, look: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([tip + way * 5.0, here + way * 14.0 + way.orthogonal() * 17.0, here + way * 14.0 - way.orthogonal() * 17.0]), Ink.DARK)
 	draw_circle(here, 24.0, Ink.DARK)
 	draw_colored_polygon(PackedVector2Array([tip, here + way * 16.0 + way.orthogonal() * 12.0, here + way * 16.0 - way.orthogonal() * 12.0]), Ink.GOLD)
-	draw_circle(here, 20.0, Kin.SEATS[who] if Party.several() else Color("7ac0a4"))
-	var face: Texture2D = Kin.LIST[Party.hero(who)].mark
+	draw_circle(here, 20.0, Kin.SEATS[who] if Party.crowd() else Color("7ac0a4"))
+	var face: Texture2D = Kin.LIST[Party.face(who)].mark
 	var art := face.get_size() * 3.0
 	draw_texture_rect(face, Rect2(here - art / 2.0, art), false)
-	if Party.several():
+	if Party.crowd():
 		caption("P%d" % (who + 1), here - Vector2(0, 33), 17, Kin.SEATS[who].lightened(0.2))
 
 ## Un nom inconnu, puis son petit éclat : les « ? » rentrent en eux-mêmes, le nom jaillit, huit étincelles s'écartent.

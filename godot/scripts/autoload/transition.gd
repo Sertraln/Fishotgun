@@ -54,6 +54,7 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 ## Retour à l'écran d'accueil : l'iris reste fermé tant que son monde se construit.
 func to_menu() -> void:
 	await play(func():
+		Net.leave()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		await _rebuild())
 

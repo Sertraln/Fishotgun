@@ -1,0 +1,155 @@
+extends SceneTree
+## Le multi en ligne, à deux jeux sur la même machine : le premier lance le second, qui le rejoint avec son code.
+## godot --headless --path . --script tests/net_run.gd
+
+const NOTE := "user://net_run_code.txt"
+
+var net
+var game
+var me := "P2" if "invite" in OS.get_cmdline_user_args() else "P1"
+
+
+func _initialize() -> void:
+	# Une condition fausse n'arrête que sa fonction : sans cette limite, l'attente durerait toujours.
+	create_timer(100.0).timeout.connect(func():
+		check(false, "trop long")
+		quit(1))
+	run.call_deferred()
+
+
+func until(done: Callable, limit: float, what: String) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000)
+	while not done.call():
+		assert(Time.get_ticks_msec() < end, "%s : %s, trop long" % [me, what])
+		await process_frame
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		printerr("SCRIPT ERROR ", me, " : ", what)
+		if me == "P2":
+			FileAccess.open(NOTE, FileAccess.WRITE).store_string(what)
+		quit(1)
+
+
+func codes() -> void:
+	for address in ["192.168.1.24", "10.0.0.7", "255.255.255.255", "82.64.3.201", "0.0.0.0"]:
+		for door in [0, 24816, 65535]:
+			for kind in 2:
+				var made: String = net.encode(address, door, kind)
+				check(made.length() == 13 and net.decode(made) == [address, door, kind], "le code %s" % made)
+				check(net.decode(" " + made.to_lower().replace("0", "o").replace("-", " ")) == [address, door, kind], "le code mal tapé")
+	var wrong := 0
+	var good: String = net.encode("192.168.1.24", 24817)
+	for letter in net.LETTERS:
+		if letter != good[0] and net.decode(letter + good.substr(1)).is_empty():
+			wrong += 1
+	check(wrong == 31, "les fautes de frappe se voient (%d)" % wrong)
+	check(net.decode("").is_empty() and net.decode("ABC").is_empty(), "un code trop court")
+	# La réponse d'un serveur STUN, écrite à la main : 82.64.3.201, porte 24816.
+	var ask: PackedByteArray = net.stun_request()
+	var said := PackedByteArray([1, 1, 0, 12]) + ask.slice(4) + PackedByteArray([0, 0x20, 0, 8, 0, 1, 0x60 ^ 0x21, 0xf0 ^ 0x12, 82 ^ 0x21, 64 ^ 0x12, 3 ^ 0xa4, 201 ^ 0x42])
+	check(net.read_stun(said, ask) == ["82.64.3.201", 24816], "la réponse STUN")
+	check(net.read_stun(said.slice(0, 26), ask).is_empty() and net.read_stun(said, net.stun_request()).is_empty(), "une réponse coupée, ou à quelqu'un d'autre")
+	check(net._clean({"name": 3, "hero": 99, "ready": "oui", "peer": 5}) == {"hero": 3}, "ce qui vient d'ailleurs est trié")
+
+
+func run() -> void:
+	net = root.get_node("Net")
+	game = root.get_node("Game")
+	await process_frame
+	net.ask_box = false
+	game.profile = "user://net_run_%s_%d.cfg" % [me, Time.get_ticks_usec()]
+	game.load_profile()
+	game.pseudo = "Hôte" if me == "P1" else "Invité"
+	# Une histoire toute neuve pour les deux : ils se retrouvent devant le panier.
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 60.0, "l'accueil")
+	var menu = current_scene
+	menu._show_menu(true)
+	menu.play.pressed.emit()
+	menu.saves._pick(0)
+	menu.saves._sheet.get_node("EnLigne").pressed.emit()
+	var guest := -1
+	if me == "P1":
+		codes()
+		menu.saves._sheet.get_node("Creer").pressed.emit()
+		await until(func(): return net.on(), 5.0, "la partie s'ouvre")
+		check(net.hosting() and net.team.size() == 1 and net.code.length() == 13, "la partie est ouverte")
+		var note := FileAccess.open(NOTE, FileAccess.WRITE)
+		note.store_string(net.code)
+		note.close()
+		guest = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "tests/net_run.gd", "--", "invite"])
+	else:
+		# Un mauvais code le dit, et on peut recommencer.
+		menu.saves._typed.text = "ABCD-1234-ABC"
+		menu.saves._join()
+		await process_frame
+		check(menu.saves._said.text != "" and not net.on(), "un mauvais code est refusé")
+		menu.saves._typed.text = FileAccess.get_file_as_string(NOTE)
+		menu.saves._join()
+	await until(func(): return net.team.size() == 2, 60.0, "la salle d'attente")
+	check(net.seat() == (0 if me == "P1" else 1) and net.team[0].name == "Hôte" and net.team[1].name == "Invité", "chacun à sa place")
+	check(menu.saves._sheet.has_node("Lancer") == (me == "P1"), "seul P1 lance")
+	check(net.team[0].hero != net.team[1].hero, "deux lapins différents au départ")
+	if me == "P1":
+		menu.saves._sheet.get_node("Lancer").pressed.emit()
+	await until(func(): return menu.active and not root.get_node("Transition").busy, 20.0, "la partie commence")
+	var w = menu.world
+	check(w.has_node("Intro") and w.pals.all.size() == 1, "l'histoire commence, et l'autre est connu")
+	# Droit au choix du lapin.
+	w.get_node("Intro").skip()
+	var screen := func() -> Node: return w.get_node("Intro").ui.find_children("*", "HeroPick", true, false).pop_back()
+	await until(func(): return screen.call() != null, 15.0, "le panier")
+	var pick = screen.call()
+	if me == "P2":
+		# Il hésite sur le lapin de P1, puis en prend un autre.
+		pick._take(1, 0)
+		pick._launch()
+		await create_timer(1.0).timeout
+		check(not pick._chosen, "on ne part pas à deux sur le même lapin")
+		pick._take(1, 2)
+		pick._launch()
+	else:
+		pick._take(0, 0)
+		await until(func(): return pick._picks[1] == 0, 10.0, "P2 hésite sur le même")
+		pick._launch()
+		check(pick._missing() == "Un lapin chacun !" and not pick._chosen, "P1 ne peut pas lancer")
+		await until(func(): return pick._missing() == "", 10.0, "P2 prêt")
+		pick._launch()
+	await until(func(): return not w.has_node("Intro") and not root.get_node("Transition").busy, 15.0, "le terrier")
+	check(game.hero == ("pruneau" if me == "P1" else "terrine"), "chacun son lapin")
+	if me == "P1":
+		game.time_of_day = 14.0
+	# Tous deux au terrier : on se voit.
+	var pal = w.pals.all[0]
+	await until(func(): return pal.visible, 10.0, "l'autre au terrier")
+	check(pal.hero == (2 if me == "P1" else 0) and pal.number() == (1 if me == "P1" else 0) and w.company().size() == 2, "son lapin et son numéro")
+	await w.leave_room()
+	await until(func(): return w.pals.all[0].visible, 15.0, "l'autre dehors")
+	# L'heure de P1 est celle de tous.
+	await until(func(): return absf(game.time_of_day - 14.0) < 0.5, 8.0, "la même heure")
+	if me == "P1":
+		w.players[0].global_position += Vector3(3, 0.2, 0)
+		var goal: Vector3 = w.players[0].global_position
+		game.add_fish(0, 0, 30)
+		game.hold(0)
+		await create_timer(3.0).timeout
+		check(goal.distance_to(w.players[0].global_position) < 1.5, "P1 reste là")
+		# P2 s'en va.
+		await until(func(): return net.team.size() == 1, 20.0, "le départ de P2")
+		check(w.pals.all.is_empty() and w.company().size() == 1, "son lapin disparaît")
+		await until(func(): return not OS.is_process_running(guest), 10.0, "P2 fermé")
+		check(FileAccess.get_file_as_string(NOTE) == "P2 OK", "P2 est allé au bout : " + FileAccess.get_file_as_string(NOTE))
+		DirAccess.remove_absolute(NOTE)
+	else:
+		await until(func(): return pal._carried != null, 10.0, "le poisson de P1")
+		await until(func(): return net.moves[1].at.distance_to(pal.global_position) < 1.0, 5.0, "il est là où il est")
+		net.leave()
+		await process_frame
+		check(not net.on() and w.pals.all.is_empty() and w.player.controls_enabled, "seul, la partie continue")
+		FileAccess.open(NOTE, FileAccess.WRITE).store_string("P2 OK")
+	for end in ["", ".bak"]:
+		DirAccess.remove_absolute(game.profile + end)
+	print(me, " NET RUN OK")
+	quit()

@@ -85,7 +85,7 @@ func padded(seat: int) -> bool:
 
 ## Une vraie manette attend de rejoindre : la première, ou -1.
 func waiting() -> int:
-	if size() >= MOST:
+	if size() >= MOST or Net.on():
 		return -1
 	var free := Input.get_connected_joypads().filter(func(pad): return not pad in pads and not (not several() and Pad.showing() and pad == Pad.last))
 	return free[0] if free else -1
@@ -114,6 +114,16 @@ func mock(count: int) -> void:
 		join(range(MOCK, MOCK + MOST).filter(func(pad): return not pad in pads)[0])
 
 
+## Y a-t-il quelqu'un d'autre à l'écran, ici ou en ligne ? On montre alors les numéros.
+func crowd() -> bool:
+	return several() or Net.team.size() > 1
+
+
+## Le lapin de P1 à P4 tels qu'on les voit : en ligne, ce sont les places de l'équipe (net.gd).
+func face(number: int) -> int:
+	return Net.team[number].hero if number < Net.team.size() else hero(number)
+
+
 ## Le nom de cette action pour ce joueur.
 func act(seat: int, action: String) -> String:
 	return action if seat == 0 else "p%d_%s" % [seat + 1, action]
@@ -131,7 +141,7 @@ func settle() -> void:
 
 ## Une manette de plus rejoint la partie. Elle retrouve son lapin de la dernière fois, sauf si quelqu'un le joue.
 func join(pad: int) -> bool:
-	if pad in pads or size() >= MOST:
+	if pad in pads or size() >= MOST or Net.on():
 		return false
 	if not several():
 		# Celle que P1 tenait, pas celle qui vient d'arriver.

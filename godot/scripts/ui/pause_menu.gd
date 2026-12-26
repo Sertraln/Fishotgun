@@ -58,6 +58,7 @@ func _ready() -> void:
 	sheet.add_child(_how)
 	Ink.place(_how, 40, 488, 460, 60)
 	Party.changed.connect(refresh)
+	Net.changed.connect(refresh)
 	Input.joy_connection_changed.connect(func(_pad, _on): _sit_mates())
 	var actions: Array = [["Reprendre", resume_pressed.emit], ["Réglages", func(): world.hud.open_book("settings")], ["Mode photo", _photo], ["Scène de fin", ending_pressed.emit], ["Écran d'accueil", menu_pressed.emit], ["Quitter le jeu", quit_pressed.emit]]
 	for i in actions.size():
@@ -94,25 +95,18 @@ func _sit_mates() -> void:
 			old.queue_free()
 		var seat := i + 1
 		card.self_modulate = Color.WHITE
+		if Net.on():
+			_sit_far(card, i)
+			continue
 		if seat >= Party.size():
 			Ink.place(Ink.label(card, "Place libre", 15, Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 25, 148, 22)
 			continue
-		var who := Party.hero(seat)
-		var disc := Ink.panel(card, 9, 9, 52, 52, (Den.KIDS[who][1] as Color).lightened(0.35))
-		disc.clip_contents = true
-		var face := Ink.sticker(disc, "res://assets/ui/portraits/%s.png" % Kin.LIST[who].id, 4, -1, 58)
-		face.size.x = 44
-		var tag := Ink.label(card, "P%d" % (seat + 1), 15, Ink.PAPER)
-		Ink.stroke(tag, 6)
-		var back := Ink.box(Kin.SEATS[seat], Ink.DARK, 3, 3)
-		back.set_content_margin_all(2)
-		back.content_margin_left = 9
-		back.content_margin_right = 9
-		tag.add_theme_stylebox_override("normal", back)
-		tag.position = Vector2(68, 8)
-		Ink.label(card, Kin.title(who), 14, Ink.INK).position = Vector2(68, 42)
+		_mate(card, seat, Party.hero(seat), Kin.title(Party.hero(seat)))
 	for old in _how.get_children():
 		old.free()
+	if Net.on():
+		Ink.label(_how, "En ligne, code %s. La pause n'arrête que toi." % Net.code, 16, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
+		return
 	var free := Input.get_connected_joypads().filter(func(pad): return not pad in Party.pads or not Party.several())
 	if free and Party.size() < Party.MOST:
 		Ink.press_line(_how, "Appuyez sur", JOY_BUTTON_X, "pour rejoindre", 16, Pad.kind(free[0]), Ink.INK)
@@ -121,6 +115,34 @@ func _sit_mates() -> void:
 		Ink.press_line(row, "", JOY_BUTTON_X, "Partir", 16, Pad.kind(Party.pads[1]), Ink.INK)
 	if _how.get_child_count() == 0:
 		Ink.label(_how, "Branche une manette pour jouer à plusieurs.", 16, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _mate(card: Panel, seat: int, who: int, called: String) -> void:
+	var disc := Ink.panel(card, 9, 9, 52, 52, (Den.KIDS[who][1] as Color).lightened(0.35))
+	disc.clip_contents = true
+	var face := Ink.sticker(disc, "res://assets/ui/portraits/%s.png" % Kin.LIST[who].id, 4, -1, 58)
+	face.size.x = 44
+	var tag := Ink.label(card, "P%d" % (seat + 1), 15, Ink.PAPER)
+	Ink.stroke(tag, 6)
+	var back := Ink.box(Kin.SEATS[seat], Ink.DARK, 3, 3)
+	back.set_content_margin_all(2)
+	back.content_margin_left = 9
+	back.content_margin_right = 9
+	tag.add_theme_stylebox_override("normal", back)
+	tag.position = Vector2(68, 8)
+	var line := Ink.label(card, called, 14, Ink.INK)
+	Ink.place(line, 68, 42, 76, 22)
+	line.clip_text = true
+
+
+## En ligne : les autres joueurs, à leur numéro.
+func _sit_far(card: Panel, i: int) -> void:
+	var others := range(Net.team.size()).filter(func(k): return k != Net.seat())
+	if i >= others.size():
+		Ink.place(Ink.label(card, "Place libre", 15, Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 25, 148, 22)
+		return
+	var one: Dictionary = Net.team[others[i]]
+	_mate(card, others[i], one.hero, one.name if one.name else Kin.title(one.hero))
 
 
 func _photo() -> void:
@@ -148,7 +170,8 @@ func refresh() -> void:
 ## Qui joue : le logo de son lapin, son nom (qu'on change en cliquant dessus), et ce qu'il a en main.
 func _sit() -> void:
 	var level := Weapons.level(Game.weapon) if Game.weapon else 0
-	var look := "%s %s %d" % [Game.hero, Game.weapon, level]
+	var number := Net.seat()
+	var look := "%s %s %d %d" % [Game.hero, Game.weapon, level, number]
 	if look == _seat_look:
 		return
 	_seat_look = look
@@ -175,9 +198,9 @@ func _sit() -> void:
 	_seat.add_child(_name)
 	Ink.place(_name, 112, 18, 176, 34)
 	# La même étiquette qu'au choix du lapin.
-	var tag := Ink.label(_seat, "P1  %s" % Kin.title(i), 17, Ink.PAPER)
+	var tag := Ink.label(_seat, "P%d  %s" % [number + 1, Kin.title(i)], 17, Ink.PAPER)
 	Ink.stroke(tag, 6)
-	var back := Ink.box(Kin.SEATS[0], Ink.DARK, 3, 3)
+	var back := Ink.box(Kin.SEATS[number], Ink.DARK, 3, 3)
 	back.set_content_margin_all(4)
 	back.content_margin_left = 11
 	back.content_margin_right = 11
