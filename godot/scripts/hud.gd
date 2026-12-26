@@ -76,6 +76,8 @@ func setup() -> void:
 	_quests.position = Vector2(22, 134)
 	add_child(_quests)
 	_notes = Notes.new()
+	_notes.spot = func(seat: int) -> Rect2:
+		return world.split.frame_of(world.players[seat]) if world.split.parted() and seat in range(world.players.size()) else Rect2()
 	add_child(_notes)
 	Game.changed.connect(refresh)
 	Game.save_failed.connect(func(): toast("Sauvegarde impossible !"))
@@ -147,7 +149,7 @@ func _carry_pickaxe() -> void:
 	Ink.label(pickaxe, "Pioche volcanique", 16, Ink.RUST).position = Vector2(86, 19)
 
 func refresh() -> void:
-	pickaxe.visible = _overlay and Game.has_pickaxe()
+	pickaxe.visible = _overlay and Game.has_pickaxe() and not Party.several()
 	map_key.text = Ink.key("map", "Carte")
 	wallet.text = str(Game.scales)
 	# La fiche suit le nombre d'écailles.
@@ -203,8 +205,9 @@ func _stack_quests() -> void:
 		card.position.y = y
 		y += card.size.y + 14.0
 
-func toast(copy: String) -> void:
-	_notes.add(copy)
+## Un message, pour celui qui agit sauf avis contraire.
+func toast(copy: String, seat: int = world.player.seat if world.player else -1) -> void:
+	_notes.add(copy, seat)
 
 func _input(event: InputEvent) -> void:
 	# Même en pêchant, ou depuis la pause.
@@ -226,6 +229,8 @@ func _input(event: InputEvent) -> void:
 		world._set_paused(not get_tree().paused)
 	if get_tree().paused or world.interior:
 		return
+	# Le carnet, l'appât ou le poisson de celui qui appuie.
+	world.player = world.players[mini(Party.seat_of(event), world.players.size() - 1)]
 	for page: Array in [["fishodex", "dex"], ["map", "map"], ["curios", "finds"], ["bag", "bag"]]:
 		if event.is_action_pressed(page[0]):
 			get_viewport().set_input_as_handled()
@@ -242,20 +247,14 @@ func _input(event: InputEvent) -> void:
 			for card: QuestCard in _quests.get_children():
 				card.fold(Game.quests_folded)
 	elif range(Party.size()).any(func(i): return event.is_action_pressed(Party.act(i, "hold_next"))):
-		_hold_by(event)
 		Game.hold(Game.held + 1)
 		Music.cue(430)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var slot: int = event.physical_keycode - KEY_1
 		if slot in range(Game.bag.size()):
 			get_viewport().set_input_as_handled()
-			_hold_by(event)
 			Game.hold(slot)
 			Music.cue(430)
-
-## Le poisson sorti du sac va dans les bras de celui qui l'a demandé.
-func _hold_by(event: InputEvent) -> void:
-	Party.holder = Party.seat_of(event)
 
 const KEEPER := "Le marchand"
 var _chatting := false
@@ -354,7 +353,8 @@ func _golden_gift() -> void:
 		"Chez moi, la première prise, ça se fête. Tiens, je la gardais pour l'occasion."])
 	_step_back()
 	Game.shop_gift = true
-	Game.baits[GIFT] = int(Game.baits.get(GIFT, 0)) + 1
+	for kit in Game.kits.slice(0, Party.size()):
+		kit.baits[GIFT] = int(kit.baits.get(GIFT, 0)) + 1
 	Game.changed.emit()
 	Game.save()
 	await Obtained.show_off(world, Baits.LIST[GIFT].name, "Le plus fin des appâts. Elle ne sert qu'une fois.", _bait_gift)
@@ -438,41 +438,31 @@ func _beckon(delta: float) -> void:
 
 
 func set_overlay_visible(on: bool) -> void:
-	board.visible = on
-	badge.visible = on
-	sky.visible = on
-	compass.visible = on
-	bag_bar.visible = on
-	gear.visible = on
 	_overlay = on
-	pickaxe.visible = on and Game.has_pickaxe()
+	# À plusieurs, chacun a sa fiche (coop_pane.gd) : le reste laisse la place à l'image.
+	var alone := on and not Party.several()
+	for one: Control in [badge, sky, bag_bar, gear]:
+		one.visible = alone
+	pickaxe.visible = alone and Game.has_pickaxe()
 	_notes.visible = on
-	_quests.visible = on
+	for one: Control in [board, compass, _quests]:
+		one.visible = on and one.modulate.a > 0.0
 	if not on:
 		$Prompt.hide()
 
-## L'écran se partage, ou redevient celui d'un seul : la boussole et la carte reprennent leur place.
-func share_screen(on: bool) -> void:
+## L'écran se partage, ou redevient celui d'un seul.
+func share_screen() -> void:
 	if not compass:
 		return
 	compass.who = world.players[0]
-	if not on:
-		set_overlay_visible(_overlay)
-		squeeze(false)
-		CoopPane.place(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size), compass, board)
+	_quests.position.y = 24.0 if Party.several() else 134.0
+	part_ways(0.0)
 
-## P1 pêche : le coin de sa vue est pour sa boîte d'appâts. Et quand la vue du bas pêche, le sac lui laisse la place.
-func step_aside(top: bool, bottom: bool) -> void:
-	for one: Control in [badge, _quests]:
-		one.visible = _overlay and not top
-	for one: Control in [bag_bar, gear, sky]:
-		one.visible = _overlay and not bottom
-
-## Dans un quart d'écran, la bourse et les quêtes se font petites.
-func squeeze(tight: bool) -> void:
-	badge.scale = Vector2.ONE * (0.75 if tight else 1.0)
-	_quests.scale = Vector2.ONE * (0.6 if tight else 1.0)
-	_quests.position.y = 104.0 if tight else 134.0
+## La boussole, la grande carte et les quêtes sont pour l'image commune : elles s'effacent quand on se sépare (split.gd).
+func part_ways(k: float) -> void:
+	for one: Control in [board, compass, _quests]:
+		one.modulate.a = 1.0 - smoothstep(0.0, 0.3, k)
+	set_overlay_visible(_overlay)
 
 func route(lake: int) -> void:
 	_aim(null, "")

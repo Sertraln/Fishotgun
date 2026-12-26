@@ -9,6 +9,7 @@ const OPEN_TIME := 0.31
 var busy := false
 var _rect: ColorRect
 var _mat: ShaderMaterial
+var _loading: Loading
 
 
 func _ready() -> void:
@@ -42,13 +43,58 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 		await tw.finished
 	if on_black.is_valid():
 		await on_black.call()
+	var titled := false
+	if _loading:
+		# Sur l'accueil, le logo est déjà à sa place : il reste là pendant que l'iris s'ouvre derrière lui.
+		var home := get_tree().current_scene
+		titled = home.scene_file_path == MENU and not home.active
+		_loading.reach(1.0)
+		await _loading.leave(not titled)
 	await get_tree().create_timer(BLACK_TIME, true).timeout
+	if titled:
+		_loading.set_process(false)
+		get_tree().current_scene.tie(_loading.logo)
 	tw = create_tween()
 	tw.tween_method(_set_radius, 0.0, 1.0, OPEN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tw.finished
 	_rect.visible = false
+	if _loading:
+		_loading.queue_free()
+		_loading = null
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	busy = false
+
+
+const MENU := "res://scenes/main_menu.tscn"
+## Le plus lourd du village, chargé en même temps que lui.
+const HEAVY := [MENU, "res://scenes/world.tscn", "res://assets/models/terrain.obj", "res://assets/models/volcan.res", "res://assets/models/volcan_eau.res"]
+
+
+## Au lancement : l'accueil se charge à côté, pendant que le lapin court ; l'iris s'ouvre quand son village est construit.
+func start_game() -> void:
+	await play(_rebuild, 0.0, true)
+
+
+## Une étape de la construction du village (world.gd).
+func step(share: float) -> void:
+	if _loading:
+		_loading.step(lerpf(0.55, 0.97, share))
+
+
+## Charge ces fichiers sans arrêter le lapin. Les garder en main évite de les relire.
+func _fetch(paths: Array) -> Array:
+	for path: String in paths:
+		ResourceLoader.load_threaded_request(path, "", true)
+	var done := 0.0
+	while done < 1.0:
+		await get_tree().process_frame
+		done = 0.0
+		for path: String in paths:
+			var share := []
+			var state := ResourceLoader.load_threaded_get_status(path, share)
+			done += (share[0] if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS else 1.0) / paths.size()
+		_loading.reach(done * 0.4)
+	return paths.map(func(path): return ResourceLoader.load_threaded_get(path))
 
 
 ## Retour à l'écran d'accueil : l'iris reste fermé tant que son monde se construit.
@@ -76,10 +122,14 @@ func open_slot(slot: int) -> void:
 
 
 func _rebuild() -> void:
+	_loading = Loading.new(Game.hero)
+	add_child(_loading)
+	var held := await _fetch(HEAVY)
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	get_tree().change_scene_to_file(MENU)
 	await get_tree().scene_changed
 	await get_tree().current_scene.until_ready()
+	held.clear()
 
 
 func _set_radius(r: float) -> void:

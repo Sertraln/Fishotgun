@@ -52,10 +52,10 @@ func refresh() -> void:
 		_held = Game.held
 		_layout()
 		if _held >= 0:
-			say(_describe(Game.bag[_held]))
+			say(describe(Game.bag[_held]))
 
 
-func _describe(fish: Dictionary) -> String:
+static func describe(fish: Dictionary) -> String:
 	var info := FishDB.get_fish(FishDB.index_of(fish.id))
 	var mutation: String = FishDB.MUTATIONS[fish.mut].name
 	return "%s%s, %s, %d \ue000" % [info.name, " " + mutation if mutation else "", size_text(fish.cm), Game.price(fish)]

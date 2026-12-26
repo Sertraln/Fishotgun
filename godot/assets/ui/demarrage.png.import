@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkeesxpqfjyhj"
-path="res://.godot/imported/repere_cible.png-dc805f5f58880c9bd033229f83f72097.ctex"
+uid="uid://df8pygq54kw7l"
+path="res://.godot/imported/demarrage.png-0c16bdbcdf63f6409cd96f1114189d83.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/minimap/repere_cible.png"
-dest_files=["res://.godot/imported/repere_cible.png-dc805f5f58880c9bd033229f83f72097.ctex"]
+source_file="res://assets/ui/demarrage.png"
+dest_files=["res://.godot/imported/demarrage.png-0c16bdbcdf63f6409cd96f1114189d83.ctex"]
 
 [params]
 

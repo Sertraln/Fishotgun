@@ -90,6 +90,8 @@ static func blob_shadow(diameter: float) -> MeshInstance3D:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 4.0
+	# De plus loin, elle ne fait même plus un gros pixel.
+	mi.visibility_range_end = 60.0
 	return mi
 
 

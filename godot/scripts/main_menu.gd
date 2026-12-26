@@ -21,6 +21,7 @@ var play: Button
 ## Les trois parties, puis « Seul ou en coop » ou « Multi en ligne ».
 var saves: SavePage
 var _menu_open := false
+var _tied: TextureRect
 ## La partie dont le décor est construit derrière le menu.
 var _built := Game.slot()
 
@@ -44,6 +45,14 @@ func _ready() -> void:
 	_frame()
 	ready_to_play = true
 
+## Le logo de l'écran de chargement prend exactement la place du nôtre, le temps que l'iris s'ouvre.
+func tie(other: TextureRect) -> void:
+	time = 0.0
+	other.global_position = Vector2(logo.global_position.x, _logo_top())
+	logo.scale = Vector2.ONE
+	_tied = other
+
+
 func until_ready() -> void:
 	while not ready_to_play:
 		await get_tree().process_frame
@@ -61,6 +70,8 @@ func _process(delta: float) -> void:
 	time += delta
 	if logo:
 		logo.position.y = _logo_top() + sin(time * 1.3) * 6.0
+		if is_instance_valid(_tied):
+			_tied.global_position = logo.global_position
 	if press and press.visible:
 		press.modulate.a = 0.75 + 0.25 * sin(time * 3.0)
 	if active or not ready_to_play:

@@ -107,6 +107,10 @@ func _show(which: String) -> void:
 	Ink.place(Ink.button(sheet, Ink.key("back", "Rester" if page == "bus" else "Fermer"), _close, Ink.PAPER, 17), 797, 20, 193, 49)
 	if page not in ["settings", "bus"]:
 		Ink.label(sheet, "%d \ue000" % Game.scales, 22, Ink.MINT).position = Vector2(672 if page in BOOK else 560, 32)
+		# À plusieurs, chacun a ses écailles et son sac : de qui sont ceux-là ?
+		if Party.several():
+			var name_ := Ink.label(sheet, "P%d" % (Game.whose + 1), 22, Kin.SEATS[Game.whose].lightened(0.2), HORIZONTAL_ALIGNMENT_RIGHT)
+			Ink.place(name_, 590 if page in BOOK else 478, 32, 74, 30)
 	match page:
 		"settings": _settings()
 		"bus": _bus()

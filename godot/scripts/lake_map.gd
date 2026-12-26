@@ -51,7 +51,23 @@ const ICONS := {
 		"kokoooooooook",
 		"kk.kyyyyyyyk.",
 		"...kkkkkkkk..",
-		"....kk..kk..."]}
+		"....kk..kk..."],
+	# Là où l'on va : une épingle rouge, dont la pointe touche l'endroit.
+	"but": [
+		"...kkkkk...",
+		".kkrrrrrkk.",
+		".krwwrrrrk.",
+		"krwrkkkrrrk",
+		"krrkwwwkrrk",
+		"krrkwwwkrrk",
+		"krrkwwwkrrk",
+		"krrrkkkrrrk",
+		".krrrrrrrk.",
+		".kkrrrrrkk.",
+		"..kkrrrkk..",
+		"...kkrkk...",
+		"....krk....",
+		".....k....."]}
 static var _icons := {}
 ## Taille d'un gros pixel de la minimap, en pixels d'interface.
 const TEXEL := 2.0
@@ -60,7 +76,6 @@ const MINI_SCALE := 1.0
 ## Le joueur que la carte suit, et les autres : [place, où, vers où].
 var seat := 0
 var pals: Array[Array] = []
-const GOAL := preload("res://assets/ui/minimap/repere_cible.png")
 var player_pos := Vector2.ZERO
 var facing := Vector2.UP
 var pin: Node3D
@@ -107,7 +122,8 @@ static func framed(sheet: Control) -> Control:
 static func tiny(parent: Control, x: float, y: float, side: float) -> Control:
 	var view := SubViewport.new()
 	view.disable_3d = true
-	view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	# Refaite seulement quand elle se redessine (_draw) : à quatre joueurs, il y en a quatre.
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var screen := TextureRect.new()
 	screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -333,6 +349,8 @@ func _draw_haze() -> void:
 func _draw() -> void:
 	frame()
 	land.queue_redraw()
+	if mini:
+		(get_viewport() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 	if _haze:
 		_haze.queue_redraw()
 	if bare:
@@ -359,19 +377,64 @@ func _draw() -> void:
 		var loc := plot(flat(q.at))
 		if q.state != Quests.State.DONE and _clear(flat(q.at)) and Rect2(Vector2.ZERO, size).has_point(loc):
 			caption("!" if q.state == Quests.State.OPEN else "?", loc, 22, Ink.GOLD)
-	if is_instance_valid(pin):
-		var inset := (GOAL.get_size() / 2.0 + Vector2.ONE) * texel
-		_stamp(GOAL, plot(flat(pin.global_position)).clamp(inset, size - inset))
 	var here := (size / 2.0).floor() if mini else plot(player_pos).clamp(Vector2(20, 24), size - Vector2(20, 20))
 	if mini:
 		# Les autres d'abord, retenus au bord quand ils sont trop loin : on sait toujours vers où aller.
 		for one in pals:
 			_stamp_head(one[0], plot(one[1]).clamp(Vector2(7, 14), size - Vector2(7, 8)))
 		_stamp_head(seat, here - Vector2(0, texel))
+		if is_instance_valid(pin):
+			_pin_down(plot(flat(pin.global_position)), texel)
 		return
 	for one in pals:
 		_portrait(one[0], plot(one[1]).clamp(Vector2(20, 24), size - Vector2(20, 20)), one[2])
 	_portrait(seat, here, facing)
+	if is_instance_valid(pin):
+		_lead_to(here, plot(flat(pin.global_position)))
+
+## L'épingle, plantée là où l'on va, et qui sautille. Hors de la carte, elle attend au bord et une flèche dit par où.
+func _pin_down(at: Vector2, big_pixel: float) -> void:
+	var art := icon("but")
+	var tall := art.get_size() * big_pixel
+	var room := Rect2(Vector2(tall.x / 2.0 + 3.0, tall.y + 3.0), (size - Vector2(tall.x + 6.0, tall.y + 8.0)).max(Vector2.ZERO))
+	var beat := absf(sin(Time.get_ticks_msec() * 0.004)) if Game.motion else 0.0
+	var foot := at.clamp(room.position, room.end)
+	if room.has_point(at):
+		# L'onde part du point exact.
+		for k in 2:
+			var t := fposmod(Time.get_ticks_msec() * 0.0006 + k * 0.5, 1.0) if Game.motion else 0.4 + 0.4 * k
+			draw_set_transform(foot, 0.0, Vector2(1.0, 0.55))
+			draw_arc(Vector2.ZERO, (2.0 + 11.0 * t) * big_pixel, 0, TAU, 28, Color(Ink.RED, 1.0 - t), 2.0 * big_pixel)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		var way := (at - foot).normalized()
+		var from := foot - Vector2(0, tall.y * 0.6)
+		var side := way.orthogonal()
+		var tip := from + way * tall.y * 0.98
+		for one: Array in [[2.0, Ink.DARK], [0.0, Ink.GOLD]]:
+			var fat: float = one[0] * big_pixel
+			draw_colored_polygon(PackedVector2Array([tip + way * fat, from + way * tall.y * 0.62 + side * (4.5 * big_pixel + fat), from + way * tall.y * 0.62 - side * (4.5 * big_pixel + fat)]), one[1])
+	draw_texture_rect(art, Rect2(((foot - Vector2(tall.x / 2.0, tall.y + beat * 3.0 * big_pixel)) / texel).round() * texel, tall), false)
+
+## Sur la grande carte : des petits pas du lapin jusqu'à l'épingle, et le nom de l'endroit au-dessus.
+func _lead_to(from: Vector2, to: Vector2) -> void:
+	var far := from.distance_to(to)
+	var d := 34.0
+	while d < far - 14.0:
+		var step := from.move_toward(to, d)
+		draw_circle(step, 5.0, Ink.DARK)
+		draw_circle(step, 3.0, Ink.PAPER)
+		d += 15.0
+	_pin_down(to, 3.0)
+	if Rect2(Vector2.ZERO, size).has_point(to):
+		var world := get_tree().get_first_node_in_group("world")
+		if world and world.hud.compass.pin_name:
+			caption(world.hud.compass.pin_name, to - Vector2(0, 62), 20, Ink.PAPER)
+
+## Elle bouge : la grande carte se redessine tant qu'elle est là.
+func _process(_delta: float) -> void:
+	if not mini and is_instance_valid(pin) and Game.motion:
+		queue_redraw()
 
 ## Sa tête sur la minimap, et son numéro au-dessus quand on est plusieurs.
 func _stamp_head(who: int, at: Vector2) -> void:

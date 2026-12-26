@@ -13,8 +13,6 @@ const OWN := ["move_forward", "move_back", "move_left", "move_right", "look_left
 
 ## La manette de chaque joueur, P1 d'abord.
 var pads: Array[int] = [KEYBOARD]
-## Qui porte le poisson sorti du sac.
-var holder := 0
 ## Pour essayer la coop sur une seule machine (console, « coop ») : le joueur que le clavier et la souris conduisent,
 ## les autres ayant des manettes qui n'existent pas.
 var piloted := 0
@@ -137,6 +135,7 @@ func settle() -> void:
 		var taken := range(seat).map(func(i): return hero(i))
 		if Game.mates[seat - 1] == "" or hero(seat) in taken:
 			Game.mates[seat - 1] = Kin.LIST[range(4).filter(func(i): return not i in taken)[0]].id
+	Game.equip_all()
 
 
 ## Une manette de plus rejoint la partie. Elle retrouve son lapin de la dernière fois, sauf si quelqu'un le joue.
@@ -155,9 +154,11 @@ func leave(seat: int) -> void:
 	pads.remove_at(seat)
 	# Son lapin reste noté derrière les autres : ceux d'après gardent le leur.
 	Game.mates.append(Game.mates.pop_at(seat - 1))
+	# Et ses affaires avec lui.
+	Game.kits.insert(Game.mates.size(), Game.kits.pop_at(seat))
+	Game.whose = 0
 	if not several():
 		pads[0] = KEYBOARD
-	holder = 0
 	_tell()
 
 

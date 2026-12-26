@@ -188,15 +188,16 @@ func _refresh_hands() -> void:
 		set_skin(SKINS[_skin])
 		return
 	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
-	var peel := Weapons.skin(Game.weapon, Weapons.level(Game.weapon)) if Game.weapon else 0
-	var look := "%s%d" % [Game.weapon, peel]
+	var kit: Game.Kit = Game.kits[seat]
+	var peel := Weapons.skin(kit.weapon, kit.arms[kit.weapon]) if kit.weapon else 0
+	var look := "%s%d" % [kit.weapon, peel]
 	if gun:
-		gun.visible = not Game.weapon.is_empty()
-	if gun and Game.weapon and look != _gun_look:
+		gun.visible = not kit.weapon.is_empty()
+	if gun and kit.weapon and look != _gun_look:
 		_gun_look = look
-		Weapons.dress(gun, Game.weapon, peel)
+		Weapons.dress(gun, kit.weapon, peel)
 	update_cat()
-	var fish: Dictionary = Game.bag[Game.held] if Game.held in range(Game.bag.size()) and Party.holder == seat else {}
+	var fish: Dictionary = kit.bag[kit.held] if kit.held in range(kit.bag.size()) else {}
 	if is_same(fish, _load_of) or (fish.is_empty() and _load_of.is_empty()):
 		return
 	_load_of = fish

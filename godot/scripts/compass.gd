@@ -25,6 +25,8 @@ var pin: Node3D
 var pin_name := ""
 ## Les premiers pas : la flèche sort.
 var lead := false
+## Dans une part d'écran (coop_pane.gd) : la flèche seule, sans la planche ni le nom.
+var bare := false
 var place: Label
 ## Le regard, en radians depuis le nord, vers l'est.
 var heading := 0.0
@@ -64,6 +66,10 @@ func _ready() -> void:
 	place = Ink.label(self, "", 17, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(place, 0, HIGH + 17, WIDE, 24)
 	Ink.tag(place)
+	_strip.visible = not bare
+	place.visible = not bare
+	if bare:
+		set_anchors_preset(PRESET_TOP_LEFT)
 
 
 ## Angle entre le nord et une direction du monde.
@@ -79,7 +85,8 @@ func _process(delta: float) -> void:
 	var eye: Camera3D = world.split.eye_of(who)
 	if eye:
 		heading = bearing(-eye.global_basis.z)
-	_strip.queue_redraw()
+	if not bare:
+		_strip.queue_redraw()
 	var aimed := is_instance_valid(pin)
 	_view.visible = lead and aimed
 	if not aimed:
@@ -149,7 +156,7 @@ func _draw_strip() -> void:
 	if is_instance_valid(pin):
 		# La cible ne quitte jamais la planche : dans le dos, elle attend au bord du bon côté.
 		var off := wrapf(bearing(pin.global_position - here) - heading, -PI, PI)
-		_stamp(MAP.GOAL, WIDE / 2.0 + clampf(off / SIGHT, -0.97, 0.97) * (WIDE / 2.0 - 20.0), true)
+		_stamp(MAP.icon("but"), WIDE / 2.0 + clampf(off / SIGHT, -0.97, 0.97) * (WIDE / 2.0 - 20.0), true)
 	# Les autres joueurs : leur tête et leur numéro. Dans le dos, ils attendent au bord, du bon côté.
 	for one: Node3D in world.company():
 		if one == who or ((one is Pal or world.split.together(one, who)) and here.distance_to(one.global_position) < 6.0):

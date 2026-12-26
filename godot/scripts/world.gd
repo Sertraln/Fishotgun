@@ -69,7 +69,11 @@ var fishing_spot: FishingSpot:
 var _shoals: Array[FishingSpot] = []
 ## Tous les lapins joués, P1 d'abord ; « player » est celui qui agit, le dernier à avoir touché quelque chose.
 var players: Array[CharacterBody3D] = []
-var player: CharacterBody3D
+var player: CharacterBody3D:
+	set(one):
+		player = one
+		# C'est de ses affaires qu'on parle : son sac, sa bourse, ses armes.
+		Game.whose = one.seat if one else 0
 ## Ceux qui jouent en ligne avec nous.
 var pals: Pals
 ## Une scène tient tout le monde : personne ne bouge.
@@ -92,36 +96,46 @@ func _ready() -> void:
 	add_to_group("world")
 	_build_terrain()
 	_build_water()
+	Transition.step(0.1)
 	volcano = Volcano.new()
 	volcano.build(self)
+	Transition.step(0.2)
 	# Le moteur physique doit avoir enregistré le terrain avant les lancers de rayons.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_spawn_trees()
 	_spawn_groves()
+	Transition.step(0.3)
 	await _spawn_shop()
+	Transition.step(0.4)
 	_spawn_banks()
 	_spawn_bus_stops()
 	_spawn_casino()
+	Transition.step(0.5)
 	volcano.dress(self)
 	burrow = Burrow.new()
 	burrow.plant(self)
+	Transition.step(0.6)
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	var decor := preload("res://scripts/decor.gd").new()
 	decor.plant(self)
 	Plaza.new().plant(self, decor)
+	Transition.step(0.7)
 	preload("res://scripts/fireflies.gd").new().plant(self)
 	preload("res://scripts/curios.gd").new().plant(self)
 	preload("res://scripts/fences.gd").new().plant(self)
 	preload("res://scripts/bridge.gd").new().plant(self)
+	Transition.step(0.8)
 	Ford.new().plant(self)
 	Beetle.new().plant(self)
 	Coelacave.new().plant(self)
 	Crater.new().plant(self)
+	Transition.step(0.9)
 	_setup_day_night()
 	split = Split.new(self)
 	add_child(split)
 	_spawn_player()
+	Transition.step(1)
 	Toon.apply($Shop)
 	Toon.apply($Shopkeeper)
 	Toon.as_character($Shopkeeper)
@@ -196,6 +210,8 @@ func _build_terrain() -> void:
 	var mesh: Mesh = load(TERRAIN_MESH)
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
+	# Le sol n'a rien au-dessous à ombrer, et c'est de loin le plus lourd à redessiner.
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.mesh = mesh
 	mi.scale = Vector3(Game.WORLD_SCALE, Game.WORLD_SCALE * HEIGHT_SQUASH, Game.WORLD_SCALE)
 	var mat := ShaderMaterial.new()

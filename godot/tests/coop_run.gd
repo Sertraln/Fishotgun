@@ -71,7 +71,7 @@ func run() -> void:
 	assert(party.hero(2) == heroes[3])
 	w._set_paused(false)
 	await until(func(): return w.split.on, 2.0, "l'écran partagé")
-	assert(root.disable_3d and w.split.teams.size() == 1, "ensemble, on partage une seule vue")
+	assert(root.disable_3d and not w.split.apart, "ensemble, on partage une seule vue")
 	# Chaque manette ne bouge que son lapin.
 	var from: Array = w.players.map(func(one): return one.global_position)
 	lean(11, 1.0)
@@ -80,15 +80,25 @@ func run() -> void:
 	lean(11, 0.0)
 	assert(w.players[1].global_position.distance_to(from[1]) > 0.8)
 	assert(Vector2(w.players[0].global_position.x - from[0].x, w.players[0].global_position.z - from[0].z).length() < 0.2)
-	# On s'éloigne : une coupe, puis deux ; P1 garde le haut. On se retrouve : plus de coupe.
-	await split_when(1, Vector3(-60, 0, 14), [[0, 2], [1]])
-	await split_when(2, Vector3(-4, 0, 40), [[0], [1], [2]])
-	assert(w.split._images[0].size.x > w.split._images[1].size.x * 1.9)
+	# Un seul s'éloigne : chacun a sa vue tout de suite, P1 en haut, et plus rien ne bouge ensuite, où qu'aille chacun.
+	stand(1, Vector3(-60, 0, 14))
+	await until(func(): return w.split._k == 1.0, 8.0, "la coupe")
+	var frames: Array = w.players.map(func(one): return w.split.frame_of(one))
+	assert(frames[0].size.x > frames[1].size.x * 1.9 and frames[1].position.x < frames[2].position.x)
+	stand(2, Vector3(-4, 0, 40))
+	for i in 90:
+		await process_frame
+		assert(w.split.apart and w.split._k == 1.0 and w.players.map(func(one): return w.split.frame_of(one)) == frames, "l'écran se redécoupe")
 	for pane in 3:
-		assert(w.split.panes[pane].visible and w.split.panes[pane]._team[0].seat == pane)
+		assert(w.split.panes[pane].visible and w.split.panes[pane].who.seat == pane)
+	# Deux joueurs côte à côte et le troisième au loin : toujours chacun la sienne.
+	w.players[2].global_position = w.players[1].global_position + Vector3(1.0, 0.2, 0)
+	for i in 200:
+		await process_frame
+		assert(w.split._k == 1.0)
 	w.players[1].global_position = w.players[0].global_position + Vector3(1.2, 0.2, 0)
 	w.players[2].global_position = w.players[0].global_position + Vector3(-1.2, 0.2, 0)
-	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "les retrouvailles")
+	await until(func(): return w.split._k == 0.0, 8.0, "les retrouvailles")
 	await fish_together()
 	await ride_together()
 	# P3 rentre au terrier : c'est lui qui agit, tout le monde le suit, et la pièce prend tout l'écran.
@@ -135,10 +145,12 @@ func fish_together() -> void:
 	var hunt = load("res://scripts/fishing/bait_hunt.gd")
 	game.fishing_taught = true
 	game.catches = 1
-	game.baits = {"ver": 1}
-	game.bag_slots = 3
-	game.bag = [{"id": "crabe", "cm": 30, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}]
-	var whole: int = game.price(game.bag[0])
+	# Chacun ses affaires : P2 a un ver et presque plus de place, P1 a tout son sac et rien que des miettes.
+	for i in 3:
+		game.kits[i].baits = {"ver": 1} if i == 1 else {}
+		game.kits[i].bait = "ver"
+		game.kits[i].bag_slots = 3
+	game.kits[1].bag = [{"id": "crabe", "cm": 30, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}]
 	var bank: Node3D = w.banks.filter(func(b): return b.lake == 4)[0]
 	for i in 3:
 		w.players[i].arrive(w._nearest_land(bank.global_position + Vector3(1.2 * i, 0, 0)) + Vector3.UP * 0.2, bank.global_position + Vector3(0, 0, 9), true)
@@ -148,7 +160,7 @@ func fish_together() -> void:
 	assert(w.players[0].controls_enabled and w.players[2].controls_enabled and not w.players[1].controls_enabled)
 	w.player = w.players[0]
 	w.start_fishing(4)
-	await until(func(): return w.split._way == 0 and w.split.teams.size() == 3, 4.0, "une vue par pêcheur")
+	await until(func(): return w.split._k == 1.0, 4.0, "une vue par pêcheur")
 	var mine = w.hunts[w.players[0]]
 	var pal = w.hunts[w.players[1]]
 	await until(func(): return mine.step == mine.Step.AIM and pal.step == pal.Step.AIM, 4.0, "les lignes prêtes")
@@ -156,12 +168,12 @@ func fish_together() -> void:
 	# Le calcul de l'écran et son inverse disent la même chose.
 	var at: Vector2 = pal._root.size * Vector2(0.4, 0.45)
 	assert(pal._screen(pal._water_under(at)).distance_to(at) < 3.0)
-	# Un seul ver, deux pêcheurs : chacun son appât, le second passe aux miettes.
+	# Le ver de P2 est à P2.
 	hunt.forced = 0
 	await press(11, JOY_BUTTON_A)
 	assert(pal.step == pal.Step.CAST and mine.step == mine.Step.AIM and pal.used == "ver")
 	mine._cast(mine._landing(mine._pointer()))
-	assert(mine.used == "miettes" or mine.used == load("res://scripts/baits.gd").FREE)
+	assert(mine.used == load("res://scripts/baits.gd").FREE and not game.kits[1].baits.get("ver", 0))
 	# Une scène arrête tout le monde : la pêche attend, puis reprend sans rendre ses pattes au pêcheur.
 	w.players[2].set_controls_enabled(true, true)
 	w.player = w.players[2]
@@ -177,8 +189,7 @@ func fish_together() -> void:
 		h._fired = false
 		assert(h._body.has_node("Ghost") and h._body.layers != 1)
 		h._hit(true)
-	assert(game.bag.size() == 4 and game.pending.is_empty())
-	assert(game.bag[3].crew == 3 and game.price(game.bag[3].merged({"id": "crabe", "cm": 30, "mut": 0}, true)) == roundi(whole * 0.55))
+	assert(game.kits[0].bag.size() == 1 and game.kits[1].bag.size() == 3 and game.kits[2].bag.is_empty() and game.pending.is_empty())
 	for h in [mine, pal]:
 		await until(func(): return h._card and h._card._told, 8.0, "la vignette")
 	await press(11, JOY_BUTTON_A)
@@ -190,13 +201,19 @@ func fish_together() -> void:
 	hunt.forced = -1
 	game.save()
 	game.load_profile()
-	assert(game.bag[3].crew == 3)
-	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "tous ensemble après la pêche")
+	assert(game.kits[0].bag.size() == 1 and game.kits[1].bag.size() == 3 and game.kits[1].bait != "ver")
+	# Vendre le poisson de P2 remplit la bourse de P2, et d'elle seule.
+	var purses: Array = game.kits.map(func(kit): return kit.scales)
+	w.player = w.players[1]
+	var worth: int = game.price(game.bag[2])
+	game.sell(2)
+	assert(game.kits[1].scales == purses[1] + worth and game.kits[0].scales == purses[0] and game.kits[1].bag.size() == 2)
+	w.player = w.players[0]
+	await until(func(): return w.split._k == 0.0, 8.0, "tous ensemble après la pêche")
 
 
 ## Le bus emmène toute l'équipe, même celui qui pêchait encore ou se promenait au loin.
 func ride_together() -> void:
-	game.bag = []
 	w.player = w.players[0]
 	w.players[2].global_position += Vector3(25, 1, 0)
 	w.player = w.players[1]
@@ -218,8 +235,6 @@ func ride_together() -> void:
 		assert(one.global_position.distance_to(w.bus_stops[1].global_position) < 4.0)
 
 
-func split_when(who: int, at: Vector3, seats: Array) -> void:
+func stand(who: int, at: Vector3) -> void:
 	var h: Variant = w.ground_height(at.x, at.z, 60.0)
 	w.players[who].global_position = Vector3(at.x, float(h) + 0.3, at.z)
-	var now := func(): return w.split.teams.map(func(team): return team.map(func(one): return one.seat))
-	await until(func(): return w.split._way == 0 and now.call() == seats, 8.0, "la coupe %s, on a %s" % [seats, now.call()])

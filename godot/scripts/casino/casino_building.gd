@@ -42,6 +42,16 @@ func _ready() -> void:
 	for one: Node3D in doors + bulbs:
 		keep.append(String(one.name))
 	Props.batch(self, keep)
+	# Les ampoules clignotent par quarts : quatre guirlandes suffisent.
+	var strings: Array[MeshInstance3D] = []
+	for k in 4:
+		var some := range(k, bulbs.size(), 4).map(func(i): return [bulbs[i].mesh, global_transform.affine_inverse() * bulbs[i].global_transform, Color.WHITE])
+		strings.append(Props.fused(some, null, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+	for one in bulbs:
+		one.queue_free()
+	bulbs = strings
+	for one in bulbs:
+		add_child(one)
 
 
 func _walls() -> void:

@@ -64,13 +64,14 @@ func _process(delta: float) -> void:
 			return
 		for token in drops.duplicate():
 			token.rotation.y += delta*3.
-			if token.position.distance_to(world.nearest(token.global_position).global_position) < 1.45:
+			var near: CharacterBody3D = world.nearest(token.global_position)
+			if token.position.distance_to(near.global_position) < 1.45:
 				drops.erase(token)
 				token.queue_free()
-				Game.scales += 10
+				Game.kits[near.seat].scales += 10
 				Music.sfx("coins")
 				Game.save()
-				world.hud.toast("+10 \ue000")
+				world.hud.toast("+10 \ue000", near.seat)
 		if drops.is_empty():
 			queue_free()
 		return

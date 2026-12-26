@@ -40,6 +40,7 @@ static func fill(world: Node3D, at: Vector3) -> void:
 		_carton(stock, Vector3(-SIDE, HIGH, -0.65 - i * 0.62), CYAN)
 		_clover(stock, Vector3(SIDE, HIGH, -0.65 - i * 0.6), i * 0.7)
 		_sack(stock, Vector3(SIDE, LOW, -0.65 - i * 0.66), 1.0 - 0.1 * (i % 2))
+	Props.batch(stock)
 
 
 ## Une arme à plat contre le mur du fond, sur deux chevilles.

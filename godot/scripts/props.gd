@@ -33,6 +33,21 @@ static func stone(color: Color, depth := 1.0) -> Material:
 		palette[key] = m
 	return palette[key]
 
+## La même matière en blanc, qui prend la teinte de chaque sommet (fused). Rien si elle ne s'y prête pas : les veines
+## du bois ont besoin de savoir où est chaque pièce, et le verre de se trier.
+static func _dyed(paint: ShaderMaterial) -> Material:
+	var key: Variant = palette.find_key(paint)
+	var color: Variant = paint.get_shader_parameter("albedo_col") if key != null else null
+	if color == null or color.a < 1.0 or paint.get_shader_parameter("wood"):
+		return null
+	var dyed: String = "dyed" + String(key).trim_prefix(color.to_html())
+	if not palette.has(dyed):
+		var m := paint.duplicate() as ShaderMaterial
+		m.set_shader_parameter("albedo_col", Color.WHITE)
+		m.set_shader_parameter("use_vertex_color", true)
+		palette[dyed] = m
+	return palette[dyed]
+
 ## Même couleur, veinée comme une planche ou un rondin.
 static func wood(color: Color) -> Material:
 	var key := color.to_html() + "wood"
@@ -123,7 +138,43 @@ static func label(parent: Node3D, copy: String, p: Vector3, height: float, color
 	CurveFollow.attach(l)
 	return l
 
-## Regroupe les pièces immobiles d'un décor : une seule passe d'affichage par forme et par matière.
+## Plusieurs pièces en un seul maillage, chacune garde sa teinte : [forme, pose, couleur].
+static func fused(pieces: Array, paint: Material, shadow: int) -> MeshInstance3D:
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var order := PackedInt32Array()
+	for one: Array in pieces:
+		var raw: Array = (one[0] as Mesh).surface_get_arrays(0)
+		var pose: Transform3D = one[1]
+		var from := points.size()
+		points.append_array(pose * (raw[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		# Le maillage les remet à la longueur 1.
+		normals.append_array(Transform3D(pose.basis.inverse().transposed(), Vector3.ZERO) * (raw[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		var count := points.size() - from
+		var tint := PackedColorArray()
+		tint.resize(count)
+		tint.fill(one[2])
+		tints.append_array(tint)
+		var index: Variant = raw[Mesh.ARRAY_INDEX]
+		for i: int in index if index else range(count):
+			order.append(from + i)
+	all[Mesh.ARRAY_VERTEX] = points
+	all[Mesh.ARRAY_NORMAL] = normals
+	all[Mesh.ARRAY_COLOR] = tints
+	all[Mesh.ARRAY_INDEX] = order
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	var view := MeshInstance3D.new()
+	view.mesh = made
+	view.material_override = paint
+	view.cast_shadow = shadow
+	view.extra_cull_margin = 4.0
+	return view
+
+## Regroupe les pièces immobiles d'un décor : une seule passe d'affichage par matière, quelles que soient les couleurs.
 ## Ce qui bouge reste à part : tout ce qui est sous un nœud de « keep ».
 static func batch(root: Node3D, keep: Array[String] = ["Battant"]) -> void:
 	var lots := {}
@@ -133,15 +184,19 @@ static func batch(root: Node3D, keep: Array[String] = ["Battant"]) -> void:
 				continue
 			var at: Transform3D = pose * one.transform
 			if one is MeshInstance3D and one.material_override and one.get_child_count() == 0:
-				var key := [one.mesh, one.material_override, one.cast_shadow]
+				var white := _dyed(one.material_override) if one.material_override is ShaderMaterial else null
+				var key := [null if white else one.mesh, white if white else one.material_override, one.cast_shadow]
 				if not lots.has(key):
 					lots[key] = []
-				lots[key].append(at)
+				lots[key].append([one.mesh, at, one.material_override.get_shader_parameter("albedo_col")] if white else at)
 				one.queue_free()
 			elif one.get_script() == null:
 				again.call(one, at, again)
 	walk.call(root, Transform3D.IDENTITY, walk)
 	for key: Array in lots:
+		if key[0] == null:
+			root.add_child(fused(lots[key], key[1], key[2]))
+			continue
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.mesh = key[0]

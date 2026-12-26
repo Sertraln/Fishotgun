@@ -1,15 +1,21 @@
 class_name Split
 extends CanvasLayer
-## L'écran de la coop locale. Ceux qui sont proches partagent une vue, qui recule quand ils s'écartent ; trop loin,
-## un rondin se pose en travers de l'image et chacun repart avec sa moitié. Quand ils se retrouvent, il se retire.
+## L'écran de la coop locale, qui n'a que deux états : tous ensemble dans une seule vue, qui recule quand on s'écarte ;
+## ou chacun la sienne, toujours à la même place. Entre les deux, un rondin se pose en travers de l'image, puis chaque
+## morceau d'image glisse derrière son lapin ; le même chemin dans l'autre sens quand on se retrouve.
 ## Seul, ou quand une scène filme, il ne fait rien.
 
-## Une vue tient jusqu'à cette distance entre deux joueurs ; séparés, ils doivent se rapprocher davantage (mètres).
+## On se sépare quand deux joueurs sont plus loin que APART, et on se retrouve quand tous tiennent dans CLOSE (mètres).
 const APART := 18.0
-const CLOSE := 12.0
-const TIME := 0.85
+const CLOSE := 11.0
+## Il faut rester groupés un instant pour se retrouver, et ne pas venir de se séparer (secondes).
+const SETTLED := 0.6
+const REST := 2.5
+const TIME := 1.0
 ## La part du temps où le rondin se pose, avant que les images ne bougent.
-const LOG_IN := 0.38
+const LOG_IN := 0.32
+## Au-delà, la caméra n'irait pas d'une vue à l'autre sans traverser une maison : on fond d'une image à l'autre.
+const FLIGHT := 30.0
 ## Épaisseur du rondin, en pixels d'interface, et côté de ses gros pixels.
 const THICK := 16.0
 const TEXEL := 2.0
@@ -17,38 +23,39 @@ const TEXEL := 2.0
 const OWN := 1 << 10
 const GHOSTS := 1 << 14
 const EVERYWHERE := Rect2(0, 0, 1, 1)
-## Ce que chaque vue occupe de l'écran, pour 1, 2, 3 et 4 vues.
+## La place de chacun à l'écran, à 1, 2, 3 et 4.
 const LAYOUTS := [
 	[EVERYWHERE],
 	[Rect2(0, 0, 1, 0.5), Rect2(0, 0.5, 1, 0.5)],
 	[Rect2(0, 0, 1, 0.5), Rect2(0, 0.5, 0.5, 0.5), Rect2(0.5, 0.5, 0.5, 0.5)],
 	[Rect2(0, 0, 0.5, 0.5), Rect2(0.5, 0, 0.5, 0.5), Rect2(0, 0.5, 0.5, 0.5), Rect2(0.5, 0.5, 0.5, 0.5)],
 ]
+## La vue commune vient après celles des joueurs.
+const ALL := 4
 
 var world: Node3D
 ## Vrai quand c'est lui qui dessine le monde, et non la caméra de la fenêtre.
 var on := false
-## Qui partage chaque vue, et ce que ces vues formaient avant de se couper (ou formeront en se rejoignant).
-var teams: Array = []
-var _whole: Array = []
-## 1 : on se sépare ; -1 : on se rejoint ; 0 : rien ne bouge. _k va de 0 (ensemble) à 1 (séparés).
-var _way := 0
-var _k := 1.0
+## Où l'on va : chacun sa vue. _k y mène, de 0 (ensemble) à 1 (séparés).
+var apart := false
+var _k := 0.0
+var _since := 0.0
+var _near := 0.0
 var _ports: Array[SubViewport] = []
 var _eyes: Array[Camera3D] = []
 var _images: Array[TextureRect] = []
 var _bark: Control
-## Où en est chaque vue à cette image, et si elle glisse depuis le bord de l'écran.
-var _frames: Array[Rect2] = []
-var _slides: Array[bool] = []
 ## Ce que chacun voit par-dessus sa vue (coop_pane.gd).
 var panes: Array[CoopPane] = []
-## Le regard de chacun à l'image d'avant : dans une vue partagée, celui qui tourne la caméra la tourne pour tous.
+## Le regard de chacun à l'image d'avant : dans la vue commune, celui qui tourne la caméra la tourne pour tous.
 var _looks := {}
 ## La souris a été libérée pour choisir qui l'on conduit.
 var _choosing := false
-## Le recul de la vue partagée, qui ne saute jamais.
-var _back := {}
+## Le recul de la vue commune, qui ne saute jamais.
+var _back := -1.0
+## Au sortir d'une scène, la vue commune part de celui qui agissait (1), puis revient sur l'équipe (0).
+var _solo := 0.0
+var _shadows := 2048
 
 
 func _init(w: Node3D) -> void:
@@ -59,7 +66,7 @@ func _init(w: Node3D) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for i in Party.MOST:
+	for i in ALL + 1:
 		var port := SubViewport.new()
 		port.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		port.msaa_3d = get_viewport().msaa_3d
@@ -75,6 +82,8 @@ func _ready() -> void:
 		_ports.append(port)
 		_eyes.append(eye)
 		_images.append(image)
+	# La vue commune sous les autres.
+	move_child(_images[ALL], 0)
 	var over := CanvasLayer.new()
 	over.layer = 0
 	add_child(over)
@@ -83,6 +92,7 @@ func _ready() -> void:
 	_bark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bark.draw.connect(_draw_logs)
 	over.add_child(_bark)
+	get_viewport().size_changed.connect(_measure)
 
 
 ## Essai de la coop à soi seul (console, « coop ») : le clic droit libère la souris, et cliquer sur un lapin, ou dans
@@ -95,173 +105,161 @@ func _input(event: InputEvent) -> void:
 		_choosing = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and _choosing):
-		var pane := maxi(0, _frames.find_custom(func(frame): return Rect2(frame.position * _bark.size, frame.size * _bark.size).has_point(event.position))) if on else -1
-		var crowd: Array = teams[pane] if on else world.players
-		var cam := _eyes[pane] if on else get_viewport().get_camera_3d()
-		var corner := _frames[pane].position * _bark.size if on else Vector2.ZERO
-		var shown := (_frames[pane].size * _bark.size / Vector2(_ports[pane].size)) if on else Vector2.ONE
-		var far := func(one: Node3D) -> float: return (corner + cam.unproject_position(one.global_position + Vector3.UP) * shown).distance_to(event.position)
-		var best: Node3D = crowd[0]
-		for one: Node3D in crowd:
-			if far.call(one) < far.call(best):
+		var best: Node3D = world.players[0]
+		var cam := eye_of(best)
+		var far := func(one: Node3D) -> float: return (cam.unproject_position(one.global_position + Vector3.UP) * _bark.size / Vector2(_ports[ALL].size)).distance_to(event.position)
+		for one: Node3D in world.players:
+			if frame_of(one).has_point(event.position) if parted() else far.call(one) < far.call(best):
 				best = one
 		Party.pilot(best.seat)
 		if _choosing:
 			_choosing = false
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		world.hud.toast("Clavier et souris : P%d" % (Party.piloted + 1))
+		world.hud.toast("Clavier et souris : P%d" % (Party.piloted + 1), best.seat)
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
 func _exit_tree() -> void:
+	_shade(2048)
 	CurveFollow.eyes = []
 	get_viewport().disable_3d = false
 
 
+## Les images se séparent : chacun regarde la sienne.
+func parted() -> bool:
+	return on and _k > LOG_IN
+
+
+## La place de ce joueur à l'écran, en pixels d'interface ; tout l'écran quand on est ensemble.
+func frame_of(who: Node3D) -> Rect2:
+	var frame: Rect2 = LAYOUTS[world.players.size() - 1][who.seat] if parted() else EVERYWHERE
+	return Rect2(frame.position * _bark.size, frame.size * _bark.size)
+
+
 ## La caméra qui montre ce joueur, ou celle de la fenêtre.
 func eye_of(who: Node3D) -> Camera3D:
-	for i in teams.size() if on else 0:
-		if who in teams[i]:
-			return _eyes[i]
-	return get_viewport().get_camera_3d()
+	return get_viewport().get_camera_3d() if not on else _eyes[who.seat if parted() else ALL]
 
 
 ## Vrai si ces deux-là sont dans la même image.
-func together(a: Node3D, b: Node3D) -> bool:
-	return teams.any(func(team): return a in team and b in team)
+func together(_a: Node3D, _b: Node3D) -> bool:
+	return not parted()
 
 
 func _process(delta: float) -> void:
+	_run(delta)
+	_show_hunts()
+
+
+func _run(delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	var ours: bool = Party.several() and world.players.any(func(one): return one.camera == eye)
 	if ours != on:
 		_turn(ours)
 	if not on:
-		_show_hunts()
 		return
-	var wish := _teams()
-	if _way == 0 and wish != teams:
-		var parts := _parts(teams, wish)
-		if parts == teams:
-			_whole = wish
-			_way = -1
-			_k = 1.0
-		else:
-			_whole = teams
-			teams = parts
-			_way = 1
-			_k = 0.0
-	elif _way > 0 and wish == _whole or _way < 0 and wish == teams:
-		# On change d'avis en route : on repart dans l'autre sens.
-		_way = -_way
-	if _way != 0:
-		_k = move_toward(_k, float(_way > 0), delta / (TIME if Game.motion else 0.05))
-		if _way > 0 and _k >= 1.0:
-			_way = 0
-		elif _way < 0 and _k <= 0.0:
-			_way = 0
-			teams = _whole
-			_looks.clear()
+	_since += delta
+	_decide(delta)
+	_k = move_toward(_k, float(apart), delta / (TIME if Game.motion else 0.05))
+	if not world.hushed and _k == 0.0:
+		_solo = move_toward(_solo, 0.0, delta * 2.0)
 	_share_looks()
 	_film(delta)
-	_show_hunts()
 	_bark.queue_redraw()
+
+
+## Pendant une scène, l'écran reste comme il est.
+func _decide(delta: float) -> void:
+	if world.hushed:
+		return
+	var far := 0.0
+	var busy := false
+	for one: Node3D in world.players:
+		busy = busy or one.fishing
+		for other: Node3D in world.players:
+			far = maxf(far, one.global_position.distance_to(other.global_position))
+	_near = _near + delta if far < CLOSE and not busy else 0.0
+	# À peine retrouvés, on ne se quitte pas pour deux pas de trop.
+	if not apart and (busy or far > (APART if _since > REST else APART * 1.4)) or apart and _near > SETTLED and _since > REST:
+		apart = not apart
+		_since = 0.0
+		_near = 0.0
 
 
 ## Chaque pêche dessine dans la vue de son joueur ; elle attend quand une scène prend tout l'écran.
 func _show_hunts() -> void:
 	for who in world.hunts:
-		var i := teams.find_custom(func(team): return who in team)
-		var frame := Rect2()
-		if on and not world.hushed and i >= 0 and teams[i].size() == 1:
-			# Pas pendant qu'il quitte une vue partagée : l'image n'est pas encore la sienne.
-			if _way == 0 or _whole.any(func(team): return team == teams[i]):
-				frame = Rect2(_frames[i].position * _bark.size, _frames[i].size * _bark.size)
-		world.hunts[who].settle(frame, not on or world.hushed)
+		world.hunts[who].settle(frame_of(who) if on and _k == 1.0 and not world.hushed else Rect2(), not on or world.hushed)
 
 
-## L'équipe a changé : on repart de la bonne découpe, sans transition.
+## Quelqu'un arrive ou s'en va : on repart de la bonne découpe, tout de suite et sans image vide.
 func reset() -> void:
 	if on:
-		_turn(true)
+		_turn(false)
+		_run(0.0)
 
 
 func _turn(to: bool) -> void:
 	on = to
 	get_viewport().disable_3d = on
-	_way = 0
-	teams = []
-	_back.clear()
+	_shade(2048)
+	_back = -1.0
+	_since = REST
+	_near = 0.0
 	_looks.clear()
+	_solo = float(on and world.hushed)
+	apart = false
 	if on:
-		teams = _teams()
-	for i in Party.MOST:
-		_images[i].hide()
-		_ports[i].render_target_update_mode = SubViewport.UPDATE_DISABLED
-	for pane in panes:
-		pane.hide()
+		_decide(0.0)
+	_k = float(apart)
 	for one in world.players:
 		one.room = 1.0
 	CurveFollow.eyes = []
-	world.hud.share_screen(on)
+	_measure()
+	for i in ALL + 1:
+		_images[i].hide()
+		_ports[i].render_target_update_mode = SubViewport.UPDATE_DISABLED
+	while panes.size() < Party.MOST:
+		panes.append(CoopPane.new(self, panes.size()))
+		world.hud.add_child(panes[-1])
+		world.hud.move_child(panes[-1], 0)
+	if not on:
+		for pane in panes:
+			pane.hide()
+	world.hud.share_screen()
 	_bark.visible = on
 
 
-## Qui peut partager une vue : chacun rejoint la première dont il est proche de tous.
-func _teams() -> Array:
-	var all: Array = world.players
-	# Quelqu'un agit, tout le monde attend : on ne regarde plus que lui.
-	if world.hushed:
-		return [all.duplicate()]
-	var made := []
-	for one: Node3D in all:
-		var found := false
-		for team: Array in made:
-			if not one.fishing and team.all(func(other): return not other.fishing and one.global_position.distance_to(other.global_position) < (APART if together(one, other) or _joining(one, other) else CLOSE)):
-				team.append(one)
-				found = true
-				break
-		if not found:
-			made.append([one])
-	return made
-
-
-func _joining(a: Node3D, b: Node3D) -> bool:
-	return _way != 0 and _whole.any(func(team): return a in team and b in team)
-
-
-## Le plus petit découpage commun aux deux, dans l'ordre des joueurs.
-func _parts(a: Array, b: Array) -> Array:
-	var made := []
-	for one in world.players:
-		var home := func(all: Array): return all.find_custom(func(team): return one in team)
-		var key := Vector2i(home.call(a), home.call(b))
-		var known := made.find_custom(func(part): return part[0] == key)
-		if known < 0:
-			made.append([key, [one]])
-		else:
-			made[known][1].append(one)
-	return made.map(func(part): return part[1])
+## Chaque vue garde sa taille d'un bout à l'autre : rien n'est refait pendant qu'on se sépare.
+func _measure() -> void:
+	for i in ALL + 1 if on else 0:
+		if i == ALL or i < world.players.size():
+			var pixels := _pixels(EVERYWHERE if i == ALL else LAYOUTS[world.players.size() - 1][i])
+			_ports[i].size = Vector2i(pixels.size)
+			var ratio := get_viewport().get_screen_transform().get_scale()
+			_images[i].position = pixels.position / ratio
+			_images[i].size = pixels.size / ratio
 
 
 func _share_looks() -> void:
-	for team: Array in teams:
-		if team.size() < 2 or _way != 0:
-			continue
-		var lead: Vector3 = _looks.get(team[0], team[0].pivot.rotation)
-		var turn := Vector3.ZERO
-		for one in team:
-			var was: Vector3 = _looks.get(one, one.pivot.rotation)
-			var by := Vector3(one.pivot.rotation.x - was.x, angle_difference(was.y, one.pivot.rotation.y), 0)
-			if by.length() > turn.length():
-				turn = by
-		lead += turn
-		lead.x = clampf(lead.x, deg_to_rad(team[0].min_pitch), deg_to_rad(team[0].max_pitch))
-		for one in team:
-			one.pivot.rotation = lead
-			_looks[one] = lead
+	if _k > 0.0:
+		_looks.clear()
+		return
+	var all: Array = world.players
+	var lead: Vector3 = _looks.get(all[0], all[0].pivot.rotation)
+	var turn := Vector3.ZERO
+	for one in all:
+		var was: Vector3 = _looks.get(one, one.pivot.rotation)
+		var by := Vector3(one.pivot.rotation.x - was.x, angle_difference(was.y, one.pivot.rotation.y), 0)
+		if by.length() > turn.length():
+			turn = by
+	lead += turn
+	lead.x = clampf(lead.x, deg_to_rad(all[0].min_pitch), deg_to_rad(all[0].max_pitch))
+	for one in all:
+		one.pivot.rotation = lead
+		_looks[one] = lead
 
 
 ## Une bande très large déformerait les bords : on y regarde d'un angle plus serré.
@@ -269,108 +267,99 @@ static func lens(fov: float, wide: float, most := 1.12) -> float:
 	return minf(tan(deg_to_rad(fov) / 2.0), most / wide)
 
 
-## D'où cette équipe est filmée : [place, tangente du demi-angle vertical].
-func _shot(team: Array, frame: Rect2, delta: float) -> Array:
-	var lead: CharacterBody3D = world.player if world.hushed and team.size() == world.players.size() else team[0]
-	var wide := _pixels(frame).size.aspect()
-	if team.size() == 1 and lead.fishing:
-		var hunt: BaitHunt = world.hunts[lead]
+## Sa vue à lui : [place, tangente du demi-angle vertical].
+func _own_shot(one: CharacterBody3D, delta: float) -> Array:
+	var wide := _pixels(LAYOUTS[world.players.size() - 1][one.seat]).size.aspect()
+	if one.fishing:
+		var hunt: BaitHunt = world.hunts[one]
 		return [hunt.eye.get_camera_transform(), hunt.lens(wide)]
-	if team.size() == 1:
-		lead.room = lerpf(lead.room, clampf(wide / 2.6, 1.0, 1.35), 1.0 - exp(-7.0 * delta))
-	if team.size() == 1 or world.hushed:
-		return [lead.camera.global_transform, lens(lead.camera.fov, wide)]
+	one.room = lerpf(one.room, clampf(wide / 2.6, 1.0, 1.35), 1.0 - exp(-7.0 * delta))
+	return [one.camera.global_transform, lens(one.camera.fov, wide)]
+
+
+## La vue commune : le milieu de l'équipe, d'assez loin pour tenir tout le monde.
+func _shared_shot(delta: float) -> Array:
+	var all: Array = world.players
+	var lead: CharacterBody3D = all[0]
 	var middle := Vector3.ZERO
-	for one in team:
-		middle += one.pivot.global_position / team.size()
+	for one in all:
+		middle += one.pivot.global_position / all.size()
 	var spread := 0.0
 	var zoom := 0.0
-	for one in team:
+	for one in all:
 		spread = maxf(spread, middle.distance_to(one.pivot.global_position))
 		zoom = maxf(zoom, one._zoom)
 	var basis: Basis = lead.pivot.global_basis
-	var goal := zoom + spread * 1.15
-	var ray := PhysicsRayQueryParameters3D.create(middle, middle + basis.z * goal, lead.arm.collision_mask, world.players.map(func(one): return one.get_rid()))
+	var goal := zoom + minf(spread, APART) * 1.15
+	var ray := PhysicsRayQueryParameters3D.create(middle, middle + basis.z * goal, lead.arm.collision_mask, all.map(func(one): return one.get_rid()))
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit:
 		goal = maxf(3.0, middle.distance_to(hit.position) - 0.3)
-	_back[team[0]] = lerpf(_back.get(team[0], goal), goal, 1.0 - exp(-7.0 * delta))
-	var at: Vector3 = middle + basis.z * _back[team[0]]
+	_back = goal if _back < 0.0 else lerpf(_back, goal, 1.0 - exp(-7.0 * delta))
+	var at: Vector3 = middle + basis.z * _back
 	at.y = maxf(at.y, lead.water_level + lead.water_clearance)
-	return [Transform3D(basis, at), lens(lead.camera.fov, wide)]
+	var place := Transform3D(basis, at)
+	if _solo > 0.0:
+		place = place.interpolate_with(world.player.camera.global_transform, smoothstep(0.0, 1.0, _solo))
+	return [place, lens(lead.camera.fov, _pixels(EVERYWHERE).size.aspect())]
 
 
 func _film(delta: float) -> void:
-	CurveFollow.eyes = _eyes.slice(0, teams.size())
-	var near: float = world.player.camera.near
-	var far: float = world.player.camera.far
 	# Le rondin d'abord, puis les images s'écartent.
-	var e := smoothstep(LOG_IN, 1.0, _k) if _way else 1.0
-	_frames.clear()
-	_slides.clear()
+	var e := smoothstep(LOG_IN, 1.0, _k)
+	var shared := _shared_shot(delta) if _k < 1.0 else []
+	var under := not parted()
+	var count: int = world.players.size()
+	var seen: Array[Camera3D] = []
+	# Chaque vue refait ses ombres : plus petite, elle se contente d'une image plus petite.
+	_shade(2048 if under or count < 3 else 1024)
 	for i in Party.MOST:
-		var used := i < teams.size()
+		var used := i < count and parted()
 		_images[i].visible = used
 		_ports[i].render_target_update_mode = SubViewport.UPDATE_ALWAYS if used else SubViewport.UPDATE_DISABLED
+		_images[i].modulate.a = 1.0
 		if not used:
 			continue
-		var frame: Rect2 = LAYOUTS[teams.size() - 1][i]
-		var own := _shot(teams[i], frame, delta)
-		var place: Transform3D = own[0]
-		var half: float = own[1]
+		var own := _own_shot(world.players[i], delta)
+		var frame: Rect2 = LAYOUTS[count - 1][i]
 		var shift := Vector2.ZERO
-		_slides.append(false)
-		if _way:
-			var home := _whole.find_custom(func(team): return teams[i][0] in team)
-			var before: Rect2 = LAYOUTS[_whole.size() - 1][home]
-			var shared := _shot(_whole[home], before, delta)
-			var from: float = shared[1]
-			if before.encloses(frame):
-				# Il ne montre d'abord que son morceau de l'image commune : la coupure ne fait rien sauter.
-				var off := (frame.get_center() - before.get_center()) / before.size
-				shift = Vector2(off.x * _pixels(before).size.aspect(), -off.y) * 2.0 * from * (1.0 - e)
-				from *= frame.size.y / before.size.y
-			elif before.intersects(frame):
-				# La même équipe, qui cède ou reprend un bout de sa bande.
-				frame = Rect2(before.position.lerp(frame.position, e), before.size.lerp(frame.size, e))
-			else:
-				# Une nouvelle place : sa vue entre par le bord et pousse celle qui tenait toute la bande.
-				var host := _whole.find_custom(func(team): return (LAYOUTS[_whole.size() - 1][_whole.find(team)] as Rect2).encloses(frame))
-				var there := teams.find(_whole[host])
-				if there >= 0 and (LAYOUTS[_whole.size() - 1][host] as Rect2).intersects(LAYOUTS[teams.size() - 1][there]):
-					_slides[i] = true
-					if frame.position.x > 0.0:
-						frame.position.x += frame.size.x * (1.0 - e)
-					frame.size.x *= e
-			half = lerpf(from, half, e)
-			place = (shared[0] as Transform3D).interpolate_with(place, e)
-		_frames.append(frame)
-		_images[i].visible = frame.size.x > 0.004
-		if not _images[i].visible:
-			continue
-		_eyes[i].global_transform = place
-		var hidden := 0
-		for seat in Party.MOST:
-			hidden |= (GHOSTS if teams[i].size() == 1 and teams[i][0].seat == seat else OWN) << seat
-		_eyes[i].cull_mask = 0xFFFFF & ~hidden
-		_eyes[i].set_frustum(2.0 * near * half, shift * near, near, far)
-		var pixels := _pixels(frame)
-		if _ports[i].size != Vector2i(pixels.size):
-			_ports[i].size = Vector2i(pixels.size)
-		var ratio := get_viewport().get_screen_transform().get_scale()
-		_images[i].position = pixels.position / ratio
-		_images[i].size = pixels.size / ratio
-	for i in Party.MOST:
-		while panes.size() <= i:
-			panes.append(CoopPane.new(self))
-			world.hud.add_child(panes[-1])
-			world.hud.move_child(panes[-1], 0)
-		if i < teams.size() and _way == 0:
-			panes[i].cover(i, teams[i], LAYOUTS[teams.size() - 1][i])
-		else:
-			panes[i].hide()
-	var foot := func(i: int) -> bool: return LAYOUTS[teams.size() - 1][i].end.y > 0.99 and teams[i].size() == 1 and teams[i][0].fishing
-	world.hud.step_aside(teams[0].size() == 1 and teams[0][0].fishing, teams.size() > 1 and range(teams.size()).any(foot))
+		if shared and (own[0] as Transform3D).origin.distance_to(shared[0].origin) > FLIGHT:
+			_images[i].modulate.a = e
+			under = true
+		elif shared:
+			# Il ne montre d'abord que son morceau de l'image commune : la coupure ne fait rien sauter.
+			var off := frame.get_center() - Vector2(0.5, 0.5)
+			shift = Vector2(off.x * _pixels(EVERYWHERE).size.aspect(), -off.y) * 2.0 * shared[1] * (1.0 - e)
+			own = [(shared[0] as Transform3D).interpolate_with(own[0], e), lerpf(shared[1] * frame.size.y, own[1], e)]
+		_aim(i, own, shift)
+		seen.append(_eyes[i])
+	_images[ALL].visible = under
+	_ports[ALL].render_target_update_mode = SubViewport.UPDATE_ALWAYS if under else SubViewport.UPDATE_DISABLED
+	if under:
+		_aim(ALL, shared, Vector2.ZERO)
+		seen.append(_eyes[ALL])
+	CurveFollow.eyes = seen
+	for i in panes.size():
+		panes[i].visible = i < count
+		if i < count:
+			panes[i].cover(world.players[i], _k)
+	world.hud.part_ways(_k)
+
+
+func _shade(side: int) -> void:
+	if side != _shadows:
+		_shadows = side
+		RenderingServer.directional_shadow_atlas_set_size(side, true)
+
+
+func _aim(i: int, shot: Array, shift: Vector2) -> void:
+	var near: float = world.player.camera.near
+	_eyes[i].global_transform = shot[0]
+	var hidden := 0
+	for seat in Party.MOST:
+		hidden |= (GHOSTS if i == seat else OWN) << seat
+	_eyes[i].cull_mask = 0xFFFFF & ~hidden
+	_eyes[i].set_frustum(2.0 * near * shot[1], shift * near, near, world.player.camera.far)
 
 
 ## Une part de l'écran, en vrais pixels entiers.
@@ -382,25 +371,17 @@ func _pixels(frame: Rect2) -> Rect2:
 
 # --- Le rondin -------------------------------------------------------------------------------
 
+## Tous poussent depuis le milieu de l'écran, et une corde les tient là où ils se croisent.
 func _draw_logs() -> void:
-	if teams.is_empty():
-		return
-	var before := _whole.size() if _way else teams.size()
-	var grown := smoothstep(0.0, LOG_IN, _k) if _way else 1.0
-	# Debout, un par rangée partagée ; puis celui du milieu, couché, et la corde là où ils se croisent.
-	var knot := 0.0
-	for i in _frames.size() - 1:
-		var left := _frames[i]
-		if absf(left.position.y - _frames[i + 1].position.y) > 0.01:
-			continue
-		var slid := _slides[i] or _slides[i + 1]
-		var there := slid or before == 4 or (before == 3 and left.position.y > 0.1)
-		knot = maxf(knot, 1.0 if there and not slid else grown)
-		_draw_log(Vector2(left.end.x, left.get_center().y) * _bark.size, Vector2(0, left.size.y / 2.0) * _bark.size, 1.0 if there else grown)
-	if teams.size() > 1:
-		_draw_log(_bark.size / 2.0, Vector2(_bark.size.x / 2.0, 0), 1.0 if before > 1 else grown)
-	if knot > 0.0 and not true in _slides:
-		_draw_knot(_bark.size / 2.0, knot)
+	var grown := smoothstep(0.0, LOG_IN, _k)
+	var count: int = world.players.size()
+	var half := _bark.size / 2.0
+	if count > 2:
+		var tall := half.y if count == 4 else half.y / 2.0
+		_draw_log(Vector2(half.x, half.y if count == 4 else half.y * 1.5), Vector2(0, tall), grown)
+	_draw_log(half, Vector2(half.x, 0), grown)
+	if count > 2:
+		_draw_knot(half, grown)
 
 
 ## Un rondin en gros pixels, aux couleurs du cadre de la carte. Il pousse depuis son milieu ; ses bouts sont sciés.

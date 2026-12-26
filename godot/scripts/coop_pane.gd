@@ -1,88 +1,192 @@
 class_name CoopPane
 extends Control
-## Ce qu'une équipe voit par-dessus son morceau d'écran (split.gd) : sa boussole, sa petite carte et ce qu'elle peut
-## faire ici. La première vue garde la boussole et la carte du jeu en solo.
+## Ce qu'un joueur de la coop voit de ses affaires (split.gd). Ensemble, les fiches sont en rang en bas de l'écran ;
+## séparés, chacune est dans le coin de sa vue, avec une petite carte. Rien d'autre : on joue de loin, sur une télé.
+
+## Marge aux bords, que certaines télés rognent.
+const EDGE := 20.0
+const HIGH := 60.0
+const BOARD := 0.72
 
 var split: Split
-var _index := 0
-var _team: Array = []
-var _compass: Compass
+var seat := 0
+var who: CharacterBody3D
+## Son coin d'écran, pour les messages qui le concernent (notes.gd).
+var area := Rect2()
+var _strip: Panel
+var _row: HBoxContainer
+var _face: TextureRect
+var _purse: Label
+var _sack: Label
+var _bait: TextureRect
+var _baits: Label
 var _board: Control
 var _chart: Control
-var _prompts: Array[Label] = []
+var _aim: Label
+var _lead: Compass
+var _prompt: Label
+var _note: Label
+var _held := -1
 var _tick := 0.0
+var _fade: Tween
 
 
-func _init(owner_split: Split) -> void:
+func _init(owner_split: Split, place: int) -> void:
 	split = owner_split
+	seat = place
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	for i in Party.MOST:
-		var line := Ink.label(self, "", 22, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-		Ink.tag(line)
-		line.hide()
-		_prompts.append(line)
+	var made: Array = split.world.hud.make_board(self)
+	_board = made[0]
+	_chart = made[1]
+	_board.scale = Vector2.ONE * BOARD
+	# La distance du but, sur le rondin du bas de sa carte.
+	_aim = Ink.label(_board, "", 28, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.stroke(_aim, 10)
+	Ink.place(_aim, 0, 164, 202, 38)
+	_lead = Compass.new()
+	_lead.world = split.world
+	_lead.bare = true
+	add_child(_lead)
+	_build_strip()
+	_prompt = _tag(24)
+	_note = _tag(20)
+	_note.modulate.a = 0.0
+	Game.changed.connect(refresh)
+	refresh()
 
 
-func cover(index: int, team: Array, frame: Rect2) -> void:
-	show()
+func _tag(px: int) -> Label:
+	var line := Ink.label(self, "", px, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.tag(line)
+	return line
+
+
+func _build_strip() -> void:
+	_strip = Ink.scrap(self, 0, 0, 300, HIGH)
+	# Son rond, à sa couleur, dépasse un peu du papier.
+	var disc := Ink.panel(_strip, -6, -6, 72, 72, Kin.SEATS[seat])
+	disc.clip_contents = true
+	_face = Ink.sticker(disc, "res://assets/ui/portraits/pruneau.png", 7, 0, 76)
+	_face.size.x = 58
+	var number := Ink.label(_strip, "P%d" % (seat + 1), 21, Kin.SEATS[seat].lightened(0.25))
+	Ink.stroke(number, 9)
+	number.position = Vector2(48, 38)
+	_row = HBoxContainer.new()
+	_row.mouse_filter = MOUSE_FILTER_IGNORE
+	_row.add_theme_constant_override("separation", 6)
+	_strip.add_child(_row)
+	Ink.place(_row, 84, 0, 0, HIGH)
+	_icon("res://assets/textures/fish_scale.png")
+	_purse = _figure()
+	_icon("res://assets/ui/icons/bag.png")
+	_sack = _figure()
+	_bait = _icon(Baits.icon(Baits.FREE))
+	_baits = _figure()
+
+
+func _icon(path: String) -> TextureRect:
+	var art := Ink.sticker(_row, path, 0, 0, 32)
+	art.custom_minimum_size = Vector2(32, 32)
+	art.size_flags_vertical = SIZE_SHRINK_CENTER
+	return art
+
+
+func _figure() -> Label:
+	var l := Ink.label(_row, "", 25, Ink.INK)
+	l.size_flags_vertical = SIZE_SHRINK_CENTER
+	# De l'air avant l'image suivante.
+	var room := StyleBoxEmpty.new()
+	room.content_margin_right = 8
+	l.add_theme_stylebox_override("normal", room)
+	return l
+
+
+func refresh() -> void:
+	if seat >= Party.size():
+		return
+	var kit: Game.Kit = Game.kits[seat]
+	_face.texture = load("res://assets/ui/portraits/%s.png" % Kin.LIST[Party.hero(seat)].id)
+	_purse.text = str(kit.scales)
+	_sack.text = "%d/%d" % [kit.bag.size(), kit.bag_slots]
+	_sack.add_theme_color_override("font_color", Ink.INK if kit.bag.size() < kit.bag_slots else Color("b8321f"))
+	_bait.texture = load(Baits.icon(kit.bait))
+	_baits.text = "" if kit.bait == Baits.FREE else "x%d" % int(kit.baits.get(kit.bait, 0))
+	if kit.held != _held:
+		_held = kit.held
+		if _held >= 0:
+			_say(BagBar.describe(kit.bag[_held]))
+
+
+## Le poisson qu'il vient de prendre dans ses bras.
+func _say(copy: String) -> void:
+	_note.text = copy
+	if _fade:
+		_fade.kill()
+	_note.modulate.a = 1.0
+	_fade = create_tween()
+	_fade.tween_interval(3.2)
+	_fade.tween_property(_note, "modulate:a", 0.0, 0.4)
+
+
+## « k » : de 0, tous dans la même image, à 1, chacun la sienne. Les fiches s'effacent, et reparaissent à leur place.
+func cover(one: CharacterBody3D, k: float) -> void:
+	who = one
 	var hud: CanvasLayer = split.world.hud
-	_index = index
-	_team = team
-	if _index > 0 and not _compass:
-		_compass = Compass.new()
-		_compass.world = split.world
-		add_child(_compass)
-		var made: Array = hud.make_board(self)
-		_board = made[0]
-		_chart = made[1]
-	var mine := Rect2(frame.position * size, frame.size * size)
-	var needle: Compass = hud.compass if index == 0 else _compass
-	needle.who = team[0]
-	place(mine, needle, hud.board if index == 0 else _board)
-	# Qui pêche a autre chose à regarder.
-	needle.visible = hud._overlay and not team[0].fishing
-	(hud.board if index == 0 else _board).visible = needle.visible
-	if index == 0:
-		hud.squeeze(mine.size.x < size.x)
-	if index > 0:
-		_compass.pin = hud.compass.pin
-		_compass.pin_name = hud.compass.pin_name
-		_compass.lead = hud.compass.lead
-	_tell(mine)
+	var alone := k > 0.5
+	area = split.frame_of(one) if alone else Rect2(Vector2.ZERO, size)
+	visible = hud._overlay
+	modulate.a = smoothstep(0.72, 1.0, k) if alone else 1.0 - smoothstep(0.0, 0.3, k)
+	# Qui pêche a autre chose à regarder : sa boîte d'appâts dit déjà tout.
+	_strip.visible = not one.fishing
+	_board.visible = alone and not one.fishing
+	var aimed: bool = _board.visible and is_instance_valid(hud.pin)
+	_aim.visible = aimed
+	_bait.visible = not alone
+	_baits.visible = not alone and _baits.text != ""
+	_strip.size.x = 96.0 + _row.get_combined_minimum_size().x
+	_lead.visible = aimed and hud.compass.lead
+	if alone:
+		_strip.position = area.position + Vector2(EDGE + 6.0, EDGE)
+		_board.position = Vector2(area.end.x - 202.0 * BOARD - EDGE + 4.0, area.position.y + 10.0)
+	else:
+		var room := (size.x - 2.0 * EDGE) / Party.size()
+		_strip.position = Vector2(EDGE + 6.0 + seat * room + (room - _strip.size.x) / 2.0, size.y - HIGH - EDGE)
+	if aimed:
+		var way: Vector3 = hud.pin.global_position - one.global_position
+		_aim.text = "%d m" % roundi(Vector2(way.x, way.z).length())
+		_lead.who = one
+		_lead.pin = hud.pin
+		_lead.lead = true
+		_lead.position = Vector2(area.get_center().x - Compass.WIDE / 2.0, area.position.y - 22.0)
+	_tell(alone)
 
 
-## La boussole au milieu et la carte dans le coin ; côte à côte, et plus petites, dans une moitié de largeur.
-static func place(mine: Rect2, needle: Control, board: Control) -> void:
-	var narrow := mine.size.x < mine.size.y * 2.2 and mine.size.y < 500.0
-	board.scale = Vector2.ONE * (0.5 if narrow else 1.0)
-	board.position = Vector2(mine.end.x - (112.0 if narrow else 214.0), mine.position.y + 9.0)
-	needle.scale = Vector2.ONE * (0.6 if narrow else 1.0)
-	var wide := Compass.WIDE * needle.scale.x
-	needle.position = Vector2(board.position.x - wide - 10.0 if narrow else mine.get_center().x - wide / 2.0, mine.position.y + 12.0)
-
-
-## Ce que chacun peut faire ici. À plusieurs dans la même vue, on dit pour qui.
-func _tell(mine: Rect2) -> void:
-	# Au-dessus du sac, si la vue descend jusque-là.
-	var foot := mine.end.y - (144.0 if mine.end.y > size.y - 4.0 else 58.0)
-	for i in Party.MOST:
-		var line := _prompts[i]
-		var copy: String = split.world.prompts.get(_team[i], "") if i < _team.size() and split.world.hud._overlay else ""
-		line.visible = copy != ""
-		if copy == "":
-			continue
-		var seat: int = _team[i].seat
-		Ink.button_prompt(line, copy if _team.size() == 1 else copy.replace("[E]", "[E]   P%d  " % (seat + 1)), "interact", Party.padded(seat), Party.pads[seat])
-		Ink.place(line, mine.position.x, foot, mine.size.x, 40)
-		foot -= 46.0
+## Ce qu'il peut faire ici, en bas de sa vue. Dans la même image, une seule ligne pour tous ceux qui peuvent la même
+## chose, avec leurs numéros ; les autres s'empilent.
+func _tell(alone: bool) -> void:
+	var copy: String = split.world.prompts.get(who, "")
+	if copy and not alone:
+		var able: Array = split.world.players.filter(func(one): return split.world.prompts.get(one, "") == copy).map(func(one): return one.seat)
+		copy = "" if able[0] != seat else copy.replace("[E]", "[E]   " + " ".join(able.map(func(i): return "P%d" % (i + 1))) + "  ")
+	_prompt.visible = copy != ""
+	_note.visible = copy == "" and _note.modulate.a > 0.0
+	var foot := area.end.y - 62.0
+	if not alone:
+		foot -= HIGH + 14.0
+		for other in split.panes.slice(0, seat):
+			foot -= 48.0 * float(other._prompt.visible or other._note.visible)
+	if copy:
+		Ink.button_prompt(_prompt, copy, "interact", Party.padded(seat), Party.pads[seat])
+	for line: Label in [_prompt, _note]:
+		Ink.place(line, area.position.x, foot, area.size.x, 32)
 
 
 func _process(delta: float) -> void:
 	_tick -= delta
-	if _chart and visible and _tick <= 0.0 and not get_tree().paused:
+	if _board.visible and is_visible_in_tree() and _tick <= 0.0 and not get_tree().paused:
 		_tick = 0.055
-		_chart.follow(_team[0], split.world.hud.pin)
+		_chart.follow(who, split.world.hud.pin)

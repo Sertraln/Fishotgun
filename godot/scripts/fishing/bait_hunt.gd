@@ -110,8 +110,8 @@ var _ui: CanvasLayer
 ## Toute l'interface, à la taille de l'écran ou de sa part.
 var _root: Control
 var _frame: SubViewportContainer
-## L'appât de ce joueur : à plusieurs, chacun choisit le sien.
-var _with := ""
+## Ses affaires à lui.
+var kit: Game.Kit
 ## Couche dessinée trois fois plus petit puis agrandie : tout ce qu'on y trace devient du pixel art.
 var _pixels: SubViewport
 var _ink: Control
@@ -142,8 +142,8 @@ func start(w: Node3D, at_lake: int, player: CharacterBody3D) -> void:
 	who = player
 	lake = at_lake
 	shared = Party.several()
-	_with = Game.bait
-	arm = Weapons.stats(Game.weapon, maxi(1, Weapons.level(Game.weapon)))
+	kit = Game.kits[who.seat]
+	arm = Weapons.stats(kit.weapon, maxi(1, int(kit.arms.get(kit.weapon, 0))))
 	_survey()
 	_build()
 	# La souris est tenue : le viseur bouge à sa place, sans jamais quitter l'eau ni la fenêtre.
@@ -192,7 +192,7 @@ func _build() -> void:
 	add_child(eye)
 	_gun = MeshInstance3D.new()
 	add_child(_gun)
-	Weapons.dress(_gun, Game.weapon, Weapons.skin(Game.weapon, Weapons.level(Game.weapon)))
+	Weapons.dress(_gun, kit.weapon, Weapons.skin(kit.weapon, int(kit.arms.get(kit.weapon, 0))))
 	var worn := player.model.find_child("Shotgun", true, false) as MeshInstance3D
 	if worn:
 		_gun_size = worn.global_basis.get_scale().x
@@ -267,7 +267,12 @@ func _build_ui() -> void:
 	_ink.draw.connect(_paint)
 	_pixels.add_child(_ink)
 	# La boîte d'appâts, et ce qu'il reste de place dans le sac.
-	_tin = Ink.scrap(_root, 22, 20, 292, 82)
+	# À plusieurs, tout est réduit avec la vue : elle est plus grande pour rester lisible depuis un canapé.
+	var shelf := Control.new()
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(shelf)
+	shelf.scale = Vector2.ONE * (1.4 if shared else 1.0)
+	_tin = Ink.scrap(shelf, 22, 20, 292, 82)
 	_tin_icon = Ink.sticker(_tin, Baits.icon(Baits.FREE), 14, 12, 56)
 	_tin_name = Ink.label(_tin, "", 19, Ink.INK)
 	_tin_name.position = Vector2(82, 13)
@@ -276,18 +281,17 @@ func _build_ui() -> void:
 	Ink.sticker(_tin, "res://assets/ui/icons/bag.png", 194, 41, 28)
 	_sack = Ink.label(_tin, "", 20, Ink.BLUE)
 	_sack.position = Vector2(226, 43)
-	# Réduit avec sa part d'écran, un texte écrit plus gros reste lisible.
-	var px := 22 if shared else 16
+	var px := 30 if shared else 16
 	_swap = Ink.label(_root, "", px)
 	Ink.tag(_swap)
-	_swap.position = Vector2(48, 122)
+	_swap.position = Vector2(48, 164 if shared else 122)
 	_how = Ink.label(_root, "", px)
 	Ink.tag(_how)
 	_how.position = Vector2(48, 150 + px)
 	var out := Ink.label(_root, Ink.key("back", "Arrêter", _padded()), px + 1)
 	Ink.tag(out)
 	out.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	out.position = Vector2(48, out.position.y - 32)
+	out.position = Vector2(48, out.position.y - (44 if shared else 32))
 	_life = FishLife.new()
 	_root.add_child(_life)
 	_life.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE)
@@ -350,21 +354,24 @@ func _show_tin() -> void:
 	var id := _chosen()
 	_tin_icon.texture = load(Baits.icon(id))
 	_tin_name.text = Baits.LIST[id].name
-	_tin_count.text = "à volonté" if id == Baits.FREE else "x%d" % int(Game.baits.get(id, 0))
+	_tin_count.text = "à volonté" if id == Baits.FREE else "x%d" % int(kit.baits.get(id, 0))
 	_tin_count.add_theme_font_size_override("font_size", 17 if id == Baits.FREE else 24)
-	_sack.text = "%d / %d" % [Game.bag.size(), Game.bag_slots]
+	_sack.text = "%d / %d" % [kit.bag.size(), kit.bag_slots]
 
 
 func _chosen() -> String:
-	var id := _with if shared else Game.bait
-	return id if Baits.owned(id) else Baits.FREE
+	return kit.bait if _owned(kit.bait) else Baits.FREE
+
+
+func _owned(id: String) -> bool:
+	return id == Baits.FREE or int(kit.baits.get(id, 0)) > 0
 
 
 ## À plusieurs, pas de menu qui arrête tout le monde : une touche passe à l'appât suivant.
 func _next_bait() -> void:
-	var ids := Baits.LIST.keys().filter(Baits.owned)
-	_with = ids[(ids.find(_chosen()) + 1) % ids.size()]
-	_show_tin()
+	var ids := Baits.LIST.keys().filter(_owned)
+	kit.bait = ids[(ids.find(_chosen()) + 1) % ids.size()]
+	Game.changed.emit()
 	Ink.pop(_tin)
 	Music.cue(520, 1.4)
 
@@ -460,15 +467,14 @@ func _pointer() -> Vector2:
 # --- Déroulé ---------------------------------------------------------------------------
 
 func _ready_to_cast() -> void:
-	if Game.bag_full():
+	if kit.bag.size() >= kit.bag_slots:
 		# Plus de place : il range tout seul, il faut passer à la boutique.
 		step = Step.AIM
-		world.hud.toast("Ton sac est plein : va vendre tes prises au marchand !")
+		world.hud.toast("Ton sac est plein : va vendre tes prises au marchand !", who.seat)
 		stop()
 		return
 	step = Step.AIM
-	if not Baits.owned(Game.bait):
-		Game.bait = Baits.FREE
+	kit.bait = _chosen()
 	_show_tin()
 
 
@@ -476,7 +482,7 @@ func _ready_to_cast() -> void:
 func _cast(to: Vector3) -> void:
 	step = Step.CAST
 	bait = to
-	used = Baits.spend(_chosen())
+	used = Game.as_player(who.seat, Baits.spend.bind(_chosen()))
 	_pose(false)
 	_bait.material_override.set_shader_parameter("art", load(Baits.icon(used)))
 	_bait.material_override.set_shader_parameter("sink", 0.0)
@@ -496,7 +502,7 @@ func _cast(to: Vector3) -> void:
 func _call_fish() -> void:
 	step = Step.WAIT
 	_clock = 0.0
-	rank = forced if forced >= 0 else roll(used)
+	rank = forced if forced >= 0 else Game.as_player(who.seat, roll.bind(used))
 	fish = _specimen(_species(rank))
 	hp = RANKS[rank].hp
 	_life.value = 1.0
@@ -712,10 +718,10 @@ func _fire(mouse: Vector2) -> void:
 	_left -= 1
 	_fired = _left <= 0 or feint
 	var here := _screen(_body.global_position)
-	Music.shot(Game.weapon)
+	Music.shot(kit.weapon)
 	_cross.fire()
 	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
-	fx.kind = Game.weapon
+	fx.kind = kit.weapon
 	fx.from = _screen(_gun.global_position)
 	fx.to = mouse
 	fx.glow = arm.tint
@@ -749,7 +755,7 @@ func echo(from: BaitHunt, spot: Vector3) -> void:
 		if (eye.global_transform.affine_inverse() * p).z > -0.5:
 			return
 	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
-	fx.kind = Game.weapon
+	fx.kind = from.kit.weapon
 	fx.from = _screen(from._gun.global_position)
 	fx.to = _screen(spot)
 	fx.glow = from.arm.tint
@@ -872,8 +878,7 @@ func _caught() -> void:
 	# Réservée tout de suite : quitter le jeu maintenant ne la fait pas perdre.
 	if shared:
 		# Deux prises peuvent tomber ensemble : celle-ci va droit dans le sac, la vignette ne fait que la montrer.
-		Game.add_fish(FishDB.index_of(fish.id), lake, fish.cm, fish.mut)
-		fish = Game.bag.back().duplicate()
+		Game.as_player(who.seat, Game.add_fish.bind(FishDB.index_of(fish.id), lake, fish.cm, fish.mut))
 	else:
 		Game.reserve(FishDB.index_of(fish.id), lake, size_roll, fish.mut)
 	var body := _body
@@ -1124,7 +1129,8 @@ func _refresh() -> void:
 	_cross.visible = step in [Step.DIVE, Step.LEAP]
 	_swap.visible = step == Step.AIM
 	_swap.text = Ink.key("bait", "Choisir l'appât" if not shared else "Changer d'appât", _padded())
-	_how.visible = _swap.visible
+	# À plusieurs, l'eau d'abord : la touche marche toujours, on ne l'affiche plus.
+	_how.visible = _swap.visible and not shared
 	_how.text = Ink.key("quests", "Comment pêcher ?", _padded())
 	_life.visible = step in [Step.DIVE, Step.LEAP]
 	# Dans un quart d'écran, pas de place pour les deux.

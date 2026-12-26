@@ -64,7 +64,7 @@ static func side_quests() -> Array[Dictionary]:
 
 
 static func first_steps() -> Step:
-	if Game.arms.is_empty():
+	if Game.kits[0].arms.is_empty():
 		return Step.GIFT
 	if Game.catches > 0 or Game.pending_index() >= 0:
 		return Step.NONE
@@ -109,6 +109,11 @@ static func _keeper_head(root: Node3D) -> void:
 	Toon.outline(look)
 	KeeperIdle.setup(look)
 	root.set_meta("focus", AABB(Vector3(-0.5, 1.0, -0.4), Vector3(1.0, 1.1, 0.5)))
+
+
+## Combien toute l'équipe en a dans ses sacs.
+static func _in_bags(id: String) -> int:
+	return range(Party.size()).reduce(func(sum, i): return sum + Game.kits[i].bag.filter(func(f): return f.id == id).size(), 0)
 
 
 static func active() -> Array[Dictionary]:
@@ -157,7 +162,7 @@ static func _beetle() -> Dictionary:
 	for id: String in Game.QUESTS[Game.quest]:
 		var need: int = Game.QUESTS[Game.quest][id]
 		# Ce qui est dans le sac compte déjà : il ne reste qu'à le lui porter.
-		var have := mini(need, int(Game.given.get(id, 0)) + Game.bag.filter(func(f): return f.id == id).size())
+		var have := mini(need, int(Game.given.get(id, 0)) + _in_bags(id))
 		ready = ready and have == need
 		q.goals.append([FishDB.get_fish(FishDB.index_of(id)).name, have, need])
 	if ready:
