@@ -11,6 +11,7 @@ const SIZE := 1.7
 const ABOVE := 3.5
 ## La caméra s'approche le temps de la scène.
 const CLOSE := 8.5
+const NEARBY := 10.0
 
 var _spin: Node3D
 var _eye: Camera3D
@@ -47,13 +48,17 @@ func _play(world: Node3D, title: String, note: String, build: Callable) -> void:
 	var banner := _raise(player.camera, player.global_position, title, note, build)
 	var zoom: float = player._zoom
 	player.create_tween().tween_property(player, "_zoom", minf(zoom, CLOSE), 0.5).set_trans(Tween.TRANS_SINE)
-	player.cheer(true)
+	# Ceux qui sont à côté fêtent ça avec lui.
+	var crowd: Array = world.players.filter(func(one): return not one.fishing and one.global_position.distance_to(player.global_position) < NEARBY)
+	for one in crowd:
+		one.cheer(true)
 	while _clock < TIME:
 		await get_tree().process_frame
 		if _clock > LINGER and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept")):
 			break
 	await _pocket(player.global_position, banner)
-	player.cheer(false)
+	for one in crowd:
+		one.cheer(false)
 	player.create_tween().tween_property(player, "_zoom", zoom, 0.5).set_trans(Tween.TRANS_SINE)
 	world.hud.set_overlay_visible(true)
 	world.travelling = false

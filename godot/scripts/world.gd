@@ -1002,6 +1002,21 @@ func _throw_step(t: float) -> void:
 	player.pivot.global_position = ground_path + player._pivot_offset
 
 
+## Le vol plané de ceux qui sont jetés avant : ils tournoient jusqu'à l'herbe et y restent couchés.
+func _toss(who: CharacterBody3D, at: Vector3) -> void:
+	var from := who.global_position
+	who.model.rotation.z = 0.0
+	# Il passe tout près de l'objectif : son numéro barrerait l'image.
+	who._badge.hide()
+	var fly := create_tween()
+	fly.tween_method(func(t: float):
+		who.global_position = from.lerp(at, t) + Vector3.UP * sin(t * PI) * 2.6
+		who.model.rotation.x = -t * TAU * 1.25, 0.0, 1.0, 0.75)
+	await fly.finished
+	who.pivot.global_position = at + who._pivot_offset
+	Music.sfx("splash")
+
+
 ## Plus une écaille : le videur jette le lapin hors du casino. Il vole, roule
 ## dans l'herbe et se relève péniblement.
 func _thrown_out() -> void:
@@ -1030,11 +1045,19 @@ func _thrown_out() -> void:
 		hud.show()
 		Music.resume_game())
 	player.set_controls_enabled(false)
-	player.set_physics_process(false)
 	var body: Node3D = player.model
 	var bouncer := Lionel.new()
 	bouncer.plant(casino, self, Vector3.ZERO)
-	await bouncer.eject(casino)
+	# Toute l'équipe y passe, un par un ; celui qui a tout perdu en dernier.
+	var pals := players.filter(func(one): return one != player)
+	player.hide()
+	for one in players:
+		one.set_physics_process(false)
+	for i in pals.size():
+		await bouncer.eject(casino, pals[i], i == 0, false)
+		_toss(pals[i], player._beside(landing, landing + out, i))
+		await get_tree().create_timer(0.45).timeout
+	await bouncer.eject(casino, player, pals.is_empty())
 	bouncer.go_home(casino)
 	body.rotation.z = 0.0
 	player.camera.make_current()
@@ -1055,6 +1078,9 @@ func _thrown_out() -> void:
 	slide.parallel().tween_property(player.pivot, "global_position", landing + out * 1.2 + player._pivot_offset, 0.35).set_ease(Tween.EASE_OUT)
 	await slide.finished
 	await get_tree().create_timer(0.7).timeout
+	for one in pals:
+		var up := create_tween()
+		up.tween_property(one.model, "rotation:x", 0.0, 0.5).set_delay(0.3 * one.seat).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Il se relève péniblement : deux tentatives, puis debout.
 	var rise := create_tween()
 	rise.tween_property(body, "rotation:x", -PI / 4.0, 0.35).set_trans(Tween.TRANS_SINE)
@@ -1065,9 +1091,12 @@ func _thrown_out() -> void:
 	rise.tween_property(body, "rotation:z", 0.0, 0.15)
 	rise.parallel().tween_property(body, "rotation:x", 0.0, 0.15)
 	await rise.finished
-	player.set_physics_process(true)
+	for one in players:
+		one.set_physics_process(true)
+		one.model.rotation.x = 0.0
+		one.wear_badge()
 	player.set_controls_enabled(true)
-	hud.toast("Tu n'as plus une \ue000. Va pêcher !")
+	hud.toast("Tu n'as plus une \ue000. Va pêcher !" if pals.is_empty() else "Vous n'avez plus une \ue000. Allez pêcher !")
 
 
 ## Ressort de la pièce, là où le lapin était entré, tourné vers « toward ».

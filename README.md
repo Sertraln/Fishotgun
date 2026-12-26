@@ -120,6 +120,6 @@ Depuis `godot/`, après import des ressources, lancer `godot --headless --script
 
 `res://tests/story_run.gd` joue l'histoire de bout en bout (terrier, premiers pas avec le marchand et le bus, Lionel, tableau, Bureau, GPS, Terminus, scène de fin jusqu'au menu) et affiche `STORY RUN OK`.
 
-`res://tests/coop_run.gd` joue la coop locale avec de fausses manettes (rejoindre, partir, écran coupé et recollé, pêche côte à côte, sac et prix partagés) et affiche `COOP RUN OK`.
+`res://tests/coop_run.gd` joue la coop locale avec de fausses manettes (rejoindre, partir, écran coupé et recollé, pêche côte à côte, sac et prix partagés, bus pris ensemble) et affiche `COOP RUN OK`.
 
 La quête du volcan a son propre test : `godot --headless --script res://tests/quest_run.gd` la joue de bout en bout (poissons de chaque eau, missions, éboulis, grotte, gué sauté dans les deux sens, arrêt et entrée du volcan) et affiche `QUEST RUN OK`.

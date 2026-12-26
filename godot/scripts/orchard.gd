@@ -2,6 +2,8 @@ extends Node3D
 ## Les écailles se ramassent au contact. L'essaim ne poursuit pas le lapin sous l'eau.
 const BEES := 9
 var world: Node3D
+## Celui qui a secoué l'arbre : les abeilles n'en veulent qu'à lui.
+var who: CharacterBody3D
 var age := 0.0
 var chasing := false
 var cooldown := 0.0
@@ -41,6 +43,7 @@ func scatter(w: Node3D, tree: Vector3) -> void:
 
 func chase(w: Node3D, tree: Vector3) -> void:
 	world = w
+	who = w.player
 	chasing = true
 	position = tree + Vector3.UP*2.2
 	for i in BEES:
@@ -61,7 +64,7 @@ func _process(delta: float) -> void:
 			return
 		for token in drops.duplicate():
 			token.rotation.y += delta*3.
-			if token.position.distance_to(world.player.global_position) < 1.45:
+			if token.position.distance_to(world.nearest(token.global_position).global_position) < 1.45:
 				drops.erase(token)
 				token.queue_free()
 				Game.scales += 10
@@ -71,7 +74,8 @@ func _process(delta: float) -> void:
 		if drops.is_empty():
 			queue_free()
 		return
-	if age > 10 or world.player._in_water:
+	# Il est tombé à l'eau, parti jouer ailleurs, ou elles se lassent.
+	if age > 10 or not is_instance_valid(who) or who._in_water:
 		world.swarm = null
 		queue_free()
 		world.hud.toast("Les abeilles ont lâché l’affaire.")
@@ -87,24 +91,25 @@ func _process(delta: float) -> void:
 		cooldown = .21
 	if age < grace or Transition.busy:
 		return
-	var target: Vector3 = world.player.global_position+Vector3.UP*1.12
+	var target: Vector3 = who.global_position+Vector3.UP*1.12
 	position = position.move_toward(target,delta*minf(8.35,5.6+age*.48))
 	if position.distance_to(target)<.86:
 		set_process(false)
 		world.travelling = true
-		world.player.set_controls_enabled(false)
-		world.player.set_physics_process(false)
+		world.player = who
+		who.set_controls_enabled(false)
+		who.set_physics_process(false)
 		world.hud.toast("K.-O. par une équipe de neuf abeilles !")
 		Music.sfx("ko")
 		var tw := create_tween()
-		tw.tween_property(world.player.model,"rotation:z",1.4,.28).set_trans(Tween.TRANS_BOUNCE)
+		tw.tween_property(who.model,"rotation:z",1.4,.28).set_trans(Tween.TRANS_BOUNCE)
 		await get_tree().create_timer(.75).timeout
 		await Transition.play(func():
-			world.player.model.rotation.z = 0
-			world.player.arrive(world.player.spawn_point,world.SHOP_POS)
+			who.model.rotation.z = 0
+			who.arrive(who.spawn_point,world.SHOP_POS)
 			hide())
-		world.player.set_physics_process(true)
-		world.player.set_controls_enabled(true)
+		who.set_physics_process(true)
+		who.set_controls_enabled(true)
 		world.travelling = false
 		world.swarm = null
 		queue_free()

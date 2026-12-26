@@ -222,7 +222,7 @@ func _scout(bay: Vector2) -> void:
 	box.size = Vector3(0.5, 0.8, 1.8)
 	probe.shape = box
 	probe.collision_mask = ~128
-	probe.exclude = [passenger.get_rid(), world._terrain_body.get_rid()]
+	probe.exclude = world.players.map(func(one): return one.get_rid()) + [world._terrain_body.get_rid()]
 	for i in range(-RUN_UP * 2, AWAY * 2):
 		var x := bay.x + i * 0.5
 		probe.transform.origin = Vector3(x, _road_y(x, bay.y) - RIDE + 1.0, bay.y)
@@ -277,15 +277,17 @@ func _arrive(w: Node3D, stop: BusStop) -> void:
 	cam.make_current()
 	_actor = Attention.give(self, w, 1.5, func(_look: Vector3): pass)
 	_move_cam(_view(stop), 1.3)
-	# Le lapin s'écarte de la route et se tourne vers le bus.
-	var from := passenger.global_position
-	var to := stop.arrival_point()
-	passenger.model.rotation.y = 0.0
-	passenger.set_physics_process(false)
-	var aside := create_tween()
-	aside.tween_method(func(t: float):
-		passenger.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 0.7, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE)
-	aside.tween_callback(passenger.set_physics_process.bind(true))
+	# Les lapins s'écartent de la route, côte à côte, et se tournent vers le bus. Qui pêche reste à sa ligne.
+	for one: CharacterBody3D in world.players.filter(func(one): return not one.fishing):
+		var to := _place(stop, one)
+		# D'où il vient, ou déjà là s'il était trop loin pour qu'on le voie venir.
+		var from := one.global_position if one.global_position.distance_to(to) < 14.0 else to
+		one.model.rotation.y = 0.0
+		one.set_physics_process(false)
+		var aside := create_tween()
+		aside.tween_method(func(t: float):
+			one.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 0.7, 0.0, 1.0, 0.55 + 0.09 * one.seat).set_trans(Tween.TRANS_SINE)
+		aside.tween_callback(one.set_physics_process.bind(true))
 	var bay := _bay(stop)
 	_scout(bay)
 	_roll(bay.x - RUN_UP, bay.y)
@@ -295,6 +297,16 @@ func _arrive(w: Node3D, stop: BusStop) -> void:
 	var tw := create_tween()
 	tw.tween_method(_roll.bind(bay.y), bay.x - RUN_UP, bay.x, 2.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw.finished
+
+
+## La place de chacun à l'arrêt : celui qui a appelé le bus au milieu, les autres à ses côtés.
+func _place(stop: BusStop, one: CharacterBody3D) -> Vector3:
+	var at := stop.arrival_point()
+	return at if one == passenger else passenger._beside(at, stop.global_position, _others().find(one))
+
+
+func _others() -> Array:
+	return world.players.filter(func(one): return one != passenger)
 
 
 ## Il repart par la droite ; la caméra le regarde sortir de l'écran, puis revient derrière le lapin.
@@ -309,12 +321,12 @@ func _leave() -> void:
 
 
 ## Un bond du lapin entre l'arrêt et la porte.
-func _hop(from: Vector3, to: Vector3, small_at_end: bool) -> void:
+func _hop(one: CharacterBody3D, from: Vector3, to: Vector3, small_at_end: bool) -> void:
 	Music.sfx("jump")
 	var tw := create_tween()
 	tw.tween_method(func(t: float):
-		passenger.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 1.1
-		passenger.model.scale = Vector3.ONE * lerpf(1.0, 0.45, t if small_at_end else 1.0 - t), 0.0, 1.0, 0.42)
+		one.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 1.1
+		one.model.scale = Vector3.ONE * lerpf(1.0, 0.45, t if small_at_end else 1.0 - t), 0.0, 1.0, 0.42)
 	await tw.finished
 
 
@@ -358,10 +370,16 @@ func _pick(here: BusStop) -> BusStop:
 
 
 func _ride(from: BusStop, to: BusStop) -> void:
-	passenger.set_physics_process(false)
+	for one in world.players:
+		world.call_off(one)
+		one.set_physics_process(false)
 	var halt := CutscenePause.new()
 	add_child(halt)
-	await _hop(passenger.global_position, to_global(DOOR), true)
+	# À la queue leu leu ; celui qui a appelé ferme la marche.
+	for one in _others():
+		await _hop(one, one.global_position, to_global(DOOR), true)
+		one.hide()
+	await _hop(passenger, passenger.global_position, to_global(DOOR), true)
 	passenger.hide()
 	await _spring()
 	_plan(to)
@@ -396,9 +414,15 @@ func _ride(from: BusStop, to: BusStop) -> void:
 	await land.finished
 	await get_tree().create_timer(0.5, false).timeout
 	passenger.show()
-	await _hop(to_global(DOOR), to.arrival_point(), false)
+	for one in _others():
+		one.hide()
+	await _hop(passenger, to_global(DOOR), to.arrival_point(), false)
+	for one in _others():
+		one.show()
+		await _hop(one, to_global(DOOR), _place(to, one), false)
 	passenger.arrive(to.arrival_point(), to.global_position)
-	passenger.set_physics_process(true)
+	for one in world.players:
+		one.set_physics_process(true)
 	halt.queue_free()
 	_road.queue_free()
 	world.hud.toast("Arrêt : " + to.stop_name)

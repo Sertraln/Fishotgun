@@ -85,7 +85,7 @@ func _process(_delta: float) -> void:
 	_light.light_energy = 4.5 + flicker
 	_warm.light_energy = WARMTH * (1.0 + flicker / 4.5)
 	_unblue.light_energy = 0.5 * world.day_night.night
-	var near: bool = world.player != null and world.player.global_position.distance_to(global_position) < CRACKLE_RANGE
+	var near: bool = world.player != null and world.nearest(global_position).global_position.distance_to(global_position) < CRACKLE_RANGE
 	# Silence sur l'écran titre, pendant la pêche et dans le casino.
 	var heard: bool = near and not (world.preview or world.fishing or world.interior)
 	if heard != _sound.playing:

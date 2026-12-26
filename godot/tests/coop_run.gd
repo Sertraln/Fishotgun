@@ -90,6 +90,7 @@ func run() -> void:
 	w.players[2].global_position = w.players[0].global_position + Vector3(-1.2, 0.2, 0)
 	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "les retrouvailles")
 	await fish_together()
+	await ride_together()
 	# P3 rentre au terrier : c'est lui qui agit, tout le monde le suit, et la pièce prend tout l'écran.
 	var door: Node3D = w.burrow.get_node("Door")
 	w.players[2].global_position = door.global_position
@@ -181,6 +182,30 @@ func fish_together() -> void:
 	game.load_profile()
 	assert(game.bag[3].crew == 3)
 	await until(func(): return w.split._way == 0 and w.split.teams.size() == 1, 8.0, "tous ensemble après la pêche")
+
+
+## Le bus emmène toute l'équipe, même celui qui pêchait encore ou se promenait au loin.
+func ride_together() -> void:
+	game.bag = []
+	w.player = w.players[0]
+	w.players[2].global_position += Vector3(25, 1, 0)
+	w.player = w.players[1]
+	w.start_fishing(4)
+	w.player = w.players[0]
+	w.travelling = true
+	w.player.set_controls_enabled(false)
+	var bus = load("res://scripts/fishobus.gd").new()
+	w.add_child(bus)
+	await bus._arrive(w, w.bus_stops[0])
+	await bus._ride(w.bus_stops[0], w.bus_stops[1])
+	assert(w.hunts.is_empty())
+	bus.queue_free()
+	w.player.camera.make_current()
+	w.travelling = false
+	w.player.set_controls_enabled(true)
+	for one in w.players:
+		assert(one.visible and one.controls_enabled and one.is_physics_processing() and one.model.scale.x > 0.9)
+		assert(one.global_position.distance_to(w.bus_stops[1].global_position) < 4.0)
 
 
 func split_when(who: int, at: Vector3, seats: Array) -> void:

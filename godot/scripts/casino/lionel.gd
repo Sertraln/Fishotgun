@@ -218,43 +218,62 @@ func _glasses(up: bool) -> void:
 
 # --- Mise à la porte ----------------------------------------------------------------
 
+var _filming: Camera3D
+
 ## Il sort du casino le lapin à bout de bras, s'excuse, et le lance. Rend la main au moment du jet.
-func eject(casino: Node3D) -> void:
+## À plusieurs il y retourne pour chacun : il ne s'excuse qu'au premier, et va plus vite aux suivants.
+func eject(casino: Node3D, who: CharacterBody3D, first := true, last := true) -> void:
+	var pace := 1.0 if first else 0.55
 	scale = Vector3.ONE * 0.8
+	if not first:
+		# Il rentre chercher le suivant, à reculons.
+		gesture("DG", "porte", 0.35)
+		casino.swing_doors(1.4)
+		var out := position
+		await create_tween().tween_method(func(t: float):
+			position = out.lerp(Vector3(0, 0.12, -1.1), t)
+			_step(-t * 3.0, sin(t * PI)), 0.0, 1.0, 0.6).finished
 	position = Vector3(0, 0.12, -1.1)
 	for side: String in _arms:
 		_arms[side].now = _pose("porte", side)
 	# Ni jauges ni invite « Entrer » par-dessus la scène.
 	world.travelling = true
 	world.hud.set_overlay_visible(false)
-	var player: CharacterBody3D = world.player
-	player.model.rotation = Vector3(0, atan2(casino.global_basis.z.x, casino.global_basis.z.z) + PI, 0)
-	_carried = player
-	var spot := func(p: Vector3) -> Vector3: return casino.to_global(p)
-	var cam := Camera3D.new()
-	world.add_child(cam)
-	cam.fov = 50.0
-	cam.look_at_from_position(spot.call(Vector3(2.4, 2.9, 9.2)), spot.call(Vector3(0, 2.0, 0.8)))
-	cam.make_current()
+	who.model.rotation = Vector3(0, atan2(casino.global_basis.z.x, casino.global_basis.z.z) + PI, 0)
+	_lift = 0.0
+	_carried = who
+	who.show()
+	var cam := _filming
+	if first:
+		cam = Camera3D.new()
+		_filming = cam
+		world.add_child(cam)
+		cam.fov = 50.0
+		cam.look_at_from_position(casino.to_global(Vector3(2.4, 2.9, 9.2)), casino.to_global(Vector3(0, 2.0, 0.8)))
+		cam.make_current()
 	casino.swing_doors(1.7)
 	await get_tree().create_timer(0.2).timeout
 	# Trois pas lourds, jusqu'au bout de l'auvent.
 	var walk := create_tween()
 	walk.tween_method(func(t: float):
 		position = Vector3(0, 0.12, lerpf(-1.1, 2.7, t))
-		_step(t * 3.0, sin(t * PI)), 0.0, 1.0, 1.25)
+		_step(t * 3.0, sin(t * PI)), 0.0, 1.0, 1.25 * pace)
 	await walk.finished
-	gesture("DG", "brandi", 0.45, _at(0, 0, 0.1))
-	create_tween().tween_property(self, "_lift", 1.0, 0.45).set_trans(Tween.TRANS_CUBIC)
-	cam.create_tween().tween_property(cam, "fov", 40.0, 0.6).set_trans(Tween.TRANS_SINE)
-	await get_tree().create_timer(0.55).timeout
-	await Dialogue.say(TITLE, ["Désolé mec, le boulot m'y oblige."])
+	gesture("DG", "brandi", 0.45 * pace, _at(0, 0, 0.1))
+	create_tween().tween_property(self, "_lift", 1.0, 0.45 * pace).set_trans(Tween.TRANS_CUBIC)
+	if first:
+		cam.create_tween().tween_property(cam, "fov", 40.0, 0.6).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(0.55 * pace).timeout
+	if first:
+		await Dialogue.say(TITLE, ["Désolé mec, le boulot m'y oblige." if last else "Désolé les gars, le boulot m'y oblige."])
 	# Il prend son élan, puis lance.
 	await gesture("DG", "elan", 0.24).finished
 	Music.foley("etoffe")
 	gesture("DG", "jet", 0.2)
 	await get_tree().create_timer(0.07).timeout
 	_carried = null
+	if not last:
+		return
 	cam.queue_free()
 	world.hud.set_overlay_visible(true)
 	world.travelling = false

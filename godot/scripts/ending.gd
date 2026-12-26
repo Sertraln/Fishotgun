@@ -23,9 +23,10 @@ const HIGH := 26.0
 const RIDE_HEIGHT := 1.18
 ## Un sapin à moins de cette distance du trajet entrerait dans le bus.
 const CLEARANCE := 3.6
-## Les quatre dans le bus : fichier, place des fesses, tour vers la vitre, assis. Les deux de derrière sont debout sur leur banquette.
-const PARTY := [["pruneau", Vector3(0.86, -0.17, -0.42), 0.35, true], ["civet", Vector3(0.80, -0.17, 0.44), 0.0, true],
-	["moutarde", Vector3(0.10, 0.26, 0.03), 0.0, false], ["terrine", Vector3(0.10, 0.32, 0.88), -0.1, false]]
+## Les quatre places dans le bus : fesses, tour vers la vitre, assis. Les deux de derrière sont debout sur leur banquette.
+## Ceux qu'on joue s'installent d'abord, P1 à la vitre.
+const PLACES := [[Vector3(0.86, -0.17, -0.42), 0.35, true], [Vector3(0.80, -0.17, 0.44), 0.0, true],
+	[Vector3(0.10, 0.36, 0.10), 0.0, false], [Vector3(0.10, 0.34, 0.90), -0.1, false]]
 
 const CREDITS := [
 	["Fishotgun", ""],
@@ -203,8 +204,9 @@ func _ride() -> void:
 		Props.part(inside, "box", Vector3(x, -0.25, 0.27), Vector3(0.7, 0.16, 1.95), Color("3e7167"))
 		Props.part(inside, "box", Vector3(x - 0.39, 0.02, 0.27), Vector3(0.14, 0.62, 1.95), Color("3e7167"))
 	var gang: Array[Node3D] = []
-	for one: Array in PARTY:
-		var rabbit: Node3D = (load("res://assets/models/%s.glb" % one[0]) as PackedScene).instantiate()
+	var names := Kin.cast().map(func(which): return Kin.LIST[which].id)
+	for one: Array in PLACES:
+		var rabbit: Node3D = (load("res://assets/models/%s.glb" % names[gang.size()]) as PackedScene).instantiate()
 		inside.add_child(rabbit)
 		rabbit.scale = Vector3.ONE * 0.6
 		var gun := rabbit.find_child("Shotgun", true, false)
@@ -213,17 +215,17 @@ func _ride() -> void:
 		Toon.apply(rabbit)
 		Toon.as_character(rabbit)
 		# Face à la route, la tête un peu tournée vers la vitre.
-		rabbit.rotation.y = -PI / 2.0 + one[2]
+		rabbit.rotation.y = -PI / 2.0 + one[1]
 		SitPose.freeze(rabbit, true)
-		rabbit.position = one[1]
-		if one[3]:
+		rabbit.position = one[0]
+		if one[2]:
 			SitPose.apply(rabbit, true)
 			# Le dessous du corps posé sur l'assise.
 			rabbit.position.y -= (SitPose.BASE + 0.015) * 0.6
 		gang.append(rabbit)
 	for rabbit in gang:
 		# Ils se regardent, la route, la vitre, un peu tout : c'est leur premier grand voyage.
-		var alive := Alive.give(rabbit, PARTY[gang.find(rabbit)][0])
+		var alive := Alive.give(rabbit, names[gang.find(rabbit)])
 		alive.sights = [inside.to_global(Vector3(3.0, 0.6, -0.4)), inside.to_global(Vector3(1.4, 0.5, -2.0))] + gang.filter(func(other): return other != rabbit)
 		alive.eyes = "happy" if rabbit in [gang[1], gang[2]] else "open"
 		alive.mouth = "big"
