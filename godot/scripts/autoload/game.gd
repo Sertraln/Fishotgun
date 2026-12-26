@@ -213,13 +213,12 @@ signal save_failed
 var profile := "user://lake.cfg"
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero"]
+const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","fresh"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
-const PROGRESS_GAME := ["scales","claimed","catches","records","pending"]
-const GOALS := [1, 4, 8, 12, 18, 24, 30, 36]
-const PRIZES := [100, 250, 450, 700, 1200, 2500, 4500, 9000]
-var claimed := 0
+const PROGRESS_GAME := ["scales","catches","records","pending"]
+## Espèces découvertes que le joueur n'a pas encore vues dans son Fishodex, de la plus ancienne à la dernière.
+var fresh := []
 var catches := 0
 var records := {}
 var pending := {}
@@ -343,6 +342,8 @@ func add_fish(index: int, lake: int, cm: int, mut := 0) -> void:
 	bag.append({"id": id_fish, "cm": cm, "mut": mut})
 	best[id_fish] = maxi(int(best.get(id_fish,0)), cm)
 	totals[id_fish] = int(totals.get(id_fish,0))+1
+	if not unlocked[index]:
+		fresh.append(id_fish)
 	unlocked[index] = true
 	catches += 1
 	if lake >= 0:
@@ -519,13 +520,6 @@ func equip(id: String) -> void:
 		save()
 
 
-func claim() -> void:
-	if claimed < GOALS.size() and unlocked.count(true) >= GOALS[claimed]:
-		scales += PRIZES[claimed]
-		claimed += 1
-		save()
-
-
 ## Y a-t-il une partie à continuer ? Vrai dès que la progression n'est plus celle du départ.
 func started() -> bool:
 	var blank: Node = get_script().new()
@@ -555,7 +549,7 @@ func load_profile() -> void:
 		var id: String = FishDB.get_fish(i).id
 		unlocked[i] = int(cfg.get_value("bag", id, 0)) > 0 or cfg.get_value("dex", id, false) == true
 	scales = maxi(0, int(cfg.get_value("game", "scales", 100)))
-	claimed = clampi(int(cfg.get_value("game", "claimed", 0)), 0, GOALS.size())
+	fresh = (cfg.get_value("village", "fresh", []) as Array).filter(func(id): return FishDB.index_of(id) >= 0)
 	catches = maxi(0, int(cfg.get_value("game", "catches", 0)))
 	records = cfg.get_value("game", "lakes", {})
 	pending = cfg.get_value("game", "pending", {})
@@ -691,7 +685,6 @@ func save() -> void:
 	for key in PROGRESS + SETTINGS:
 		cfg.set_value("village",key,get(key))
 	cfg.set_value("game", "scales", scales)
-	cfg.set_value("game", "claimed", claimed)
 	cfg.set_value("game", "catches", catches)
 	cfg.set_value("game", "lakes", records)
 	cfg.set_value("game", "pending", pending)

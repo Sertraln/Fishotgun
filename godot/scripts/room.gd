@@ -135,8 +135,7 @@ func _browse() -> void:
 
 ## Décrit quelque chose : la caméra s'approche, et suit une vue [d'où, vers quoi, angle] par réplique.
 ## Une vue de plus que de répliques : elle y glisse tout doucement. « admire » : secondes avant la première.
-## « then » : ce qui suit, avant de reculer ; reçoit la caméra.
-func examine(title: String, lines: PackedStringArray, views: Array, admire := 0.9, then := Callable()) -> void:
+func examine(title: String, lines: PackedStringArray, views: Array, admire := 0.9) -> void:
 	busy = true
 	var player: CharacterBody3D = world.player
 	player.set_controls_enabled(false)
@@ -154,8 +153,6 @@ func examine(title: String, lines: PackedStringArray, views: Array, admire := 0.
 	await get_tree().create_timer(admire).timeout
 	await Dialogue.say(title, lines, 0.8)
 	Dialogue.spoke.disconnect(follow)
-	if then.is_valid():
-		await then.call(close)
 	eye.make_current()
 	close.queue_free()
 	player.show()

@@ -21,7 +21,7 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Sac, armes et poissons | I ou Tab | Clic du stick gauche |
 | Porter ou ranger un poisson du sac | 1 à 9 | Croix bas (poisson suivant) |
 | Choisir l'appât | X | LB |
-| Fishodex et primes | F | Croix haut ou Y |
+| Fishodex | F | Croix haut ou Y |
 | Carte et guidage à pied (molette : zoom, glisser : déplacer) | M (ou C) | Vue ou croix gauche |
 | Enrouler ou dérouler les quêtes | J | RB |
 | Mode photo (tout se fige : caméra libre, filtres et poses ; photos dans Images/Fishotgun) | P | Menu pause |
@@ -57,7 +57,7 @@ Le menu montre le lac en 3D. « Continuer » reprend la partie ; « Nouvelle par
 - La lance ne coûte rien. Le marchand vend le pistolet (deux tirs par bond), le harpon (il ralentit le bond suivant) et le fusil à pompe, le meilleur des quatre. Chaque arme a ses propres améliorations, et une peau spéciale au niveau 7.
 - Le sac a trois places au départ, neuf au plus. Quand il est plein, vends ou relâche une prise pour continuer. Un poisson choisi dans le sac est tenu à deux mains devant le lapin, à sa vraie taille.
 - Une prise va dans le sac aussitôt. Si tu quittes le jeu pendant l'animation, elle t'attend à ton retour.
-- Consulte les fiches de toutes les espèces, avec un petit indice pour trouver chacune, et récupère les primes de collection avec F. Les fiches restent débloquées après la vente.
+- Avec F, consulte les fiches de toutes les espèces, avec un petit indice pour trouver chacune. Une espèce découverte saute hors du livre, en haut de l'écran, jusqu'à ce que tu ailles la voir. Les fiches restent débloquées après la vente.
 - Il n'y a pas de munitions, ce sont les appâts qu'on use. Tu démarres avec 5 vers de terre, et les miettes de pain sont gratuites et sans limite. Le marchand vend six appâts : chacun change les chances de rareté, la taille ou les mutations. Il t'offre une Carotte d'or, et t'explique à quoi elle sert, quand tu reviens avec ta première prise.
 - Il y a trois arrêts de FishoBus : la boutique, et deux au volcan. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.

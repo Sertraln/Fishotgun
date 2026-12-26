@@ -90,7 +90,7 @@ func _ready() -> void:
 	_fact(rank.name, 20, rank.color.darkened(0.55), 346)
 	_fact("%s%s" % [BagBar.size_text(fish.cm), "      %s, prix x%s" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else ""], 18, Ink.BLUE, 374)
 	_fact("%d \ue000" % Game.price(fish), 28, Ink.INK, 402)
-	collect = Ink.button(_card, Ink.key("shoot", "Collecter"), press, Ink.GOLD, 22)
+	collect = Ink.button(_card, "Collecter", press, Ink.GOLD, 22)
 	Ink.place(collect, 110, 446, 340, 56)
 	_facts.append(collect)
 	for f in _facts:

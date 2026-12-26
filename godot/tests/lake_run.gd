@@ -517,7 +517,7 @@ func anew(game) -> void:
 	for again in 2:
 		assert(not menu.world.preview and game.scales == 100 and game.baits == {"ver": 5} and game.catches == 0)
 		assert(game.arms.is_empty() and game.weapon == "" and game.bag.is_empty() and game.bag_slots == 3 and game.luck == 0)
-		assert(game.day == 1 and absf(game.time_of_day - 9.0) < 0.1 and game.unlocked.count(true) == 0 and game.claimed == 0)
+		assert(game.day == 1 and absf(game.time_of_day - 9.0) < 0.1 and game.unlocked.count(true) == 0 and game.fresh.is_empty())
 		assert(game.stops.is_empty() and game.discovered.is_empty() and game.curios.is_empty() and game.pending.is_empty())
 		assert(not game.tutorial_done and not game.ending_seen and not game.shop_gift and not game.cat_gun)
 		assert(not game.speed_cap and game.music == 40 and game.bindings.get("interact") == KEY_P)
@@ -761,14 +761,28 @@ func run() -> void:
 		game.add_fish(0, -1, 70)
 	await w.start_fishing(4)
 	assert(not w.fishing)
-	game.claimed = 0
-	game.claim()
+	# Une espèce n'est nouvelle qu'une fois, même relue du fichier, et plus du tout quand on a regardé le Fishodex.
+	game.fresh.clear()
+	game.unlocked[7] = false
+	for i in 2:
+		game.add_fish(7, -1, 30)
+	game.load_profile()
+	assert(game.fresh == ["moule"])
+	w.hud.open_book("bag")
+	w.hud.book._close()
+	await process_frame
+	assert(game.fresh == ["moule"])
+	w.hud.open_book("dex")
+	assert(w.hud.book.selected == 7)
+	w.hud.book._close()
+	await process_frame
+	assert(game.fresh.is_empty() and not paused)
 	game.sell()
 	game.upgrade("fusil")
 	var balance: int = game.scales
 	game.scales = 0
 	game.load_profile()
-	assert(game.scales == balance and game.arms.fusil == 4 and game.claimed == 1)
+	assert(game.scales == balance and game.arms.fusil == 4)
 	assert(game.pending.is_empty() and game.bag.is_empty())
 	for i in [0,4,22]:
 		game.reserve(i,5,1.0,0)

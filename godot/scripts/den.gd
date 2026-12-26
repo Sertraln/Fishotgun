@@ -557,29 +557,14 @@ func _fishodex() -> void:
 	book.rotation = Vector3(0.28, PI, 0)
 	book.scale = Vector3.ONE * 1.25
 	Props.lamp(self, STAND + Vector3(0, 2.2, 1.3), Color("ffe6a8"), 3.8, 1.7)
-	var cover := STAND + Vector3(0, 1.65, 0)
-	_spot(STAND + Vector3(0, 0, 1.0), 1.5, "Examiner le Fishodex", func(): examine("Le Fishodex", [
-		"Le Fishodex, sur son coussin. Il est tombé d'une voiture noire, la nuit où Papa et Maman ont disparu.",
-		"Mamie a tant relu la première page que le coin en est usé."],
-		[[cover + Vector3(0.7, 0.9, 3.0), cover + Vector3(0, -0.25, 0), 38.0], [cover + Vector3(0.1, 0.5, 1.9), cover + Vector3(0, -0.12, 0), 38.0]], 0.9, _read))
+	# Le même carnet qu'avec sa touche : le livre posé là ne s'ouvre pas.
+	_spot(STAND + Vector3(0, 0, 1.0), 1.5, "Ouvrir", func():
+		hint.hide()
+		world.hud.show()
+		world.hud.open_book("dex"))
 
 
-
-## On l'ouvre : la première page d'abord, puis le vrai carnet, celui qu'on a toujours sur soi.
-func _read(close: Camera3D) -> void:
-	if await Dialogue.ask("Le Fishodex", "Il sent encore le cuir et la vase.", ["L'ouvrir", "Le reposer"]) != 0:
-		return
-	var page := book.position + Vector3(0, 0.46, 0)
-	_glide(close, page + Vector3(-0.36, 0.22, 1.62), page + Vector3(-0.36, 0.0, 0), 40.0, 0.9)
-	await leaf(book, true).finished
-	await get_tree().create_timer(0.9, false).timeout
-	world.hud.show()
-	world.hud.open_book("dex")
-	await world.hud.book.closed
-	await leaf(book, false).finished
-
-
-## Tourne la couverture du Fishodex : ouverte, elle montre la promesse à gauche et les poissons à droite.
+## Tourne la couverture du Fishodex, pour les scènes : ouverte, elle montre la promesse à gauche et les poissons à droite.
 static func leaf(of: Node3D, open_it: bool) -> Tween:
 	var cover: Node3D = of.find_child("Couverture", true, false)
 	Music.foley("etoffe", -4.0, 1.3)

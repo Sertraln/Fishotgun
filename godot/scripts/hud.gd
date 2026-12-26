@@ -12,8 +12,6 @@ var dex: Control
 var dex_key: Label
 ## Le vrai livre, en 3D : il pivote doucement.
 var _tome: Node3D
-## Une prime attend dans le Fishodex : il sautille.
-var _prize: Control
 var sky: SkyBadge
 var compass: Compass
 ## Où en sont les premiers pas (Quests.first_steps).
@@ -113,8 +111,7 @@ func _build_badge() -> void:
 	# La touche, comme un capuchon de clavier posé sur le coin du livre.
 	var cap := Ink.panel(dex, 56, 62, 34, 34, Ink.PAPER)
 	dex_key = Ink.label(cap, "", 19, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	_prize = Ink.panel(dex, 66, -8, 24, 24, Ink.RED)
-	Ink.place(Ink.label(_prize, "!", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER), 0, 0, 24, 24)
+	dex.add_child(DexNews.new())
 
 func _wood(piece: String, x: float, y: float) -> TextureRect:
 	var rect := TextureRect.new()
@@ -151,7 +148,6 @@ func refresh() -> void:
 	var cap := dex_key.get_parent() as Control
 	cap.size.x = maxf(34.0, 16.0 + dex_key.get_theme_font("font").get_string_size(dex_key.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x)
 	Ink.place(dex_key, 0, 4, cap.size.x, 26)
-	_prize.visible = Game.claimed < Game.GOALS.size() and Game.unlocked.count(true) >= Game.GOALS[Game.claimed]
 	_track_quests()
 	_lead()
 
@@ -466,8 +462,6 @@ func _process(delta: float) -> void:
 	if not _ready_for_input or not visible or get_tree().paused:
 		return
 	_beckon(delta)
-	if _prize.visible and Game.motion:
-		dex.rotation = 0.11 * sin(_glow_clock * 9.0) * maxf(0.0, sin(_glow_clock * 1.7))
 	_glow_clock += delta
 	if Game.motion:
 		_tome.rotation.y = 0.12 + 0.34 * sin(_glow_clock * 0.9)

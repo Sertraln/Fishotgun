@@ -179,11 +179,13 @@ func home() -> void:
 		if one.prompt == "Sortir":
 			continue
 		one.act.call()
-		assert(den.busy, one.prompt)
-		if one.prompt == "Examiner le Fishodex":
-			# Il s'ouvre vraiment : le livre du jeu, puis on est rendu à la pièce.
-			await chat([0], func(): return is_instance_valid(w.hud.book), one.prompt)
+		if one.prompt == "Ouvrir":
+			# Le Fishodex : le même carnet qu'avec sa touche, puis on est rendu à la pièce.
+			assert(paused and w.hud.book.page == "dex")
 			w.hud.book._close()
+			await process_frame
+		else:
+			assert(den.busy, one.prompt)
 		await chat([0, 1, 3] if one.prompt == "Parler à Mamie" else [], func(): return not den.busy, one.prompt)
 		assert(w.player.controls_enabled and not paused and not w.hud.visible, one.prompt)
 	# Elle raconte l'enfance à la demande ; on peut passer la scène.

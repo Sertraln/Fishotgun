@@ -20,6 +20,8 @@ var bus_goal: BusStop
 ## Le lapin a choisi le Terminus, que montre le GPS du Don.
 var terminus := false
 var keep_focus := ""
+## Le Fishodex a été regardé : ses nouveautés n'en sont plus à la fermeture.
+var _dex_seen := false
 
 func open(which: String) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -31,7 +33,8 @@ func open(which: String) -> void:
 	shade.color = Color("031627c9")
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	selected = maxi(0, Game.unlocked.find(true))
+	# Sur la dernière découverte, s'il y en a une.
+	selected = FishDB.index_of(Game.fresh.back()) if Game.fresh else maxi(0, Game.unlocked.find(true))
 	Game.save_failed.connect(_error)
 	get_viewport().size_changed.connect(_resized)
 	_show(which)
@@ -71,6 +74,9 @@ func _input(event: InputEvent) -> void:
 		_close()
 
 func _close() -> void:
+	if _dex_seen and Game.fresh:
+		Game.fresh.clear()
+		Game.save_soon()
 	if page == "settings":
 		Game.save()
 	if is_instance_valid(focus_before) and focus_before.is_visible_in_tree():
@@ -274,46 +280,84 @@ func _toggle(key: String) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Game.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 	_show("settings")
 
+## La fiche garde la même mise en page, espèce connue ou non : le portrait et sa rareté, l'histoire, puis les chiffres.
 func _dex() -> void:
+	_dex_seen = true
 	_fish_board()
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
-	var paper := _scrap(628, 95, 360, 405)
-	paper.draw.connect(func():
-		for i in 5:
-			paper.draw_line(Vector2(15,252+i*19),Vector2(345,252+i*19),Color("527e8b50"),1)
-		paper.draw_texture(TAPE, Vector2(129, -21)))
-	var fish := Ink.sticker(paper, FishDB.image_path(selected), 95, 10, 170)
+	var tint: Color = BaitHunt.RANKS[data.rarity].color
+	var paper := _scrap(628, 88, 360, 480)
+	paper.draw.connect(func(): paper.draw_texture(TAPE, Vector2(129, -21)))
+	var title := Ink.label(paper, data.name if known else "Espèce inconnue", 25, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
+	# Un nom trop long s'écrit plus petit.
+	while title.get_minimum_size().x > 316:
+		title.add_theme_font_size_override("font_size", title.get_theme_font_size("font_size") - 1)
+	Ink.place(title, 6, 20, 348, 34)
+	# Le même fond rayonnant que sur la vignette d'une prise.
+	var window := ColorRect.new()
+	var glow := ShaderMaterial.new()
+	glow.shader = preload("res://shaders/backdrop.gdshader")
+	glow.set_shader_parameter("tint", tint.darkened(0.1))
+	glow.set_shader_parameter("side", Vector2(312, 150))
+	glow.set_shader_parameter("locked", not known)
+	window.material = glow
+	window.mouse_filter = MOUSE_FILTER_IGNORE
+	paper.add_child(window)
+	Ink.place(window, 24, 58, 312, 150)
+	var fish := Ink.sticker(window, FishDB.image_path(selected), 81, -4, 150)
 	if known:
-		Ink.fish_sticker(fish, selected, 170, 1.06)
+		Ink.fish_sticker(fish, selected, 150, 1.06)
 	else:
-		Ink.cutout(fish, 170, Ink.Look.PRINT, 1.06)
-	var title := Ink.label(paper, data.name if known else "Espèce inconnue", 24, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.place(title, 6, 155, 348, 36)
+		Ink.cutout(fish, 150, Ink.Look.PRINT, 1.06)
+		fish.material.set_shader_parameter("print_ink", Color("e6d3a4d0"))
+	# Sa rareté, en étiquette à cheval sur le bas du portrait.
+	var rank := Ink.label(paper, FishDB.stats(selected).label, 17, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	var tag := Ink.worn(Ink.LABEL, tint.lerp(CARD, 0.35), 5)
+	tag.content_margin_left = 20
+	tag.content_margin_right = 20
+	tag.content_margin_top = 6
+	tag.content_margin_bottom = 6
+	rank.add_theme_stylebox_override("normal", tag)
+	rank.reset_size()
+	rank.position = Vector2(roundf((360 - rank.size.x) / 2.0), 192)
+	_note(paper, data.description if known else data.hint, 16, 20, 226, 320, 98)
+	paper.draw.connect(func():
+		for y in [328, 386]:
+			for x in range(24, 336, 9):
+				paper.draw_rect(Rect2(x, y, 6, TEXEL), Color("c9a971")))
+	var facts := [["Record", BagBar.size_text(Game.best.get(data.id, data.cm)) if known else "???"], ["Pêchés", str(int(Game.totals.get(data.id, 0)))], ["Prix moyen", "%d \ue000" % FishDB.stats(selected).price if known else "???"]]
+	for i in 3:
+		var x: float = [18, 128, 226][i]
+		var wide: float = [110, 98, 116][i]
+		Ink.place(Ink.label(paper, facts[i][0], 14, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), x, 335, wide, 20)
+		Ink.place(Ink.label(paper, facts[i][1], 20, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), x, 353, wide, 27)
+	var home: String = "Partout, et nulle part" if data.category == FishDB.Category.LEGENDE else Game.lake_name(data.get("only", [4, 0, 0, 4, 1][data.category]))
+	Ink.place(Ink.label(paper, "Où le trouver", 14, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), 10, 393, 340, 20)
+	Ink.place(Ink.label(paper, home, 20, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 10, 410, 340, 27)
 	if known:
-		var record := "Record   %s" % BagBar.size_text(Game.best.get(data.id,data.cm))
-		Ink.place(Ink.label(paper,record,16,Ink.BLUE,HORIZONTAL_ALIGNMENT_CENTER),5,197,350,27)
-	var notes := Ink.label(paper, "", 16, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER)
-	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Ink.place(notes, 14, 231, 332, 78)
-	# La piste reste sous la description une fois l'espèce trouvée, en plus petit.
-	notes.text = data.description if known else data.hint
-	if known:
-		var hint := Ink.label(paper, data.hint, 13, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
-		Ink.place(hint, 4, 309, 352, 20)
-	var rarity := FishDB.stats(selected)
-	Ink.place(Ink.label(paper, "Partout, et nulle part" if data.category == FishDB.Category.LEGENDE else Game.lake_name(data.get("only", [4, 0, 0, 4, 1][data.category])), 19, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER), 4, 328, 352, 27)
-	Ink.place(Ink.label(paper, rarity.label, 17, Ink.RARITY_TINTS[data.rarity][2], HORIZONTAL_ALIGNMENT_CENTER), 4, 363, 352, 27)
-	_reward()
+		# La piste reste lisible une fois l'espèce trouvée, en plus petit.
+		_note(paper, data.hint, 13, 26, 434, 308, 34)
+	if Game.dex_complete():
+		Ink.label(sheet, "Collection complète !" if Game.gps else "Collection complète ! Montre-la à Lionel, au casino.", 18, Ink.GOLD).position = Vector2(34, 563)
+
+## Un texte à la ligne, centré dans sa case.
+func _note(paper: Control, copy: String, px: int, x: float, y: float, w: float, h: float) -> void:
+	var l := Ink.label(paper, "", px, Ink.NAVY, HORIZONTAL_ALIGNMENT_CENTER)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Ink.place(l, x, y, w, h)
+	l.text = copy
+
 
 ## Les poissons en autocollants sur la page, une rangée par famille.
 func _fish_board() -> void:
 	for row in FishDB.FAMILIES.size():
-		var y := 84.0 + row * 70.5
+		var y := 84.0 + row * 79.0
 		_family_line(row, y)
 		for col in 6:
 			var i := row * 6 + col
-			_fish_slot(i, Rect2(31 + col * 97, y + 14, 92, 57))
+			_fish_slot(i, Rect2(31 + col * 97, y + 18, 92, 58))
 
 ## Nom de la famille écrit à la main, prolongé par un trait de crayon.
 func _family_line(row: int, y: float) -> void:
@@ -352,6 +396,11 @@ func _fish_slot(i: int, rect: Rect2) -> void:
 		Ink.cutout(image, side, Ink.Look.PRINT, 1.12)
 	else:
 		Ink.fish_sticker(image, i, side, 1.12)
+	if FishDB.get_fish(i).id in Game.fresh:
+		var mark := Ink.label(b, "Nouveau", 13, Ink.PAPER)
+		mark.add_theme_stylebox_override("normal", Ink.box(Color("c8442f"), Ink.DARK, 2, 0))
+		mark.position = Vector2(26, -4)
+		mark.rotation = 0.10
 
 const CURIOS := preload("res://scripts/curios.gd").LIST
 
@@ -436,24 +485,11 @@ func _select(i: int) -> void:
 	selected = i
 	_show("dex")
 
-func _reward() -> void:
-	var n := Game.claimed
-	if n == Game.GOALS.size():
-		Ink.label(sheet, "Collection complète !" if Game.gps else "Collection complète ! Montre-la à Lionel, au casino.", 21, Ink.GOLD).position = Vector2(35, 523)
-		return
-	Ink.label(sheet, "Objectif : %d espèce%s" % [Game.GOALS[n], "s" if Game.GOALS[n] > 1 else ""], 21).position = Vector2(34, 522)
-	var prize := Ink.button(sheet, "Prime : %d \ue000" % Game.PRIZES[n], _trade.bind("claim"), Ink.GOLD, 17)
-	prize.disabled = Game.unlocked.count(true) < Game.GOALS[n]
-	Ink.place(prize, 629, 509, 358, 49)
-
 func _trade(action: String) -> void:
 	match action:
 		"all":
 			message = "Tout est vendu   +%d \ue000" % Game.total_value()
 			Game.sell()
-		"claim":
-			message = "Prime encaissée !"
-			Game.claim()
 		_:
 			Game.buy(action)
 			message = "Achat effectué !"
