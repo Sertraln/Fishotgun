@@ -1,10 +1,7 @@
 extends "res://tools/legendes.gd"
-## Les poissons du volcan et de la banquise, et les trois boss (192 x 192), avec les outils de legendes.gd.
+## Les poissons du volcan et de la banquise, et les trois boss (256 x 256), avec les outils de legendes.gd.
 ## À relancer puis réimporter : godot --headless --script res://tools/poissons.gd [-- un_poisson un_autre]
 
-const ICE := Color("bfe6f5")
-const SNOW := Color("f6fbff")
-const FROST := Color("7fb8d8")
 const LAVA := Color("ff7a2e")
 const FLAME := Color("ffc23c")
 const EMBER := Color("d8402a")
@@ -16,16 +13,9 @@ func _initialize() -> void:
 	var pick := func(names: Array) -> Array: return names.filter(func(one): return asked.is_empty() or one in asked)
 	_draw_all(pick.call(["morue_doudoune", "hareng_glacon", "truite_flocon", "crabe_moufle", "poisson_manchot", "meduse_aurore",
 		"guppy_braise", "raie_plancha", "murene_merguez", "hippocampe_soufre", "poisson_phenix", "calamar_fusee"]))
-	SIDE = 192
+	SIDE = 256
 	_draw_all(pick.call(["grand_surgele", "croque_magma", "carpe_doree"]))
 	quit()
-
-
-## Un flocon : trois traits croisés.
-func _flake(x: float, y: float, big: float, tint: Color) -> void:
-	for k in 3:
-		var way := Vector2.from_angle(PI * k / 3.0 + PI / 2.0) * big
-		bolt([x - way.x, y - way.y, x + way.x, y + way.y], 1.7, tint)
 
 
 # --- La banquise ----------------------------------------------------------------------------
@@ -42,10 +32,16 @@ func _bend(flat: Array) -> PackedVector2Array:
 	return out
 
 
+## is_point_in_polygon se trompe parfois à hauteur d'un sommet : un point voisin doit être d'accord, sinon un troisième tranche.
+func _within(p: Vector2, edge: PackedVector2Array) -> bool:
+	var here := Geometry2D.is_point_in_polygon(p, edge)
+	return here if here == Geometry2D.is_point_in_polygon(p + Vector2(0.013, 0.007), edge) else Geometry2D.is_point_in_polygon(p + Vector2(-0.011, 0.017), edge)
+
+
 ## Une forme souple, à plat. « over » la cerne là où elle passe devant une autre.
 func _form(flat: Array, tint: String, over := false) -> void:
 	var edge := _bend(flat)
-	_fill(func(p): return Geometry2D.is_point_in_polygon(p, edge), Color(tint), false)
+	_fill(func(p): return _within(p, edge), Color(tint), false)
 	if over:
 		_rim()
 
@@ -53,7 +49,7 @@ func _form(flat: Array, tint: String, over := false) -> void:
 ## Une ombre ou un reflet, seulement sur la dernière forme.
 func _patch(flat: Array, tint: String) -> void:
 	var edge := _bend(flat)
-	_fill(func(p): return Geometry2D.is_point_in_polygon(p, edge), Color(tint), true)
+	_fill(func(p): return _within(p, edge), Color(tint), true)
 
 
 ## Une forme à pans droits ; « held » : seulement sur la dernière.
@@ -61,7 +57,7 @@ func _cut(flat: Array, tint: String, held := false) -> void:
 	var edge := PackedVector2Array()
 	for i in range(0, flat.size(), 2):
 		edge.append(Vector2(flat[i], flat[i + 1]))
-	_fill(func(p): return Geometry2D.is_point_in_polygon(p, edge), Color(tint), held)
+	_fill(func(p): return _within(p, edge), Color(tint), held)
 
 
 ## Cerne la dernière forme, sans déborder du dessin.
@@ -319,320 +315,415 @@ func guppy_braise() -> void:
 
 
 func raie_plancha() -> void:
-	var flesh := Color("e8a86a")
-	var toast := Color("c47a40")
-	var burn := Color("6a3426")
-	line([40, 66, 24, 68, 14, 58, 4, 62], 7, 3, toast, false)
+	ink = Color("4d2b32")
+	line([40, 66, 24, 68, 14, 58, 4, 62], 7, 3, Color("be772b"), false)
 	# Ses deux ailes, saisies aller-retour.
-	solid([112, 64, 100, 48, 88, 26, 74, 8, 64, 16, 54, 34, 42, 50, 34, 64, 42, 78, 54, 94, 64, 112, 74, 120, 88, 102, 100, 80], toast)
-	on([108, 64, 98, 52, 86, 32, 74, 16, 68, 24, 60, 40, 48, 54, 42, 64, 48, 74, 60, 88, 68, 104, 74, 112, 86, 96, 98, 76], flesh)
-	for k in 5:
-		bolt([46 + 11 * k, 116, 66 + 11 * k, 10], 4.2, burn)
-	on([112, 64, 100, 54, 76, 54, 52, 60, 46, 64, 52, 68, 76, 74, 100, 74], flesh)
-	on([106, 64, 96, 58, 76, 58, 60, 63, 76, 63, 96, 63], Color("ffd29a"))
+	_form([113, 64, 101, 48, 88, 26, 74, 8, 64, 16, 54, 34, 42, 50, 34, 64, 42, 78, 54, 94, 64, 112, 74, 120, 88, 102, 101, 80], "be772b")
+	_patch([109, 64, 98, 50, 86, 31, 74, 15, 67, 24, 59, 40, 48, 54, 41, 64, 48, 74, 59, 88, 67, 104, 74, 113, 86, 97, 98, 78], "d9b18a")
+	for one: Array in [[45, 100, 57, 46], [55, 116, 74, 14], [67, 118, 86, 22], [80, 112, 94, 40], [92, 98, 101, 58]]:
+		bolt(one, 4.4, Color("77453d"))
+	_patch([113, 64, 100, 54, 76, 55, 52, 60, 45, 64, 52, 68, 76, 73, 100, 74], "d9b18a")
+	_patch([108, 64, 96, 58, 76, 59, 58, 63, 76, 66, 96, 66], "f1d3a8")
 	# Une rondelle de citron et un brin de persil : elle se présente bien.
-	oval(62, 64, 9, 9, Color("ffe15a"))
-	oval(62, 64, 6.4, 6.4, Color("fff6b8"))
+	oval(62, 64, 9, 9, Color("d29038"))
+	oval(62, 64, 7.6, 7.6, Color("ffd45d"))
+	oval(62, 64, 5.4, 5.4, Color("f1f6f0"))
 	for k in 3:
-		var way := Vector2.from_angle(PI * k / 3.0) * 6.4
-		bolt([62 - way.x, 64 - way.y, 62 + way.x, 64 + way.y], 1.2, Color("ffe15a"))
-	for one: Array in [[74, 57], [79, 60], [76, 63]]:
-		oval(one[0], one[1], 3, 2.6, Color("5fae52"))
-	eye(97, 56)
-	eye(97, 73)
-	line([106, 61, 108, 64, 106, 68], 2.4, 2.4, DARK, false)
+		var way := Vector2.from_angle(PI * k / 3.0 + 0.3) * 6.0
+		bolt([62 - way.x, 64 - way.y, 62 + way.x, 64 + way.y], 1.4, Color("ffd45d"))
+	_dots(72, 57, ["..aaa...", ".aabaa..", "aabaaaa.", ".aaaabaa", "...aaaa.", "....a..."], {"a": "819936", "b": "44702d"})
+	for y: int in [54, 70]:
+		_dots(95, y, [".bbb.", "bwwwb", "bwddb", "bwddb", ".bbb."], {"b": "4d2b32", "w": "f1f6f0", "d": "2a1721"})
+	_dots(106, 61, ["a..", ".a.", "..a", "..a", "..a", ".a.", "a.."], {"a": "4d2b32"})
+	_hull("371c28", Vector2(0, 1), 66.0)
 
 
 func murene_merguez() -> void:
-	var red := Color("b8402c")
-	var deep := Color("7e2422")
-	var spine := [16, 100, 34, 106, 54, 98, 56, 80, 42, 68, 42, 50, 60, 40, 82, 44, 96, 46]
+	ink = Color("371c28")
+	var spine := [20, 101, 36, 106, 55, 99, 61, 82, 49, 68, 47, 52, 61, 42, 82, 44, 96, 47]
 	# Nouée au bout, comme il faut.
-	solid([22, 96, 10, 88, 4, 92, 8, 101, 3, 110, 12, 112, 22, 106], Color("e8b088"))
-	line(spine, 22, 26, red, false)
-	line([20, 108, 36, 115, 60, 106, 68, 82, 54, 68, 53, 56, 64, 51, 84, 55], 3, 6, deep)
-	line([20, 93, 34, 97, 46, 92, 47, 82, 34, 70, 32, 48, 56, 30, 84, 34], 2, 5, Color("e2694a"))
-	# Les épices.
-	for one: Array in [[28, 100], [40, 104], [52, 94], [57, 84], [50, 72], [40, 62], [44, 48], [56, 40], [70, 42], [62, 46], [46, 101], [36, 56], [80, 46]]:
-		oval(one[0], one[1], 1.7, 1.5, Color("ffcf6b") if one[0] % 4 else Color("4f1a1c"))
-	solid([80, 32, 94, 25, 110, 28, 123, 38, 121, 46, 106, 49, 118, 54, 112, 63, 94, 65, 80, 58], red)
-	on([98, 48, 122, 45, 120, 53, 104, 52], Color("4f1a1c"))
-	for one: Array in [[106, 49, 108, 54, 110, 49], [114, 47, 116, 52, 118, 47], [104, 55, 106, 50, 109, 56]]:
-		solid(one, Color("fffbe8"))
-	on([82, 32, 96, 27, 108, 30, 94, 31, 84, 38], Color("e2694a"))
-	eye(99, 38, Color("7a4a00"))
-	line([92, 30, 99, 30, 106, 33], 3, 2.8, deep, false)
-	# Elle fume encore.
-	for one: Array in [[64, 26, 59, 19, 65, 12, 60, 4], [78, 24, 74, 17, 80, 10, 76, 3]]:
-		line(one, 4, 2.4, Color("e8dcd4"), false)
+	_form([20, 95, 11, 86, 5, 88, 8, 98, 2, 106, 7, 112, 14, 108, 22, 108], "d9b18a")
+	_patch([22, 101, 12, 99, 2, 108, 8, 114, 24, 110], "af5d5d")
+	# La moutarde lui fait une nageoire, d'un bout à l'autre, posée d'une main pas très sûre.
+	line([30, 94, 27, 86, 33, 83, 38, 88, 43, 83, 41, 77, 34, 78, 30, 72, 34, 67, 29, 61, 31, 53, 37, 53, 35, 44, 38, 37, 45, 38, 46, 29, 53, 25, 58, 31, 64, 24, 70, 23, 73, 30, 81, 28, 88, 34], 9, 8, Color("f8bf4e"), false)
+	line([30, 97, 28, 90, 34, 87, 39, 91, 45, 86, 43, 80, 36, 81, 33, 74, 37, 68, 32, 63, 34, 56, 40, 55, 38, 47, 41, 40, 48, 41, 49, 32, 54, 29, 58, 35, 65, 28, 70, 27, 73, 34, 81, 32, 88, 37], 3.4, 3, Color("d29038"))
+	line(spine, 20, 26, Color("a83131"), false)
+	_rim()
+	line([22, 108, 37, 114, 60, 106, 69, 83, 56, 68, 56, 57, 65, 52, 84, 55], 3, 7, Color("631831"))
+	line([20, 96, 35, 100, 48, 94], 2.4, 3.4, Color("d75e40"))
+	line([44, 62, 44, 52, 50, 42, 62, 36, 76, 36], 3, 4.4, Color("d75e40"))
+	# Bien marquée au grill.
+	for one: Array in [[24, 111, 26, 103, 32, 97], [36, 116, 37, 107, 43, 98], [51, 109, 47, 102, 48, 95], [66, 98, 58, 95, 52, 90], [67, 80, 58, 81, 50, 85], [57, 64, 50, 67, 42, 67], [54, 57, 46, 54, 39, 56], [62, 53, 56, 48, 54, 40], [73, 54, 69, 46, 70, 36]]:
+		line(one, 4.4, 1.6, Color("4d2b32"))
+	# La tête, gueule ouverte : piquante de ce côté-là aussi.
+	_form([84, 53, 98, 52, 112, 54, 121, 58, 119, 64, 108, 67, 94, 65, 82, 60], "a83131")
+	_patch([82, 59, 98, 61, 122, 60, 118, 70, 90, 70], "631831")
+	_form([94, 48, 118, 44, 116, 55, 98, 56], "2a1721")
+	_form([78, 34, 90, 28, 104, 29, 118, 36, 125, 42, 121, 48, 108, 48, 96, 50, 82, 56], "a83131")
+	_patch([80, 34, 91, 28, 105, 28, 118, 35, 108, 36, 94, 34, 84, 40], "d75e40")
+	for one: Array in [[105, 47, 107, 53, 110, 47], [114, 46, 116, 53, 119, 46], [102, 56, 104, 50, 107, 56], [111, 57, 113, 51, 115, 57]]:
+		_cut(one, "f1f6f0")
+	_dots(96, 36, [".aaaaaa.", "aaaaaaaa", "abbbbbba", "abbcbba.", ".abbbba.", "..aaaa.."], {"a": "371c28", "b": "f8bf4e", "c": "2a1721"})
+	_dots(119, 40, ["aa"], {"a": "371c28"})
+	_hull("4d2b32", Vector2(-1, -0.4), -70.0)
 
 
 func hippocampe_soufre() -> void:
-	var gold := Color("f2cf3a")
-	var deep := Color("c08a1e")
-	var pale := Color("fff0a0")
-	# Il sent l'œuf. Personne ne le lui a dit.
-	for one: Array in [[14, 38, 7, 5.6], [22, 31, 8, 7], [12, 30, 6, 5], [26, 12, 5, 4], [8, 14, 3.4, 3]]:
-		oval(one[0], one[1], one[2], one[3], Color("a8c46a"), false)
-	oval(19, 29, 4, 3, Color("d4e6a0"), false)
-	line([54, 78, 66, 98, 62, 114, 46, 116, 42, 104, 52, 101], 17, 6, gold, false)
-	solid([44, 62, 28, 54, 24, 64, 26, 78, 42, 82], deep)
-	on([42, 65, 31, 60, 29, 66, 31, 74, 42, 76], pale)
-	solid([54, 36, 72, 34, 82, 46, 80, 62, 76, 80, 64, 92, 48, 86, 42, 68, 48, 52], gold)
-	on([68, 48, 82, 48, 82, 66, 74, 86, 60, 88, 64, 70], pale)
-	for y: float in [58, 67, 76]:
-		line([62, y, 72, y + 2, 82, y], 2, 2, deep)
-	# Des cristaux de soufre en crinière.
-	for one: Array in [[50, 34, 40, 24, 56, 22], [58, 26, 56, 10, 68, 22], [72, 22, 78, 8, 84, 24], [46, 46, 34, 40, 46, 34]]:
-		solid(one, Color("ffe96b"))
-	solid([54, 38, 58, 24, 74, 18, 90, 24, 94, 34, 108, 34, 120, 38, 119, 48, 106, 48, 92, 50, 78, 54, 62, 50], gold)
-	on([92, 42, 122, 42, 120, 52, 92, 54], deep)
-	on([60, 32, 74, 22, 86, 26, 74, 28, 64, 38], pale)
-	eye(82, 34)
-	oval(76, 44, 4, 2.4, Color("f09a5a"))
-	line([113, 39, 118, 42, 113, 46], 2.2, 2.2, DARK, false)
+	ink = Color("4d2b32")
+	# La queue en crosse.
+	line([64, 82, 76, 98, 72, 114, 56, 118, 46, 109, 51, 100, 59, 103], 19, 6, Color("d29038"), false)
+	line([59, 84, 70, 98, 67, 110, 56, 113, 49, 108], 9, 3, Color("f8bf4e"))
+	# La nageoire du dos.
+	_form([48, 58, 38, 50, 30, 54, 33, 61, 25, 66, 32, 71, 29, 79, 38, 80, 46, 84], "be772b")
+	for one: Array in [[46, 62, 34, 57], [45, 69, 31, 67], [45, 76, 34, 77]]:
+		bolt(one, 1.6, Color("884b2b"))
+	# Le corps, tout en anneaux.
+	_form([56, 38, 74, 36, 84, 46, 88, 58, 85, 72, 77, 86, 66, 94, 53, 88, 45, 74, 46, 60, 52, 48], "f8bf4e", true)
+	_patch([44, 60, 52, 46, 56, 58, 54, 74, 62, 90, 66, 98, 50, 92, 42, 76], "d29038")
+	_patch([74, 46, 92, 46, 92, 74, 78, 90, 70, 90, 76, 72], "f1d3a8")
+	for one: Array in [[45, 60, 60, 63, 74, 62, 90, 56], [44, 70, 60, 73, 74, 72, 90, 67], [48, 81, 62, 83, 73, 82, 86, 77]]:
+		line(one, 2, 2, Color("be772b"))
+	for one: Array in [[44, 57, 39, 52, 48, 50], [42, 73, 37, 71, 43, 67], [87, 60, 93, 58, 89, 54], [86, 72, 91, 71, 88, 66]]:
+		_cut(one, "d29038")
+	# La tête et sa petite trompette.
+	_form([52, 40, 55, 26, 68, 19, 82, 21, 91, 30, 104, 33, 114, 32, 119, 37, 117, 45, 107, 46, 94, 46, 84, 53, 66, 54, 56, 49], "f8bf4e", true)
+	_patch([52, 40, 56, 28, 60, 40, 72, 48, 92, 44, 108, 43, 120, 42, 118, 50, 94, 50, 82, 58, 60, 58], "d29038")
+	_patch([112, 30, 122, 32, 120, 48, 112, 48, 114, 40], "be772b")
+	# L'œuf pourri qui lui sert de couronne. Il croit que ça vient des autres.
+	_form([50, 30, 47, 20, 50, 9, 59, 3, 70, 3, 79, 9, 82, 19, 77, 24, 73, 19, 68, 25, 62, 19, 57, 27], "f1f6f0", true)
+	_patch([46, 26, 48, 12, 54, 6, 55, 16, 58, 28, 50, 34], "bbc3d0")
+	_form([55, 24, 62, 20, 68, 25, 73, 20, 79, 23, 80, 30, 76, 31, 74, 27, 69, 29, 68, 37, 64, 38, 62, 29, 57, 30], "9db143")
+	_patch([57, 25, 63, 22, 67, 27, 65, 31, 60, 28], "c0cb52")
+	oval(80, 34, 5.6, 5.6, ink, false)
+	oval(80, 34, 4.2, 4.2, Color("f1f6f0"), false)
+	_dots(80, 33, ["aaa", "aaa", "aaa"], {"a": "2a1721"})
+	_hull("371c28", Vector2(0, 1), 70.0)
 
 
 func poisson_phenix() -> void:
-	# Trois plumes de feu pour la queue.
-	for one: Array in [[40, 72, 24, 60, 12, 42, "d8402a"], [40, 76, 24, 76, 9, 72, "ff7a2e"], [40, 80, 26, 91, 13, 105, "d8402a"]]:
-		line(one.slice(0, 6), 12, 7, Color(one[6]), false)
-		line(one.slice(0, 6), 5, 3, FLAME)
-		oval(one[4] + 3, one[5] + (1 if one[5] < 70 else -1), 6, 6, Color(one[6]), false)
-		oval(one[4] + 3, one[5] + (1 if one[5] < 70 else -1), 3, 3, Color("fff0a0"))
-	# L'aile du fond, le corps, puis l'aile de devant.
-	solid([72, 58, 66, 38, 72, 14, 80, 24, 88, 10, 92, 28, 102, 22, 98, 42, 90, 58], EMBER)
-	solid([30, 76, 46, 62, 72, 54, 98, 54, 114, 64, 112, 76, 92, 88, 64, 92, 44, 86], LAVA)
-	on([30, 84, 60, 84, 116, 72, 110, 96, 34, 98], Color("ffe08a"))
-	solid([80, 66, 62, 62, 48, 44, 32, 14, 46, 20, 48, 6, 60, 20, 66, 8, 74, 28, 82, 24, 84, 44, 88, 60], EMBER)
-	on([78, 62, 64, 57, 52, 40, 42, 22, 52, 28, 54, 18, 62, 30, 68, 20, 74, 38, 79, 34, 82, 58], LAVA)
-	on([76, 58, 66, 53, 57, 40, 52, 32, 60, 38, 64, 32, 70, 44, 76, 44, 79, 58], FLAME)
-	# Sa huppe, et un bout de coquille : il vient de renaître.
-	for one: Array in [[96, 50, 88, 38, 98, 44], [102, 50, 98, 32, 108, 46], [108, 54, 112, 38, 114, 56]]:
-		solid(one, FLAME)
-	solid([110, 66, 120, 66, 125, 71, 117, 76, 109, 76], Color("ffcf5a"))
-	line([110, 71, 118, 71, 123, 71], 2, 1.6, DARK)
-	eye(102, 65, Color("8a2a14"))
-	oval(95, 75, 4, 2.4, Color("ffb08a"))
-	solid([58, 84, 72, 84, 70, 96, 60, 102, 54, 96], EMBER)
-	on([60, 86, 68, 86, 66, 94, 60, 97], FLAME)
+	ink = Color("411c2d")
+	# Trois plumes en feu pour la queue, chacune à sa façon.
+	line([42, 68, 30, 58, 24, 46], 10, 7, Color("a83131"), false)
+	_form([28, 52, 19, 46, 9, 36, 12, 34, 5, 20, 15, 24, 18, 12, 25, 26, 33, 24, 32, 40, 36, 50], "a83131")
+	_patch([28, 50, 21, 42, 14, 34, 18, 32, 14, 24, 21, 29, 22, 22, 26, 34, 30, 34, 29, 44], "e97d45")
+	_patch([27, 46, 22, 38, 20, 32, 24, 34, 27, 40], "ffd45d")
+	_form([42, 70, 28, 68, 18, 60, 14, 66, 4, 66, 11, 72, 6, 80, 18, 78, 24, 82, 42, 80], "d75e40")
+	_patch([40, 73, 28, 72, 20, 66, 16, 70, 19, 74, 28, 77, 40, 77], "f8bf4e")
+	_form([44, 78, 34, 82, 28, 90, 18, 92, 22, 98, 10, 106, 22, 107, 20, 118, 30, 111, 38, 112, 38, 98, 46, 88], "8b232c")
+	_patch([42, 82, 35, 88, 31, 95, 25, 97, 27, 101, 21, 105, 29, 105, 34, 104, 35, 95, 42, 87], "d75e40")
+	line([35, 92, 31, 99, 28, 102], 3, 2, Color("f8bf4e"))
+	# Le corps d'une carpe, le bec d'un aigle.
+	_form([32, 72, 46, 60, 66, 53, 88, 51, 104, 55, 113, 62, 112, 73, 100, 83, 80, 90, 58, 90, 42, 82], "d75e40")
+	_patch([30, 76, 48, 78, 70, 80, 92, 76, 116, 68, 110, 86, 80, 96, 44, 90], "f8bf4e")
+	_patch([36, 80, 56, 86, 80, 86, 104, 78, 96, 92, 60, 98], "e97d45")
+	for one: Array in [[45, 66], [51, 70], [58, 75], [93, 63], [89, 70]]:
+		_dots(one[0], one[1], ["..aaa", ".a...", "a....", ".a..."], {"a": "a83131"})
+	# L'aile de devant, grande ouverte : c'est elle qu'on voit arriver.
+	_form([84, 71, 68, 71, 53, 61, 40, 45, 32, 29, 23, 15, 36, 21, 36, 7, 48, 20, 53, 3, 61, 21, 71, 8, 72, 28, 83, 20, 80, 38, 91, 36, 85, 50, 91, 62], "a83131")
+	_patch([82, 67, 68, 66, 55, 56, 45, 42, 39, 28, 46, 32, 46, 22, 54, 32, 57, 18, 62, 32, 69, 24, 72, 40, 80, 31, 78, 46, 86, 44, 82, 56, 87, 64], "d75e40")
+	_patch([82, 64, 70, 62, 59, 53, 52, 42, 60, 45, 62, 36, 67, 46, 72, 42, 74, 52, 80, 53], "e97d45")
+	_patch([82, 62, 73, 59, 66, 52, 72, 53, 76, 58, 81, 58], "f8bf4e")
+	# Sa huppe.
+	_form([97, 58, 92, 47, 94, 35, 101, 45, 107, 30, 110, 45, 118, 38, 113, 61], "f8bf4e")
+	_patch([97, 58, 96, 50, 102, 53, 106, 46, 109, 54, 113, 50, 112, 60], "e97d45")
+	_form([109, 60, 117, 61, 124, 66, 125, 74, 120, 72, 109, 73], "ffd45d", true)
+	_patch([108, 68, 118, 68, 127, 72, 124, 78, 108, 76], "d29038")
+	_dots(98, 59, ["aaaaaaa..", ".aabbbaaa", ".abbccbba", ".abbccbba", "..abbbba.", "...aaaa.."], {"a": "411c2d", "b": "f1f6f0", "c": "2a1721"})
+	_form([62, 86, 74, 86, 73, 96, 64, 104, 63, 98, 56, 101], "a83131", true)
+	_patch([65, 87, 71, 87, 69, 94, 64, 98], "e97d45")
+	_hull("631831", Vector2(-1, -0.5), -78.0)
 
 
 func calamar_fusee() -> void:
-	var skin := Color("e0506a")
-	var deep := Color("a82f58")
-	var steel := Color("f4ead8")
-	# Le réacteur : des tentacules, et du feu entre.
-	solid([44, 48, 30, 44, 20, 36, 20, 48, 8, 51, 15, 62, 6, 71, 18, 76, 14, 88, 28, 84, 44, 80], LAVA)
-	on([44, 54, 28, 50, 20, 46, 24, 54, 12, 56, 22, 63, 12, 70, 24, 72, 20, 82, 32, 76, 44, 74], FLAME)
-	on([42, 58, 30, 58, 24, 63, 30, 70, 42, 70], Color("fff6c8"))
-	for one: Array in [[50, 46, 36, 38, 26, 22, 14, 20], [50, 56, 34, 52, 24, 42, 14, 46], [50, 74, 34, 78, 24, 88, 12, 84], [50, 84, 38, 92, 28, 106, 16, 106]]:
-		line(one, 9, 5, skin, false)
-		line([one[2], one[3] + 2, one[4], one[5] + 2, one[6], one[7] + 2], 2.4, 2, Color("ffb3c0"))
-	# Les ailerons et le corps.
-	solid([70, 48, 74, 26, 88, 20, 100, 46], deep)
-	solid([70, 82, 74, 104, 88, 110, 100, 84], deep)
-	on([76, 46, 79, 32, 87, 27, 94, 46], Color("d86a90"))
-	on([76, 84, 79, 98, 87, 103, 94, 84], Color("d86a90"))
-	solid([44, 54, 56, 44, 78, 42, 100, 46, 116, 56, 125, 65, 116, 74, 100, 84, 78, 88, 56, 86, 44, 76], steel)
-	on([100, 40, 128, 40, 128, 90, 100, 90, 104, 65], skin)
-	on([42, 40, 62, 40, 66, 65, 62, 92, 42, 92], skin)
-	on([42, 78, 80, 80, 124, 70, 116, 92, 42, 92], Color(0.55, 0.12, 0.3))
-	on([60, 79, 80, 81, 104, 77, 100, 90, 62, 90], Color("d4c4ac"))
-	# Le hublot, et le pilote qui n'a pas de plan.
-	oval(82, 62, 13, 13, deep)
-	oval(82, 62, 10, 10, Color("8fd8ff"))
-	line([75, 60, 78, 55, 83, 53], 2.4, 2, Color.WHITE)
-	for one: Array in [[68, 50], [68, 74], [98, 52], [99, 73]]:
-		oval(one[0], one[1], 1.6, 1.6, Color("9a8668"))
-	oval(81, 63, 2.6, 3.2, DARK)
-	oval(87, 63, 2.6, 3.2, DARK)
-	line([82, 68, 84, 69, 86, 68], 1.8, 1.8, DARK)
-	eye(54, 60)
-	line([50, 72, 54, 74, 59, 72], 2.4, 2.2, DARK, false)
+	ink = Color("411c2d")
+	# Le réacteur : du feu entre les bras.
+	_form([44, 48, 30, 42, 18, 44, 22, 51, 7, 53, 15, 60, 2, 66, 15, 72, 8, 80, 22, 80, 20, 88, 34, 86, 44, 82], "d75e40")
+	_patch([44, 53, 30, 49, 24, 55, 14, 58, 22, 63, 9, 67, 22, 72, 17, 78, 32, 79, 44, 77], "f8bf4e")
+	_patch([44, 59, 32, 58, 22, 65, 32, 72, 44, 71], "f1f6f0")
+	for one: Array in [[50, 47, 38, 36, 27, 32, 20, 21, 10, 22], [51, 54, 38, 48, 28, 42, 16, 40], [51, 76, 38, 82, 29, 90, 17, 90], [50, 83, 40, 94, 30, 98, 26, 110, 14, 111]]:
+		line(one, 10, 4.6, Color("ba7f97"), false)
+		_rim()
+		var under: Array = one.duplicate()
+		for i in range(1, under.size(), 2):
+			under[i] += 3
+		line(under, 5, 2.4, Color("8a3d53"))
+	# Les ailerons, puis la fusée : la peinture est neuve, le reste moins.
+	_form([66, 50, 64, 32, 70, 18, 80, 12, 82, 24, 92, 44], "a83131")
+	_form([66, 80, 64, 98, 70, 112, 80, 118, 82, 106, 92, 86], "8b232c")
+	_patch([70, 48, 69, 34, 77, 20, 78, 32, 84, 44], "d75e40")
+	_form([46, 50, 60, 43, 80, 42, 98, 46, 112, 54, 125, 65, 112, 76, 98, 84, 80, 88, 60, 87, 46, 80], "f1f6f0", true)
+	_patch([44, 74, 62, 78, 82, 78, 104, 74, 126, 66, 112, 90, 60, 94, 44, 86], "bbc3d0")
+	_patch([99, 38, 130, 38, 130, 94, 99, 94, 102, 65], "d75e40")
+	_patch([99, 76, 112, 72, 128, 65, 118, 92, 98, 94, 101, 80], "a83131")
+	_patch([102, 48, 112, 55, 118, 61, 108, 58], "e97d45")
+	# Son damier, comme sur les vraies.
+	for one: Array in [[88, 40, 94, 40, 94, 50, 88, 50], [94, 50, 100, 50, 101, 60, 94, 60], [88, 60, 94, 60, 94, 70, 88, 70], [94, 70, 101, 70, 100, 80, 94, 80], [88, 80, 94, 80, 94, 92, 88, 92]]:
+		_cut(one, "a83131", true)
+	# La tête du calamar, coincée dedans.
+	_form([44, 48, 56, 43, 63, 48, 66, 58, 66, 72, 62, 83, 54, 87, 44, 82, 40, 74, 39, 58], "ba7f97", true)
+	_patch([38, 72, 52, 76, 68, 70, 64, 90, 44, 90], "8a3d53")
+	_patch([46, 48, 55, 45, 60, 50, 54, 52, 46, 54], "f098a4")
+	oval(54, 62, 7, 7, ink, false)
+	oval(54, 62, 5.6, 5.6, Color("f1f6f0"), false)
+	oval(56, 62, 2.6, 2.6, Color("2a1721"), false)
+	_dots(50, 75, ["aaaa", "...a"], {"a": "411c2d"})
+	# Le pilote, qui n'a pas de plan de vol.
+	oval(77, 64, 9, 9, Color("6c81a1"), false)
+	oval(77, 64, 7, 7, Color("67d0db"), false)
+	_dots(72, 59, ["...aa", ".aa", "a"], {"a": "f1f6f0"})
+	_dots(73, 63, ["..eee..", "eeeeeee", "edeeede", "eeeeeee", ".eeeee.", "..eee.."], {"e": "f8bf4e", "d": "2a1721"})
+	_hull("4d2b32", Vector2(0, 1), 90.0)
 
 
 # --- Les boss -------------------------------------------------------------------------------
 
-## Le gardien de la banquise : un poisson cuirassé d'avant tout le monde, pris dans son iceberg.
+## Le gardien de la banquise : un poisson cuirassé d'avant tout le monde, et l'iceberg qui a poussé dessus.
 func grand_surgele() -> void:
-	var hide := Color("5a7fae")
-	var deep := Color("34507e")
-	var plate := Color("a9d6ec")
-	var shade := Color("6ea6cc")
-	# La queue, bordée de stalactites.
-	solid([44, 100, 26, 76, 8, 58, 12, 84, 4, 106, 8, 138, 24, 126, 46, 116], deep)
-	on([42, 102, 26, 84, 16, 72, 19, 90, 12, 108, 15, 126, 27, 117, 42, 112], hide)
-	for one: Array in [[10, 132, 13, 152, 19, 130], [20, 126, 24, 142, 29, 122]]:
-		solid(one, ICE)
-	# L'iceberg qu'il porte sur le dos.
-	solid([52, 80, 56, 56, 57, 55, 70, 46, 71, 45, 82, 22, 83, 21, 98, 34, 99, 35, 112, 28, 113, 29, 122, 52, 123, 53, 134, 74], ICE)
-	on([82, 20, 98, 34, 113, 28, 122, 50, 108, 44, 100, 50, 90, 40, 80, 48, 70, 50, 74, 40], SNOW)
-	on([96, 82, 102, 54, 114, 46, 124, 54, 136, 78], Color("8cc4e2"))
-	bolt([80, 50, 86, 62, 80, 74], 2, FROST)
-	# Deux sapins et le drapeau d'une expédition qui n'est pas revenue le chercher.
-	for one: Array in [[64, 48, 1.0], [106, 34, 0.8]]:
+	ink = Color("121f37")
+	# La queue, une faux.
+	_form([64, 146, 46, 126, 30, 96, 10, 58, 14, 92, 20, 122, 26, 146, 20, 168, 12, 192, 4, 224, 26, 204, 48, 180, 68, 166], "313977")
+	_patch([62, 148, 44, 134, 30, 108, 18, 80, 24, 112, 32, 146, 26, 170, 14, 204, 30, 190, 48, 170, 64, 160], "386d9b")
+	_patch([56, 150, 44, 142, 32, 122, 38, 148, 32, 170, 26, 184, 44, 168, 58, 160], "4394b0")
+	# L'iceberg qu'il porte sur le dos : cinq pics, chacun ses facettes.
+	for one: Array in [[66, 138, 30, 46, 84], [88, 126, 38, 74, 50], [176, 104, 30, 196, 56], [152, 108, 38, 164, 28], [118, 116, 50, 116, 5]]:
 		var x: float = one[0]
 		var y: float = one[1]
-		var k: float = one[2]
-		solid([x - 9 * k, y, x, y - 13 * k, x + 9 * k, y], Color("2f7a5c"))
-		solid([x - 7 * k, y - 8 * k, x, y - 22 * k, x + 7 * k, y - 8 * k], Color("3f9a70"))
-		on([x - 4 * k, y - 14 * k, x, y - 22 * k, x + 4 * k, y - 14 * k], SNOW)
-	line([88, 28, 88, 4], 2.6, 2.6, Color("8a5a34"), false)
-	solid([89, 4, 105, 8, 104, 9, 89, 16], Color("e4583f"))
+		var wide: float = one[2] / 2.0
+		var top := Vector2(one[3], one[4])
+		var tall := y - top.y
+		_cut([x - wide, y, x - wide * 0.9, y - tall * 0.42, top.x - 3, top.y + 7, top.x + 2, top.y, top.x + 6, top.y + 9, x + wide * 1.05, y - tall * 0.36, x + wide, y], "b1e4db")
+		_rim()
+		_cut([top.x + 1, top.y, top.x + 8, top.y + 8, x + wide * 1.2, y - tall * 0.36, x + wide * 1.1, y, x + wide * 0.2, y, x + wide * 0.35, y - tall * 0.5], "5ec1c7", true)
+		_cut([x + wide * 0.35, y - tall * 0.5, x + wide * 1.1, y - tall * 0.36, x + wide * 1.1, y, x + wide * 0.5, y], "4394b0", true)
+		_cut([top.x - 4, top.y + 6, top.x + 1, top.y, x - wide * 0.1, y - tall * 0.46, x - wide * 0.95, y - tall * 0.3], "f1f6f0", true)
+	# Le drapeau du dernier qui a essayé.
+	line([74, 52, 73, 22], 2.4, 2.4, Color("884b2b"), false)
+	_form([74, 22, 82, 25, 90, 22, 88, 28, 91, 34, 82, 35, 74, 33], "a83131")
+	_patch([74, 29, 82, 31, 92, 29, 90, 38, 74, 36], "631831")
 	# Le corps.
-	solid([34, 106, 56, 84, 88, 72, 124, 70, 150, 84, 160, 108, 150, 134, 116, 146, 78, 142, 50, 126], hide)
-	on([34, 116, 80, 126, 160, 118, 156, 152, 40, 152], Color("dcecf6"))
-	for one: Array in [[60, 96], [72, 90], [52, 106], [66, 106], [82, 100], [58, 116]]:
-		_flake(one[0], one[1], 4, Color("8fb4d8"))
-	solid([74, 130, 100, 130, 98, 152, 82, 168, 64, 162], deep)
-	on([78, 133, 94, 133, 91, 150, 80, 160, 71, 157], hide)
-	# Sa cuirasse : trois plaques d'os et de glace.
-	solid([96, 74, 122, 64, 146, 68, 164, 82, 172, 98, 150, 106, 140, 118, 142, 138, 118, 146, 98, 134, 90, 104], plate)
-	on([90, 116, 118, 122, 144, 116, 146, 150, 96, 150], shade)
-	on([104, 76, 124, 68, 144, 72, 128, 74, 112, 84], SNOW)
-	line([112, 68, 104, 92, 108, 120, 118, 146], 3, 3, deep)
-	line([140, 68, 134, 90, 138, 106], 3, 3, deep)
-	line([106, 104, 122, 108, 138, 104], 2.6, 2.6, deep)
-	for one: Array in [[101, 88], [100, 106], [105, 124], [118, 80], [126, 98], [150, 78]]:
-		oval(one[0], one[1], 2.2, 2.2, Color("4e7ea8"))
-	# La gueule : pas de dents, deux grandes lames.
-	solid([128, 112, 144, 104, 162, 100, 168, 112, 168, 130, 156, 140, 134, 138], Color("4a1f3e"))
-	solid([140, 118, 152, 122, 160, 116, 164, 128, 172, 122, 173, 134, 160, 146, 142, 148, 126, 142, 128, 124], plate)
-	on([124, 134, 148, 138, 176, 130, 170, 152, 126, 152], shade)
-	solid([136, 106, 150, 100, 170, 95, 177, 102, 174, 122, 168, 124, 163, 110, 157, 122, 151, 111, 144, 113], SNOW)
-	on([134, 100, 150, 98, 178, 92, 176, 100, 156, 104, 140, 110], ICE)
-	oval(147, 121, 7, 4, Color("e0788c"), false)
-	# Un œil fâché, mais surtout fatigué : on l'a réveillé.
-	oval(151, 88, 9, 9, deep, false)
-	oval(151, 88, 7, 7, Color("fff3c8"), false)
-	oval(153, 89, 3.6, 4.6, Color("2a5fa8"), false)
-	oval(151.6, 86.6, 1.6, 1.6, Color.WHITE, false)
-	line([141, 80, 151, 80, 161, 86], 5, 4.4, plate, false)
-	line([141, 83, 151, 83, 160, 88], 2, 2, deep, false)
-	# Du givre qui pend au menton.
-	for one: Array in [[134, 144, 137, 160, 142, 146], [146, 146, 149, 156, 153, 145], [106, 142, 109, 154, 114, 144]]:
-		solid(one, ICE)
+	_form([56, 158, 66, 136, 92, 118, 126, 106, 164, 100, 196, 102, 222, 114, 238, 134, 226, 160, 204, 172, 206, 190, 228, 200, 214, 220, 180, 230, 138, 228, 98, 214, 68, 190], "313977", true)
+	_patch([54, 156, 70, 134, 96, 118, 130, 108, 160, 104, 150, 120, 118, 128, 90, 142, 68, 164], "252956")
+	_patch([56, 170, 80, 182, 110, 190, 150, 192, 150, 240, 96, 226, 60, 200], "386d9b")
+	_patch([62, 182, 88, 198, 116, 206, 160, 208, 170, 240, 100, 230], "bbc3d0")
+	_patch([80, 202, 110, 214, 160, 218, 170, 240, 96, 230], "96a9c1")
+	for one: Array in [[78, 160], [92, 150], [96, 170], [110, 142], [112, 162], [118, 180], [82, 178]]:
+		_cut([one[0], one[1] - 5, one[0] + 7, one[1] - 1, one[0] + 8, one[1] + 5, one[0] + 2, one[1] + 3], "4394b0", true)
+	# La nageoire, large comme une barque.
+	_form([112, 200, 138, 196, 148, 204, 140, 224, 122, 246, 100, 254, 102, 240, 90, 244, 98, 222], "252956", true)
+	_patch([116, 202, 136, 199, 143, 206, 134, 222, 118, 240, 110, 244, 112, 230, 102, 234, 106, 218], "313977")
+	for one: Array in [[126, 204, 118, 236], [134, 204, 128, 226], [117, 206, 106, 230]]:
+		bolt(one, 2.0, Color("4394b0"))
+	# La gueule : du froid qui sort du fond.
+	_form([176, 168, 196, 152, 220, 144, 238, 142, 230, 158, 224, 172, 226, 186, 236, 202, 214, 204, 192, 196], "252956")
+	_patch([172, 168, 196, 156, 218, 152, 214, 172, 218, 194, 194, 194], "386d9b")
+	_patch([172, 168, 194, 161, 208, 160, 205, 173, 208, 187, 190, 188], "5ec1c7")
+	_patch([172, 169, 190, 166, 198, 167, 197, 178, 188, 182], "f1f6f0")
+	# La cuirasse : la mâchoire du bas, la joue, l'épaule, puis le crâne par-dessus.
+	_form([152, 186, 170, 184, 186, 192, 206, 200, 228, 200, 246, 194, 248, 206, 238, 220, 212, 232, 178, 234, 154, 224, 146, 204], "6c81a1", true)
+	_patch([150, 188, 170, 187, 188, 196, 208, 204, 230, 203, 248, 196, 246, 204, 226, 212, 200, 213, 172, 206, 150, 202], "96a9c1")
+	_patch([150, 214, 176, 224, 212, 224, 244, 212, 236, 236, 176, 240], "405273")
+	_form([128, 126, 148, 118, 160, 130, 162, 156, 158, 184, 162, 210, 150, 222, 134, 214, 124, 190, 120, 158], "6c81a1", true)
+	_patch([128, 126, 146, 120, 152, 134, 146, 152, 136, 168, 124, 172, 120, 150], "96a9c1")
+	_patch([124, 190, 142, 196, 164, 194, 164, 226, 132, 220], "405273")
+	_form([154, 146, 174, 142, 190, 150, 186, 164, 176, 172, 188, 186, 184, 198, 166, 196, 154, 180], "96a9c1", true)
+	_patch([154, 170, 170, 176, 190, 184, 186, 202, 160, 200], "6c81a1")
+	_form([140, 126, 150, 106, 172, 96, 198, 98, 222, 108, 240, 124, 250, 142, 238, 150, 220, 148, 200, 154, 186, 158, 170, 148, 152, 146], "96a9c1", true)
+	_patch([140, 124, 152, 106, 174, 97, 198, 99, 220, 108, 236, 122, 214, 116, 190, 112, 168, 116, 152, 128], "d5d6db")
+	_patch([150, 112, 172, 99, 196, 101, 212, 107, 192, 106, 172, 108], "f1f6f0")
+	_patch([144, 140, 168, 142, 190, 150, 222, 140, 252, 142, 240, 160, 184, 164, 150, 152], "6c81a1")
+	# Les coutures de l'os, et une vieille fêlure où la glace a pris.
+	bolt([176, 98, 180, 112, 174, 124, 180, 146], 2.4, Color("2a2f4e"))
+	bolt([222, 109, 214, 122, 220, 146], 2.4, Color("2a2f4e"))
+	bolt([152, 128, 164, 124, 176, 126], 2.4, Color("2a2f4e"))
+	bolt([158, 106, 164, 114, 160, 120, 166, 130], 3.4, Color("5ec1c7"))
+	bolt([158, 106, 164, 114, 160, 120], 1.4, Color("f1f6f0"))
+	# Pas de dents : des lames.
+	_cut([214, 146, 238, 146, 250, 140, 252, 150, 246, 182, 240, 170, 234, 156, 226, 172, 220, 158], "f1f6f0")
+	_rim()
+	_cut([240, 144, 254, 138, 252, 160, 246, 184, 243, 168], "bbc3d0", true)
+	_cut([224, 156, 232, 154, 227, 174], "bbc3d0", true)
+	_cut([210, 204, 214, 188, 220, 200, 226, 176, 234, 196, 240, 188, 246, 196, 240, 206, 224, 210], "f1f6f0")
+	_rim()
+	_cut([226, 176, 235, 197, 236, 206, 228, 206], "bbc3d0", true)
+	# Un œil qui s'est allumé tout seul.
+	_form([188, 118, 200, 114, 212, 120, 214, 132, 204, 140, 192, 138, 185, 128], "2a2f4e", true)
+	oval(200, 128, 8.4, 8.4, Color("4394b0"))
+	oval(200, 128, 6.4, 6.4, Color("80dfcf"))
+	oval(201, 128, 3.8, 3.8, Color("f1f6f0"))
+	_cut([200, 122, 203, 122, 202, 134, 200, 134], "121f37", true)
+	_form([180, 116, 196, 112, 216, 122, 214, 127, 200, 120, 184, 123], "d5d6db", true)
+	# Deux harpons, oubliés là par des gens pressés.
+	for one: Array in [[96, 152, 66, 104], [142, 170, 120, 128]]:
+		line(one, 4.4, 4.4, ink, false)
+		line(one, 2.6, 2.6, Color("be772b"), false)
+		oval(one[0], one[1], 4, 3, Color("121f37"), false)
+	# Le givre qui pend.
+	for one: Array in [[168, 232, 171, 249, 176, 233], [180, 233, 184, 254, 190, 232], [196, 232, 198, 244, 203, 230], [216, 230, 220, 250, 226, 225], [234, 222, 236, 236, 241, 216]]:
+		_cut(one, "b1e4db")
+	_hull("252956", Vector2(-1, -0.3), -70.0)
 
 
-## Le locataire du cratère : un silure qui dort dans la lave et mâche des cailloux.
+## Le locataire du cratère : une montagne qui a faim, et qui mâche des cailloux.
 func croque_magma() -> void:
-	var crust := Color("4b3640")
-	var dark := Color("2f2030")
-	var warm := Color("7a4a4c")
+	ink = Color("2a1721")
 	# La queue, comme une braise qu'on souffle.
-	solid([40, 96, 24, 70, 6, 56, 12, 78, 2, 90, 10, 104, 2, 122, 16, 124, 14, 142, 32, 128, 46, 114], EMBER)
-	on([40, 98, 26, 80, 16, 70, 20, 84, 11, 91, 19, 104, 12, 116, 24, 116, 23, 128, 34, 118, 42, 110], LAVA)
-	on([40, 101, 28, 90, 24, 86, 25, 94, 20, 98, 28, 105, 25, 111, 34, 111, 40, 108], FLAME)
-	# Une crête de rochers, et ce qui déborde.
-	for one: Array in [[58, 74, 60, 50, 78, 66], [76, 64, 84, 34, 102, 58], [102, 58, 116, 30, 128, 60]]:
-		solid(one, crust)
-		on([one[2] - 8, one[3] + 12, one[2], one[3] - 4, one[2] + 8, one[3] + 12], LAVA)
+	_form([66, 142, 50, 122, 38, 92, 14, 60, 18, 86, 4, 92, 16, 112, 4, 126, 16, 142, 2, 158, 18, 168, 8, 190, 26, 188, 26, 208, 46, 188, 66, 168], "a83131")
+	_patch([64, 144, 48, 130, 36, 106, 24, 82, 26, 100, 16, 100, 26, 118, 14, 128, 28, 142, 14, 158, 28, 164, 20, 180, 34, 178, 34, 192, 48, 176, 64, 164], "d75e40")
+	_patch([62, 147, 48, 138, 38, 120, 32, 112, 36, 130, 28, 132, 38, 146, 28, 156, 40, 160, 36, 172, 50, 168, 62, 160], "f8bf4e")
+	# L'échine : des lames d'obsidienne, le feu à la racine.
+	for one: Array in [[70, 128, 24, 48, 84], [92, 112, 30, 74, 48], [120, 98, 38, 108, 14], [150, 86, 32, 148, 22], [176, 80, 24, 184, 36]]:
+		var x: float = one[0]
+		var y: float = one[1]
+		var wide: float = one[2] / 2.0
+		var top := Vector2(one[3], one[4])
+		var tall := y - top.y
+		_cut([x - wide, y + 8, x - wide * 1.1, y - tall * 0.3, x - wide * 0.7 + (top.x - x) * 0.6, y - tall * 0.66, top.x, top.y, x + wide * 0.5 + (top.x - x) * 0.5, y - tall * 0.55, x + wide * 1.1, y - tall * 0.24, x + wide, y + 8], "394a50")
+		_rim()
+		_cut([top.x, top.y - 2, x - wide * 0.1, y - tall * 0.4, x - wide * 1.3, y - tall * 0.2, x - wide * 1.4, y - tall * 0.8], "839a99", true)
+		_cut([top.x, top.y, x + wide * 1.4, y - tall * 0.6, x + wide * 1.3, y + 9, x + wide * 0.1, y + 9, x + wide * 0.2, y - tall * 0.5], "202e37", true)
+		_cut([x - wide * 1.2, y + 9, x - wide * 0.8, y - tall * 0.12, x - wide * 0.4, y - tall * 0.04, x, y - tall * 0.26, x + wide * 0.4, y - tall * 0.02, x + wide, y - tall * 0.14, x + wide * 1.2, y + 9], "d75e40", true)
+		_cut([x - wide * 0.8, y + 9, x - wide * 0.3, y + 2, x, y - tall * 0.12, x + wide * 0.4, y + 2, x + wide * 0.8, y + 9], "f8bf4e", true)
+	# La gueule, large comme un four : plus c'est au fond, plus c'est chaud.
+	_form([134, 130, 176, 110, 224, 98, 246, 96, 226, 116, 216, 140, 218, 164, 232, 190, 244, 208, 200, 210, 154, 196, 132, 164], "631831")
+	_patch([130, 132, 170, 118, 210, 108, 200, 134, 202, 164, 214, 200, 160, 200, 130, 170], "a83131")
+	_patch([130, 136, 164, 126, 192, 120, 186, 140, 188, 164, 198, 194, 158, 190, 130, 166], "e97d45")
+	_patch([130, 140, 158, 133, 176, 132, 173, 148, 174, 166, 178, 182, 152, 180], "ffd45d")
 	# Le corps, en croûte refroidie.
-	solid([32, 104, 50, 78, 82, 60, 120, 54, 154, 64, 174, 88, 176, 114, 160, 138, 124, 152, 80, 148, 48, 130], crust)
-	on([44, 80, 84, 60, 122, 55, 152, 64, 120, 64, 84, 72, 54, 92], warm)
+	_form([58, 154, 66, 132, 88, 110, 118, 94, 152, 82, 188, 76, 220, 76, 242, 84, 252, 98, 244, 108, 222, 110, 196, 118, 174, 128, 162, 142, 164, 162, 178, 180, 202, 192, 226, 194, 246, 190, 252, 204, 242, 222, 214, 236, 174, 240, 130, 234, 92, 216, 66, 186], "4f3f4f", true)
+	_patch([56, 170, 84, 194, 116, 210, 156, 216, 196, 218, 254, 204, 246, 236, 170, 246, 90, 226, 60, 196], "371c28")
+	_patch([68, 134, 90, 111, 120, 96, 154, 84, 190, 78, 222, 78, 240, 85, 214, 88, 186, 90, 156, 98, 126, 110, 98, 126, 76, 146], "557074")
+	# Le ventre : une grille de fourneau.
+	for one: Array in [[80, 196, 90, 204, 94, 215], [98, 204, 110, 214, 114, 226], [120, 212, 132, 220, 136, 233], [144, 216, 156, 224, 160, 238]]:
+		line(one, 6.4, 4.6, Color("a83131"))
+		line(one, 3.4, 2.4, Color("f8bf4e"))
 	# La lave passe entre les plaques.
-	bolt([48, 100, 62, 92, 74, 100, 88, 88, 102, 94, 112, 82], 4.4, EMBER)
-	bolt([48, 100, 62, 92, 74, 100, 88, 88, 102, 94, 112, 82], 2.2, FLAME)
-	bolt([74, 100, 70, 114, 80, 124], 4.4, EMBER)
-	bolt([74, 100, 70, 114, 80, 124], 2.2, FLAME)
-	bolt([102, 94, 106, 108], 4, EMBER)
-	bolt([102, 94, 106, 108], 2, FLAME)
-	bolt([88, 88, 84, 76, 92, 68], 4, EMBER)
-	bolt([88, 88, 84, 76, 92, 68], 2, FLAME)
-	# Le ventre, à point.
-	on([36, 124, 70, 132, 116, 132, 130, 160, 60, 160], EMBER)
-	on([44, 132, 72, 138, 116, 139, 122, 160, 60, 160], LAVA)
-	on([56, 140, 84, 144, 114, 145, 110, 158, 70, 156], FLAME)
-	# La gueule, large comme un four.
-	solid([112, 98, 136, 92, 162, 92, 180, 100, 185, 118, 176, 138, 152, 152, 126, 150, 112, 134], dark)
-	on([118, 106, 146, 100, 176, 106, 178, 122, 166, 138, 146, 144, 126, 140, 118, 126], EMBER)
-	on([124, 120, 146, 116, 172, 118, 164, 134, 146, 140, 130, 136], LAVA)
-	on([132, 128, 146, 125, 162, 127, 154, 135, 140, 136], FLAME)
-	# Des dents qui ne se ressemblent pas : il mange des pierres.
-	for one: Array in [[122, 102, 126, 116, 132, 100], [137, 98, 141, 109, 146, 97], [153, 97, 158, 112, 164, 98], [169, 101, 172, 112, 177, 105], [128, 146, 132, 132, 138, 148], [148, 149, 152, 137, 158, 146], [164, 142, 167, 130, 173, 136]]:
-		solid(one, Color("fff0cf"))
-	# Un caillou qu'il n'a pas fini.
-	oval(150, 122, 8, 6.4, Color("8a7a80"), false)
-	oval(148, 120, 4.4, 2.8, Color("b8a8ac"))
+	var cracks := [[130, 150, 121, 143, 114, 146, 108, 158, 98, 158, 90, 149, 80, 152, 70, 160], [130, 150, 141, 146, 144, 136, 152, 130], [98, 158, 96, 168, 101, 178, 97, 188], [114, 146, 110, 134, 116, 126, 112, 116, 120, 106], [130, 150, 131, 164, 140, 172, 140, 184, 152, 192, 158, 206, 172, 210], [140, 184, 130, 190, 128, 200], [140, 172, 154, 174, 164, 184, 180, 188, 194, 202], [142, 118, 150, 110, 162, 110, 168, 102, 180, 104]]
+	for heat: Array in [["371c28", 7.0, 2], ["8b232c", 6.6, 0], ["e97d45", 4.6, 0], ["ffd45d", 2.0, 0]]:
+		for one: Array in cracks:
+			# Large à la source, un cheveu au bout.
+			for i in range(0, one.size() - 2, 2):
+				bolt(one.slice(i, i + 4).map(func(v): return v + heat[2]), heat[1] * (1.15 - 0.8 * i / (one.size() - 2.0)), Color(heat[0]))
+	for one: Array in [[84, 126], [102, 114], [124, 104], [140, 108], [80, 178], [120, 186], [104, 134]]:
+		_cut([one[0], one[1], one[0] + 9, one[1] - 5, one[0] + 13, one[1] - 1, one[0] + 7, one[1] + 4], "839a99" if one[1] < 130 else "557074", true)
+	# La nageoire : il marche au fond, quand la lave est basse.
+	_form([92, 196, 116, 190, 130, 200, 128, 218, 116, 234, 108, 252, 100, 240, 90, 254, 84, 240, 70, 248, 74, 226, 82, 208], "4f3f4f", true)
+	_patch([94, 200, 114, 194, 122, 202, 112, 208, 98, 212, 84, 222, 84, 210], "557074")
+	_patch([70, 250, 75, 232, 84, 236, 92, 232, 100, 236, 108, 232, 114, 238, 108, 254, 90, 256], "d75e40")
+	_patch([70, 250, 77, 240, 84, 246, 92, 241, 100, 246, 107, 240, 108, 254, 90, 256], "f8bf4e")
+	# Ce qu'il mange, et ce qui déborde.
+	_form([196, 150, 204, 138, 220, 134, 234, 142, 238, 156, 230, 168, 214, 172, 200, 166], "839a99", true)
+	_patch([194, 158, 212, 160, 226, 154, 240, 150, 236, 176, 198, 174], "557074")
+	_patch([204, 142, 218, 137, 226, 141, 214, 146, 206, 150], "bbc3d0")
+	bolt([222, 134, 216, 144, 222, 152, 214, 162, 218, 172], 2.6, Color("202e37"))
+	_form([196, 188, 214, 194, 232, 194, 238, 206, 236, 224, 232, 240, 226, 230, 224, 212, 216, 206, 212, 222, 206, 214, 204, 200], "e97d45", true)
+	_patch([202, 192, 216, 197, 230, 198, 233, 210, 231, 226, 228, 216, 226, 206, 214, 202, 209, 212], "ffd45d")
+	# Son dentiste a changé de métier.
+	for one: Array in [[180, 124, 186, 144, 194, 118], [196, 117, 202, 132, 207, 131, 210, 113], [212, 112, 220, 136, 226, 109], [228, 109, 231, 120, 236, 118, 239, 107], [240, 107, 247, 130, 252, 98],
+			[176, 178, 180, 162, 188, 186], [190, 188, 196, 176, 200, 178, 202, 192], [234, 194, 240, 166, 249, 190]]:
+		_cut(one, "f1d3a8")
+		_rim()
+		_cut([one[-2] + 2, one[-1], one[2] + 1, one[3], one[2] + 3, one[3] + 1, one[-2] - 5, one[-1]], "d9b18a", true)
 	# Les moustaches, rougies au bout.
-	for one: Array in [[174, 98, 183, 86, 180, 66, 168, 52], [166, 94, 171, 76, 162, 58, 150, 44], [132, 152, 130, 168, 144, 180, 162, 178], [120, 150, 110, 166, 118, 182, 134, 186]]:
-		line(one, 7, 4, crust, false)
-		oval(one[6], one[7], 4.6, 4.6, EMBER, false)
-		oval(one[6], one[7], 2.6, 2.6, FLAME)
-	# Les nageoires de devant : il marche au fond, quand la lave est basse.
-	solid([72, 130, 96, 128, 98, 148, 84, 168, 62, 170, 60, 150], crust)
-	on([68, 160, 80, 150, 92, 152, 84, 166, 66, 168], EMBER)
-	on([66, 165, 78, 158, 86, 160, 80, 167], FLAME)
-	# De petits yeux ravis, sous une grosse arcade.
-	for one: Array in [[134, 78], [158, 80]]:
-		oval(one[0], one[1], 8.6, 9, dark, false)
-		oval(one[0], one[1], 6.8, 7.4, Color("ffe27a"), false)
-		oval(one[0] + 1.6, one[1] + 1, 3.2, 4.4, DARK, false)
-		oval(one[0] - 0.4, one[1] - 1.6, 1.6, 1.6, Color.WHITE, false)
-	line([122, 72, 134, 67, 146, 74], 5.6, 5, warm, false)
-	line([148, 73, 158, 69, 169, 76], 5.6, 5, warm, false)
+	for one: Array in [[242, 90, 248, 76, 242, 60, 230, 50], [226, 82, 229, 64, 218, 46, 202, 42], [208, 234, 212, 248, 224, 251, 233, 246]]:
+		line(one, 8.0 if one[0] > 230 else 5.6, 3.0, Color("4f3f4f"), false)
+		_rim()
+		oval(one[6], one[7], 4, 4, Color("d75e40"), false)
+		oval(one[6], one[7], 2.2, 2.2, Color("ffd45d"), false)
+	# Quatre petits yeux, du plus fâché au moins réveillé.
+	for one: Array in [[204, 93, 7.0], [184, 99, 4.4], [221, 92, 4.0]]:
+		oval(one[0], one[1], one[2] + 2.4, one[2] + 1.6, Color("2a1721"), false)
+		oval(one[0], one[1], one[2], one[2] * 0.8, Color("d75e40"), false)
+		oval(one[0], one[1], one[2] * 0.7, one[2] * 0.64, Color("ffd45d"), false)
+		bolt([one[0] + 1, one[1] - one[2] * 0.6, one[0] + 1, one[1] + one[2] * 0.6], 1.6, Color("2a1721"))
+	_form([176, 92, 192, 84, 214, 88, 226, 86, 224, 91, 212, 93, 196, 90, 182, 97], "557074", true)
+	_hull("411c2d", Vector2(-1, 0.6), 0.0)
 
 
-## La dernière : celle de la fontaine, en vrai. Tout le village lui jette des pièces depuis des années.
+## La dernière : celle de la fontaine, trait pour trait (tools/fontaine.py), qui bondit hors de l'eau.
 func carpe_doree() -> void:
-	var gold := Color("f7b92e")
-	var light := Color("ffe27a")
-	var deep := Color("c97a1a")
-	var pearl := Color("fff6dc")
-	var veil := Color("ffcf6b")
-	# La queue : deux longs voiles.
-	solid([54, 92, 40, 70, 22, 44, 4, 24, 4, 46, 12, 66, 2, 78, 14, 90, 4, 104, 12, 118, 6, 142, 8, 166, 28, 144, 44, 122, 58, 106], deep)
-	on([52, 94, 38, 76, 22, 54, 10, 36, 11, 50, 20, 68, 11, 79, 22, 91, 12, 104, 20, 118, 12, 142, 14, 154, 28, 136, 42, 116, 54, 104], veil)
-	for one: Array in [[50, 94, 32, 76, 16, 50], [50, 98, 34, 92, 18, 80], [50, 101, 34, 104, 18, 106], [50, 104, 34, 120, 16, 146]]:
-		line(one, 3, 2, deep)
-		line([one[0], one[1] + 3, one[2], one[3] + 4, one[4], one[5] + 3], 2.4, 1.4, pearl)
-	# La grande dorsale, taillée comme une couronne.
-	solid([62, 78, 56, 48, 57, 47, 70, 58, 71, 58, 76, 30, 77, 29, 90, 48, 91, 48, 102, 18, 103, 18, 114, 46, 115, 46, 130, 32, 131, 33, 130, 66], deep)
-	on([66, 76, 62, 56, 72, 65, 78, 40, 91, 56, 102, 28, 113, 54, 126, 42, 125, 68], gold)
-	for one: Array in [[76, 72, 78, 48], [92, 68, 92, 60], [102, 66, 102, 38], [115, 66, 116, 58]]:
-		line(one, 2.4, 1.8, deep)
-	for one: Array in [[77, 30, "e0445c"], [103, 19, "6fd0ee"], [130, 34, "e0445c"], [57, 48, "6fd0ee"]]:
-		oval(one[0], one[1], 4, 4, Color(one[2]), false)
-		oval(one[0] - 1, one[1] - 1.4, 1.4, 1.4, Color.WHITE)
-	# Le corps.
-	solid([44, 100, 62, 78, 92, 64, 126, 62, 154, 74, 172, 96, 168, 114, 146, 132, 110, 142, 74, 134, 54, 118], gold)
-	on([52, 88, 92, 66, 128, 63, 152, 74, 126, 72, 92, 78, 62, 94], light)
-	on([46, 116, 80, 124, 120, 128, 172, 110, 166, 146, 60, 150], pearl)
-	# Des écailles bien rangées, astiquées une par une.
-	for row in 5:
-		for k in 7:
-			var x := 60.0 + 11.0 * k + 5.5 * (row % 2)
-			var y := 82.0 + 9.0 * row
-			if x < 130.0 and x > 52.0 + absf(y - 100.0) * 0.6:
-				_fill(func(p): return absf(p.distance_to(Vector2(x, y)) - 6.4) < 1.0 and p.x < x, deep, true)
-				oval(x + 1, y - 2, 1.6, 1.6, pearl)
-	# La tache des grandes carpes, sur le front.
-	on([130, 64, 146, 68, 156, 78, 146, 84, 134, 78], Color("e8503a"))
-	line([134, 78, 128, 96, 136, 116, 146, 128], 3, 2.6, deep)
-	# Les nageoires de devant, en voile elles aussi.
-	solid([94, 122, 116, 122, 118, 142, 104, 164, 84, 182, 82, 164, 72, 166, 80, 144], deep)
-	on([98, 126, 112, 126, 111, 140, 99, 158, 89, 170, 89, 156, 82, 158, 88, 142], veil)
-	line([104, 128, 98, 146, 90, 164], 2.4, 1.6, pearl)
-	solid([58, 118, 72, 126, 66, 142, 50, 154, 50, 138], deep)
-	on([60, 123, 67, 128, 62, 139, 54, 146, 55, 136], veil)
-	# Le visage : elle sait exactement combien de pièces tu lui as jetées.
-	oval(151, 94, 8.6, 9.4, deep, false)
-	oval(151, 94, 7, 7.8, Color("fff8ea"), false)
-	oval(153, 94, 4.4, 5.8, Color("7a3ab0"), false)
-	oval(153.4, 95, 2.2, 3.4, DARK, false)
-	oval(151, 91, 2, 2, Color.WHITE, false)
-	line([142, 86, 150, 83, 160, 88], 3.4, 2.8, DARK, false)
-	line([142, 86, 138, 83], 2.6, 1.8, DARK, false)
-	oval(143, 109, 5.4, 3.2, Color("ff9a7a"))
-	solid([164, 100, 174, 98, 180, 104, 176, 109, 180, 114, 172, 120, 163, 116], Color("f0906a"))
-	line([166, 109, 172, 108, 177, 109], 2.4, 2.2, DARK)
-	# Quatre barbillons, au vent.
-	for one: Array in [[168, 99, 177, 92, 184, 82, 186, 66], [162, 121, 170, 132, 180, 138, 186, 150], [154, 126, 158, 142, 158, 154, 166, 168]]:
-		line(one, 5.4, 3.4, deep, false)
-		line(one, 2.4, 1.4, light)
-	# Une pièce au bout du nez, porte-bonheur.
-	for one: Array in [[178, 34, 6], [160, 46, 4], [150, 30, 3]]:
-		mask.fill(1)
-		bolt([one[0] - one[2], one[1], one[0] + one[2], one[1]], 2, light)
-		bolt([one[0], one[1] - one[2], one[0], one[1] + one[2]], 2, light)
+	ink = Color("4d2b32")
+	# Relevée de profil sur la statue (écran de 1280 x 720), puis penchée pour qu'elle regarde à droite.
+	var put := func(flat: Array) -> Array:
+		var out := []
+		for i in range(0, flat.size(), 2):
+			var p: Vector2 = (Vector2(flat[i], flat[i + 1]) - Vector2(625, 350)).rotated(0.86) * 0.315 + Vector2(133, 116)
+			out.append_array([p.x, p.y])
+		return out
+	# La queue : deux éventails, chacun ses baleines.
+	for fan: Array in [[[775, 530, 768, 420, 776, 318, 806, 312, 836, 340, 860, 378, 874, 414, 872, 452, 860, 480, 820, 512], [[780, 330], [812, 330], [842, 362], [862, 402], [868, 446]]],
+			[[775, 535, 830, 500, 884, 472, 932, 486, 958, 512, 978, 544, 992, 584, 980, 604, 900, 578, 800, 552], [[880, 480], [926, 494], [954, 522], [972, 556], [980, 594]]]]:
+		_form(put.call(fan[0]), "e97d45", true)
+		_patch(put.call([770, 540, 790, 470, 840, 440, 870, 470, 900, 520, 900, 560, 800, 560]), "f8bf4e")
+		for tip: Array in fan[1]:
+			bolt(put.call([785, 525, tip[0], tip[1]]), 2.0, Color("ffd45d"))
+	# La grande voile du dos.
+	_form(put.call([500, 180, 420, 206, 330, 228, 304, 270, 306, 312, 290, 350, 302, 400, 300, 446, 324, 486, 326, 524, 366, 580, 402, 612, 420, 642, 462, 660, 496, 682, 532, 688, 570, 692, 606, 682, 560, 620, 500, 560, 440, 460, 420, 360, 440, 260]), "e97d45")
+	_patch(put.call([500, 180, 430, 230, 380, 300, 372, 380, 390, 470, 440, 560, 510, 640, 606, 690, 620, 600, 480, 400, 520, 200]), "d75e40")
+	for one: Array in [[470, 210, 400, 222, 336, 236], [440, 282, 380, 280, 310, 312], [424, 346, 370, 352, 304, 398], [420, 408, 374, 430, 324, 488], [432, 466, 388, 500, 360, 556], [450, 512, 412, 550, 404, 608], [480, 560, 462, 600, 464, 656], [516, 596, 516, 640, 532, 684]]:
+		line(put.call(one), 2.6, 2.0, Color("ffd45d"))
+	# Le corps, d'un seul élan.
+	_form(put.call([692, 28, 650, 62, 600, 84, 550, 126, 500, 178, 450, 246, 420, 320, 412, 400, 432, 480, 480, 560, 540, 614, 620, 642, 700, 632, 752, 598, 792, 545, 770, 514, 736, 540, 700, 562, 654, 548, 616, 500, 604, 440, 620, 380, 660, 330, 704, 280, 748, 208, 766, 140, 784, 94]), "f8bf4e", true)
+	# Les écailles : le long du dos, une rangée sur deux décalée, trois ors mélangés comme sur la mosaïque.
+	var spine := _curve(put.call([560, 170, 520, 260, 502, 350, 510, 450, 556, 540, 640, 592, 716, 584, 770, 530]), false)
+	var body := mask.duplicate()
+	var plate := PackedVector2Array()
+	var edge: Array = put.call([470, 190, 540, 190, 600, 250, 690, 262, 720, 260, 640, 380, 640, 480, 690, 575, 745, 545, 760, 600, 660, 660, 500, 620, 380, 440, 400, 260])
+	for i in range(0, edge.size(), 2):
+		plate.append(Vector2(edge[i], edge[i + 1]))
+	for y in SIDE:
+		for x in SIDE:
+			var p := Vector2(x + 0.5, y + 0.5)
+			if not body[y * SIDE + x] or not Geometry2D.is_point_in_polygon(p, plate):
+				continue
+			var far := 0.0
+			var at := 0.0
+			var side := 0.0
+			var best := 1e9
+			for i in spine.size() - 1:
+				var q := Geometry2D.get_closest_point_to_segment(p, spine[i], spine[i + 1])
+				if p.distance_to(q) < best:
+					best = p.distance_to(q)
+					at = far + spine[i].distance_to(q)
+					side = best * signf((spine[i + 1] - spine[i]).cross(p - q))
+				far += spine[i].distance_to(spine[i + 1])
+			# La plus proche de la tête passe par-dessus la suivante.
+			for back in 3:
+				var row := floori(at / 7.0) + 1 - back
+				var shift := 4.5 if posmod(row, 2) else 0.0
+				var lane := roundi((side - shift) / 9.0)
+				var gap := Vector2(at - row * 7.0, side - lane * 9.0 - shift)
+				if back == 0 and gap.x > -99.0 and gap.length() > 5.6:
+					continue
+				var tone: String = ["f8bf4e", "ffd45d", "e97d45", "f8bf4e", "f1d3a8", "d29038", "ffd45d"][posmod(row * 5 + lane * 3 + row * lane, 7)]
+				image.set_pixel(x, y, Color("be772b") if gap.length() > 4.7 else Color(tone))
+				break
+	mask = body
+	_patch(put.call([410, 330, 404, 420, 430, 500, 480, 570, 550, 628, 640, 654, 730, 624, 800, 540, 745, 590, 690, 616, 620, 620, 556, 596, 500, 540, 455, 470, 436, 400]), "be772b")
+	# La joue, l'ouïe, et son gros œil rond qui a tout compté.
+	_form(put.call([548, 146, 580, 130, 620, 140, 664, 172, 692, 214, 690, 256, 640, 264, 590, 236, 552, 204, 540, 172]), "f1d3a8", true)
+	_patch(put.call([540, 170, 560, 200, 600, 232, 650, 250, 696, 240, 690, 262, 640, 268, 588, 240, 546, 206]), "d29038")
+	line(put.call([562, 176, 584, 212, 624, 234]), 1.8, 1.8, Color("be772b"))
+	line(put.call([584, 178, 604, 204, 636, 220]), 1.8, 1.8, Color("be772b"))
+	mask = body
+	_patch(put.call([700, 40, 770, 90, 764, 150, 744, 210, 700, 284, 690, 220, 720, 160, 740, 110]), "d29038")
+	var eye_at: Array = put.call([638, 112])
+	oval(eye_at[0], eye_at[1], 14.4, 14.4, Color("be772b"), false)
+	oval(eye_at[0], eye_at[1], 12.6, 12.6, Color("ffd45d"), false)
+	oval(eye_at[0], eye_at[1], 9.4, 9.4, ink, false)
+	oval(eye_at[0], eye_at[1], 7.8, 7.8, Color("f1f6f0"), false)
+	oval(eye_at[0] + 1, eye_at[1], 4.6, 4.6, Color("2a1721"), false)
+	oval(eye_at[0] - 0.6, eye_at[1] - 2, 1.5, 1.5, Color("f1f6f0"), false)
+	# Les barbillons, puis les grosses lèvres d'où sort l'eau.
+	for one: Array in [[764, 92, 786, 112, 790, 150, 776, 172], [776, 90, 800, 122, 808, 160, 794, 206]]:
+		line(put.call(one), 5.0, 3.0, Color("d75e40"), false)
+		_rim()
+	_form(put.call([684, 34, 692, 22, 710, 26, 750, 52, 786, 80, 790, 94, 776, 102, 740, 84, 700, 60, 684, 48]), "ffd45d", true)
+	_patch(put.call([686, 44, 720, 62, 770, 92, 792, 90, 780, 108, 730, 88, 680, 56]), "d29038")
+	# Les nageoires de devant.
+	for fan: Array in [[[596, 300, 630, 254, 660, 240, 690, 262, 704, 290, 716, 330, 706, 380, 686, 414, 656, 436, 632, 424, 614, 370], [[652, 246], [690, 272], [706, 318], [702, 372], [682, 408], [650, 430]], [600, 304]],
+			[[594, 492, 640, 466, 682, 456, 690, 500, 692, 540, 696, 580, 650, 556, 610, 524], [[678, 464], [686, 500], [690, 540], [688, 572]], [598, 496]]]:
+		_form(put.call(fan[0]), "e97d45", true)
+		_patch(put.call([fan[2][0], fan[2][1] - 20, fan[2][0] + 46, fan[2][1] - 30, fan[2][0] + 60, fan[2][1] + 30, fan[2][0] + 20, fan[2][1] + 60]), "d75e40")
+		for tip: Array in fan[1]:
+			bolt(put.call([fan[2][0], fan[2][1], tip[0], tip[1]]), 1.8, Color("ffd45d"))
+	_hull("77453d", Vector2(-1, -1), -150.0)

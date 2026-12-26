@@ -316,11 +316,13 @@ func _dex() -> void:
 	window.mouse_filter = MOUSE_FILTER_IGNORE
 	paper.add_child(window)
 	Ink.place(window, 24, 58, 312, 150)
-	var fish := Ink.sticker(window, FishDB.image_path(selected), 81, -4, 150)
+	# Un boss remplit toute son image : un peu plus petit, il ne passe pas sous son étiquette.
+	var side := 132.0 if boss else 150.0
+	var fish := Ink.sticker(window, FishDB.image_path(selected), 156 - side / 2.0, -4, side)
 	if known:
-		Ink.fish_sticker(fish, selected, 150, 1.06)
+		Ink.fish_sticker(fish, selected, side, 1.06)
 	else:
-		Ink.cutout(fish, 150, Ink.Look.PRINT, 1.06)
+		Ink.cutout(fish, side, Ink.Look.PRINT, 1.06)
 		fish.material.set_shader_parameter("print_ink", Color("e6d3a4d0"))
 	# Sa rareté, en étiquette à cheval sur le bas du portrait.
 	var rank := Ink.label(paper, FishDB.label(selected), 17, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -390,7 +392,7 @@ func _boss_slot(i: int, rect: Rect2) -> void:
 	var known := Game.unlocked[i]
 	var poster := Ink.scrap(sheet, rect.position.x, rect.position.y, rect.size.x, rect.size.y, Color("f3cf8a") if known else CARD_HIDDEN)
 	poster.draw.connect(func(): poster.draw_texture(TAPE, Vector2(rect.size.x / 2.0 - 50, -16)))
-	_fish_slot(i, Rect2(rect.position + Vector2(12, 14), rect.size - Vector2(24, 44)), 128.0)
+	_fish_slot(i, Rect2(rect.position + Vector2(12, 14), rect.size - Vector2(24, 48)), 114.0)
 	var title := Ink.label(poster, FishDB.get_fish(i).name if known else "Le boss", 18, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(title, 0, rect.size.y - 36, rect.size.x, 26)
 
