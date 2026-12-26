@@ -21,173 +21,519 @@ func _initialize() -> void:
 	quit()
 
 
-## Une forme aux bords droits, sans l'arrondi de solid().
-func _cut(flat: Array, tint: Color, held := false) -> void:
+# --- Le volume ------------------------------------------------------------------------------
+# Une pièce est peinte avec une gamme, du plus sombre au plus clair, selon la lumière qui tombe d'en haut à
+# gauche ; _shift() éclaircit ou assombrit ensuite d'un cran, sans jamais sortir de la gamme.
+
+const LIGHT := Vector3(-0.36, -0.72, 0.6)
+var _ramps: Array[Array] = []
+var _ramp_at := PackedInt32Array()
+var _tone := PackedInt32Array()
+
+
+static func _tints(all: String) -> Array:
+	return Array(all.split(" ")).map(func(one): return Color(one))
+
+
+## Une forme bombée sur « bulge » pixels, cernée là où elle passe devant une autre.
+func _part(inside: Callable, ramp: Array, bulge := 12.0, ink := DARK, rim := 1.6) -> void:
+	if _ramp_at.size() != SIDE * SIDE or image.is_invisible():
+		_ramps.clear()
+		_ramp_at.resize(SIDE * SIDE)
+		_ramp_at.fill(-1)
+		_tone.resize(SIDE * SIDE)
+	_ramps.append(ramp)
+	mask.resize(SIDE * SIDE)
+	mask.fill(0)
+	var deep := PackedFloat32Array()
+	deep.resize(SIDE * SIDE)
+	for y in SIDE:
+		for x in SIDE:
+			if inside.call(Vector2(x + 0.5, y + 0.5)):
+				mask[y * SIDE + x] = 1
+				deep[y * SIDE + x] = 999.0
+	# La distance au bord, en deux passages.
+	for back in [false, true]:
+		for n in range(SIDE * SIDE - 1, -1, -1) if back else range(SIDE * SIDE):
+			if not mask[n]:
+				continue
+			var x: int = n % SIDE
+			var y: int = n / SIDE
+			var way := 1 if back else -1
+			for o: Array in [[way, 0, 1.0], [0, way, 1.0], [way, way, 1.414], [-way, way, 1.414]]:
+				var q := Vector2i(x + o[0], y + o[1])
+				deep[n] = minf(deep[n], (deep[q.y * SIDE + q.x] if q.clamp(Vector2i.ZERO, Vector2i.ONE * (SIDE - 1)) == q else 0.0) + o[2])
+	for n in SIDE * SIDE:
+		if mask[n]:
+			deep[n] = bulge * sqrt(1.0 - pow(1.0 - minf(deep[n] / bulge, 1.0), 2.0))
+	for turn in 3:
+		var last := deep.duplicate()
+		for y in range(1, SIDE - 1):
+			for x in range(1, SIDE - 1):
+				var n := y * SIDE + x
+				if mask[n]:
+					deep[n] = (last[n] * 2.0 + last[n - 1] + last[n + 1] + last[n - SIDE] + last[n + SIDE]) / 6.0
+	# Le cerne, seulement sur ce qui est déjà peint : le tour du dessin vient à la fin.
+	if rim > 0.0:
+		var near := ceili(rim)
+		for y in SIDE:
+			for x in SIDE:
+				if mask[y * SIDE + x] or image.get_pixel(x, y).a == 0.0:
+					continue
+				for dy in range(-near, near + 1):
+					for dx in range(-near, near + 1):
+						var q := Vector2i(x + dx, y + dy)
+						if dx * dx + dy * dy <= rim * rim and q.clamp(Vector2i.ZERO, Vector2i.ONE * (SIDE - 1)) == q and mask[q.y * SIDE + q.x]:
+							image.set_pixel(x, y, ink)
+	var light := LIGHT.normalized()
+	for y in SIDE:
+		for x in SIDE:
+			var n := y * SIDE + x
+			if not mask[n]:
+				continue
+			var slope := Vector2(deep[n + 1] - deep[n - 1] if x % SIDE in range(1, SIDE - 1) else 0.0, deep[n + SIDE] - deep[n - SIDE] if y in range(1, SIDE - 1) else 0.0) / 2.0
+			var lit := Vector3(-slope.x, -slope.y, 1.0).normalized().dot(light)
+			_ramp_at[n] = _ramps.size() - 1
+			_tone[n] = 0 if lit < 0.02 else 1 if lit < 0.36 else 2 if lit < 0.83 else 3 if lit < 0.965 else 4
+			image.set_pixel(x, y, ramp[_tone[n]])
+
+
+func _shift(inside: Callable, by: int) -> void:
+	for y in SIDE:
+		for x in SIDE:
+			var n := y * SIDE + x
+			if _ramp_at[n] < 0 or not mask[n] or not inside.call(Vector2(x + 0.5, y + 0.5)):
+				continue
+			var ramp: Array = _ramps[_ramp_at[n]]
+			if image.get_pixel(x, y).is_equal_approx(ramp[_tone[n]]):
+				_tone[n] = clampi(_tone[n] + by, 0, 4)
+				image.set_pixel(x, y, ramp[_tone[n]])
+
+
+## Les mêmes formes que solid(), line() et oval(), à passer à _part() et _shift().
+func _blob(flat: Array) -> Callable:
+	var edge := _curve(flat)
+	return func(p): return Geometry2D.is_point_in_polygon(p, edge)
+
+func _cut(flat: Array) -> Callable:
 	var edge := PackedVector2Array()
 	for i in range(0, flat.size(), 2):
 		edge.append(Vector2(flat[i], flat[i + 1]))
-	_fill(func(p): return Geometry2D.is_point_in_polygon(p, edge), tint, held)
+	return func(p): return Geometry2D.is_point_in_polygon(p, edge)
+
+func _stroke(flat: Array, from: float, to: float) -> Callable:
+	var way := _curve(flat, false)
+	return func(p: Vector2):
+		for i in way.size() - 1:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, way[i], way[i + 1])) < lerpf(from, to, float(i) / way.size()) / 2.0:
+				return true
+		return false
+
+func _disc(x: float, y: float, a: float, b: float, turn := 0.0) -> Callable:
+	return func(p): return ((p - Vector2(x, y)).rotated(-turn) / Vector2(a, b)).length() < 1.0
 
 
-## Un flocon : trois traits croisés.
-func _flake(x: float, y: float, big: float, tint: Color) -> void:
-	for k in 3:
-		var way := Vector2.from_angle(PI * k / 3.0 + PI / 2.0) * big
-		bolt([x - way.x, y - way.y, x + way.x, y + way.y], 1.7, tint)
+## Un œil brillant, avec sa paupière.
+func _gaze(x: float, y: float, big := 1.0, iris := DARK) -> void:
+	oval(x, y, 6.6 * big, 7.0 * big, DARK, false)
+	oval(x, y, 5.2 * big, 5.6 * big, Color("fff8ea"), false)
+	oval(x + 0.9 * big, y + 0.2, 4.0 * big, 4.7 * big, DARK, false)
+	if iris != DARK:
+		oval(x + 1.1 * big, y + 1.8 * big, 2.8 * big, 2.6 * big, iris, false)
+		oval(x + 0.9 * big, y - 0.4, 2.1 * big, 2.5 * big, DARK, false)
+	oval(x + 0.1 * big, y - 1.8 * big, 1.7 * big, 1.7 * big, Color.WHITE, false)
+
+
+## Une branche de flocon et ses barbes.
+func _fern(x: float, y: float, way: float, far: float, wide: float, tint: Color, barbs := 2) -> void:
+	var along := Vector2.from_angle(way)
+	bolt([x, y, x + along.x * far, y + along.y * far], wide, tint)
+	for k in barbs:
+		var at := Vector2(x, y) + along * far * lerpf(0.42, 0.78, float(k) / maxf(barbs - 1, 1))
+		for side: float in [-1.0, 1.0]:
+			var tip := at + Vector2.from_angle(way + side * 0.95) * far * lerpf(0.32, 0.2, float(k) / maxf(barbs - 1, 1))
+			bolt([at.x, at.y, tip.x, tip.y], wide, tint)
+
+
+func _flake(x: float, y: float, big: float, tint: Color, wide := 1.7, barbs := 0) -> void:
+	for k in 6:
+		_fern(x, y, PI / 6.0 + PI * k / 3.0, big, wide, tint, barbs)
 
 
 # --- La banquise ----------------------------------------------------------------------------
 
 func morue_doudoune() -> void:
-	var skin := Color("b9a878")
-	var pale := Color("ece2bd")
-	var coat := Color("e4583f")
-	solid([30, 68, 18, 54, 6, 48, 9, 66, 6, 86, 19, 80, 32, 76], Color("8c7a50"))
-	on([28, 70, 16, 60, 11, 54, 14, 66, 11, 80, 20, 74], skin)
-	# Trois nageoires sur le dos, comme toutes les morues.
-	for one: Array in [[34, 58, 38, 44, 50, 54], [54, 50, 60, 34, 74, 48], [82, 48, 90, 36, 98, 52]]:
-		solid(one, Color("8c7a50"))
-	solid([24, 72, 40, 56, 66, 48, 94, 50, 112, 60, 121, 70, 112, 82, 92, 90, 62, 92, 38, 84], skin)
-	on([22, 80, 50, 84, 92, 80, 124, 72, 120, 96, 22, 100], pale)
-	for one: Array in [[96, 56], [103, 60], [31, 70], [36, 64]]:
-		oval(one[0], one[1], 2, 1.6, Color("8c7a50"))
-	# La doudoune, en boudins.
-	solid([40, 50, 56, 43, 78, 42, 90, 46, 92, 70, 88, 94, 66, 97, 44, 90, 37, 70], coat)
-	for x: float in [48, 60, 72, 84]:
-		line([x, 40, x + 4, 68, x - 1, 98], 2.2, 2.2, Color("a8332c"))
-		line([x - 7, 50, x - 4, 56], 3, 2.4, Color("ff8d6c"))
-	# Le col en fausse fourrure, et la fermeture.
+	var skin := _tints("5a4c34 86754a b3a26e d3c692 efe6c2")
+	var fin := _tints("4e4230 6f603f 94834f b5a56b d0c48c")
+	var puff := _tints("8e2433 bd3337 e2523f f77d55 ffb183")
+	var fur := _tints("a98a68 d3b78e f3e2c0 fff6e2 ffffff")
+	# La queue et les nageoires sortent du manteau.
+	_part(_blob([34, 70, 24, 60, 12, 46, 5, 44, 9, 58, 10, 68, 7, 80, 3, 92, 11, 91, 24, 80, 34, 76]), fin, 7)
+	for one: Array in [[30, 69, 10, 50], [30, 70, 14, 60], [30, 72, 14, 70], [30, 74, 12, 80], [30, 75, 9, 87]]:
+		_shift(_stroke(one, 2.0, 1.2), -1)
+	_part(_blob([44, 50, 44, 36, 50, 30, 60, 40, 64, 50]), fin, 6)
+	_part(_blob([64, 46, 66, 28, 73, 20, 82, 33, 86, 46]), fin, 6)
+	_part(_blob([46, 86, 44, 100, 50, 107, 60, 98, 62, 88]), fin, 6)
+	_part(_blob([22, 73, 32, 65, 46, 58, 46, 88, 32, 81]), skin, 12)
+	# Le bord côtelé, qui serre la queue.
+	_part(_blob([31, 62, 36, 56, 41, 58, 43, 73, 41, 86, 36, 88, 31, 83, 33, 73]), _tints("5c1a30 7c2434 9c2e38 bd3f40 d8584c"), 6)
 	for k in 6:
-		oval(91 + 2.5 * sin(k * 0.8), 48 + 8.6 * k, 6.4, 6.2, Color("fff2da"), false)
-	for k in 5:
-		oval(90 + 2 * sin(k), 52 + 8.6 * k, 2.6, 2.4, Color("dcc9a4"))
-	solid([58, 78, 72, 76, 74, 90, 64, 100, 54, 94], Color("a8332c"))
-	on([60, 80, 70, 79, 70, 89, 63, 95], coat)
-	eye(106, 64)
-	line([112, 78, 117, 78, 120, 74], 2.4, 2.2, DARK, false)
-	line([110, 84, 112, 90, 109, 95], 2.6, 2, Color("8c7a50"), false)
+		_shift(_stroke([31, 61 + 4.6 * k, 42, 59 + 5.4 * k], 1.3, 1.3), -1)
+	# Le col, côté pile, puis la tête qui en sort.
+	_part(_blob([86, 40, 95, 35, 104, 40, 108, 56, 108, 78, 103, 93, 94, 98, 86, 94]), _tints("8a6c50 a98a68 c9ab82 dcc49c efe0c0"), 5)
+	_part(_blob([82, 48, 94, 45, 106, 50, 117, 59, 123, 68, 122, 75, 114, 81, 106, 88, 94, 92, 82, 90]), skin, 15)
+	on([84, 84, 100, 82, 114, 76, 124, 73, 122, 84, 104, 98, 84, 98], Color("efe6c2"))
+	on([86, 91, 100, 88, 112, 81, 110, 90, 96, 98, 84, 98], Color("d3c692"))
+	for one: Array in [[101, 53, 1.8], [107, 57, 1.3], [98, 59, 1.4], [110, 63, 1.1], [102, 48, 1.2]]:
+		_shift(_disc(one[0], one[1], one[2], one[2]), -1)
+	line([106, 78, 113, 78, 121, 74], 2.2, 2, DARK)
+	line([99, 72, 96, 79, 99, 86], 1.6, 1.4, Color("86754a"))
+	_part(_stroke([112, 82, 114, 90, 110, 97], 4.4, 2.4), fin, 3)
+	oval(103, 75, 4, 2.2, Color("e79a7a"))
+	_gaze(108, 65)
+	# La doudoune : cinq boudins gonflés, cousus autour du poisson.
+	var seams := [[39, 16], [50, 23], [61.5, 27], [73, 28.5], [84, 27], [97, 22]]
+	for i in 5:
+		var ring := []
+		for k in 7:
+			var a := -PI / 2.0 + PI * k / 6.0
+			ring.append_array([seams[i][0] - 5 + 8 * cos(a), 72 - i * 0.7 + seams[i][1] * sin(a)])
+		var fat: float = maxf(seams[i][1], seams[i + 1][1]) + 4.6
+		var mid: float = (seams[i][0] + seams[i + 1][0]) / 2.0 - 5
+		ring.append_array([mid, 72 - i * 0.7 + fat])
+		for k in 7:
+			var a := PI / 2.0 - PI * k / 6.0
+			ring.append_array([seams[i + 1][0] - 5 + 8 * cos(a), 71.3 - i * 0.7 + seams[i + 1][1] * sin(a)])
+		ring.append_array([mid, 72 - i * 0.7 - fat])
+		_part(_blob(ring), puff, 8, Color("5c1a30"), 1.5)
+		# Le tissu plisse près des coutures, et brille là où il est tendu.
+		for one: Array in [[-0.62, 5], [-0.1, 6], [0.38, 5]]:
+			var fold := Vector2(seams[i][0] - 5 + 8 * sqrt(1.0 - one[0] * one[0]), 71.5 - i * 0.7 + seams[i][1] * one[0])
+			_shift(_stroke([fold.x, fold.y, fold.x + one[1], fold.y + 1.6], 2.0, 0.8), -1)
+		_shift(_stroke([mid + 4.5, 72 - fat + 8, mid + 7.4, 72 - fat + 14], 2.6, 1.8), 1)
+	# La manche, et la nageoire au bout.
+	_part(_blob([54, 94, 46, 102, 40, 114, 48, 118, 60, 111, 66, 100]), fin, 6)
+	for one: Array in [[57, 101, 45, 113], [61, 103, 51, 115]]:
+		_shift(_stroke(one, 1.8, 1.0), -1)
+	_part(_blob([52, 91, 60, 87, 69, 92, 70, 99, 63, 103, 54, 100]), puff, 7, Color("5c1a30"), 1.5)
+	_part(_blob([57, 81, 66, 77, 76, 83, 77, 91, 69, 96, 58, 90]), puff, 7, Color("5c1a30"), 1.5)
+	_shift(_stroke([64, 80, 71, 84], 2.4, 1.6), 1)
+	_part(_stroke([51, 97, 63, 105], 6, 6), _tints("5c1a30 7c2434 9c2e38 bd3f40 d8584c"), 4, Color("5c1a30"), 1.2)
+	# Le col en fausse fourrure, touffe par touffe.
+	_part(_stroke([86, 42, 93, 54, 95, 69, 93, 84, 86, 96], 11, 11), fur, 7, Color("5c1a30"), 1.5)
+	for k in 9:
+		var a := -PI / 2.0 + PI * k / 8.0
+		var at := Vector2(86 + 9 * cos(a), 69 + 28 * sin(a))
+		_part(_blob([at.x - 6, at.y - 3, at.x, at.y - 6, at.x + 6, at.y - 3, at.x + 5, at.y + 3, at.x + 2, at.y + 6.6, at.x - 3, at.y + 4.6, at.x - 6.4, at.y + 3]), fur, 6, Color("a98a68"), 1.0)
 
 
 func hareng_glacon() -> void:
-	# La queue dépasse : le glaçon était trop petit.
-	solid([28, 66, 14, 54, 4, 50, 8, 64, 5, 80, 16, 76, 30, 72], Color("5b7fa6"))
-	on([26, 67, 14, 60, 10, 56, 13, 65, 10, 74, 18, 70], Color("8fb4d4"))
-	_cut([26, 36, 44, 20, 114, 20, 119, 25, 119, 86, 102, 104, 30, 104, 26, 100], ICE)
-	# Le dessus et le côté du cube.
-	_cut([26, 36, 44, 20, 119, 20, 101, 37], SNOW, true)
-	_cut([101, 37, 119, 20, 119, 86, 101, 104], Color("8cc4e2"), true)
-	# Le hareng, pris dedans.
-	on([26, 68, 36, 58, 56, 52, 78, 54, 94, 66, 88, 78, 64, 84, 40, 80], Color("6f9cc4"))
-	on([26, 72, 50, 74, 94, 68, 92, 90, 26, 90], Color("d9eef8"))
-	on([52, 52, 60, 44, 70, 53], Color("5b7fa6"))
-	on([56, 84, 62, 92, 70, 82], Color("5b7fa6"))
-	line([36, 66, 56, 62, 76, 64], 1.8, 1.8, Color("4d7098"))
-	oval(82, 64, 5.4, 5.8, Color("fff8ea"))
-	oval(83, 64, 3.0, 3.6, DARK)
-	oval(82, 62, 1.3, 1.3, Color.WHITE)
-	line([84, 76, 88, 74, 91, 75], 2.2, 2.2, DARK)
-	# Reflets et bulles d'air.
-	line([32, 46, 32, 60], 3.4, 3.4, Color.WHITE)
-	line([39, 44, 39, 50], 3, 3, Color.WHITE)
-	line([90, 98, 76, 98], 3, 3, Color.WHITE)
-	for one: Array in [[48, 92, 2.4], [40, 96, 1.6], [84, 46, 2], [90, 50, 1.4]]:
-		oval(one[0], one[1], one[2], one[2], Color.WHITE)
+	# D'abord le hareng seul, cerné de bleu ; le glaçon se coule autour ensuite.
+	var skin := _tints("2f5684 4577a8 6d9fc8 a4c8e0 dcedf4")
+	var ink := Color("27456f")
+	_part(_blob([40, 68, 30, 58, 20, 52, 23, 66, 19, 82, 30, 78, 40, 72]), skin, 6, ink)
+	_part(_blob([60, 56, 66, 45, 74, 48, 80, 58]), skin, 5, ink)
+	_part(_blob([62, 84, 66, 94, 74, 90, 74, 82]), skin, 5, ink)
+	_part(_blob([34, 69, 48, 59, 66, 53, 84, 54, 98, 62, 104, 71, 98, 80, 82, 87, 62, 87, 46, 80]), skin, 13, ink)
+	on([34, 76, 60, 78, 84, 78, 106, 73, 100, 94, 40, 94], Color("dcedf4"))
+	on([48, 84, 66, 85, 84, 84, 100, 78, 96, 94, 48, 94], Color("a4c8e0"))
+	for row in 3:
+		for k in 5:
+			line([49 + 7 * k + 3 * row, 60 + 5 * row, 52 + 7 * k + 3 * row, 62.5 + 5 * row, 49 + 7 * k + 3 * row, 65 + 5 * row], 1.3, 1.3, Color("4577a8"))
+	line([79, 56, 76, 70, 79, 85], 1.8, 1.8, Color("4577a8"))
+	_part(_blob([72, 74, 64, 76, 58, 84, 68, 84, 76, 80]), skin, 4, ink)
+	oval(90, 67, 7.4, 7.8, ink, false)
+	oval(90, 67, 6.0, 6.4, Color("fff8ea"), false)
+	oval(91, 67.4, 3.2, 3.8, Color("1b2440"), false)
+	oval(89.6, 65.4, 1.5, 1.6, Color.WHITE, false)
+	oval(93.5, 79, 2.2, 2.7, ink, false)
+	oval(84, 77, 3.4, 2, Color("e7a3bd"), false)
+	var fish := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	fish.blit_rect(image, Rect2i(4, 0, SIDE - 4, SIDE), Vector2i(0, 4))
+	image.copy_from(fish)
+	var bare := image.duplicate() as Image
+	for y in range(1, SIDE - 1):
+		for x in range(1, SIDE - 1):
+			if bare.get_pixel(x, y).a == 0.0 and [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(o): return bare.get_pixelv(Vector2i(x, y) + o).a > 0.0):
+				fish.set_pixel(x, y, ink)
+	image.fill(Color.TRANSPARENT)
+	# Le bloc : une face, un dessus, un côté, et des coins usés.
+	var face := _cut([12, 44, 16, 39, 91, 39, 95, 43, 95, 106, 90, 112, 17, 112, 12, 107])
+	var roof := _cut([14, 40, 31, 20, 36, 17, 111, 17, 116, 20, 96, 41, 92, 39, 16, 39])
+	var side := _cut([94, 42, 116, 20, 119, 25, 119, 86, 114, 92, 95, 111, 95, 43])
+	for y in SIDE:
+		for x in SIDE:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var tint: Color
+			var seen := Color.TRANSPARENT
+			if roof.call(p):
+				seen = fish.get_pixel(clampi(x - 3, 0, SIDE - 1), mini(y + 13, SIDE - 1))
+				tint = Color("e6f7fc") if p.y > 22 else Color("f8fdff")
+				tint = seen.lerp(tint, 0.72) if seen.a > 0.0 else tint
+			elif side.call(p):
+				# La glace casse l'image : de ce côté, il paraît plus bas.
+				seen = fish.get_pixel(x - 2, maxi(y - 4, 0))
+				tint = Color("6db2d6") if p.y + p.x * 0.9 < 175 else Color("5a9cc6")
+				tint = seen.lerp(tint, 0.42) if seen.a > 0.0 else tint
+			elif face.call(p):
+				seen = fish.get_pixel(x, y)
+				var rind := minf(minf(p.x - 12, 95 - p.x), minf(p.y - 39, 112 - p.y))
+				tint = Color("cdeefa") if rind < 5 else Color("aadff3") if rind < 11 else Color("8fd0ec")
+				tint = seen.lerp(Color("a6dcf2"), 0.2) if seen.a > 0.0 else tint
+			else:
+				continue
+			image.set_pixel(x, y, tint)
+	mask.fill(1)
+	# Les arêtes du fond, vues à travers ; elles s'arrêtent derrière le poisson.
+	for one: Array in [[34, 40, 34, 91, 0], [34, 91, 94, 91, 0], [34, 91, 15, 110, 0]]:
+		var a := Vector2(one[0], one[1])
+		var b := Vector2(one[2], one[3])
+		for k in 120:
+			var q := Vector2i(a.lerp(b, k / 119.0))
+			if fish.get_pixelv(q).a == 0.0 and k % 8 < 6:
+				image.set_pixelv(q, Color("d6f2fb"))
+	# Devant lui : les reflets de la face, posés par-dessus ses écailles.
+	for band: Array in [[_cut([46, 39, 60, 39, 21, 112, 13, 112, 13, 100]), 0.34], [_cut([65, 39, 70, 39, 31, 112, 26, 112]), 0.34], [_cut([108, 28, 112, 24, 103, 103, 99, 107]), 0.3]]:
+		for y in SIDE:
+			for x in SIDE:
+				var p := Vector2(x + 0.5, y + 0.5)
+				if (face.call(p) or side.call(p)) and band[0].call(p):
+					image.set_pixel(x, y, image.get_pixel(x, y).lerp(Color.WHITE, band[1]))
+	# Une fêlure qui passe devant sa queue, et des bulles prises dans la glace.
+	bolt([95, 101, 85, 97, 80, 102, 70, 98, 64, 103], 1.5, Color.WHITE)
+	bolt([85, 97, 83, 92], 1.2, Color.WHITE)
+	bolt([80, 102, 78, 108], 1.2, Color.WHITE)
+	for one: Array in [[48, 50, 3.0], [55, 46, 1.8], [44, 96, 2.6], [52, 101, 1.7], [82, 47, 2.4], [108, 60, 2.2], [104, 50, 1.4]]:
+		oval(one[0], one[1], one[2], one[2], Color("f8fdff"))
+		if one[2] > 2.0:
+			oval(one[0] + 0.3, one[1] + 0.3, one[2] - 1.2, one[2] - 1.2, Color("9ad6ee"))
+	# Les arêtes de devant accrochent la lumière ; du givre mange les coins.
+	bolt([15, 41, 93, 41], 2.2, Color.WHITE)
+	bolt([95, 42, 95, 110], 2.2, Color("eafaff"))
+	bolt([95, 41, 117, 21], 2.0, Color.WHITE)
+	bolt([14, 43, 14, 72], 2.2, Color.WHITE)
+	for one: Array in [[13, 111, -0.9, 13], [13, 111, -0.35, 11], [13, 111, -1.35, 10], [94, 43, 2.5, 11], [94, 43, 2.0, 9], [94, 43, 2.95, 9]]:
+		_fern(one[0], one[1], one[2], one[3], 1.4, Color.WHITE, 2)
+	# Un peu de neige oubliée sur le dessus.
+	_part(_blob([30, 26, 38, 17, 50, 13, 62, 15, 74, 12, 84, 18, 82, 24, 72, 26, 64, 31, 54, 27, 44, 30, 36, 29]), _tints("a9cfe4 c8e4f0 e9f6fb ffffff ffffff"), 6, Color("8cc4e2"), 1.2)
 
 
 func truite_flocon() -> void:
-	var lilac := Color("9fb4e8")
-	var deep := Color("6478c0")
-	solid([30, 66, 16, 52, 5, 46, 10, 66, 5, 86, 18, 80, 32, 74], deep)
-	on([28, 68, 15, 58, 11, 53, 15, 66, 11, 79, 20, 73], lilac)
-	solid([52, 52, 56, 34, 74, 40, 80, 52], deep)
-	on([57, 52, 60, 40, 71, 44, 74, 52], lilac)
-	solid([34, 58, 36, 48, 44, 54], deep)
-	solid([24, 70, 42, 54, 70, 46, 98, 50, 118, 64, 116, 74, 96, 86, 66, 90, 40, 82], lilac)
-	on([24, 50, 70, 44, 120, 52, 118, 62, 90, 55, 60, 54, 30, 66], deep)
-	on([24, 80, 60, 80, 122, 72, 120, 98, 24, 98], SNOW)
-	line([32, 71, 62, 68, 96, 66], 3, 5, Color("f0a0c4"))
-	_flake(56, 60, 5, SNOW)
-	_flake(74, 57, 6, SNOW)
-	_flake(42, 66, 4, SNOW)
-	_flake(88, 60, 3.6, SNOW)
-	solid([60, 82, 74, 82, 74, 94, 64, 102, 56, 96], deep)
-	on([62, 84, 70, 84, 70, 92, 63, 97], lilac)
-	line([92, 56, 88, 68, 93, 80], 2, 2, deep)
-	eye(104, 62)
-	oval(98, 72, 3.6, 2.2, Color("ffb3cc"))
-	line([107, 77, 113, 76, 117, 72], 2.4, 2.2, DARK, false)
+	var skin := _tints("3d4a98 5f77c8 8fa9ea bcd0fa ecf4ff")
+	var glass := _tints("5a86d0 86b4ea b4d8f8 d4ecfd f2fbff")
+	var ink := Color("35408a")
+	# La queue : une moitié de flocon, tendue de glace fine.
+	_part(_cut([32, 67, 27, 52, 21, 42, 17, 34, 15, 45, 7, 43, 12, 54, 3, 57, 9, 64, 1, 70, 10, 74, 4, 84, 13, 83, 9, 94, 18, 90, 18, 102, 25, 91, 30, 80, 34, 73]), glass, 6)
+	for one: Array in [[-1.95, 29], [-2.5, 28], [-3.05, 28], [2.68, 28], [2.05, 31]]:
+		_fern(31, 69, one[0], one[1], 1.7, Color.WHITE, 3)
+	# Le dos porte un éventail du même givre.
+	_part(_cut([48, 56, 46, 40, 41, 29, 52, 33, 54, 20, 62, 30, 70, 20, 73, 33, 84, 30, 80, 41, 92, 45, 88, 54]), glass, 6)
+	for one: Array in [[56, 52, -2.05, 24], [62, 50, -1.75, 27], [69, 50, -1.3, 28], [76, 50, -0.95, 22], [82, 51, -0.5, 13]]:
+		_fern(one[0], one[1], one[2], one[3], 1.6, Color.WHITE, 2)
+	_part(_cut([48, 82, 40, 92, 36, 103, 46, 98, 52, 105, 56, 95, 62, 88]), glass, 5)
+	_fern(54, 86, 2.25, 17, 1.5, Color.WHITE, 2)
+	_fern(56, 87, 1.8, 16, 1.5, Color.WHITE, 1)
+	# Le corps, bien fuselé.
+	_part(_blob([26, 70, 40, 60, 58, 52, 80, 48, 100, 51, 115, 60, 124, 70, 117, 78, 102, 86, 80, 91, 58, 88, 40, 79]), skin, 17)
+	on([30, 76, 58, 79, 90, 79, 126, 72, 116, 92, 80, 98, 40, 92], Color("ecf4ff"))
+	on([46, 84, 66, 86, 88, 86, 112, 79, 104, 96, 60, 98], Color("c9d8f8"))
+	# Écailles en croissants sur le dos, puis la bande rose des truites.
+	for row in 3:
+		for k in 7:
+			var at := Vector2(44 + 8.0 * k + 4.0 * (row % 2), 54 + 6.0 * row)
+			_shift(func(p: Vector2): return absf(p.distance_to(at) - 3.8) < 0.62 and p.x > at.x + 0.6, -1)
+	line([33, 72, 60, 71, 92, 69, 100, 68], 2.4, 5.6, Color("e58fc0"))
+	line([44, 70.5, 66, 69.8, 94, 67.6], 1.4, 2.2, Color("ffc3de"))
+	for one: Array in [[50, 58, 1.5], [58, 54, 1.3], [84, 53, 1.4], [92, 54, 1.2], [44, 63, 1.2]]:
+		oval(one[0], one[1], one[2], one[2], ink)
+	# Son flocon à elle, unique au monde.
+	_flake(70, 66, 12.5, Color("4f63b8"), 3.8, 2)
+	_flake(70, 66, 12, Color.WHITE, 1.6, 2)
+	_flake(50, 67, 5.6, Color.WHITE, 1.1)
+	_flake(89, 61, 4.6, Color.WHITE, 1.1)
+	# La tête.
+	line([99, 53, 95, 66, 98, 82], 2.0, 1.8, ink)
+	_shift(_stroke([102, 56, 99, 67, 101, 79], 3, 2.4), 1)
+	line([110, 79, 117, 78, 123, 73], 2.2, 2, DARK)
+	oval(105, 76, 4, 2.3, Color("ff9fc6"))
+	_gaze(109, 65, 1.0, Color("5b4fc0"))
+	_part(_cut([78, 80, 90, 81, 86, 92, 80, 91, 77, 101, 71, 94, 63, 98, 67, 88]), glass, 5, ink)
+	_fern(85, 83, 2.35, 20, 1.5, Color.WHITE, 2)
 
 
 func crabe_moufle() -> void:
-	var shell := Color("8ec3e0")
-	var deep := Color("4f88b4")
-	var wool := Color("dc4a48")
+	var shell := _tints("28507e 3f7cad 6cb0d6 a3d8ee e2f7fc")
+	var limb := _tints("234569 35699a 5799c4 86c2e0 c4e8f4")
+	var wool := _tints("8c1f38 b72c3e dc4a48 f07060 ff9d84")
+	var cuff := _tints("a9b4cc cdd6e6 f0f4fa ffffff ffffff")
+	# Les pattes, de derrière à devant, en trois articles.
 	for k: float in [-1.0, 1.0]:
-		for one: Array in [[24, 74, 40, 72, 48, 84], [24, 80, 38, 84, 44, 98], [20, 84, 30, 94, 32, 108]]:
-			line([64 + k * one[0], one[1], 64 + k * one[2], one[3], 64 + k * one[4], one[5]], 7, 4, deep, false)
-		line([64 + k * 24, 66, 64 + k * 40, 58, 64 + k * 42, 46], 8, 8, deep, false)
-	# Deux moufles tricotées, avec leur revers.
+		for one: Array in [[24, 76, 40, 66, 49, 76, 53, 88], [24, 82, 42, 79, 49, 91, 49, 103], [20, 88, 36, 91, 40, 104, 36, 116]]:
+			_part(_stroke([64 + k * one[4], one[5], 64 + k * (one[4] + one[6]) / 2.0 + k, (one[5] + one[7]) / 2.0, 64 + k * one[6], one[7]], 7, 1.6), limb, 4)
+			_part(_stroke([64 + k * one[2], one[3], 64 + k * one[4], one[5]], 8, 7), limb, 4)
+			_part(_stroke([64 + k * one[0], one[1], 64 + k * one[2], one[3]], 9, 8.4), limb, 5)
+		# Le bras, plié, prêt à saluer.
+		_part(_stroke([64 + k * 24, 70, 64 + k * 34, 64], 11, 11), limb, 6)
+		_part(_stroke([64 + k * 37, 62, 64 + k * 42, 52, 64 + k * 41, 44], 11.5, 10), limb, 6)
+	# Le cordon qui relie les moufles, pour ne pas les perdre.
+	line([29, 46, 40, 55, 54, 56, 64, 54, 74, 56, 88, 55, 99, 46], 3.4, 3.4, DARK, false)
+	line([29, 46, 40, 55, 54, 56, 64, 54, 74, 56, 88, 55, 99, 46], 1.7, 1.7, Color("f0f4fa"))
+	# Les yeux, au bout de leurs tiges.
+	for x: float in [53, 75]:
+		_part(_stroke([x + (64 - x) * 0.15, 66, x, 52], 7, 6), limb, 4)
+	# La carapace, avec ses bosses et son bord dentelé.
+	_part(_cut([31, 79, 28, 72, 34, 71, 35, 65, 41, 66, 44, 60, 50, 62, 55, 58, 60, 60, 64, 58, 68, 60, 73, 58, 78, 62, 84, 60, 87, 66, 93, 65, 94, 71, 100, 72, 97, 79, 93, 89, 84, 98, 74, 103, 64, 104, 54, 103, 44, 98, 35, 89]), shell, 17)
+	_shift(_stroke([46, 73, 52, 80, 50, 88], 1.8, 1.2), -1)
+	_shift(_stroke([82, 73, 76, 80, 78, 88], 1.8, 1.2), -1)
+	_shift(_stroke([56, 70, 64, 73, 72, 70], 1.6, 1.6), -1)
+	for one: Array in [[42, 72, 2], [48, 68, 1.5], [86, 72, 2], [80, 68, 1.5], [40, 80, 1.6], [88, 80, 1.6], [60, 66, 1.4], [68, 66, 1.4]]:
+		_shift(_disc(one[0], one[1], one[2], one[2]), 1)
+	# Le ventre et la bouche.
+	on([34, 90, 50, 91, 64, 93, 78, 91, 94, 90, 84, 104, 64, 108, 44, 104], Color("e2f7fc"))
+	on([44, 98, 64, 101, 84, 98, 76, 106, 64, 108, 52, 106], Color("b9dced"))
+	line([57, 84, 60, 87, 64, 88, 68, 87, 71, 84], 2.4, 2.4, DARK)
+	on([60, 88, 68, 88, 66, 92, 62, 92], Color("e8607a"))
+	oval(48, 86, 4.4, 2.6, Color("f79cb6"))
+	oval(80, 86, 4.4, 2.6, Color("f79cb6"))
+	_gaze(53, 49, 1.12)
+	_gaze(75, 49, 1.12)
+	# Les moufles : le pouce, la main, le revers.
 	for k: float in [-1.0, 1.0]:
-		var x := 64 + k * 42
-		solid([x - 13, 42, x - 15, 24, x - 6, 12, x + 7, 13, x + 14, 26, x + 12, 42], wool)
-		solid([x - k * 11, 38, x - k * 22, 32, x - k * 24, 22, x - k * 17, 20, x - k * 10, 28], wool)
-		bolt([x - 9, 28, x - 4, 23, x + 1, 28, x + 6, 23, x + 11, 28], 2.4, SNOW)
-		solid([x - 14, 38, x + 13, 38, x + 13, 47, x - 14, 47], SNOW)
-		for d: float in [-8, -1, 6]:
-			line([x + d, 38, x + d, 48], 1.6, 1.6, Color("c4d4e4"))
-	solid([30, 76, 40, 60, 64, 54, 88, 60, 98, 76, 88, 94, 64, 100, 40, 94], shell)
-	on([28, 84, 64, 90, 100, 84, 96, 106, 32, 106], SNOW)
-	on([42, 62, 64, 56, 78, 60, 60, 63, 46, 70], Color("c4e6f6"))
-	_flake(64, 66, 4.4, SNOW)
-	eye(54, 74)
-	eye(73, 74)
-	line([58, 85, 64, 88, 70, 85], 2.4, 2.4, DARK, false)
-	oval(45, 83, 4, 2.4, Color("ffb3cc"))
-	oval(83, 83, 4, 2.4, Color("ffb3cc"))
+		var x := 64 + k * 43
+		_part(_blob([x - k * 8, 36, x - k * 15, 34, x - k * 22, 27, x - k * 23, 20, x - k * 18, 17, x - k * 12, 22, x - k * 7, 26]), wool, 7)
+		_knit(x)
+		_part(_blob([x - k * 13, 38, x - k * 15, 24, x - k * 12, 11, x - k * 3, 5, x + k * 8, 7, x + k * 15, 17, x + k * 16, 30, x + k * 13, 39]), wool, 13)
+		_knit(x)
+		# Le jacquard : un flocon, et deux rangs de points.
+		_flake(x + k * 0.5, 19, 8.4, Color.WHITE, 1.15, 1)
+		for d in range(-14, 16, 4):
+			on([x + d, 31, x + d + 2, 31, x + d + 2, 33, x + d, 33], Color.WHITE)
+		_part(_blob([x - 15, 36, x, 34.5, x + 15, 36, x + 16.5, 41, x + 15, 47, x, 48.5, x - 15, 47, x - 16.5, 41]), cuff, 6)
+		for d in range(-12, 14, 4):
+			_shift(_stroke([x + d, 35, x + d, 48], 1.4, 1.4), -1)
+
+
+## Des mailles en V sur la dernière pièce.
+func _knit(x: float) -> void:
+	_shift(func(p: Vector2):
+		var across := absf(fposmod(p.x - x, 5.0) - 2.5)
+		return fposmod(p.y + across, 4.0) < 1.0, -1)
 
 
 func poisson_manchot() -> void:
-	var coat := Color("35405e")
-	var light := Color("56658c")
-	var beak := Color("ff9a3d")
-	solid([28, 72, 16, 60, 5, 56, 10, 72, 4, 90, 18, 88, 32, 80], beak)
-	on([26, 74, 15, 66, 11, 62, 15, 73, 11, 83, 19, 80], Color("ffc36b"))
-	solid([24, 76, 38, 56, 60, 42, 84, 36, 106, 42, 114, 58, 108, 76, 88, 92, 60, 97, 36, 90], coat)
-	on([24, 90, 46, 76, 72, 74, 86, 60, 100, 52, 116, 58, 116, 100, 30, 104], SNOW)
-	on([52, 46, 82, 38, 100, 43, 78, 44, 56, 54], light)
-	# L'aile, levée pour garder l'équilibre.
-	solid([56, 66, 72, 64, 66, 78, 48, 92, 34, 104, 34, 92, 44, 76], coat)
-	on([58, 69, 66, 68, 58, 78, 42, 93, 46, 80], light)
-	for one: Array in [[70, 94, 66, 104, 76, 107, 82, 101], [84, 90, 84, 100, 94, 101, 97, 94]]:
-		solid(one, beak)
-	# Le bec, puis une écharpe tricotée par quelqu'un qui l'aime.
-	solid([106, 54, 116, 53, 125, 60, 116, 67, 107, 66], beak)
-	on([106, 61, 126, 61, 116, 69, 106, 68], Color("d8702a"))
-	solid([78, 82, 88, 74, 104, 68, 110, 74, 102, 84, 86, 91], Color("57b894"))
-	for x: float in [84, 92, 100]:
-		line([x, 74, x + 3, 88], 2, 2, Color("e9fff2"))
-	solid([80, 84, 90, 88, 86, 104, 88, 113, 76, 111, 76, 98], Color("57b894"))
-	on([74, 103, 90, 105, 90, 108, 74, 106], Color("e9fff2"))
-	eye(99, 55)
-	oval(91, 65, 4, 2.4, Color("ffb3cc"))
+	var coat := _tints("171c32 28314f 3e4c74 6377a4 9cb2d6")
+	var down := _tints("8fa9ca bdd2e6 e9f3fa ffffff ffffff")
+	var beak := _tints("a84a1c d56a22 f7923a ffb763 ffdca0")
+	var snow := _tints("9cc4de c2e0ef e8f6fb ffffff ffffff")
+	# La neige soulevée derrière lui.
+	for one: Array in [[12, 104, 8, 6], [5, 96, 3.4, 3], [22, 107, 9, 6]]:
+		_part(_disc(one[0], one[1], one[2], one[3]), snow, 5, Color("7fb0d0"), 1.2)
+	# Les pattes, qui traînent en l'air.
+	for one: Array in [[22, 78, 14, 74, 8, 66, 3, 66, 3, 72, 0.5, 76, 4, 79, 5, 84, 12, 84, 22, 86], [28, 86, 18, 86, 11, 80, 7, 82, 8, 87, 5, 91, 10, 93, 13, 97, 19, 95, 28, 94]]:
+		_part(_blob(one), beak, 5)
+	_part(_cut([26, 76, 12, 72, 17, 80, 13, 84, 28, 88]), coat, 5)
+	# Le corps : une goutte, lancée sur le ventre.
+	_part(_blob([20, 84, 30, 71, 48, 62, 66, 58, 78, 50, 84, 38, 94, 30, 106, 31, 114, 40, 114, 53, 109, 63, 110, 77, 107, 91, 96, 101, 76, 105, 50, 104, 30, 98]), coat, 19)
+	# Le ventre blanc remonte jusqu'aux joues.
+	var white := _blob([24, 94, 44, 96, 66, 92, 84, 82, 93, 69, 94, 58, 88, 50, 93, 42, 103, 40, 110, 47, 118, 46, 118, 100, 96, 112, 30, 112])
+	var body := mask.duplicate()
+	_part(func(p: Vector2): return body[int(p.y) * SIDE + int(p.x)] and white.call(p), down, 15, coat[1], 0.0)
+	_shift(_blob([28, 99, 60, 100, 92, 94, 106, 80, 114, 84, 100, 112, 28, 112]), -1)
+	for one: Array in [[70, 97], [80, 93], [90, 87], [60, 99]]:
+		_shift(_stroke([one[0], one[1], one[0] + 2, one[1] + 2.4, one[0] + 5, one[1] + 1], 1.3, 1.3), -1)
+	# La tache dorée du cou.
+	on([90, 60, 94, 54, 99, 60, 98, 70, 92, 76, 90, 68], Color("ffd35e"))
+	on([92, 66, 97, 63, 97, 70, 92, 76], Color("f7923a"))
+	# Des plumes lustrées sur le dos.
+	for one: Array in [[38, 72, 50, 66, 62, 63], [46, 76, 58, 70, 70, 66], [88, 38, 94, 34, 102, 34]]:
+		_shift(_stroke(one, 2.6, 1.4), 1)
+	# Le bec, ouvert de joie.
+	_part(_blob([108, 53, 113, 55, 118, 58, 113, 61, 107, 59]), beak, 4)
+	_part(_blob([107, 44, 113, 43, 122, 49, 123, 53, 115, 53, 107, 54]), beak, 5)
+	line([109, 53, 115, 53.4, 121, 52.4], 1.6, 1.4, Color("6e2a18"))
+	oval(101, 57, 4, 2.6, Color("ff9fb0"))
+	_gaze(99.5, 47, 0.95)
+	# L'aile de devant, plaquée en arrière par la vitesse.
+	_part(_blob([84, 68, 78, 60, 64, 54, 48, 46, 34, 36, 29, 37, 34, 50, 46, 64, 60, 76, 74, 82, 83, 78]), coat, 9)
+	_shift(_stroke([76, 66, 58, 58, 42, 47], 4, 1.6), 1)
+	_shift(_stroke([74, 77, 58, 70, 45, 59], 2.4, 1.2), -1)
+	# La vague de neige sous le ventre.
+	_part(_blob([24, 106, 34, 100, 46, 104, 58, 101, 70, 105, 84, 101, 96, 100, 106, 92, 117, 90, 124, 97, 119, 101, 113, 99, 114, 106, 104, 112, 80, 114, 50, 114, 30, 113]), snow, 7, Color("7fb0d0"), 1.4)
+	for one: Array in [[121, 82, 2.6], [115, 77, 1.7], [4, 87, 1.8]]:
+		_part(_disc(one[0], one[1], one[2], one[2]), snow, 3, Color("7fb0d0"), 0.8)
 
 
 func meduse_aurore() -> void:
-	# Des rideaux de lumière, comme dans le ciel du nord.
-	for one: Array in [[38, 62, 28, 84, 36, 100, 24, 120, "5be0b0"], [52, 64, 46, 88, 54, 104, 46, 124, "6fd0ee"], [66, 64, 66, 86, 60, 104, 66, 125, "a98cf2"], [80, 64, 86, 86, 78, 104, 86, 123, "f08ad0"], [92, 60, 100, 82, 94, 100, 106, 116, "5be0b0"]]:
-		var tint := Color(one[8])
-		line(one.slice(0, 8), 13, 6, tint, false)
-		line([one[0] - 2, one[1], one[2] - 2, one[3], one[4] - 2, one[5], one[6], one[7] - 4], 4, 2, tint.lightened(0.5))
-	solid([24, 62, 24, 40, 38, 20, 64, 12, 90, 20, 104, 40, 104, 62, 94, 70, 84, 64, 74, 71, 64, 65, 54, 71, 44, 64, 34, 70], Color("4a57b8"))
-	on([28, 58, 34, 38, 52, 24, 74, 22, 92, 36, 98, 58, 80, 60, 64, 58, 46, 60], Color("5f7de0"))
-	on([28, 50, 44, 36, 62, 40, 80, 30, 98, 38, 101, 50, 82, 44, 64, 52, 46, 47, 30, 60], Color("5be0b0"))
-	on([36, 48, 48, 41, 62, 45, 80, 36, 94, 40, 82, 40, 64, 49, 46, 44], Color("c4ffe0"))
-	line([36, 34, 44, 24, 54, 19], 4, 3, Color("c9d6ff"))
-	for one: Array in [[62, 24, 2], [76, 26, 1], [88, 34, 1], [50, 30, 1]]:
-		star(one[0], one[1], one[2], Color("fff6b8"))
-	eye(56, 59)
-	eye(76, 59)
-	line([63, 66, 66, 68, 70, 66], 2.2, 2.2, DARK, false)
+	var night := _tints("141a4a 232b78 3a3fa6 6a5fd0 a99cf4")
+	# Les couleurs d'une aurore, du bas du rideau vers le haut du ciel.
+	var sky := _tints("e4ffd8 9dffb8 4df0a0 2bcfae 35a4d4 5c78e8 8f5ce4 c653d2 f07cc8")
+	# Les filaments, tout au fond.
+	for one: Array in [[26, 52, 13, 72, 19, 90, 8, 106], [102, 52, 115, 72, 109, 90, 120, 106], [40, 54, 34, 84, 42, 104, 36, 123], [88, 54, 94, 84, 86, 104, 92, 123]]:
+		line(one, 3.4, 1.6, Color("5c78e8"), false)
+		var way := _curve(one, false)
+		for k in range(3, way.size(), 4):
+			oval(way[k].x, way[k].y, 2.1, 2.1, Color("9dffb8"), false)
+	# Ses bras sont des rubans d'aurore : un ourlet vif d'un côté, des rayons qui s'éteignent de l'autre.
+	for one: Array in [[[46, 52, 58, 72, 44, 94, 53, 119], 13.0, -1], [[82, 52, 70, 72, 84, 94, 75, 119], 13.0, 1],
+			[[33, 52, 22, 70, 35, 90, 21, 113], 14.0, -1], [[95, 52, 106, 70, 93, 90, 107, 113], 14.0, 1], [[60, 54, 53, 76, 69, 97, 59, 119], 16.0, -1]]:
+		_ribbon(one[0], one[1], one[2], sky)
+	# L'ombrelle : un morceau de nuit.
+	_part(_blob([19, 52, 18, 38, 26, 22, 42, 10, 64, 6, 86, 10, 102, 22, 110, 38, 109, 52, 101, 59, 92, 54, 83, 61, 74, 56, 64, 62, 54, 56, 45, 61, 36, 54, 27, 59]), night, 22)
+	_shift(_blob([30, 52, 34, 34, 48, 22, 64, 19, 80, 22, 94, 34, 98, 52, 80, 58, 48, 58]), -1)
+	# Dedans, l'aurore ondule : chaque rideau a un ourlet vif et s'éteint vers le haut, rayon par rayon.
+	for veil: Array in [[36.0, 5.0, 0.0, 15.0, 3], [48.0, 4.0, 2.2, 14.0, 1]]:
+		for y in SIDE:
+			for x in range(22, 107):
+				if not mask[y * SIDE + x]:
+					continue
+				var hem: float = veil[0] + veil[1] * sin(x * 0.115 + veil[2]) + 2.0 * sin(x * 0.27 + veil[2])
+				var ray: float = veil[3] * (0.62 + 0.38 * sin(floorf(x / 2.0) * 2.4 + veil[2]))
+				var up := (hem - y) / ray
+				var edge := minf(x - 22, 106 - x) / 9.0
+				if up < 0.0 or up > minf(1.0, edge):
+					continue
+				image.set_pixel(x, y, sky[mini(int(up * 7.0) + (0 if veil[4] == 1 else 1), 8)])
+	# Les étoiles, et la lumière sur le verre.
+	for one: Array in [[46, 18, 1], [60, 13, 1], [77, 17, 2], [92, 27, 1], [34, 29, 1], [66, 22, 1], [86, 20, 0]]:
+		star(one[0], one[1], one[2], Color("fffbe0"))
+	line([27, 36, 32, 25, 41, 17], 3.4, 2.4, Color("dcd6ff"))
+	line([45, 14.5, 49, 13], 2.4, 2, Color("dcd6ff"))
+	# Le bord, brodé de petites lumières.
+	line([20, 50, 27, 56, 36, 51, 45, 58, 54, 53, 64, 59, 74, 53, 83, 58, 92, 51, 101, 56, 108, 50], 2.6, 2.6, Color("4df0a0"))
+	for one: Array in [[27, 56], [45, 58], [64, 59], [83, 58], [101, 56]]:
+		oval(one[0], one[1], 2.2, 2.2, Color("e4ffd8"))
+
+
+## Un ruban de lumière le long de ce trait, étalé à gauche (1) ou à droite (-1), qui s'affine en tombant.
+func _ribbon(flat: Array, wide: float, side: int, sky: Array) -> void:
+	var way := _curve(flat, false)
+	var fades := {}
+	for y in SIDE:
+		for x in SIDE:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var best := 99.0
+			var along := 0.0
+			var over := 0.0
+			for i in way.size() - 1:
+				var q := Geometry2D.get_closest_point_to_segment(p, way[i], way[i + 1])
+				if p.distance_to(q) < best:
+					best = p.distance_to(q)
+					along = i + way[i].distance_to(q) / way[i].distance_to(way[i + 1])
+					over = (way[i + 1] - way[i]).normalized().cross(p - q) * side
+			var t := along / (way.size() - 1)
+			var full := wide * (1.0 - 0.72 * t * t)
+			# Chaque rayon a sa longueur : le bord éteint est frangé.
+			var ray := full * (0.8 + 0.2 * sin(floorf(along * 1.5) * 2.4))
+			if best < 1.2 or over > 0.0 and best < ray:
+				fades[Vector2i(x, y)] = 0.0 if over <= 0.0 else best / full + 0.05 * sin(floorf(along * 1.5) * 3.7)
+	for at: Vector2i in fades:
+		if at.clamp(Vector2i.ONE, Vector2i.ONE * (SIDE - 2)) != at:
+			continue
+		for o: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if not fades.has(at + o) and image.get_pixelv(at + o).a > 0.0:
+				image.set_pixelv(at + o, Color("1b2262"))
+	for at: Vector2i in fades:
+		image.set_pixelv(at, sky[int(clampf(fades[at] * 9.0, 0.0, 8.0))])
 
 
 # --- Le volcan ------------------------------------------------------------------------------
