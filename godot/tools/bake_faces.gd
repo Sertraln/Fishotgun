@@ -79,6 +79,8 @@ func _gaze(mood: String, look: Dictionary) -> void:
 			_:
 				var shift: Vector2 = {"left": Vector2(-8, 1), "right": Vector2(8, 1), "down": Vector2(0, 9), "sad": Vector2(-2.0 * side, 6)}.get(mood, Vector2.ZERO)
 				_eye(x, shift)
+				if mood == "half":
+					_lid(x, 281.0, 0.0, 5.0)
 				if mood in ["down", "sad"]:
 					# La paupière tombe ; triste, elle penche vers l'extérieur.
 					var tilt := 9.0 * side if mood == "sad" else 0.0

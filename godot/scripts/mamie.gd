@@ -184,7 +184,7 @@ static func hello() -> String:
 	if Game.gps:
 		return "Tu as trouvé la route ? Pour de bon ? … Attends, je pose mes aiguilles."
 	if Game.dex_complete():
-		return "Plein, jusqu'à la dernière page. Il ne reste plus qu'à trouver la route."
+		return "Complet, tu dis ? Il ne reste plus qu'à trouver la route."
 	if Game.unlocked.has(true):
 		return "%d poisson%s dans le Fishodex ! Ton père va vouloir tous les voir." % [Game.unlocked.count(true), "s" if Game.unlocked.count(true) > 1 else ""]
 	return "Déjà de retour ? Viens te réchauffer cinq minutes."
@@ -205,7 +205,7 @@ func talk_to() -> bool:
 			feel("sad", "own")
 			await Dialogue.say(TITLE, [
 				"Il est tombé d'une voiture noire, la nuit où ils ont disparu. Elle roulait déjà quand je suis sortie.",
-				"Dix-huit ans que je relis la première page. Le paradis, je n'y crois pas trop. Mais le Terminus, c'est notre seule piste."], PITCH)
+				"Je ne l'ai jamais ouvert, il n'est pas à moi. Mais le dos, dix-huit ans que je le relis. Le paradis, je n'y crois pas trop. Mais le Terminus, c'est notre seule piste."], PITCH)
 			feel()
 		else:
 			break

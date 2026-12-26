@@ -195,7 +195,7 @@ func _desk() -> void:
 	var top := DESK + Vector3(1.0, 1.35, 0)
 	_spot(DESK + Vector3(1.75, 0, 1.6), 1.15, "Examiner la pile de carnets", func(): examine("Les carnets", [
 		"Des Fishodex tout neufs. Pages blanches, reliure impeccable, il y en a pour des années.",
-		"Sur chaque page de garde, la même phrase : « Le paradis vous attend au Terminus ! » Il les offre donc lui-même…"],
+		"Au dos de chacun, la même réclame : « Le paradis vous attend au Terminus ! » Il les offre donc lui-même…"],
 		[[top + Vector3(0.6, 1.5, 3.2), top + Vector3(0.5, 0.1, 0), 40.0], [top + Vector3(0.6, 1.0, 1.9), top + Vector3(0.55, 0.15, 0), 38.0]]))
 	_spot(DESK + Vector3(0, 0, 1.6), 1.25, "Fouiller le tiroir", search_drawer)
 

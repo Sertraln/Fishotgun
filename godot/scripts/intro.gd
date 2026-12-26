@@ -3,7 +3,7 @@ extends Cinema
 ## panier où l'on choisit son lapin (hero_pick.gd). Suivent les photos de l'enfance, l'anniversaire de ce matin,
 ## et le Fishodex que Mamie confie, pour aller retrouver les parents. Tout se joue dans les vrais décors :
 ## le devant du terrier (burrow.gd), sa rive et l'intérieur (den.gd). Aucun plan ne passe tout seul.
-## Mamie ne sait que ce qu'elle a vu et ce que dit le livre : ni pourquoi, ni comment.
+## Mamie ne sait que ce qu'elle a vu et ce qui est écrit au dos du livre, qu'elle n'a jamais ouvert : ni pourquoi, ni comment.
 
 const FISHODEX := preload("res://assets/models/fishodex.glb")
 ## Dans l'ordre de Den.KIDS.
@@ -151,7 +151,9 @@ func _night() -> void:
 	# La malle, mal fermée, s'ouvre d'un coup ; le livre en saute et tombe sur le chemin, la couverture vers le ciel.
 	var lid: Node3D = car.find_child("Couvercle", true, false)
 	var book := _cast(FISHODEX, _set)
-	var land := Vector3(0.75, 0.24, 9.9)
+	# À plat, il est épais de deux fois 0,1 : le livre se pose sur le chemin, pas dedans.
+	var land := Vector3(0.75, 0.0, 9.9)
+	land.y = _floor(_set.to_global(land)) - _set.global_position.y + 0.12
 	var inside := _set.to_local(car.to_global(Vector3(0.1, 1.25, 2.98)))
 	book.transform = Transform3D(Basis.from_euler(Vector3(0.3, PI, 0.2)).scaled(Vector3.ONE * 0.62), inside)
 	book.hide()
@@ -454,6 +456,9 @@ func _growing() -> void:
 			var pop := grow.parallel() if i else grow
 			pop.tween_property(row[i], "scale", Vector3.ONE * TALL[step] * Kin.LIST[i].size, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_company(row, [den.to_global(Vector3(0.45, 1.5, Den.EDGE + 0.2)), den.to_global(Vector3(0.45, 1.6, 1.3))])
+	# Le dos au tronc : une tête qui tourne vraiment y planterait ses oreilles.
+	for kid in row:
+		(kid.get_meta("alive") as Alive).reach = 0.22
 	_beat = func(t: float):
 		# Ils se tortillent un peu ; tenir en place, c'est long.
 		for i in 4:
@@ -579,7 +584,7 @@ func _by_the_lake() -> void:
 	for one in hands:
 		_set.add_child(one)
 	Grip.give(swimmer, hands[0], hands[1]).elbow = Vector3(1.0, 0.2, -0.2)
-	# Mamie, au bord, les pattes jointes sous le menton.
+	# Mamie, au bord, les pattes jointes devant elle.
 	var mamie := _rabbit(Mamie.MODEL, SHORE + Vector3(2.95, 0, -0.55), 0.0, Mamie.SIZE)
 	mamie.position.y = _floor(mamie.position)
 	mamie.rotation.y = atan2(-(deep - mamie.position).x, -(deep - mamie.position).z) + 0.35
@@ -608,7 +613,7 @@ func _by_the_lake() -> void:
 		# Elle se balance d'une patte sur l'autre ; les trois autres ont tout leur temps.
 		mamie.rotation.z = 0.05 * sin(t * 2.4)
 		for one: Array in [[hands_up.right, -1.0], [hands_up.left, 1.0]]:
-			(one[0] as Node3D).position = Vector3(0.09 * one[1], 1.10 + 0.012 * sin(t * 5.0), -0.47)
+			(one[0] as Node3D).position = Vector3(0.09 * one[1], 0.86 + 0.012 * sin(t * 5.0), -0.56)
 		for i in 3:
 			rods[i].rotation.x = 0.035 * sin(t * [1.1, 0.8, 1.3][i] + i * 2.0) + (laid[0] if i == 0 else 0.0)
 			line[i].rotation.z = 0.03 * _whim(i, t * 0.4)
@@ -936,18 +941,20 @@ func _gift() -> void:
 	she.feel("open")
 	mood[0] = 0.05
 	await _tell(Mamie.TITLE, ["Ce Fishodex, je l'ai ramassé la nuit où vos parents ont disparu."])
-	# Il s'ouvre à la première page, et on la lit avec eux.
+	# Elle le retourne : la réclame est collée au dos, et on la lit avec eux.
 	mood[0] = -0.12
 	var page := book.position + Vector3.UP * 0.20
 	var wide := cam.global_transform
 	# Par ses yeux à lui : on ne le voit plus.
 	for kid in crew:
 		kid.hide()
-	Den.leaf(book, true)
-	page -= side * 0.30 + Vector3.UP * 0.13
+	Music.foley("etoffe", -4.0, 1.3)
+	create_tween().tween_property(book, "rotation:y", toward + TAU + PI, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	page -= Vector3.UP * 0.13
 	await _glide(_shot(den, page + out * 0.84 + Vector3.UP * 0.10, page), 1.1).finished
-	await _tell(Mamie.TITLE, ["Dix-huit ans que je relis la première page. « Le paradis vous attend au Terminus ! »"])
-	Den.leaf(book, false)
+	await _tell(Mamie.TITLE, ["Je ne l'ai jamais ouvert : il n'est pas à moi. Mais le dos, dix-huit ans que je le relis.", "« Le paradis vous attend au Terminus ! »"])
+	Music.foley("etoffe", -4.0, 1.3)
+	create_tween().tween_property(book, "rotation:y", toward + TAU, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	for kid in crew:
 		kid.show()
 	await _glide(wide, 0.9).finished
@@ -955,7 +962,7 @@ func _gift() -> void:
 	mood[0] = 0.22
 	await _glide(_shot(den, CHAIR + room + out * 5.3 + side * 1.0 + Vector3.UP * 2.15, CHAIR + out * 0.4 - side * 0.15 + Vector3.UP * 2.02), 1.1).finished
 	Music.cue(880, 1.4)
-	var dream := Dream.open(ui, cam.unproject_position(she.to_global(Vector3(0, 1.62, 0))))
+	var dream := Dream.open(ui, cam.unproject_position(she.to_global(Vector3(0, 1.62, 0))), world)
 	feel_all.call("open", "", den.to_global(CHAIR + Vector3.UP * 3.2))
 	await _pause(0.6)
 	await _tell(Mamie.TITLE, ["Il vous mènera jusqu'au Terminus. C'est là-bas que sont vos parents." if several else "Il te mènera jusqu'au Terminus. C'est là-bas que sont tes parents."])

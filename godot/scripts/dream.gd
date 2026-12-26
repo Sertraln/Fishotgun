@@ -1,24 +1,32 @@
 class_name Dream
 extends Control
-## Ce que Mamie imagine du Terminus, dans un nuage au-dessus d'elle : l'arrêt de bus, la plage, et les deux parents
-## dans leurs transats. Un petit décor à part (tools/plage.py), filmé dans l'image du nuage.
+## Ce que Mamie imagine du Terminus, dans un nuage au-dessus d'elle : un coin de rive comme ceux d'ici, le FishoBus
+## garé, le panneau de l'arrêt, et les deux parents dans leurs transats. Tout est posé dans le vrai monde, au bord
+## du Lac des Pins, et filmé de là-bas à travers le même filtre pixel que le jeu.
 
 const SIDE := Vector2(800, 400)
 const PLAGE := preload("res://assets/models/plage.glb")
+const BUS := preload("res://scripts/fishobus.gd")
+## La rive filmée, et d'où : le soleil du matin dans le dos, le lac et ses sapins au fond.
+const SHORE := Vector3(-31.1, 0.28, 66.8)
+const TOWARD := 1.047
 
 ## Où est la tête de Mamie, à l'écran : trois petites bulles y descendent.
 var _from := Vector2.ZERO
 var _clock := 0.0
 var _folk: Array[Node3D] = []
-## Ce qui bouge dans le décor, par son nom dans plage.glb.
-var _bits := {}
+var _world: Node3D
+## Tout ce qu'on pose sur la rive, dans le monde : part avec le rêve.
+var _set: Node3D
 var _fish: Node3D
+var _view: SubViewport
 
 
-static func open(parent: Node, from: Vector2) -> Dream:
+static func open(parent: Node, from: Vector2, world: Node3D) -> Dream:
 	var made := Dream.new()
-	parent.add_child(made)
+	made._world = world
 	made._from = from
+	parent.add_child(made)
 	return made
 
 
@@ -26,16 +34,20 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size = SIDE
 	position = Vector2((get_viewport_rect().size.x - SIDE.x) / 2.0, 4)
-	var view := SubViewport.new()
-	view.own_world_3d = true
-	view.msaa_3d = Viewport.MSAA_4X
-	view.size = SIDE * 1.5
-	add_child(view)
-	_shoot(view)
+	_view = SubViewport.new()
+	# Autant de pixels qu'à l'écran : ceux du filtre ont la même taille que dans le reste de l'image.
+	_view.size = SIDE * get_viewport().get_screen_transform().get_scale().x
+	add_child(_view)
+	_settle()
+	var cam := Camera3D.new()
+	cam.fov = 30
+	_view.add_child(cam)
+	cam.global_transform = _set.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.5, 2.35, 9.6)).looking_at(Vector3(0.5, 1.55, 0))
+	DSScreen.cover(_view)
 	var image := TextureRect.new()
-	image.texture = view.get_texture()
+	image.texture = _view.get_texture()
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	image.mouse_filter = MOUSE_FILTER_IGNORE
 	image.size = SIDE
 	var paint := ShaderMaterial.new()
@@ -53,6 +65,10 @@ func leave() -> void:
 	out.tween_callback(queue_free)
 
 
+func _exit_tree() -> void:
+	_set.queue_free()
+
+
 func _draw() -> void:
 	var foot := Vector2(SIDE.x * 0.5, SIDE.y - 14)
 	var to := _from - position
@@ -67,76 +83,53 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if not Game.motion:
 		return
-	for i in 2:
-		# Les palmes se balancent, le voilier roule et file, les nuages dérivent.
-		_bits["Palme%d" % (i + 1)].rotation = Vector3(0.025 * sin(_clock * 1.1 + i), 0.05 * sin(_clock * 0.7 + i * 2.0), 0.035 * sin(_clock * 0.9 + i * 1.4))
-	_bits.Voilier.rotation.z = 0.05 * sin(_clock * 1.2)
-	_bits.Voilier.position.x = 4.5 + 0.6 * sin(_clock * 0.12)
-	for i in 3:
-		_bits["Nuage%d" % (i + 1)].position.x += delta * [0.10, 0.07, 0.08][i]
 	# Un poisson saute, toutes les quatre secondes.
 	var k := minf(fposmod(_clock, 4.0) / 1.1, 1.0)
 	_fish.visible = k < 1.0
-	_fish.position = Vector3(-1.55 + 1.5 * k, -0.25 + 4.2 * k * (1.0 - k), -7.0)
+	_fish.position = Vector3(2.6 + 1.7 * k, -0.35 + 5.0 * k * (1.0 - k), -5.0)
 	_fish.rotation.z = lerpf(1.0, -1.0, k)
 	for i in _folk.size():
 		_folk[i].rotation.z = 0.025 * sin(_clock * [1.3, 1.1][i] + i)
 
 
-func _shoot(view: SubViewport) -> void:
-	var set_ := Node3D.new()
-	view.add_child(set_)
+func _settle() -> void:
+	_set = Node3D.new()
+	_world.add_child(_set)
+	_set.position = SHORE
+	_set.rotation.y = TOWARD
 	var beach: Node3D = PLAGE.instantiate()
-	set_.add_child(beach)
 	Toon.apply(beach)
-	Toon.outline(beach, 3.0)
-	for one in beach.get_children():
-		_bits[String(one.name)] = one
-	_bits.Voilier.position = Vector3(4.5, -0.05, -15.0)
-	_bits.Voilier.scale = Vector3.ONE * 0.85
-	for one: Array in [[Vector2(70, 60), Vector3(0, 0, -24), Vector3.ZERO, preload("res://shaders/lagon.gdshader")], [Vector2(90, 40), Vector3(0, 5, -40), Vector3(PI / 2.0, 0, 0), preload("res://shaders/azur.gdshader")]]:
-		# La nappe de sable et d'eau, puis le ciel, debout derrière.
-		var sheet := MeshInstance3D.new()
-		sheet.mesh = PlaneMesh.new()
-		sheet.mesh.size = one[0]
-		sheet.mesh.center_offset = one[1] if one[2] == Vector3.ZERO else Vector3.ZERO
-		sheet.position = Vector3.ZERO if one[2] == Vector3.ZERO else one[1]
-		sheet.rotation = one[2]
-		var paint := ShaderMaterial.new()
-		paint.shader = one[3]
-		paint.set_shader_parameter("motion", 1.0 if Game.motion else 0.0)
-		sheet.material_override = paint
-		set_.add_child(sheet)
-	Props.label(set_, "Terminus", Vector3(-2.78, 1.315, 0.33), 0.27, Color("4a3228")).outline_size = 0
-	_lounge("papa", _bits.Transat1)
-	_lounge("maman", _bits.Transat2)
-	_bits.Coco.hide()
-	# Un crabe devant, et le poisson qui sautera.
-	var crab := FishSprite.make("crabe", 0.42)
-	set_.add_child(crab)
-	crab.position = Vector3(2.15, 0.17, 2.0)
-	_fish = FishSprite.make("poisson_arc_en_ciel", 0.8)
-	set_.add_child(_fish)
+	Toon.outline(beach)
+	for one: Array in [["Transat1", Vector3(0.75, 0, 0.1), PI - 0.24], ["Transat2", Vector3(2.55, 0, 0.1), PI + 0.24], ["Parasol", Vector3(0.82, 0, 0.2), 0.0], ["Valises", Vector3(2.12, 0, 0.75), 0.0], ["Coco", Vector3.ZERO, 0.0]]:
+		var bit := beach.get_node(one[0]) as Node3D
+		bit.owner = null
+		bit.reparent(_set, false)
+		bit.position = one[1]
+		bit.rotation.y = one[2]
+	beach.free()
+	_lounge("papa", _set.get_node("Transat1"))
+	_lounge("maman", _set.get_node("Transat2"))
+	_set.get_node("Coco").hide()
+	var bus := BUS.new()
+	bus.world = _world
+	_set.add_child(bus)
+	bus.position = Vector3(-3.35, BUS.RIDE, -1.5)
+	bus.rotation.y = -0.62
+	var post := BusStop.post(_set, "")
+	post.position = Vector3(3.98, 0, -0.5)
+	post.scale = Vector3.ONE * 0.62
+	Props.part(_set, "box", post.position + Vector3(0, 1.62, 0.10), Vector3(1.62, 0.52, 0.07), Color.WHITE).material_override = Props.wood(Color("f3dcae"))
+	Props.label(_set, "Terminus", post.position + Vector3(0, 1.62, 0.15), 0.33, Color("4a3228")).outline_size = 0
+	# Dans le terrier, le soleil du dehors est en veilleuse : une lampe à sa place, du même côté.
+	var sun := Props.lamp(_set, Vector3(-3.0, 6.5, 8.0), Color("fff3dc"), 22.0, 2.2)
+	sun.omni_attenuation = 0.3
+	_fish = FishSprite.make("poisson_arc_en_ciel", 0.9)
+	_set.add_child(_fish)
 	_fish.hide()
-	var cam := Camera3D.new()
-	view.add_child(cam)
-	cam.fov = 32
-	cam.look_at_from_position(Vector3(0.55, 2.35, 10.6), Vector3(0.55, 1.62, 0))
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, 28, 0)
-	sun.light_color = Color("fff1d0")
-	sun.light_energy = 0.7
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 24.0
-	view.add_child(sun)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("a9e2ec")
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color.WHITE
-	env.environment.ambient_light_energy = 0.5
-	view.add_child(env)
+	for one: Array in [[Vector3(0.75, 0.04, 0.1), 1.7], [Vector3(2.55, 0.04, 0.1), 1.7], [Vector3(-3.35, 0.04, -1.5), 4.0]]:
+		var blob := Toon.blob_shadow(one[1])
+		_set.add_child(blob)
+		blob.position = one[0]
 
 
 ## Quelqu'un dans son transat, une noix de coco à la patte.
@@ -156,7 +149,7 @@ func _lounge(who: String, seat: Node3D) -> void:
 	var alive := Alive.give(one, who)
 	alive.eyes = "happy"
 	alive.mouth = "big"
-	var glass: Node3D = _bits.Coco.duplicate()
+	var glass: Node3D = _set.get_node("Coco").duplicate()
 	one.add_child(glass)
 	glass.position = Vector3(0.40, 0.86, -0.46)
 	var hand := Node3D.new()

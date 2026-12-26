@@ -699,6 +699,8 @@ def book(name, hide, dark, cover, promise, page, ribbon, plain, extra=None, reli
     front.append(sheet((W - 2 * M, H - 2 * M), (0.004, D / 2 + 0.0028, M), promise, -1))
     if relief:
         front += relief(y + 0.002)
+        # La réclame du Terminus, collée au dos : c'est là que Mamie l'a lue.
+        back.append(sheet((W - 0.085, H - 0.105), (-0.012, -D / 2 - T - 0.0016, 0.052), promise, -1))
         # Le dos, ficelé à la grosse corde.
         for z in (0.13, 0.31, 0.55, 0.73):
             for k in range(3):

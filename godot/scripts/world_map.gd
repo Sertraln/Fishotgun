@@ -5,6 +5,8 @@ extends Control
 ## À la manette : le stick déplace, les gâchettes zooment, A désigne ce qui est sous la mire.
 
 signal left
+## Retour aux pages du carnet.
+signal turned
 
 const EDGE := 26.0
 const Chart := preload("res://scripts/lake_map.gd")
@@ -40,6 +42,7 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 	Ink.place(Ink.label(self, "Carte", 32, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), EDGE + 30, EDGE + 35, 168, 44)
 	var side := all.x - EDGE - 30
 	Ink.place(Ink.button(self, Ink.key("back", "Fermer"), left.emit, Ink.PAPER, 17), side - 200, EDGE + 28, 200, 49)
+	Ink.place(Ink.button(self, "Carnet", turned.emit, Ink.PAPER, 17), side - 350, EDGE + 28, 140, 49)
 	var low := all.y - EDGE - 28
 	for row: Array in [["+", 104, func(): chart.zoom_by(1.4)], ["-", 49, func(): chart.zoom_by(1.0 / 1.4)]]:
 		Ink.place(Ink.button(self, row[0], row[2], Ink.PAPER, 28), side - 52, low - row[1], 52, 49)

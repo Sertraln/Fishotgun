@@ -21,19 +21,28 @@ func _ready() -> void:
 	prompt = "[E]   Appeler le FishoBus"
 	radius = 3.0
 	super._ready()
+	var stand := post(self, stop_name if known() else "???")
+	var label: Label3D = stand.get_node("Nom")
+	Game.changed.connect(func(): label.text = stop_name if known() else "???")
+	Props.pillar(self, Vector3.ZERO, 0.14, label.position.y - 0.45)
+
+
+## Le panneau, son ombre et son nom au-dessus.
+static func post(parent: Node3D, copy: String) -> Node3D:
+	var stand := Node3D.new()
+	parent.add_child(stand)
 	var sign: Node3D = (load("res://assets/models/bus_sign.glb") as PackedScene).instantiate()
 	sign.scale = Vector3.ONE * 0.42
-	add_child(sign)
+	stand.add_child(sign)
 	var top := _stretch_pole(sign)
-	Props.pillar(self, Vector3.ZERO, 0.14, top * sign.scale.y)
 	Toon.apply(sign)
 	Toon.outline(sign)
 	var blob := Toon.blob_shadow(1.4)
 	blob.position.y = 0.04
-	add_child(blob)
+	stand.add_child(blob)
 	var label := Label3D.new()
-	label.text = stop_name if known() else "???"
-	Game.changed.connect(func(): label.text = stop_name if known() else "???")
+	label.name = "Nom"
+	label.text = copy
 	label.font_size = 48
 	label.outline_size = 12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -41,7 +50,8 @@ func _ready() -> void:
 	label.visibility_range_end = 30.0
 	label.no_depth_test = false
 	label.modulate = Color(1, 0.95, 0.8)
-	add_child(label)
+	stand.add_child(label)
+	return stand
 
 
 ## Point où le lapin apparaît en arrivant (devant le panneau, côté caméra).
@@ -51,7 +61,7 @@ func arrival_point() -> Vector3:
 
 ## Rallonge le poteau du modèle pour retrouver les proportions d'origine :
 ## 5/6 de poteau, 1/6 de panneau. Renvoie le haut du panneau (repère du modèle).
-func _stretch_pole(sign: Node3D) -> float:
+static func _stretch_pole(sign: Node3D) -> float:
 	var pole := sign.find_child("Pole", true, false) as MeshInstance3D
 	var board := sign.find_child("Sign", true, false) as MeshInstance3D
 	if pole == null or board == null:

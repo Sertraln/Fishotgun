@@ -781,6 +781,12 @@ func run() -> void:
 	assert(game.fresh == ["moule"])
 	w.hud.open_book("dex")
 	assert(w.hud.book.selected == 7)
+	# Un clic sur la fiche enlève l'étiquette ; les quêtes et la carte sont dans le même carnet.
+	w.hud.book._select(7)
+	assert(game.fresh.is_empty())
+	for tab in ["quests", "map", "dex"]:
+		w.hud.book._show(tab)
+		await process_frame
 	w.hud.book._close()
 	await process_frame
 	assert(game.fresh.is_empty() and not paused)

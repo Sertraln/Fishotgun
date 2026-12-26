@@ -2,6 +2,9 @@ class_name Quests
 ## Le journal des quêtes : ce qu'affichent le parchemin de suivi (HUD) et la carte.
 ## Une nouvelle quête n'a qu'à s'ajouter dans log_book().
 
+## La quête principale : retrouver Papa et Maman. Une étape après l'autre, dans l'ordre de saga_step().
+const SAGA := ["Un ami de la famille", "Le bus-poisson", "Première pêche", "Un livre à remplir", "Le Bureau", "Le Terminus"]
+
 ## Le bout de la route, sur le GPS du Don. Personne n'y est jamais arrivé.
 const TERMINUS := Vector3(138, 0, -142)
 
@@ -37,6 +40,29 @@ static func log_book() -> Array[Dictionary]:
 	return all
 
 
+## L'étape en cours de la quête principale ; SAGA.size() quand l'histoire est finie.
+static func saga_step() -> int:
+	if first_steps() != Step.NONE:
+		return first_steps()
+	if not Game.dex_complete():
+		return 3
+	return SAGA.size() if Game.ending_seen else 5 if Game.gps else 4
+
+
+## Ce qu'il faut faire maintenant pour avancer dans la quête principale.
+static func saga_hint() -> String:
+	match saga_step():
+		0, 1, 2: return _beginning().hint
+		3: return "Attrape un poisson de chaque espèce, dans tous les lacs du pays."
+		4, 5: return _terminus().hint
+	return "Le paradis vous attendait. La soupe aussi."
+
+
+## Les autres quêtes, dans l'ordre de log_book().
+static func side_quests() -> Array[Dictionary]:
+	return log_book().filter(func(q): return q.node == "Beetle")
+
+
 static func first_steps() -> Step:
 	if Game.arms.is_empty():
 		return Step.GIFT
@@ -62,14 +88,14 @@ static func way_back(at: Vector3, inside := 0.0) -> Vector2:
 
 static func _beginning() -> Dictionary:
 	var q := {"who": "Le marchand", "tint": Color("f2a35c"), "node": "ShopkeeperTalk", "at": Vector3(-28, 0, -9), "head": _keeper_head,
-		"state": State.ACTIVE, "title": "Un ami de la famille", "goals": [], "hint": "Va le voir à sa boutique."}
+		"state": State.ACTIVE, "title": SAGA[0], "goals": [], "hint": "Va le voir à sa boutique."}
 	match first_steps():
 		Step.STOP:
-			q.title = "Le bus-poisson"
+			q.title = SAGA[1]
 			q.hint = "Approche-toi de l'arrêt Boutique."
 			q.at = Vector3(-16.5, 0, 17.6)
 		Step.FISH:
-			q.title = "Première pêche"
+			q.title = SAGA[2]
 			q.hint = "%s : va au bord de l'eau." % Game.lake_name(POND)
 			q.at = Vector3(FishDB.LAKES[POND][2].x, 0, FishDB.LAKES[POND][2].y)
 	return q
@@ -92,11 +118,11 @@ static func active() -> Array[Dictionary]:
 ## Le Fishodex est complet : Lionel, le Bureau, puis le Terminus.
 static func _terminus() -> Dictionary:
 	var q := {"who": Lionel.TITLE, "tint": Color("f0a048"), "node": "Casino", "at": CasinoBuilding.SPOT, "head": Lionel.head,
-		"state": State.ACTIVE, "title": "Le Bureau", "goals": [], "hint": "Montre ton Fishodex au casino."}
+		"state": State.ACTIVE, "title": SAGA[4], "goals": [], "hint": "Montre ton Fishodex au casino."}
 	if Game.office_open:
 		q.hint = "Fouille derrière le cordon."
 	if Game.gps:
-		q.title = "Le Terminus"
+		q.title = SAGA[5]
 		# Tous les arrêts y mènent : le guidage choisit le plus proche.
 		q.node = "FishoBus"
 		q.at = TERMINUS

@@ -69,7 +69,7 @@ func _input(event: InputEvent) -> void:
 		return
 	# Dans le carnet, la croix sert à se déplacer entre les boutons : elle ne le ferme pas (B oui).
 	var dpad: bool = event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
-	if event.is_action_pressed("pause") or (not dpad and ((page == "dex" and event.is_action_pressed("fishodex")) or (page == "map" and event.is_action_pressed("map")) or (page == "finds" and event.is_action_pressed("curios")) or (page == "bag" and event.is_action_pressed("bag")))):
+	if event.is_action_pressed("pause") or (not dpad and ((page in ["dex", "quests"] and event.is_action_pressed("fishodex")) or (page == "map" and event.is_action_pressed("map")) or (page == "finds" and event.is_action_pressed("curios")) or (page == "bag" and event.is_action_pressed("bag")))):
 		get_viewport().set_input_as_handled()
 		_close()
 
@@ -99,7 +99,7 @@ func _show(which: String) -> void:
 	if page == "map":
 		_map()
 		return
-	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "settings":"RÉGLAGES", "finds":"CLINS D'ŒIL", "bag":"SAC", "bus":"LIGNES DU FISHOBUS"}[page]
+	var title: String = {"dex":"FISHODEX", "shop":"LA BOUTIQUE", "settings":"RÉGLAGES", "finds":"CLINS D'ŒIL", "quests":"QUÊTES", "bag":"SAC", "bus":"LIGNES DU FISHOBUS"}[page]
 	if page in BOOK:
 		_book_tabs()
 	else:
@@ -113,6 +113,7 @@ func _show(which: String) -> void:
 		"shop": _shop()
 		"dex": _dex()
 		"finds": _finds()
+		"quests": _quests()
 		"bag": _bag()
 	if message:
 		Ink.label(sheet, message, 17, Ink.GOLD).position = Vector2(34, 562)
@@ -140,12 +141,13 @@ const CARD := Ink.CARD
 const CARD_HIDDEN := Color("dccba6")
 
 ## Pages reliées par les onglets du carnet.
-const BOOK := ["bag", "dex", "finds"]
+const BOOK := ["bag", "dex", "quests", "map", "finds"]
 
 ## Chaque page a ses propres taches, dans les zones sans petit texte.
 const STAINS := {
 	"dex": [[COFFEE, Vector2(498, 494)], [DAMP, Vector2(330, 66)]],
 	"bag": [[COFFEE, Vector2(470, 494)], [DAMP, Vector2(330, 66)]],
+	"quests": [[COFFEE, Vector2(858, 500)], [DAMP, Vector2(330, 66)]],
 	"finds": [[COFFEE, Vector2(858, 500)], [SPOTS, Vector2(250, 548)]],
 	"bus": [[COFFEE, Vector2(860, 470)], [DAMP, Vector2(636, 34)]],
 	"shop": [[COFFEE, Vector2(836, 490)], [DAMP, Vector2(120, 500)], [SPOTS, Vector2(720, 96)]],
@@ -468,14 +470,16 @@ func _toggle_cat() -> void:
 	_show("finds")
 
 
-## Trois onglets en haut à gauche du carnet : le sac, le Fishodex et les clins d'œil.
+## Les onglets en haut à gauche du carnet ; celui qu'on lit donne son compte. La carte, elle, prend tout l'écran.
 func _book_tabs() -> void:
 	var x := 30
-	for t: Array in [["bag", "Sac  %d/%d" % [Game.bag.size(), Game.bag_slots], 150], ["dex", "Fishodex  %d/%d" % [Game.unlocked.count(true), FishDB.count()], 190], ["finds", "Clins d'œil  %d/%d" % [Game.curios.size(), CURIOS.size()], 230]]:
+	for t: Array in [["bag", "Sac", 74, "  %d/%d" % [Game.bag.size(), Game.bag_slots]], ["dex", "Fishodex", 122, "  %d/%d" % [Game.unlocked.count(true), FishDB.count()]], ["quests", "Quêtes", 98, ""], ["map", "Carte", 84, ""], ["finds", "Clins d'œil", 136, "  %d/%d" % [Game.curios.size(), CURIOS.size()]]]:
 		var on: bool = page == t[0]
-		var b := Ink.button(sheet, t[1], _show.bind(t[0]), Ink.GOLD if on else Ink.PAPER, 20 if on else 18)
-		Ink.place(b, x, 16 if on else 22, t[2], 54 if on else 46)
-		x += t[2] + 10
+		var wide: int = t[2] + (62 if on and t[3] else 0)
+		var b := Ink.button(sheet, t[1] + (t[3] if on else ""), _show.bind(t[0]), Ink.GOLD if on else Ink.PAPER, 19 if on else 17)
+		b.name = "Tab_" + t[0]
+		Ink.place(b, x, 16 if on else 22, wide, 54 if on else 46)
+		x += wide + 8
 
 ## Petite vue 3D de la trouvaille (le même modèle que dans le village).
 func _curio_icon(id: String) -> TextureRect:
@@ -487,6 +491,10 @@ func _curio_icon(id: String) -> TextureRect:
 
 func _select(i: int) -> void:
 	selected = i
+	# Regardé de près : ce n'est plus une nouveauté.
+	if FishDB.get_fish(i).id in Game.fresh:
+		Game.fresh.erase(FishDB.get_fish(i).id)
+		Game.save_soon()
 	_show("dex")
 
 func _trade(action: String) -> void:
@@ -769,12 +777,96 @@ func _bag() -> void:
 		_show("bag"), Ink.PAPER, 16), 24, 402, 298, 42)
 
 
+# --- Les quêtes ---------------------------------------------------------------
+
+## À gauche, la quête principale et ses étapes : les faites sont rayées, celle du moment est surlignée, la suite reste
+## à découvrir. À droite, les quêtes des gens qu'on croise.
+func _quests() -> void:
+	var card := _scrap(34, 88, 512, 480)
+	Ink.label(card, "Quête principale", 16, Ink.RUST).position = Vector2(28, 18)
+	Ink.label(card, "Retrouver Papa et Maman", 23, Ink.INK).position = Vector2(28, 38)
+	for i in 2:
+		var head := Ink.sticker(card, "res://assets/ui/portraits/%s.png" % ["papa", "maman"][i], 392 + i * 52, 10, 58)
+		Ink.cutout(head, 58, Ink.Look.STICKER, 1.16)
+	var now := Quests.saga_step()
+	var y := 92.0
+	for i in Quests.SAGA.size():
+		var here := i == now
+		var tall := 126.0 if here else 50.0
+		if here:
+			Ink.scrap(card, 18, y, 476, tall - 8, Color("ffe6a0"))
+		_check(card, Vector2(34, y + 13), i < now)
+		var copy := Ink.label(card, Quests.SAGA[i] if i <= now else "???", 20, Ink.INK if here else Color("8d7a58"))
+		copy.position = Vector2(74, y + 9)
+		if i < now:
+			var long := copy.get_theme_font("font").get_string_size(copy.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			var line := Rect2(72, y + 23, long + 6, TEXEL)
+			card.draw.connect(func(): card.draw_rect(line, MARGIN))
+		if here:
+			_goal(card, i, y)
+		y += tall
+	if now == Quests.SAGA.size():
+		_note(card, Quests.saga_hint(), 18, 40, 410, 432, 50)
+	Ink.label(sheet, "Quêtes secondaires", 16, Ink.RUST).position = Vector2(566, 90)
+	var top := 118.0
+	for q in Quests.side_quests():
+		var one := QuestCard.make(sheet, q, 424)
+		one.position = Vector2(562, top)
+		top += one.size.y + 10
+		# Pendant les premiers pas, la boussole a déjà un but.
+		if q.state != Quests.State.DONE and Quests.first_steps() == Quests.Step.NONE:
+			_guide(sheet, -5 - Quests.log_book().find(q), Vector2(836, top))
+			top += 52
+	var more := Ink.label(sheet, "", 15, Ink.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Ink.place(more, 590, maxf(top + 24, 430), 370, 60)
+	more.text = "Parle aux gens que tu croises : certains ont besoin de tes poissons."
+
+
+## Ce qu'il reste à faire à l'étape du moment, et un bouton pour s'y faire guider.
+func _goal(card: Control, step: int, y: float) -> void:
+	var hint := Ink.label(card, "", 15, Ink.RUST)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Ink.place(hint, 74, y + 38, 400, 44)
+	hint.text = Quests.saga_hint()
+	if step == 3:
+		var done := Game.unlocked.count(true)
+		var rail := Ink.panel(card, 74, y + 86, 300, 17, Color("cdb98f"))
+		if done:
+			Ink.panel(rail, 3, 3, 294.0 * done / FishDB.count(), 11, Ink.MINT, Ink.MINT)
+		Ink.label(card, "%d / %d" % [done, FishDB.count()], 18, Ink.INK).position = Vector2(388, y + 81)
+	elif step > 3:
+		_guide(card, -3 if step == 4 else -4, Vector2(326, y + 70))
+	else:
+		Ink.label(card, "La boussole te montre le chemin.", 15, Ink.BLUE).position = Vector2(74, y + 84)
+
+
+func _guide(parent: Control, lake: int, at: Vector2) -> void:
+	var b := Ink.button(parent, "M'y guider", _route.bind(lake), Ink.MINT, 16)
+	b.custom_minimum_size.y = 40
+	Ink.place(b, at.x, at.y, 150, 40)
+
+
+## Une case tracée à la main, cochée au crayon rouge.
+func _check(card: Control, at: Vector2, done: bool) -> void:
+	var box := Control.new()
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	card.add_child(box)
+	box.position = at
+	box.draw.connect(func():
+		box.draw_rect(Rect2(0, 0, 24, 24), Color("6b5840"), false, TEXEL)
+		if done:
+			for i in 8:
+				box.draw_rect(Rect2(Vector2(3 + i * 3, 12 + (i * 3 if i < 3 else 12 - i * 3)), Vector2(6, 6)), MARGIN))
+
+
 ## La carte, presque plein écran : on la tire, on zoome, on clique un lieu pour y être guidé.
 func _map() -> void:
 	var page_ := preload("res://scripts/world_map.gd").new()
 	sheet.add_child(page_)
 	page_.open(explorer, marker, outside)
 	page_.left.connect(_close)
+	page_.turned.connect(_show.bind("quests"))
 
 ## Choix de la destination : les arrêts sont des boutons posés sur la carte.
 func _bus() -> void:

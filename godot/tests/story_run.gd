@@ -268,6 +268,7 @@ func first_steps() -> void:
 ## Fishodex incomplet : trois questions, et le cordon reste en place. Complet : il s'ouvre.
 func bouncer() -> void:
 	assert(not game.office_open and not game.gps and quests.log_book().size() == 1)
+	assert(quests.saga_step() == 3)
 	await w._enter_casino()
 	var hall = w.interior
 	await stand(hall, Vector3(hall.DOOR.x, 0, -2.4))
@@ -360,7 +361,7 @@ func terminus() -> void:
 	await chat([], func(): return row.call() != null, "la page du bus")
 	row.call().pressed.emit()
 	await chat([], func(): return game.ending_seen, "le départ")
-	assert(quests.log_book()[-1].state == quests.State.DONE)
+	assert(quests.log_book()[-1].state == quests.State.DONE and quests.saga_step() == quests.SAGA.size())
 	# La scène va jusqu'au bout : l'arbre, la route de nuit, l'autre terrier, les crédits, puis le choix du joueur.
 	var ending := func() -> Node:
 		for one in w.get_children():

@@ -564,15 +564,6 @@ func _fishodex() -> void:
 		world.hud.open_book("dex"))
 
 
-## Tourne la couverture du Fishodex, pour les scènes : ouverte, elle montre la promesse à gauche et les poissons à droite.
-static func leaf(of: Node3D, open_it: bool) -> Tween:
-	var cover: Node3D = of.find_child("Couverture", true, false)
-	Music.foley("etoffe", -4.0, 1.3)
-	var turn := of.create_tween()
-	turn.tween_property(cover, "rotation:y", -2.85 if open_it else 0.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	return turn
-
-
 func _bookcase() -> void:
 	var at := Vector3(3.0, 0, EDGE - 0.35)
 	Props.solid(self, at + Vector3.UP * 1.1, Vector3(3.2, 2.2, 0.8))

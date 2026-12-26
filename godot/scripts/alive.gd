@@ -2,6 +2,8 @@ class_name Alive
 extends Node
 ## Donne vie à un lapin de la famille : il cligne des yeux, regarde ici et là (les yeux partent d'abord, la tête
 ## suit), remue une oreille, et sa bouche bouge quand c'est lui qui parle. Chacun a son propre rythme.
+## Il ne saute jamais d'une expression à l'autre : comme dans Animal Crossing, la paupière tombe, le visage change les
+## yeux fermés, puis se rouvre, avec un petit coup de tête.
 ## Le cinéma change son humeur (mood), ce qui l'intéresse (sights), ou lui impose un regard (stare).
 
 ## Il parle quand la bulle porte l'un de ces noms.
@@ -15,6 +17,8 @@ var sights: Array = []
 var stare: Variant = null
 ## La tête en plus de tout ça, en radians : x lève, y vers sa gauche, z penche.
 var tilt := Vector3.ZERO
+## Jusqu'où la tête tourne et se lève, de 0 à 1 : adossé à un mur, il ne regarde presque que des yeux.
+var reach := 1.0
 var neck: Attention.Neck
 var face: Face
 var _who: Node3D
@@ -26,6 +30,18 @@ var _lids := randf_range(0.4, 3.5)
 var _word := 0.0
 var _clock := randf() * 20.0
 var _pace := randf_range(0.8, 1.25)
+## Ce que montre son visage, et les images qui mènent au suivant : [regard, bouche].
+var _shown := ["open", "own"]
+var _between: Array = []
+var _hold := 0.0
+var _dip := 0.0
+var _glancing := false
+
+## Une image intermédiaire, en secondes.
+const FRAME := 0.045
+const CLOSED := ["shut", "happy"]
+## Ces regards-là se suivent sans fermer les yeux.
+const CALM := ["open", "left", "right", "half"]
 
 
 ## Une oreille se plie d'un coup sec, puis revient.
@@ -72,9 +88,10 @@ func _process(delta: float) -> void:
 			_ears.bend[randi() % 2] = 1.0
 	var goal := _toward(stare if stare != null else _aim)
 	var lag := goal.x - _look.x
-	_look = _look.lerp(goal, 1.0 - exp(-5.5 * delta))
+	_look = _look.lerp(goal * reach, 1.0 - exp(-5.5 * delta))
+	_dip = move_toward(_dip, 0.0, delta * 4.5)
 	neck.yaw = _look.x + tilt.y + 0.035 * sin(_clock * 0.9)
-	neck.pitch = _look.y + tilt.x + 0.025 * sin(_clock * 1.3 + 1.0)
+	neck.pitch = _look.y + tilt.x + 0.025 * sin(_clock * 1.3 + 1.0) - 0.09 * reach * sin(_dip * PI)
 	neck.roll = tilt.z + 0.03 * sin(_clock * 0.7 + 2.0)
 	_lids -= delta * _pace
 	if _lids < -0.11:
@@ -82,11 +99,40 @@ func _process(delta: float) -> void:
 		_lids = 0.16 if randf() < 0.18 else randf_range(1.6, 4.6)
 	_word -= delta
 	var gaze := eyes
-	if _lids < 0.0 and eyes in ["open", "down", "sad", "wide"]:
-		gaze = "shut"
-	elif eyes == "open" and absf(lag) > 0.16:
+	# Les yeux restent de côté tant que la tête n'a pas presque rejoint.
+	_glancing = absf(lag) > (0.06 if _glancing else 0.16)
+	if eyes == "open" and _glancing:
 		gaze = "right" if lag > 0.0 else "left"
+	if gaze != _shown[0] and not (gaze in CALM and _shown[0] in CALM) or mouth != _shown[1]:
+		_change(gaze)
+	_shown = [gaze, mouth]
+	if _between:
+		_hold -= delta
+		if _hold <= 0.0:
+			_between.pop_front()
+			_hold = FRAME
+	if _between:
+		face.wear(_between[0][0], "talk" if _word > 0.0 else _between[0][1])
+		return
+	if _lids < 0.0 and not eyes in CLOSED:
+		gaze = "shut" if absf(_lids + 0.055) < 0.03 else "half"
 	face.wear(gaze, "talk" if _word > 0.0 else mouth)
+
+
+## Les images entre l'expression qu'il a et la suivante.
+func _change(gaze: String) -> void:
+	# Une bouche fermée s'ouvre d'abord un peu, et l'inverse.
+	var lips := "talk" if "own" in [mouth, _shown[1]] and mouth != _shown[1] else mouth
+	if gaze in CALM and _shown[0] in CALM:
+		_between = [[gaze, lips]]
+	else:
+		_between = [["shut", lips]]
+		if not _shown[0] in CLOSED:
+			_between.push_front(["half", _shown[1]])
+		if not gaze in CLOSED:
+			_between.append(["half", mouth])
+	_hold = FRAME
+	_dip = 1.0
 
 
 ## L'angle de la tête pour regarder ce point : x vers sa gauche, y vers le haut.

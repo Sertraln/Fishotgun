@@ -3,7 +3,7 @@ extends RefCounted
 ## Change l'expression d'un lapin de la famille : un regard et une bouche peints par tools/bake_faces.gd,
 ## collés sur la texture de sa tête.
 
-const EYES := ["open", "left", "right", "down", "shut", "happy", "wide", "sad"]
+const EYES := ["open", "left", "right", "down", "shut", "happy", "wide", "sad", "half"]
 const MOUTHS := ["own", "talk", "o", "frown", "wavy", "big"]
 ## Leur place sur la texture de la tête.
 const EYE_BOX := Rect2i(290, 212, 186, 90)
@@ -44,6 +44,5 @@ func wear(eyes: String, mouth := "own") -> void:
 		var image: Image = _plain.duplicate()
 		image.blit_rect(_strip, Rect2i(0, EYES.find(eyes) * EYE_BOX.size.y, EYE_BOX.size.x, EYE_BOX.size.y), EYE_BOX.position)
 		image.blit_rect(_strip, Rect2i(0, EYES.size() * EYE_BOX.size.y + MOUTHS.find(mouth) * MOUTH_BOX.size.y, MOUTH_BOX.size.x, MOUTH_BOX.size.y), MOUTH_BOX.position)
-		image.generate_mipmaps()
 		_made[look] = ImageTexture.create_from_image(image)
 	_paint.set_shader_parameter("albedo_tex", _made[look])

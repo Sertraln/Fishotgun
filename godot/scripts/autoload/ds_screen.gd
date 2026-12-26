@@ -19,17 +19,28 @@ func _ready() -> void:
 	# Sous toutes les interfaces : seule l'image 3D est touchée.
 	layer = -100
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_rect = ColorRect.new()
-	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://shaders/ds_screen.gdshader")
 	_mat.set_shader_parameter("palette", preload("res://assets/textures/ds_palette.png"))
-	_rect.material = _mat
-	add_child(_rect)
+	_rect = _sheet(self)
 	Game.changed.connect(apply)
 	get_viewport().size_changed.connect(apply)
 	apply()
+
+
+func _sheet(parent: Node) -> ColorRect:
+	var made := ColorRect.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.set_anchors_preset(Control.PRESET_FULL_RECT)
+	made.material = _mat
+	parent.add_child(made)
+	return made
+
+
+## Le même filtre sur une autre vue du monde, qui a autant de pixels que sa place à l'écran.
+func cover(view: SubViewport) -> void:
+	if _rect.visible:
+		_sheet(view)
 
 
 ## Niveau de la jauge : côté d'un gros pixel en pixels d'écran, de 1 (le plus fin) à coarsest().
