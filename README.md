@@ -34,9 +34,9 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Abandonner la pêche | Échap | Menu |
 | Mettre la prise dans le sac | Clic gauche | A |
 
-Rendu façon DS (réglages, onglet « Graphismes », jauge « Rendu DS ») : image 3D en gros pixels lus au plus proche voisin, chacun ramené à la couleur la plus proche de la palette du jeu (près de 3000 couleurs, `assets/textures/ds_palette.png`, calculée par `tools/palette.py`). Un tramage entre deux couleurs de la palette simule les nuances. Le niveau est le côté d'un gros pixel en pixels d'écran : 1 est le plus fin, le dernier dépend de la taille de la fenêtre (5 en 720p, 8 en 1080p), 0 désactive l'effet. Les textures des objets sont toujours affichées pixel par pixel, sans lissage.
+Rendu façon DS (réglages, onglet « Graphismes », bouton « Filtre pixel » pour l'enlever ou le remettre, jauge « Taille des pixels ») : image 3D en gros pixels lus au plus proche voisin, chacun ramené à la couleur la plus proche de la palette du jeu (près de 3000 couleurs, `assets/textures/ds_palette.png`, calculée par `tools/palette.py`). Un tramage entre deux couleurs de la palette simule les nuances. La taille est le côté d'un gros pixel en pixels d'écran : 1 est le plus fin, le dernier dépend de la taille de la fenêtre (5 en 720p, 8 en 1080p). Les textures des objets sont toujours affichées pixel par pixel, sans lissage.
 
-Les options graphiques sont réunies dans l'onglet « Graphismes » des réglages : rendu DS, contours noirs, plein écran et animations. « Contours noirs : non » masque le trait des personnages, des objets et du Fishobus (paramètre global `outlines`, lu par `shaders/line.gdshader`).
+Les options graphiques sont réunies dans l'onglet « Graphismes » des réglages : filtre pixel, contours noirs, plein écran et animations. « Contours noirs : non » masque le trait des personnages, des objets et du Fishobus (paramètre global `outlines`, lu par `shaders/line.gdshader`).
 
 Les touches sont déclarées par position physique : sur un clavier QWERTY, ce sont W, S, A, D.
 

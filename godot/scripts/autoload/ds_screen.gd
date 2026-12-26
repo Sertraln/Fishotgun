@@ -49,6 +49,18 @@ func choose(level: int) -> void:
 	apply()
 
 
+## Coupe le filtre, ou le remet à la taille qu'il avait (celle d'origine si le jeu a été relancé entre-temps).
+var _before := 2.0
+
+func toggle() -> void:
+	if Game.ds_size > 0.0:
+		_before = Game.ds_size
+		Game.ds_size = 0.0
+	else:
+		Game.ds_size = _before
+	apply()
+
+
 func _scale() -> float:
 	return maxf(get_window().size.y, 1.0) / 720.0
 

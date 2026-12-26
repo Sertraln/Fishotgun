@@ -384,6 +384,13 @@ func old_save(game) -> void:
 	for level in range(ds.coarsest(), -1, -1):
 		ds.choose(level)
 		assert(ds.current() == level)
+	# Le bouton des réglages coupe le filtre, puis lui rend sa taille.
+	ds.choose(1)
+	ds.toggle()
+	assert(ds.current() == 0)
+	ds.toggle()
+	assert(ds.current() == 1)
+	ds.toggle()
 	# Une fois enregistrée, elle ne se convertit pas une seconde fois.
 	game.save()
 	game.load_profile()

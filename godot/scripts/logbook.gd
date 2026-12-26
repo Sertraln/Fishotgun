@@ -40,7 +40,7 @@ func open(which: String) -> void:
 	_show(which)
 	Ink.pop(sheet)
 
-## La jauge « Rendu DS » a plus de niveaux dans une grande fenêtre.
+## La jauge « Taille des pixels » a plus de niveaux dans une grande fenêtre.
 func _resized() -> void:
 	if page == "settings" and settings_tab == 1:
 		_show("settings")
@@ -216,18 +216,19 @@ func _settings() -> void:
 				["Sensibilité souris", 4, 40, Game.mouse_sensitivity * 100, func(v: float): Game.mouse_sensitivity = v / 100.0],
 			])
 		1:
-			_gauges([["Rendu DS", 0, DSScreen.coarsest(), DSScreen.current(), func(v: float): DSScreen.choose(int(v))]])
-			_switches(238, [
-				["outlines", "Contours noirs", "oui", "non"], ["fullscreen", "Plein écran", "oui", "non"],
-				["motion", "Animations", "oui", "non"],
+			_switches(172, [
+				["ds_size", "Filtre pixel", "oui", "non"], ["outlines", "Contours noirs", "oui", "non"],
+				["fullscreen", "Plein écran", "oui", "non"], ["motion", "Animations", "oui", "non"],
 			])
+			if DSScreen.current() > 0:
+				_gauges([["Taille des pixels", 1, DSScreen.coarsest(), DSScreen.current(), func(v: float): DSScreen.choose(int(v))]], 310)
 		2: _keys()
 
 ## Une jauge par ligne : nom, minimum, maximum, valeur, puis ce qu'elle règle.
-func _gauges(rows: Array) -> void:
+func _gauges(rows: Array, top := 172) -> void:
 	for i in rows.size():
 		var row: Array = rows[i]
-		var y := 172 + i * 54
+		var y := top + i * 54
 		Ink.label(sheet, row[0], 24).position = Vector2(75, y)
 		var bar := HSlider.new()
 		bar.min_value = row[1]
@@ -271,7 +272,10 @@ func _wait(action: String) -> void:
 	Ink.label(sheet,"Appuie sur une touche.",18,Ink.RED).position = Vector2(75,437)
 
 func _toggle(key: String) -> void:
-	Game.set(key,not Game.get(key))
+	if key == "ds_size":
+		DSScreen.toggle()
+	else:
+		Game.set(key,not Game.get(key))
 	Game.save_soon()
 	keep_focus = "Switch_" + key
 	if key == "outlines":
