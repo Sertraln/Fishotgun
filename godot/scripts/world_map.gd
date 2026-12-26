@@ -25,9 +25,10 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 	var all := get_viewport_rect().size
 	Ink.place(self, (1020 - all.x) / 2.0, (604 - all.y) / 2.0, all.x, all.y)
 	chart = Chart.new()
-	# Les nuages du volcan vont se lever : ce qu'ils cachent est déjà dessous.
-	if not Game.discovered.get(FishDB.CLOUDED, true):
-		chart.parting = &"veil"
+	# Les nuages d'une région vont se lever : ce qu'ils cachent est déjà dessous.
+	for lake: int in FishDB.SHROUDS:
+		if not Game.discovered.get(lake, true):
+			chart.parting = FishDB.SHROUDS[lake]
 	add_child(chart)
 	Ink.place(chart, EDGE + 14, EDGE + 14, all.x - EDGE * 2 - 28, all.y - EDGE * 2 - 28)
 	chart.mouse_filter = MOUSE_FILTER_STOP
@@ -114,22 +115,23 @@ func _find_me() -> void:
 		chart.pan(Vector2.ZERO), chart.focus, chart.player_pos, 0.35 if Game.motion else 0.01)
 
 
-## La première fois après être monté au volcan : la carte s'y rend, et le vent chasse les nuages.
+## La première fois après être monté au volcan ou à la Banquise : la carte s'y rend, et le vent chasse les nuages.
 func _part_the_clouds() -> void:
-	if Game.discovered.get(FishDB.CLOUDED, true):
+	var lake: int = FishDB.SHROUDS.find_key(chart.parting) if chart.parting else -1
+	if lake < 0:
 		return
 	# Acquis dès l'ouverture : fermer la carte trop vite ne fait rien perdre.
-	Game.discovered[FishDB.CLOUDED] = true
+	Game.discovered[lake] = true
 	Game.save()
 	await get_tree().create_timer(0.35).timeout
 	if Game.motion:
 		var glide := create_tween()
 		glide.tween_method(func(at: Vector2):
 			chart.focus = at
-			chart.pan(Vector2.ZERO), chart.focus, Vector2(105, 100), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			chart.pan(Vector2.ZERO), chart.focus, Vector2(105, 100) if lake == FishDB.CLOUDED else Vector2(-12, -96), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await glide.finished
 	Music.sfx("leaves")
-	await chart.lift()
+	await chart.lift(chart.parting)
 	Music.sfx("catch")
 
 

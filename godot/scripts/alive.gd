@@ -39,9 +39,9 @@ var _glancing := false
 
 ## Une image intermédiaire, en secondes.
 const FRAME := 0.045
-const CLOSED := ["shut", "happy"]
+const CLOSED := ["shut", "happy", "wink"]
 ## Ces regards-là se suivent sans fermer les yeux.
-const CALM := ["open", "left", "right", "half"]
+const CALM := ["open", "left", "right", "half", "wink"]
 
 
 ## Une oreille se plie d'un coup sec, puis revient.
@@ -55,6 +55,10 @@ class Ears extends SkeletonModifier3D:
 			if bend[i] > 0.0:
 				var b := skel.find_bone(["Os.001.R", "Os.001.L"][i])
 				skel.set_bone_pose_rotation(b, skel.get_bone_pose_rotation(b) * Quaternion(Vector3.BACK, 0.3 * (1.0 if i else -1.0) * sin(bend[i] * PI) * sin(bend[i] * 9.0)))
+
+
+func flick(ear: int) -> void:
+	_ears.bend[ear] = 1.0
 
 
 ## « one » : le modèle, qui regarde vers son -Z ; « who » : son nom de fichier.

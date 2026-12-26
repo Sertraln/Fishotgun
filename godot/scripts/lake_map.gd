@@ -86,12 +86,14 @@ var center := Vector2.ZERO
 var spin := 0.0
 ## Les nuages du volcan, de 1 (couvert) à 0 (dissipés).
 var veil := 1.0
+## Ceux de la Banquise.
+var rime := 1.0
 ## Ceux de tout le reste : ils partent quand le FishoBus a présenté le pays (map_reveal.gd).
 var mist := 1.0
 ## Les noms encore inconnus, en « ? », et où en est leur éclosion, de 0 à 1 (bloom_names).
 var secret: Array[String] = []
 var bloom := 0.0
-## La région que ses nuages vont quitter sous nos yeux (« veil » ou « mist ») : ses repères sont déjà dessous.
+## La région que ses nuages vont quitter sous nos yeux (« veil », « rime » ou « mist ») : ses repères sont déjà dessous.
 var parting: StringName = ""
 ## Taille des noms de lacs, pour une carte qui les présente.
 var big := 0
@@ -203,14 +205,16 @@ func _pixelate(what: Control, over := false) -> void:
 
 ## Les nuages restent sur la grande carte tant qu'on ne les a pas vus partir ; la minimap les perd en y entrant.
 func _recall() -> void:
-	var known: Variant = Game.discovered.get(FishDB.CLOUDED)
-	if known == true:
-		veil = 0.0
-	elif known == false and mini and veil == 1.0:
-		lift()
+	for lake: int in FishDB.SHROUDS:
+		var region: StringName = FishDB.SHROUDS[lake]
+		var known: Variant = Game.discovered.get(lake)
+		if known == true:
+			set(region, 0.0)
+		elif known == false and mini and get(region) == 1.0:
+			lift(region)
+		_tint(region, get(region))
 	if Game.discovered.has(Quests.POND):
 		mist = 0.0
-	_tint("veil", veil)
 	_tint("mist", mist)
 
 func _tint(what: StringName, value: Variant) -> void:
@@ -218,8 +222,8 @@ func _tint(what: StringName, value: Variant) -> void:
 		if one:
 			one.material.set_shader_parameter(what, value)
 
-## Le vent chasse les nuages d'une région (« veil » ou « mist »), à partir du lapin. Renvoie quand c'est fini.
-func lift(region: StringName = "veil") -> void:
+## Le vent chasse les nuages d'une région (« veil », « rime » ou « mist »), à partir du lapin. Renvoie quand c'est fini.
+func lift(region: StringName) -> void:
 	_tint("gust", player_pos)
 	var blow := create_tween()
 	blow.tween_method(func(t: float):
@@ -500,7 +504,7 @@ func _badge(one: Dictionary) -> void:
 
 ## Ce point n'est pas sous les nuages.
 func _clear(p: Vector2) -> bool:
-	var part: StringName = &"veil" if p.y >= 6.0 and Trails.lake_at(p.x, p.y) == FishDB.CLOUDED else &"mist"
+	var part: StringName = &"mist" if absf(p.y) < 6.0 else FishDB.SHROUDS.get(Trails.lake_at(p.x, p.y), &"mist")
 	return part == parting or get(part) < 0.5
 
 func _places() -> Array[Dictionary]:
@@ -541,8 +545,10 @@ func _places() -> Array[Dictionary]:
 		# Le marchand et Lionel ont déjà leur pastille.
 		if q.state != Quests.State.DONE and q.node == "Beetle":
 			add.call(flat(q.at), "!" if q.state == Quests.State.OPEN else "?", Color("e0912f"), q.who, q.title, hud.route.bind(-5 - i))
-	if parting != &"veil" and veil > 0.5 and (mist < 0.5 or parting == &"mist"):
-		all.append({"at": Vector2(118, 112), "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y mettras les pattes", "go": Callable()})
+	for one: Array in [[&"veil", Vector2(118, 112)], [&"rime", Vector2(-10, -98)]]:
+		if parting == one[0] or get(one[0]) < 0.5 or mist > 0.5 and parting != &"mist":
+			continue
+		all.append({"at": one[1], "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y mettras les pattes", "go": Callable()})
 	return all
 
 static func icon(what: String) -> ImageTexture:

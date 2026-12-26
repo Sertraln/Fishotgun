@@ -51,6 +51,9 @@ const BUS_STOPS := [
 	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 140), "tour": [
 		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17), "Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !"],
 		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant."]]},
+	{"id": "glacier", "name": "Banquise", "pos": Vector3(1, 0, -65), "tour": [
+		[Vector3(-10, 4, -94), Vector3(10, 22, 40), "Brrr ! Voilà le Grand Frisson. L'eau est si froide que les crabes y portent des moufles.", 6],
+		[Vector3(-4, 4, -96), Vector3(-7, 12, 15), "Et là, sous la glace… tu entends ? Ça ronfle. Moi, je ne réveille jamais ce qui ronfle aussi fort."]]},
 ]
 var bus_stops: Array[BusStop] = []
 const CASINO_POS := CasinoBuilding.SPOT
@@ -58,6 +61,7 @@ const CASINO_SCENE := "res://scenes/casino.tscn"
 var casino: CasinoBuilding
 var burrow: Burrow
 var volcano: Volcano
+var banquise: Banquise
 
 class Bank extends Marker3D:
 	var lake := 0
@@ -99,6 +103,8 @@ func _ready() -> void:
 	Transition.step(0.1)
 	volcano = Volcano.new()
 	volcano.build(self)
+	banquise = Banquise.new()
+	banquise.build(self)
 	Transition.step(0.2)
 	# Le moteur physique doit avoir enregistré le terrain avant les lancers de rayons.
 	await get_tree().physics_frame
@@ -113,6 +119,7 @@ func _ready() -> void:
 	_spawn_casino()
 	Transition.step(0.5)
 	volcano.dress(self)
+	banquise.dress(self)
 	burrow = Burrow.new()
 	burrow.plant(self)
 	Transition.step(0.6)
@@ -269,9 +276,9 @@ func _build_water() -> void:
 	add_child(water)
 
 
-## Niveau de l'eau en (x, z) : le lac du volcan est perché sur son plateau.
+## Niveau de l'eau en (x, z) : les lacs du volcan et de la Banquise sont plus haut que ceux du village.
 func water_level(x: float, z: float) -> float:
-	return Volcano.LEVEL if Volcano.high(x, z) else WATER_LEVEL
+	return Volcano.LEVEL if Volcano.high(x, z) else Glacier.LEVEL if Glacier.high(x, z) else WATER_LEVEL
 
 
 ## Hauteur du sol sous (x, z), ou null si rien n'est touché.
@@ -308,7 +315,7 @@ func _spawn_trees() -> void:
 		# Rien ne survit sur le plateau du volcan ni sur ses falaises.
 		if Volcano.shape(p.x, p.z, 0.0).x > 0.05:
 			continue
-		if h == null or h < WATER_LEVEL or p.distance_to(SHOP_POS) < 6.0 or p.distance_to(CASINO_POS) < 8.0:
+		if h == null or h < water_level(p.x, p.z) + (0.2 if p.z < -59.0 else 0.0) or Glacier.snow(p.x, p.z) > 0.1 and h > Glacier.HEIGHT + 3.0 or p.distance_to(SHOP_POS) < 6.0 or p.distance_to(CASINO_POS) < 8.0:
 			continue
 		# Ni au milieu d'un chemin.
 		if Trails.worn(p.x, p.z) > 0.5:
@@ -316,6 +323,8 @@ func _spawn_trees() -> void:
 		# Orientation et taille légèrement différentes d'un sapin à l'autre.
 		var n := parent.get_child_count()
 		_plant_pine(parent, Vector3(p.x, h, p.z), n * 2.4, 0.9 + 0.2 * fmod(n * 0.618, 1.0))
+		if Glacier.snow(p.x, p.z) > 0.5:
+			Banquise.frost(parent.get_child(-1))
 
 
 ## Bosquets et sapins de bord de chemin, à part des arbres de l'équipe :
@@ -328,8 +337,10 @@ func _spawn_groves() -> void:
 		var x := float(row["x"])
 		var z := float(row["z"])
 		var h: Variant = ground_height(x, z)
-		if h != null and Volcano.shape(x, z, 0.0).x < 0.05:
+		if h != null and h > water_level(x, z) and Volcano.shape(x, z, 0.0).x < 0.05 and Trails.worn(x, z) < 0.5:
 			_plant_pine(parent, Vector3(x, h, z), parent.get_child_count() * 2.4, float(row["size"]))
+			if Glacier.snow(x, z) > 0.5:
+				Banquise.frost(parent.get_child(-1))
 
 
 func _plant_pine(parent: Node3D, at: Vector3, yaw: float, size: float) -> void:
@@ -506,9 +517,10 @@ func _process(_delta: float) -> void:
 	_update_weather()
 	if not fishing and not Transition.busy and not Dialogue.active and not get_tree().paused:
 		_keep_on_the_way()
-	if not Game.discovered.has(FishDB.CLOUDED) and players.any(func(one): return Volcano.high(one.global_position.x, one.global_position.z)):
-		Game.discover(FishDB.CLOUDED)
-		_clouds_part()
+	for lake: int in FishDB.SHROUDS:
+		if not Game.discovered.has(lake) and players.any(func(one): return (Volcano if lake == FishDB.CLOUDED else Glacier).high(one.global_position.x, one.global_position.z)):
+			Game.discover(lake)
+			_clouds_part()
 	prompts.clear()
 	for one in players if not get_tree().paused and not fishing and not Dialogue.active else []:
 		var target := _current_interactable(one) if not one.occupied() else null
@@ -1082,7 +1094,8 @@ func _call_bus(stop: BusStop) -> void:
 
 
 func _clouds_part() -> void:
-	hud.toast("Les nuages se lèvent sur le volcan ! Regarde ta carte.   [%s]" % Game.key_name("map"))
+	var where := "le volcan" if Game.discovered.get(FishDB.CLOUDED, true) == false else "la Banquise"
+	hud.toast("Les nuages se lèvent sur %s ! Regarde ta carte.   [%s]" % [where, Game.key_name("map")])
 
 
 func _spawn_casino() -> void:

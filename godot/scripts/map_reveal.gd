@@ -14,7 +14,7 @@ func show_off(world: Node3D, lakes: Array, focus: Vector2, zoom: float) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size = SIDE
 	_chart = preload("res://scripts/lake_map.gd").new()
-	_chart.parting = &"veil" if FishDB.CLOUDED in lakes else &"mist"
+	_chart.parting = FishDB.SHROUDS.get(lakes[0], &"mist")
 	add_child(_chart)
 	Ink.place(_chart, 14, 14, SIDE.x - 28, SIDE.y - 28)
 	WorldMap.logs(self, Rect2(Vector2.ZERO, SIDE))

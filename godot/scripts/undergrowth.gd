@@ -52,7 +52,7 @@ func _scatter(world: Node3D, x: float, z: float, kind: int) -> void:
 		if q.distance_squared_to(Vector2(stop.position.x,stop.position.z+1.)) < 10.:
 			return
 	var h: Variant = world.ground_height(x,z)
-	if h == null or h < -0.12 or h > 1.0:
+	if h == null or h < -0.12 or h > 1.0 or Glacier.snow(x, z) > 0.1:
 		return
 	if kind != 2:
 		for p in occupied:
@@ -89,7 +89,7 @@ func _line_paths(world: Node3D) -> void:
 			var turn := dice.randf() * TAU
 			var size := dice.randf_range(0.7, 1.25)
 			var wear := Trails.worn(x, z)
-			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.3 or Trails.on_paving(x, z):
+			if wear < 0.14 or wear > 0.42 or dice.randf() > 0.3 or Trails.on_paving(x, z) or Glacier.snow(x, z) > 0.1:
 				continue
 			var h: Variant = world.ground_height(x, z)
 			if h == null or h < world.water_level(x, z) + 0.25:

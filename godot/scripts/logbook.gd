@@ -296,10 +296,11 @@ func _dex() -> void:
 	_fish_board()
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
-	var tint: Color = BaitHunt.RANKS[data.rarity].color
+	var boss := FishDB.is_boss(selected)
+	var tint: Color = Ink.BOSS[0] if boss else BaitHunt.RANKS[data.rarity].color
 	var paper := _scrap(628, 88, 360, 480)
 	paper.draw.connect(func(): paper.draw_texture(TAPE, Vector2(129, -21)))
-	var title := Ink.label(paper, data.name if known else "Espèce inconnue", 25, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
+	var title := Ink.label(paper, data.name if known else "Boss inconnu" if boss else "Espèce inconnue", 25, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
 	# Un nom trop long s'écrit plus petit.
 	while title.get_minimum_size().x > 316:
 		title.add_theme_font_size_override("font_size", title.get_theme_font_size("font_size") - 1)
@@ -322,7 +323,7 @@ func _dex() -> void:
 		Ink.cutout(fish, 150, Ink.Look.PRINT, 1.06)
 		fish.material.set_shader_parameter("print_ink", Color("e6d3a4d0"))
 	# Sa rareté, en étiquette à cheval sur le bas du portrait.
-	var rank := Ink.label(paper, FishDB.stats(selected).label, 17, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	var rank := Ink.label(paper, FishDB.label(selected), 17, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	var tag := Ink.worn(Ink.LABEL, tint.lerp(CARD, 0.35), 5)
 	tag.content_margin_left = 20
 	tag.content_margin_right = 20
@@ -342,7 +343,8 @@ func _dex() -> void:
 		var wide: float = [110, 98, 116][i]
 		Ink.place(Ink.label(paper, facts[i][0], 14, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), x, 335, wide, 20)
 		Ink.place(Ink.label(paper, facts[i][1], 20, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), x, 353, wide, 27)
-	var home: String = "Partout, et nulle part" if data.category == FishDB.Category.LEGENDE else Game.lake_name(data.get("only", [4, 0, 0, 4, 1][data.category]))
+	var lake := FishDB.home(selected)
+	var home := Game.zone_name(data.zone) if lake < 0 else Game.lake_name(lake)
 	Ink.place(Ink.label(paper, "Où le trouver", 14, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER), 10, 393, 340, 20)
 	Ink.place(Ink.label(paper, home, 20, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 10, 410, 340, 27)
 	if known:
@@ -360,18 +362,42 @@ func _note(paper: Control, copy: String, px: int, x: float, y: float, w: float, 
 	l.text = copy
 
 
-## Les poissons en autocollants sur la page, une rangée par famille.
+## Les poissons en autocollants sur la page : une page par zone, une rangée par rareté, et son boss en bas à droite.
 func _fish_board() -> void:
-	for row in FishDB.FAMILIES.size():
-		var y := 84.0 + row * 79.0
-		_family_line(row, y)
-		for col in 6:
-			var i := row * 6 + col
-			_fish_slot(i, Rect2(31 + col * 97, y + 18, 92, 58))
+	var zone: int = FishDB.get_fish(selected).zone
+	var all := range(FishDB.count())
+	for z in FishDB.ZONES.size():
+		var ones := all.filter(func(i): return FishDB.get_fish(i).zone == z)
+		var on := z == zone
+		var tab := Ink.button(sheet, "%s  %d/%d" % [Game.zone_name(z), ones.filter(func(i): return Game.unlocked[i]).size(), ones.size()], _select.bind(ones[0]), Ink.GOLD if on else Ink.PAPER, 17 if on else 15)
+		tab.name = "Zone_%d" % z
+		tab.custom_minimum_size.y = 36
+		Ink.place(tab, 31 + z * 193, 80, 187, 36)
+		if not on and ones.any(func(i): return FishDB.get_fish(i).id in Game.fresh):
+			Ink.panel(tab, 172, -3, 15, 15, Color("c8442f"), Ink.DARK)
+	for row in FishDB.RARITY_STATS.size():
+		var here := all.filter(func(i): return FishDB.get_fish(i).zone == zone and FishDB.get_fish(i).rarity == row and not FishDB.is_boss(i))
+		var y := 124.0 + row * 86.0
+		# Les deux dernières raretés n'ont que quelques élus : le boss prend la place qui reste.
+		_rank_line(row, y, 606.0 if row < 3 else 316.0)
+		for col in here.size():
+			_fish_slot(here[col], Rect2(31 + col * (97 if here.size() < 7 else 580 / here.size()), y + 20, 92, 62))
+	_boss_slot(all.filter(func(i): return FishDB.get_fish(i).zone == zone and FishDB.is_boss(i))[0], Rect2(334, 384, 272, 166))
 
-## Nom de la famille écrit à la main, prolongé par un trait de crayon.
-func _family_line(row: int, y: float) -> void:
-	var title := Ink.label(sheet, FishDB.FAMILIES[row], 16, Color("8f4015"))
+
+## Le boss de la zone : une affiche à lui tout seul.
+func _boss_slot(i: int, rect: Rect2) -> void:
+	var known := Game.unlocked[i]
+	var poster := Ink.scrap(sheet, rect.position.x, rect.position.y, rect.size.x, rect.size.y, Color("f3cf8a") if known else CARD_HIDDEN)
+	poster.draw.connect(func(): poster.draw_texture(TAPE, Vector2(rect.size.x / 2.0 - 50, -16)))
+	_fish_slot(i, Rect2(rect.position + Vector2(12, 14), rect.size - Vector2(24, 44)), 128.0)
+	var title := Ink.label(poster, FishDB.get_fish(i).name if known else "Le boss", 18, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.place(title, 0, rect.size.y - 36, rect.size.x, 26)
+
+
+## Nom de la rareté écrit à la main, prolongé par un trait de crayon.
+func _rank_line(row: int, y: float, to: float) -> void:
+	var title := Ink.label(sheet, FishDB.RARITY_STATS[row].label + "s", 16, Color("8f4015"))
 	title.position = Vector2(34, y - 3)
 	var from := 46.0 + title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	var line := Control.new()
@@ -379,11 +405,11 @@ func _family_line(row: int, y: float) -> void:
 	sheet.add_child(line)
 	line.draw.connect(func():
 		var x := from
-		while x < 606:
+		while x < to:
 			line.draw_rect(Rect2(x, y + 9 + (3 if int(x / 90) % 3 == 1 else 0), 6, TEXEL), Color("a9814f"))
 			x += 9)
 
-func _fish_slot(i: int, rect: Rect2) -> void:
+func _fish_slot(i: int, rect: Rect2, side := 66.0) -> void:
 	var known := Game.unlocked[i]
 	var b := Button.new()
 	b.pressed.connect(_select.bind(i))
@@ -398,9 +424,8 @@ func _fish_slot(i: int, rect: Rect2) -> void:
 	b.add_theme_stylebox_override("focus", Ink.focus_box())
 	sheet.add_child(b)
 	Ink.place(b, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
-	if selected == i:
+	if selected == i and not FishDB.is_boss(i):
 		b.draw.connect(func(): b.draw_texture(CIRCLE, ((rect.size - CIRCLE.get_size()) * 0.5).round()))
-	var side := 66.0
 	var image := Ink.sticker(b, FishDB.image_path(i), (rect.size.x - side) * 0.5, (rect.size.y - side) * 0.5 - 2, side)
 	if not known:
 		Ink.cutout(image, side, Ink.Look.PRINT, 1.12)
@@ -768,7 +793,7 @@ func _bag() -> void:
 	var mutation: Dictionary = FishDB.MUTATIONS[fish.mut]
 	Ink.catch_icon(card, fish, 78, 14, 190)
 	Ink.place(Ink.label(card, info.name, 24, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER), 6, 206, 334, 34)
-	var trait_: String = "%s   (x%s)" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else FishDB.RARITY_STATS[info.rarity].label
+	var trait_: String = "%s   (x%s)" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else FishDB.label(FishDB.index_of(fish.id))
 	Ink.place(Ink.label(card, trait_, 18, [Color("6b5840"), Color("4d7f93"), Color("a06a00"), Color("7a3fc0")][fish.mut], HORIZONTAL_ALIGNMENT_CENTER), 6, 242, 334, 26)
 	Ink.place(Ink.label(card, ("%s, taille x%.1f" % [BagBar.size_text(fish.cm), float(fish.cm) / info.cm]).replace(".", ","), 19, Ink.BLUE, HORIZONTAL_ALIGNMENT_CENTER), 6, 276, 334, 28)
 	Ink.place(Ink.label(card, "%d \ue000" % Game.price(fish), 24, Color("8f4015"), HORIZONTAL_ALIGNMENT_CENTER), 6, 308, 334, 34)

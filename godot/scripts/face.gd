@@ -42,7 +42,10 @@ func wear(eyes: String, mouth := "own") -> void:
 	_worn = look
 	if not _made.has(look):
 		var image: Image = _plain.duplicate()
-		image.blit_rect(_strip, Rect2i(0, EYES.find(eyes) * EYE_BOX.size.y, EYE_BOX.size.x, EYE_BOX.size.y), EYE_BOX.position)
+		image.blit_rect(_strip, Rect2i(0, EYES.find("open" if eyes == "wink" else eyes) * EYE_BOX.size.y, EYE_BOX.size.x, EYE_BOX.size.y), EYE_BOX.position)
+		if eyes == "wink":
+			# Un œil ouvert, l'autre qui dort encore : la moitié de chaque regard.
+			image.blit_rect(_strip, Rect2i(0, EYES.find("shut") * EYE_BOX.size.y, EYE_BOX.size.x / 2, EYE_BOX.size.y), EYE_BOX.position)
 		image.blit_rect(_strip, Rect2i(0, EYES.size() * EYE_BOX.size.y + MOUTHS.find(mouth) * MOUTH_BOX.size.y, MOUTH_BOX.size.x, MOUTH_BOX.size.y), MOUTH_BOX.position)
 		_made[look] = ImageTexture.create_from_image(image)
 	_paint.set_shader_parameter("albedo_tex", _made[look])

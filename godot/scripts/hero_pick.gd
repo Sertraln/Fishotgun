@@ -7,6 +7,19 @@ extends Control
 
 ## À cette distance de son museau (en pixels), la souris survole un petit.
 const REACH := 120.0
+## Les petits dorment ; celui qu'on montre ouvre les yeux à sa façon : [seconde, regard, bouche, tête (Alive.tilt)].
+const WAKES := [
+	# Pruneau : grands ouverts d'un coup, et déjà en train de regarder partout.
+	[[0.0, "wide", "o", Vector3.ZERO], [0.45, "left", "o", Vector3(0, 0.35, 0)], [0.95, "right", "own", Vector3(0, -0.35, 0)], [1.45, "open", "own", Vector3(0, 0, 0.12)]],
+	# Civet : un œil, juste pour voir qui c'est ; il se rendort ; bon, d'accord, les deux.
+	[[0.0, "shut", "own", Vector3(-0.1, 0, 0.1)], [0.3, "wink", "own", Vector3(-0.05, 0, 0.18)], [1.3, "shut", "talk", Vector3(-0.16, 0, 0.1)], [1.8, "half", "own", Vector3.ZERO], [2.9, "open", "own", Vector3.ZERO]],
+	# Terrine : les yeux mi-clos, un regard en coin, et ce petit sourire.
+	[[0.0, "half", "own", Vector3(0, 0.2, 0)], [0.55, "right", "own", Vector3(0, 0.3, -0.12)], [1.35, "happy", "own", Vector3(0, 0.1, -0.16)], [1.9, "open", "own", Vector3(0, 0, -0.14)]],
+	# Moutarde : debout avant d'être réveillé, les yeux ensuite.
+	[[0.0, "shut", "big", Vector3(0.1, 0, 0)], [0.28, "wide", "big", Vector3(0.1, 0, 0)], [0.8, "happy", "big", Vector3.ZERO], [1.2, "open", "big", Vector3.ZERO]],
+]
+## Leur bouche quand ils dorment.
+const SNORES := ["own", "o", "own", "talk"]
 
 var _cam: Camera3D
 var _babies: Array[Node3D]
@@ -139,6 +152,15 @@ func _lead() -> int:
 	return maxi(0, Net.team.find_custom(func(one): return not one.chosen)) if Net.on() else 0
 
 
+## Où en est le réveil de ce petit, après tant de secondes (négatives : il dort).
+static func wake(i: int, since: float) -> Array:
+	var now := [0.0, "shut", SNORES[i], Vector3.ZERO]
+	for step: Array in WAKES[i]:
+		if since >= step[0]:
+			now = step
+	return now
+
+
 func _pill(px: int, color: Color, edge: int) -> Label:
 	var tag := Ink.label(self, "", px, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.stroke(tag, 8)
@@ -237,7 +259,8 @@ func _process(delta: float) -> void:
 		var foot := _spot(i, 3.45 if i < 2 else -0.35) + Vector2(26 if i % 2 else -26, 0)
 		_tags[i].position = (foot - Vector2(_tags[i].size.x / 2.0, _tags[i].size.y if i < 2 else 0.0)).round()
 		_tags[i].scale = _tags[i].scale.lerp(Vector2.ONE * (1.12 if i == _shown else 1.0), 1.0 - exp(-14.0 * delta))
-		_lift[i] = move_toward(_lift[i], 1.0 if i == _shown else (0.45 if i in _picks else 0.0), delta * 5.0)
+		# À plusieurs, chaque lapin qu'un joueur montre est réveillé (au-dessus de 0,5) ; tout seul, il n'y en a qu'un.
+		_lift[i] = move_toward(_lift[i], 1.0 if i == _shown else (0.6 if _picks.size() > 1 else 0.3) if i in _picks else 0.0, delta * 5.0)
 		# Les jetons en rang, de l'autre côté du nom ; ils y glissent.
 		var here := range(_picks.size()).filter(func(p): return _picks[p] == i)
 		var wide := -6.0

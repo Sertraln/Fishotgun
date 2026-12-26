@@ -190,6 +190,9 @@ const RARITY_TINTS := {
 	FishDB.Rarity.IMPOSSIBLES: [Color("ff6fb5"), Color("8c1f58"), Color("b02a70")],
 }
 
+## Les mêmes trois, pour un boss.
+const BOSS := [Color("ffd35e"), Color("7a1f3c"), Color("9a2a2a")]
+
 ## Image découpée posée sur le papier : autocollant, ou silhouette imprimée à l'encre.
 static func cutout(image: CanvasItem, side: float, look: Look, pad := 1.0) -> void:
 	var m := ShaderMaterial.new()
@@ -202,7 +205,7 @@ static func cutout(image: CanvasItem, side: float, look: Look, pad := 1.0) -> vo
 ## Autocollant d'un poisson, bordé à la couleur de sa rareté, avec sa mutation.
 static func fish_sticker(image: CanvasItem, index: int, side: float, pad := 1.0, mut := 0) -> void:
 	cutout(image, side, Look.STICKER, pad)
-	var tints: Array = RARITY_TINTS[FishDB.get_fish(index).rarity]
+	var tints: Array = BOSS if FishDB.is_boss(index) else RARITY_TINTS[FishDB.get_fish(index).rarity]
 	image.material.set_shader_parameter("paper", tints[0])
 	image.material.set_shader_parameter("rim", tints[1])
 	image.material.set_shader_parameter("skin", mut)

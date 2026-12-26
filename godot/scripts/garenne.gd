@@ -35,7 +35,7 @@ func _ready() -> void:
 	_pond(Vector3(17.5, 0.03, -20))
 	_street()
 	board(self, Vector3(-2.6, 0, 4.5), -0.12, "Garenne-les-Neiges", "3 familles", true)
-	_snow_rabbit(Vector3(-6.6, 0, 3.9), 0.5)
+	snow_rabbit(self, Vector3(-6.6, 0, 3.9), 0.5)
 	Props.batch(self, ["Battant"])
 	_woods()
 	snowfall(self, Vector3(2, 13, 2), Vector3(24, 3, 18), 420)
@@ -157,9 +157,10 @@ static func board(parent: Node3D, at: Vector3, turn: float, title: String, under
 
 
 ## Un bonhomme de neige aux longues oreilles.
-func _snow_rabbit(at: Vector3, turn: float) -> void:
+static func snow_rabbit(parent: Node3D, at: Vector3, turn: float, tall := 1.0) -> void:
 	var made := Node3D.new()
-	add_child(made)
+	parent.add_child(made)
+	made.scale = Vector3.ONE * tall
 	made.position = at
 	made.rotation.y = turn
 	for one: Array in [[0.42, 1.15], [1.1, 0.78]]:

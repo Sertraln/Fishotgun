@@ -44,7 +44,7 @@ func run() -> void:
 	game.tutorial_done = true
 	game.arms = {"lance": 1}
 	game.weapon = "lance"
-	for id in ["boutique", "est", "ouest", "prairie", "volcan", "pied"]:
+	for id in ["boutique", "est", "ouest", "prairie", "volcan", "pied", "glacier"]:
 		game.stops[id] = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 60.0, "l'accueil")

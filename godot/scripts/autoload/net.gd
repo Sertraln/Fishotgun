@@ -18,7 +18,7 @@ signal failed(why: String)
 signal stuck(back: String)
 signal started
 
-const VERSION := 2
+const VERSION := 3
 const PORT := 24816
 ## Si la porte est prise, on essaie les suivantes.
 const DOORS := 8

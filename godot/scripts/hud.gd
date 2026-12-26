@@ -251,6 +251,9 @@ func _input(event: InputEvent) -> void:
 	elif range(Party.size()).any(func(i): return event.is_action_pressed(Party.act(i, "hold_next"))):
 		Game.hold(Game.held + 1)
 		Music.cue(430)
+	elif range(Party.size()).any(func(i): return event.is_action_pressed(Party.act(i, "hold_prev"))):
+		Game.hold((Game.held if Game.held >= 0 else Game.bag.size()) - 1)
+		Music.cue(430)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var slot: int = event.physical_keycode - KEY_1
 		if slot in range(Game.bag.size()):
@@ -447,9 +450,9 @@ func present_catch() -> void:
 			toast("Dans le sac ! %d / %d" % [Game.bag.size(), Game.bag_slots] if not Game.bag_full() else "Dans le sac, et il est plein : passe voir le marchand."))
 
 
-## Les nuages du volcan se sont levés et la grande carte ne l'a pas encore montré.
+## Les nuages d'une région se sont levés et la grande carte ne l'a pas encore montré.
 func fresh_map() -> bool:
-	return Game.discovered.get(FishDB.CLOUDED, true) == false
+	return FishDB.SHROUDS.keys().any(func(lake): return Game.discovered.get(lake, true) == false)
 
 
 ## L'étiquette « [M] Carte » pulse et brille jusqu'à l'ouverture de la carte.

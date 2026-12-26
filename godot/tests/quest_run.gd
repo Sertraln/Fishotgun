@@ -47,26 +47,30 @@ func put(x: float, z: float) -> void:
 		await physics_frame
 
 
-## Volcaniques seulement dans l'eau du volcan, le cœlacanthe seulement dans la grotte, les légendes partout.
+## Chaque poisson reste dans sa zone, le cœlacanthe dans sa grotte, et les boss nulle part. Chaque zone a toutes les raretés et un boss.
 func waters() -> void:
-	assert(db.count() == 36)
 	var coela: int = db.index_of("coelacanthe_obsidienne")
 	var seen := {}
-	for lake in [0, 1, 4, db.COELACAVE]:
+	for lake in db.LAKES.keys() + [db.COELACAVE]:
 		seen[lake] = {}
 		for i in db.count():
 			if db.lives_in(i, lake):
 				seen[lake][i] = true
 	for i in db.count():
-		if db.get_fish(i).category == db.Category.LEGENDE:
-			assert(seen.values().all(func(ones): return ones.has(i)), db.get_fish(i).name)
-			continue
-		assert(db.get_fish(i).hint.length() in range(5, 60), db.get_fish(i).name)
-		var hot: bool = db.get_fish(i).category == db.Category.VOLCANIQUE
-		assert(not (hot and (seen[0].has(i) or seen[4].has(i))), db.get_fish(i).name)
-		assert(seen[db.COELACAVE].has(i) == hot, db.get_fish(i).name)
-		assert(not hot or seen[1].has(i) == (i != coela), db.get_fish(i).name)
-	print("Eaux OK : %d espèces au volcan, %d dans la grotte" % [seen[1].size(), seen[db.COELACAVE].size()])
+		var fish: Dictionary = db.get_fish(i)
+		assert(fish.hint.length() in range(5, 60) and ResourceLoader.exists(db.image_path(i)), fish.name)
+		for lake: int in seen:
+			if lake != db.COELACAVE:
+				assert(seen[lake].has(i) == (lake in db.ZONES[fish.zone][1] and i != coela and not db.is_boss(i)), "%s, lac %d" % [fish.name, lake])
+			elif seen[lake].has(i):
+				assert(fish.zone == db.Zone.VOLCAN and fish.category in [db.Category.VOLCANIQUE, db.Category.LEGENDE], fish.name)
+	assert(seen[db.COELACAVE].has(coela))
+	for lake: int in seen:
+		for rank in 5:
+			assert(seen[lake].keys().any(func(i): return db.get_fish(i).rarity == rank), "lac %d, rareté %d" % [lake, rank])
+	for zone in db.ZONES.size():
+		assert(range(db.count()).filter(func(i): return db.is_boss(i) and db.get_fish(i).zone == zone).size() == 1)
+	print("Eaux OK : ", seen.keys().map(func(lake): return "lac %d : %d" % [lake, seen[lake].size()]))
 
 
 ## Les pierres se sautent dans les deux sens, et ne se franchissent pas en marchant.
@@ -248,7 +252,7 @@ func run() -> void:
 			key("interact")
 		await create_timer(0.1).timeout
 	assert(foot.known() and w.player.camera.current)
-	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 3)
+	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 4)
 	# La terrasse donne dans le volcan, et on en ressort au même endroit.
 	var crater = w.get_node("Crater")
 	var sill: Vector3 = crater.to_global(Vector3(0, 0, 2.8))

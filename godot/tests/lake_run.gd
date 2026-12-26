@@ -214,7 +214,7 @@ func obstacles(w) -> void:
 
 ## On pêche partout, sans point fixe : chaque berge a son banc de poissons, dans le bon lac.
 func shores(w, game) -> void:
-	assert(w.banks.size() == 9)
+	assert(w.banks.size() == 12)
 	var spot = w.fishing_spot
 	for bank in w.banks:
 		w.player.arrive(bank.global_position, bank.global_position + Vector3.FORWARD)
@@ -228,7 +228,7 @@ func shores(w, game) -> void:
 	spot.seek(w.SHOP_POS)
 	assert(not spot.player_inside())
 	signed += 1
-	print("Pêche ouverte sur les 9 berges, pas devant la boutique")
+	print("Pêche ouverte sur les 12 berges, pas devant la boutique")
 
 
 ## Un saut dans le lac éclabousse une seule fois, puis le lapin revient entier sur la rive.
@@ -883,13 +883,13 @@ func run() -> void:
 	await talk_through(w, func(): return bus.get_child(-1) is CanvasLayer)
 	var page = bus.get_child(-1).get_child(0)
 	assert(page.page == "bus" and page.bus_here == w.bus_stops[0])
-	# Deux arrêts connus, dont celui où l'on est : un bouton sur la carte et un dans la liste.
-	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 1 * 2)
+	# Trois arrêts connus, dont celui où l'on est : un bouton sur la carte et un dans la liste.
+	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 2 * 2)
 	page._board(w.bus_stops[2])
 	await until(func(): return not w.travelling, 16.0)
 	assert(w.player.global_position.distance_to(w.bus_stops[2].arrival_point())<1.)
 	print("Trajet FishoBus OK")
-	game.discovered.erase(1)
+	game.discovered = {}
 	# Approcher d'un arrêt inconnu suffit à faire venir le bus, qui raconte les environs.
 	var hill = w.bus_stops[1]
 	w.player.arrive(hill.arrival_point(), hill.global_position)
@@ -897,7 +897,7 @@ func run() -> void:
 	assert(game.stops.has("volcan"))
 	await talk_through(w, func(): return not w.travelling)
 	assert(w.player.camera.current and w.hud.visible)
-	assert(game.lake_name(1) == "Grande Mâchoire")
+	assert(game.lake_name(1) == "Grande Mâchoire" and game.lake_name(6) == "???")
 	print("Découverte d'un arrêt et de son lac OK")
 	var orchard = load("res://scripts/orchard.gd").new()
 	w.add_child(orchard)

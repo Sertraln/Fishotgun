@@ -3,7 +3,8 @@ extends SceneTree
 ## tons, contour sombre de trois pixels, 128 x 128, tournées vers la droite. À relancer puis réimporter :
 ## godot --headless --script res://tools/legendes.gd
 
-const SIDE := 128
+## Les boss (poissons.gd) se dessinent plus grand.
+var SIDE := 128
 const DARK := Color("2a1626")
 var image: Image
 ## Là où l'on a le droit de peindre : la dernière forme posée par solid(), un octet par pixel.
@@ -11,12 +12,16 @@ var mask := PackedByteArray()
 
 
 func _initialize() -> void:
-	for one: String in ["axolotl_royal", "anguille_orage", "narval_sorbet", "leviathan_poche", "baleine_etoilee", "lapoisson"]:
+	_draw_all(["axolotl_royal", "anguille_orage", "narval_sorbet", "leviathan_poche", "baleine_etoilee", "lapoisson"])
+	quit()
+
+
+func _draw_all(names: Array) -> void:
+	for one: String in names:
 		image = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
 		call(one)
 		_outline()
 		image.save_png("res://assets/textures/fish/%s.png" % one)
-	quit()
 
 
 # --- Outils ---------------------------------------------------------------------------------

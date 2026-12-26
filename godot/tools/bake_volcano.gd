@@ -1,7 +1,8 @@
 extends SceneTree
-## Calcule le relief du plateau volcanique (Volcano.shape) sur une grille d'un mètre et enregistre
-## assets/models/volcan.res (sol ; couleur = cendre, lave) et volcan_eau.res (nappe du lac du haut).
-## À relancer si le terrain ou les constantes de scripts/volcano.gd changent, avant bake_shore.gd :
+## Calcule le relief du plateau volcanique (Volcano.shape) et de la Banquise (Glacier.shape) sur une grille d'un mètre
+## et enregistre leur sol (volcan.res, banquise.res ; couleur = cendre et lave, ou neige et glace) et la nappe de
+## leur lac (volcan_eau.res, banquise_eau.res).
+## À relancer si le terrain ou les constantes de scripts/volcano.gd ou glacier.gd changent, avant bake_shore.gd :
 ## godot --headless --path godot --script res://tools/bake_volcano.gd
 
 const TERRAIN := "res://assets/models/terrain.obj"
@@ -28,26 +29,29 @@ func run() -> void:
 	root.add_child(body)
 	await physics_frame
 	await physics_frame
-	var err := _bake_ground()
-	if err == OK:
-		err = _bake_pool()
+	var err := OK
+	for land: GDScript in [Volcano, Glacier]:
+		if err == OK:
+			err = _bake_ground(land)
+		if err == OK:
+			err = _bake_pool(land, Volcano.EDGE if land == Volcano else Geometry2D.offset_polygon(Glacier.LAKE, 4.0)[0])
 	quit(err)
 
 
-func _bake_ground() -> Error:
+func _bake_ground(land: GDScript) -> Error:
 	var space := root.world_3d.direct_space_state
-	var size := Volcano.TO - Volcano.FROM + Vector2i.ONE
+	var size: Vector2i = land.TO - land.FROM + Vector2i.ONE
 	var points := PackedVector3Array()
 	var tints := PackedColorArray()
 	var raised := PackedByteArray()
 	for z in size.y:
 		for x in size.x:
-			var at := Vector2i(x, z) + Volcano.FROM
+			var at: Vector2i = Vector2i(x, z) + land.FROM
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, 400, at.y), Vector3(at.x, -100, at.y)))
 			var s := Vector3(UNDER, 1.0, 0.0)
 			var up := false
 			if hit:
-				s = Volcano.shape(at.x, at.y, hit.position.y)
+				s = land.shape(at.x, at.y, hit.position.y)
 				up = s.x > hit.position.y + 0.02
 				if not up:
 					s.x = hit.position.y - 0.03
@@ -75,20 +79,20 @@ func _bake_ground() -> Error:
 	for k: int in used:
 		verts.append(points[k])
 		colors.append(tints[k])
-	print("Plateau : %d sommets, %d triangles" % [verts.size(), order.size() / 3])
-	return _save(verts, colors, order, Volcano.GROUND)
+	print("%s : %d sommets, %d triangles" % [land.GROUND.get_file(), verts.size(), order.size() / 3])
+	return _save(verts, colors, order, land.GROUND)
 
 
 ## Nappe d'eau découpée exactement au bord du plateau : cachée sous la berge, nette à la cascade.
-func _bake_pool() -> Error:
+func _bake_pool(land: GDScript, edge: PackedVector2Array) -> Error:
 	var verts := PackedVector3Array()
 	var order := PackedInt32Array()
-	var z := float(Volcano.FROM.y)
-	while z < Volcano.TO.y - 2:
-		var x := float(Volcano.FROM.x)
-		while x < Volcano.TO.x - 2:
+	var z := float(land.FROM.y)
+	while z < land.TO.y - 2:
+		var x := float(land.FROM.x)
+		while x < land.TO.x - 2:
 			var tile := PackedVector2Array([Vector2(x, z), Vector2(x + CELL, z), Vector2(x + CELL, z + CELL), Vector2(x, z + CELL)])
-			for part in Geometry2D.intersect_polygons(tile, Volcano.EDGE):
+			for part in Geometry2D.intersect_polygons(tile, edge):
 				var first := verts.size()
 				for p in part:
 					verts.append(Vector3(minf(p.x, 197.0), 0.0, minf(p.y, 197.0)))
@@ -97,7 +101,7 @@ func _bake_pool() -> Error:
 			x += CELL
 		z += CELL
 	print("Nappe : %d triangles" % (order.size() / 3))
-	return _save(verts, PackedColorArray(), order, Volcano.POOL)
+	return _save(verts, PackedColorArray(), order, land.POOL)
 
 
 func _save(verts: PackedVector3Array, colors: PackedColorArray, order: PackedInt32Array, path: String) -> Error:

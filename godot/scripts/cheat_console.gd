@@ -17,7 +17,7 @@ OUTILS         info : images/s, position, état      hud : cache l'écran de jeu
 Tab complète la commande. Échap ferme."""
 ## Commandes, et les mots que Tab propose après chacune.
 const COMMANDS := {
-	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "volcan", "pied"], "enter": ["terrier", "casino", "bureau"], "fly": [],
+	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "volcan", "pied", "glacier"], "enter": ["terrier", "casino", "bureau"], "fly": [],
 	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [], "coop": ["2", "3", "4", "1"],
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],

@@ -19,11 +19,11 @@ Le projet utilise le moteur de rendu « Compatibilité » (OpenGL) : il tourne s
 | Sauter (maintenir pour enchaîner) | Espace | A |
 | Interagir, s'asseoir | E | X |
 | Sac, armes et poissons | I ou Tab | Clic du stick gauche |
-| Porter ou ranger un poisson du sac | 1 à 9 | Croix bas (poisson suivant) |
-| Choisir l'appât | X | LB |
+| Porter ou ranger un poisson du sac | 1 à 9 | LB et RB (poisson d'avant, d'après) |
+| Choisir l'appât | X | ↓ |
 | Fishodex | F | Croix haut ou Y |
 | Carte et guidage à pied (molette : zoom, glisser : déplacer) | M (ou C) | Vue ou croix gauche |
-| Enrouler ou dérouler les quêtes | J | RB |
+| Enrouler ou dérouler les quêtes | J | R3 |
 | Relire les dernières répliques | L | Y pendant un dialogue |
 | Mode photo (tout se fige : caméra libre, filtres et poses ; photos dans Images/Fishotgun) | P | Menu pause |
 | Pause et réglages | Échap | Menu |
@@ -46,10 +46,13 @@ Les touches sont déclarées par position physique : sur un clavier QWERTY, ce s
 Le menu montre le lac en 3D. « Jouer » ouvre les trois sauvegardes ; « Effacer » demande confirmation et ne touche qu’à cette partie, les réglages restent. Le lapin tient son arme devant lui et la remet dans son dos quand tu joues.
 
 - On pêche partout le long des rives : approche-toi de l'eau, un banc de poissons vient nager devant toi.
-- La carte (M) se tire à la souris et se zoome à la molette ; un clic sur un lac, un arrêt ou un bâtiment ouvre sa fiche, avec « M'y guider ». La région du volcan est cachée sous les nuages tant que tu n'y es pas monté : ils se dissipent à l'ouverture suivante de la carte.
+- La carte (M) se tire à la souris et se zoome à la molette ; un clic sur un lac, un arrêt ou un bâtiment ouvre sa fiche, avec « M'y guider ». Le volcan et la Banquise sont cachés sous les nuages tant que tu n'y as pas mis les pattes : ils se dissipent à l'ouverture suivante de la carte.
 - Sur la minicarte, la tête de lapin indique ta position et une flèche jaune montre où la caméra regarde. La boussole du haut n'affiche que le Terrier et l'arrêt connu le plus proche, plus ce qui est à moins de 45 m.
 - La Grande Mâchoire est un lac d'eau chaude perché au pied d'un volcan. On y monte à pied par le sud-est de la plaine ou par le nord, en longeant le Lac Carotte, et sa cascade tombe dans le Lac Carotte. Un pont en bois relie ses deux berges juste au-dessus de la cascade ; on peut aussi y pêcher.
-- L'eau du volcan a ses propres poissons, en plus des autres. Le Cœlacanthe d'Obsidienne n'y nage pas : il ne vit que dans la Cœlacave.
+- Le monde a trois zones : le village (les trois lacs de la plaine), le volcan et la Banquise. Chaque poisson ne vit que dans la sienne, et chaque zone a les siens dans toutes les raretés. Le Fishodex a un onglet par zone.
+- Chaque zone a son boss : le Grand Surgelé dort sous la glace de la Banquise, le Croque-Magma vit dans le volcan, et la Carpe Dorée, au village, ne se montre qu'à qui a battu les deux autres. Leurs combats n'existent pas encore : pour l'instant, le Fishodex se complète sans eux.
+- La Banquise est au nord, derrière le casino : on y va à pied par le sentier. On pêche dans le Grand Frisson depuis la rive, et on saute de plaque en plaque jusqu'à la grande, au milieu.
+- Le Cœlacanthe d'Obsidienne ne nage pas dans le lac du volcan : il ne vit que dans la Cœlacave.
 - Près du pont, Scarabert, le scarabée explorateur, propose deux missions. Trois Poissons-pierre et une Koï Magma valent sa pioche volcanique (il accepte les poissons en plusieurs fois). Contre un Cœlacanthe d'Obsidienne, il fait sortir de l'eau des pierres à sauter une à une jusqu'au volcan. Là-bas, un arrêt de FishoBus permet de revenir sans sauter, et un sentier monte à l'entrée du volcan. On peut y entrer, mais il n'y a encore rien à y faire.
 - Le chemin noir de la rive ouest finit devant une grotte bouchée par des éboulis. La pioche volcanique l'ouvre : c'est la Cœlacave, un étang où ne nagent que des poissons volcaniques.
 - Choisis un appât (X), lance-le dans l'eau et attends : des ombres viennent tourner, l'une mord, et la couleur du remous annonce sa rareté. Elle bondit ensuite hors de l'eau : tire quand le cercle touche l'anneau doré. Laisse passer les cercles rouges, ce sont des feintes. Un raté est pardonné, au second le poisson s'échappe. On pêche sans changer d'écran, dans les lacs comme dans la Cœlacave. La toute première pêche s'ouvre sur une leçon en cinq pages illustrées, à relire avec J au bord de l'eau.
@@ -60,7 +63,7 @@ Le menu montre le lac en 3D. « Jouer » ouvre les trois sauvegardes ; « Efface
 - Une prise va dans le sac aussitôt. Si tu quittes le jeu pendant l'animation, elle t'attend à ton retour.
 - Avec F, consulte les fiches de toutes les espèces, avec un petit indice pour trouver chacune. Une espèce découverte saute hors du livre, en haut de l'écran, jusqu'à ce que tu ailles la voir ; un clic sur sa fiche enlève l'étiquette « Nouveau ». Le même carnet a un onglet Quêtes (la quête principale, étape par étape, et celles des gens qu'on croise) et un onglet Carte. Les fiches restent débloquées après la vente.
 - Il n'y a pas de munitions, ce sont les appâts qu'on use. Tu démarres avec 5 vers de terre, et les miettes de pain sont gratuites et sans limite. Le marchand vend six appâts : chacun change les chances de rareté, la taille ou les mutations. Il t'offre une Carotte d'or, et t'explique à quoi elle sert, quand tu reviens avec ta première prise.
-- Il y a trois arrêts de FishoBus : la boutique, et deux au volcan. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
+- Il y a quatre arrêts de FishoBus : la boutique, deux au volcan et un à la Banquise. La première fois que tu en atteins un à pied, le FishoBus vient te présenter les environs et l'arrêt est débloqué. Ensuite, appelle-le avec E depuis n'importe quel arrêt et choisis ta destination sur sa carte. Le trajet est gratuit.
 - Secoue chaque pommier une fois par jour. Approche-toi des écailles pour les ramasser. Si les abeilles sortent, fuis pendant dix secondes ou saute dans l’eau. Un K.-O. te ramène devant la boutique avec ton sac.
 - Une journée dure 24 minutes. La météo, les coquillages et les arbres se renouvellent à minuit.
 - Le menu pause propose la scène de fin : le FishoBus, le trajet, l'accident, celui qui attendait derrière le sapin, son GPS et sa route de nuit, une autre ville sous la neige, puis le logo et les crédits. Chaque réplique attend Espace, Entrée, E ou un clic ; Échap met n'importe quelle cinématique en pause, avec « Reprendre » et, une fois l'accident montré, « Passer la scène ». À la fin, « Continuer à jouer » reprend la partie juste avant le départ du bus.
@@ -86,11 +89,13 @@ Chaque tour a une chance sur deux de rapporter un bénéfice, quelle que soit la
 
 ## Projet Godot
 
-Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les 9 berges où mènent les sentiers et le guidage sont en coordonnées monde dans `assets/data/pdpeche.csv` ; les arrêts de bus et leur présentation sont dans `BUS_STOPS` (`scripts/world.gd`). Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png` et `assets/ui/areas.png` (à quel lac appartient chaque coin de la carte). Le même outil dessine le reste de l'île dans `assets/ui/atlas_far.png` ; ajouter `-- far` pour ne refaire que cette image.
+Le dossier `godot/` contient les scènes, les scripts, les shaders et les ressources. Les 12 berges où mènent les sentiers et le guidage sont en coordonnées monde dans `assets/data/pdpeche.csv` ; les arrêts de bus et leur présentation sont dans `BUS_STOPS` (`scripts/world.gd`). Pour actualiser le relief de la carte après modification du terrain, lancer `godot --headless --script res://tools/bake_atlas.gd` depuis `godot/` puis réimporter `assets/ui/atlas.png` et `assets/ui/areas.png` (à quel lac appartient chaque coin de la carte). Le même outil dessine le reste de l'île dans `assets/ui/atlas_far.png` ; ajouter `-- far` pour ne refaire que cette image.
 
 Les armes (modèles, chiffres, prix et améliorations) sont dans `scripts/weapons.gd`, les espèces, tailles et mutations dans `scripts/autoload/fish_db.gd`. Les icônes en pixels de la boutique viennent de `tools/bake_icons.gd`. L'étalage derrière le marchand est dans `scripts/shop_stock.gd` : une arme ajoutée au jeu doit y être accrochée à la main.
 
-Le plateau du volcan (forme décrite dans `scripts/volcano.gd`) vient de `tools/bake_volcano.gd`. Si le relief change, relancer les outils dans cet ordre, en réimportant les images entre deux : `bake_volcano`, `bake_shore`, `bake_paths`, `bake_fences`, `bake_stones`, `bake_atlas`. `bake_paths` réécrit aussi `groves.csv` : garder l'ancien fichier pour ne pas replanter les bosquets.
+Le plateau du volcan (forme décrite dans `scripts/volcano.gd`) vient de `tools/bake_volcano.gd`. Si le relief change, relancer les outils dans cet ordre, en réimportant les images entre deux : `bake_volcano`, `bake_shore`, `bake_paths`, `bake_fences`, `bake_stones`, `bake_atlas`. `bake_paths` réécrit aussi `groves.csv` : garder l'ancien fichier pour ne pas replanter les bosquets, ou ajouter `-- chemins` pour ne refaire que les sentiers.
+
+La Banquise suit le même chemin : sa forme (sol, lac, plaques de glace) est dans `scripts/glacier.gd`, qui ne dépend de rien pour que les outils puissent le lire, et son décor dans `scripts/banquise.gd`. `bake_volcano` sculpte les deux régions (`volcan.res` et `banquise.res`).
 
 Les accents, la cédille et les signes (`…`, `•`, flèches) de la police `assets/font/FishoFont.ttf` sont posés sur ses lettres par `python3 tools/accents.py assets/font/FishoFont.ttf` (depuis `godot/`, avec `fonttools`). À relancer si une lettre est redessinée.
 
@@ -98,7 +103,7 @@ Le modèle du FishoBus est sculpté pixel par pixel dans `assets/textures/fish/f
 
 La carpe dorée de la fontaine vient de `blender --background --python tools/fontaine.py`, et le curseur (flèche et main) de `godot --headless --script res://tools/souris.gd` (les deux depuis `godot/`, puis réimporter).
 
-La plaine n'a plus que trois lacs (Petit Museau, Lac Carotte, Lac des Pins) : les autres ont été comblés dans `terrain.obj` par `blender --background --python tools/combler.py`, à relancer sur un terrain neuf avant les autres outils. Les poissons des deux raretés du haut sont dessinés par `godot --headless --script res://tools/legendes.gd`.
+La plaine n'a plus que trois lacs (Petit Museau, Lac Carotte, Lac des Pins) : les autres ont été comblés dans `terrain.obj` par `blender --background --python tools/combler.py`, à relancer sur un terrain neuf avant les autres outils. Les poissons des deux raretés du haut sont dessinés par `godot --headless --script res://tools/legendes.gd`, ceux des zones et les boss par `tools/poissons.gd` (`-- nom1 nom2` pour n'en refaire que certains).
 
 Les chemins et les bosquets sont calculés une fois pour toutes par `godot --headless --script res://tools/bake_paths.gd` (depuis `godot/`), qui écrit `assets/textures/terrain/paths.png` (usure de l'herbe et distance à la rive ; les motifs viennent de `mosaic_grass.png` et `mosaic_dirt.png`) et `assets/data/groves.csv` (sapins ajoutés). À relancer, puis réimporter, si le terrain, les arrêts ou les points de pêche bougent. Pour déplacer un sapin ajouté, modifier directement le CSV.
 

@@ -87,13 +87,14 @@ const PAD := {
 	"sprint": [[], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
 	"fishodex": [[JOY_BUTTON_DPAD_UP, JOY_BUTTON_Y], []],
 	"map": [[JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_BACK], []],
-	"curios": [[JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_STICK], []],
-	"bait": [[JOY_BUTTON_LEFT_SHOULDER], []],
+	"curios": [[JOY_BUTTON_DPAD_RIGHT], []],
+	"bait": [[JOY_BUTTON_DPAD_DOWN], []],
 	"bag": [[JOY_BUTTON_LEFT_STICK], []],
-	# Prend le poisson suivant du sac, puis le range (au clavier : les chiffres).
-	"hold_next": [[JOY_BUTTON_DPAD_DOWN], []],
+	# Prend le poisson d'avant ou d'après dans le sac, puis le range (au clavier : les chiffres).
+	"hold_prev": [[JOY_BUTTON_LEFT_SHOULDER], []],
+	"hold_next": [[JOY_BUTTON_RIGHT_SHOULDER], []],
 	"pause": [[JOY_BUTTON_START, JOY_BUTTON_B], []],
-	"quests": [[JOY_BUTTON_RIGHT_SHOULDER], []],
+	"quests": [[JOY_BUTTON_RIGHT_STICK], []],
 	# Mode photo : il s'ouvre par le menu pause, tous les boutons étant pris.
 	"photo_forward": [[], [[JOY_AXIS_LEFT_Y, -1.0]]],
 	"photo_back": [[], [[JOY_AXIS_LEFT_Y, 1.0]]],
@@ -391,12 +392,10 @@ func collect() -> void:
 	add_fish(index, int(fish.lake), int(fish.cm), int(fish.mut))
 
 
+## shortcut: les boss ne comptent pas encore, leurs combats n'existent pas ; retirer is_boss quand on pourra les battre.
 func dex_complete() -> bool:
 	_ensure_dex()
-	for u in unlocked:
-		if not u:
-			return false
-	return unlocked.size() > 0
+	return range(unlocked.size()).all(func(i): return unlocked[i] or FishDB.is_boss(i))
 
 
 func add_fish(index: int, lake: int, cm: int, mut := 0) -> void:
@@ -419,18 +418,23 @@ func lake_count(lake: int) -> int:
 	return int(records.get(str(lake), 0))
 
 
-## Nom du lac. Celui du volcan se cache sous les nuages, comme la grotte derrière ses éboulis.
+## Nom du lac. Ceux du volcan et de la Banquise se cachent sous les nuages, comme la grotte derrière ses éboulis.
 func lake_name(lake: int) -> String:
 	if lake == FishDB.COELACAVE:
 		return "La Cœlacave" if cave_open else "???"
-	return "???" if lake == FishDB.CLOUDED and not discovered.has(lake) else FishDB.LAKES[lake][0]
+	return "???" if FishDB.SHROUDS.has(lake) and not discovered.has(lake) else FishDB.LAKES[lake][0]
 
 
-## On découvre ce lac : renvoie false s'il était déjà connu. Au volcan, la carte montrera encore les nuages partir.
+## Nom d'une zone du Fishodex, caché tant qu'on n'a vu aucun de ses lacs.
+func zone_name(zone: int) -> String:
+	return FishDB.ZONES[zone][0] if zone == FishDB.Zone.VILLAGE or FishDB.ZONES[zone][1].any(func(lake): return discovered.has(lake)) else "???"
+
+
+## On découvre ce lac : renvoie false s'il était déjà connu. Au volcan et à la Banquise, la carte montrera encore les nuages partir.
 func discover(lake: int) -> bool:
 	if discovered.has(lake):
 		return false
-	discovered[lake] = lake != FishDB.CLOUDED
+	discovered[lake] = not FishDB.SHROUDS.has(lake)
 	save()
 	return true
 
@@ -884,7 +888,7 @@ const PAD_NAMES := {
 	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
 	"jump": "A", "interact": "X", "fishodex": "↑", "map": "←", "curios": "→", "pause": "Menu",
 	"sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
-	"bait": "LB", "bag": "L3", "hold_next": "↓", "quests": "RB",
+	"bait": "↓", "bag": "L3", "hold_prev": "LB", "hold_next": "RB", "quests": "R3",
 }
 ## Ce qui s'écrit autrement sur les manettes PlayStation et Switch, dans l'ordre de Pad.Kind.
 const PAD_WORDS := [{},

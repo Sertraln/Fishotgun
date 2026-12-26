@@ -67,7 +67,7 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 
 const MENU := "res://scenes/main_menu.tscn"
 ## Le plus lourd du village, chargé en même temps que lui.
-const HEAVY := [MENU, "res://scenes/world.tscn", "res://assets/models/terrain.obj", "res://assets/models/volcan.res", "res://assets/models/volcan_eau.res"]
+const HEAVY := [MENU, "res://scenes/world.tscn", "res://assets/models/terrain.obj", "res://assets/models/volcan.res", "res://assets/models/volcan_eau.res", "res://assets/models/banquise.res", "res://assets/models/banquise_eau.res"]
 
 
 ## Au lancement : l'accueil se charge à côté, pendant que le lapin court ; l'iris s'ouvre quand son village est construit.
@@ -108,14 +108,15 @@ func _fetch(paths: Array) -> Array:
 	for path: String in paths:
 		ResourceLoader.load_threaded_request(path, "", true)
 	var done := 0.0
-	while done < 1.0:
+	# On compte des fichiers entiers : des septièmes additionnés n'arrivent jamais tout à fait à 1.
+	while done < paths.size():
 		await get_tree().process_frame
 		done = 0.0
 		for path: String in paths:
 			var share := []
 			var state := ResourceLoader.load_threaded_get_status(path, share)
-			done += (share[0] if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS else 1.0) / paths.size()
-		_loading.reach(done * 0.4)
+			done += (share[0] if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS else 1.0)
+		_loading.reach(done / paths.size() * 0.4)
 	return paths.map(func(path): return ResourceLoader.load_threaded_get(path))
 
 

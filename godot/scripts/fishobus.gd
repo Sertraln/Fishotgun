@@ -582,6 +582,8 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 		layer.add_child(map)
 		if FishDB.CLOUDED in fresh:
 			await map.show_off(w, fresh, Vector2(100, 92), 1.25)
+		elif FishDB.FROZEN in fresh:
+			await map.show_off(w, fresh, Vector2(-9, -92), 1.4)
 		else:
 			await map.show_off(w, fresh, Vector2(-12, 20), 1.6)
 		await _say(["Et voilà, c'est noté sur ta carte. Fini, les nuages ! Bloup !"], false)

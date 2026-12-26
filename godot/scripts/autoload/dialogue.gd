@@ -91,7 +91,14 @@ func _build() -> void:
 	_arrow.add_theme_color_override("font_color", Color("a3581c"))
 	v.add_child(_arrow)
 	_point(_arrow, Color("a3581c"))
-	_again = Ink.label(corner, "", 15, Color("a3581c"))
+	# Tout petit, dans le coin de l'écran : la bulle ne porte que ce qui se dit.
+	_again = Ink.label(self, "", 14, Color(Ink.PAPER, 0.85))
+	Ink.stroke(_again, 6)
+	_again.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_again.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_again.offset_left = 22
+	_again.offset_bottom = -5
+	_again.hide()
 	_hint = Ink.label(self, "", 20, Ink.PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	Ink.stroke(_hint, 7)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -271,6 +278,7 @@ func _show_line() -> void:
 
 func _process(delta: float) -> void:
 	if not active:
+		_again.hide()
 		return
 	if _led():
 		_follow()
@@ -280,7 +288,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(b) and b.disabled != _led():
 			b.disabled = _led()
 	_again.text = Ink.key("relire", "Relire") if not Pad.showing() else "[%s]   Relire" % Game.pad_word("Y")
-	_again.position = Vector2(44, _text.get_parent().position.y + _text.size.y + 8.0)
+	_again.show()
 	var total := _text.text.length()
 	if _text.visible_characters < total:
 		_shown += delta * CHARS_PER_SECOND

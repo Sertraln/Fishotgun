@@ -4,7 +4,7 @@ extends SceneTree
 ##   1 = terre nue), vert = distance à la rive (8 m et plus = 255) ;
 ## - assets/data/groves.csv : sapins ajoutés à ceux de l'équipe (trees.csv).
 ## À relancer si le terrain, les arrêts, la boutique ou les points de pêche bougent, puis réimporter :
-## godot --headless --path godot --script res://tools/bake_paths.gd
+## godot --headless --path godot --script res://tools/bake_paths.gd [-- chemins]   (« chemins » : garde les sapins en place)
 ##
 ## Les chemins cherchent le trajet le plus facile (plat, sec, loin des troncs) et réutilisent
 ## ceux déjà tracés, comme de vrais sentiers. Aucun ne mène aux clins d'œil : ils restent cachés.
@@ -171,6 +171,8 @@ func _trace_all() -> void:
 	_stamp(Vector2(Volcano.ASCENT[-1].x, Volcano.ASCENT[-1].z), 3.4, 0.95)
 	_stamp(Volcano.QUAY, 3.4, 0.95)
 	_trace(fork, Volcano.CAVE_DOOR, true)
+	# Vers le nord, la Banquise et son lac.
+	_trace(stops.boutique, stops.glacier, true)
 	# Sentiers vers les berges, les tables et les feux de camp.
 	var ends: Array[Vector2] = []
 	for bank in world.banks:
@@ -392,6 +394,8 @@ func _save() -> void:
 			var v := wear[z * FINE + x]
 			img.set_pixel(x, z, Color(v, _shore_distance((x - 0.5) / 2.0 - HALF, (z - 0.5) / 2.0 - HALF) / 8.0, 0.0))
 	img.save_png("res://assets/textures/terrain/paths.png")
+	if "chemins" in OS.get_cmdline_user_args():
+		return
 	var out := FileAccess.open("res://assets/data/groves.csv", FileAccess.WRITE)
 	out.store_line("x;z;size")
 	for t in planted:

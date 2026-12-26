@@ -7,6 +7,8 @@ extends Control
 const EDGE := 20.0
 const HIGH := 60.0
 const BOARD := 0.72
+## Une case du petit sac.
+const SLOT := 42.0
 
 var split: Split
 var seat := 0
@@ -27,6 +29,9 @@ var _lead: Compass
 var _prompt: Label
 var _note: Label
 var _held := -1
+## Le petit sac tout en bas de sa vue : ses prises, et avec quoi les prendre dans les bras.
+var _bar: Control
+var _bar_look := []
 var _tick := 0.0
 var _fade: Tween
 
@@ -52,6 +57,9 @@ func _ready() -> void:
 	_lead.bare = true
 	add_child(_lead)
 	_build_strip()
+	_bar = Control.new()
+	_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_bar)
 	_prompt = _tag(24)
 	_note = _tag(20)
 	_note.modulate.a = 0.0
@@ -121,6 +129,48 @@ func refresh() -> void:
 			_say(BagBar.describe(kit.bag[_held]))
 
 
+## Refait quand le sac, le poisson tenu ou la manette a changé.
+func _lay_bar() -> void:
+	var kit: Game.Kit = Game.kits[seat]
+	var padded := Party.padded(seat)
+	var side := minf(SLOT, (area.size.x - 130.0) / maxi(kit.bag_slots, kit.bag.size()) - 5.0)
+	var look := [kit.bag.duplicate(), kit.bag_slots, kit.held, padded, Pad.kind(Party.pads[seat]), side]
+	if look == _bar_look:
+		return
+	_bar_look = look
+	for old in _bar.get_children():
+		old.queue_free()
+	var x := 0.0
+	if padded:
+		x = _cap(Game.pad_word("LB", look[4]), 0.0, side)
+	for i in maxi(kit.bag_slots, kit.bag.size()):
+		var full := i < kit.bag.size()
+		var on := i == kit.held
+		var box := Ink.panel(_bar, x, -7.0 if on else 0.0, side, side)
+		box.add_theme_stylebox_override("panel", Ink.worn(Ink.LABEL, Ink.GOLD if on else Ink.CARD if full else Ink.FADED, 5))
+		if full:
+			Ink.catch_icon(box, kit.bag[i], side * 0.1, side * 0.1, side * 0.8)
+		if not padded:
+			# Les chiffres du clavier s'arrêtent à 9.
+			var number := Ink.label(box, str(i + 1) if i < 9 else "", 15, Ink.PAPER if full else Color(Ink.PAPER, 0.75))
+			Ink.stroke(number, 6)
+			number.position = Vector2(2, -9)
+		x += side + 5.0
+	if padded:
+		x = _cap(Game.pad_word("RB", look[4]), x, side)
+	_bar.size = Vector2(x - 5.0, side)
+
+
+## Une gâchette, en petite touche sombre à côté des cases. Renvoie où continuer.
+func _cap(word: String, x: float, side: float) -> float:
+	var key := Ink.panel(_bar, x, side / 2.0 - 12.0, 40, 24, Ink.DARK, Ink.PAPER)
+	key.add_theme_stylebox_override("panel", Ink.box(Color("3b3d4c"), Ink.DARK, 8, 3))
+	var l := Ink.label(key, word, 15, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	Ink.place(l, 0, 0, 40, 24)
+	return x + 45.0
+
+
 ## Le poisson qu'il vient de prendre dans ses bras.
 func _say(copy: String) -> void:
 	_note.text = copy
@@ -147,6 +197,13 @@ func cover(one: CharacterBody3D, k: float) -> void:
 	_aim.visible = aimed
 	_bait.visible = not alone
 	_baits.visible = not alone and _baits.text != ""
+	# Séparés, le petit sac dit déjà combien il en porte.
+	_sack.visible = not alone
+	_row.get_child(2).visible = not alone
+	_bar.visible = alone and not one.occupied()
+	if _bar.visible:
+		_lay_bar()
+		_bar.position = Vector2(area.get_center().x - _bar.size.x / 2.0, area.end.y - _bar.size.y - 10.0).round()
 	_strip.size.x = 96.0 + _row.get_combined_minimum_size().x
 	_lead.visible = aimed and hud.compass.lead
 	if alone:
@@ -175,6 +232,8 @@ func _tell(alone: bool) -> void:
 	_prompt.visible = copy != ""
 	_note.visible = copy == "" and _note.modulate.a > 0.0
 	var foot := area.end.y - 62.0
+	if _bar.visible:
+		foot = _bar.position.y - 46.0
 	if not alone:
 		foot -= HIGH + 14.0
 		for other in split.panes.slice(0, seat):

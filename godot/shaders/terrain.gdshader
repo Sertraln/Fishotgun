@@ -36,6 +36,8 @@ uniform float sand_height = 0.4;
 
 // Plateau volcanique (scripts/volcano.gd) : la couleur des sommets donne la cendre et la lave.
 uniform bool volcanic = false;
+// Banquise (scripts/glacier.gd) : la couleur des sommets donne la neige et la glace.
+uniform bool snowy = false;
 
 varying vec3 world_pos;
 
@@ -256,6 +258,30 @@ vec3 scorched(vec3 p, vec3 n, float ash, float lava, float worn, vec3 meadow, ou
 	return col;
 }
 
+// Neige : grandes plaques presque blanches, bleutées dans les joints. Elle gagne la prairie polygone par polygone,
+// laisse voir la roche sur les parois raides, et se tasse sur les chemins. Au bord de l'eau : de la glace.
+vec3 snowed(vec3 p, vec3 n, float snow, float ice, float worn, vec3 meadow) {
+	vec3 side = abs(n);
+	vec2 at = side.y > 0.72 ? p.xz : (side.x > side.z ? p.zy : p.xy) * vec2(1.0, 0.8);
+	vec4 m = texelFetch(grass_mosaic, ivec2(mod(floor(at / MOSAIC * TEXELS), TEXELS)), 0);
+	float edge = m.r * 12.75;
+	float luck = fract(m.g * 11.7);
+	if (luck > snow * 1.3 - 0.15) {
+		return meadow;
+	}
+	vec3 col = mix(vec3(0.875, 0.925, 0.985), vec3(0.965, 0.985, 1.0), luck);
+	if (edge < 0.7) {
+		col *= vec3(0.93, 0.96, 0.985);
+	}
+	// La neige tient sur les replats : plus c'est raide, plus il y a de roche bleue.
+	// En haut des montagnes, elle s'accroche à presque tout.
+	if (side.y < 0.80 - 0.16 * luck - 0.42 * smoothstep(9.0, 21.0, p.y + 5.0 * luck)) {
+		col = mix(vec3(0.40, 0.47, 0.62), vec3(0.52, 0.59, 0.72), fract(luck * 5.3)) * (edge < 0.7 ? 0.80 : 1.0);
+	}
+	col = mix(col, mix(vec3(0.60, 0.82, 0.92), vec3(0.76, 0.92, 0.97), luck) * (edge < 0.7 ? 0.94 : 1.0), ice);
+	return mix(col, vec3(0.70, 0.77, 0.88) * (0.94 + 0.12 * luck), 0.9 * smoothstep(0.22, 0.45, worn));
+}
+
 void fragment() {
 	vec3 n = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
 	if (n.y < 0.0) {
@@ -297,6 +323,9 @@ void fragment() {
 		// Sous le niveau du lac d'en haut, tout n'est pas une plage : les falaises gardent leur roche.
 		vec3 bare = beach ? sand * mix(vec3(1.0), vec3(0.34, 0.31, 0.36), COLOR.r) : slope > 0.22 ? rock : grass;
 		col = beach ? bare : scorched(world_pos, n, COLOR.r, COLOR.g, trail.r, bare, fire);
+	}
+	if (snowy) {
+		col = snowed(world_pos, n, COLOR.r, COLOR.g, texture(path_mask, world_pos.xz / path_span + 0.5).r, slope > 0.22 ? rock : grass);
 	}
 	float light = .8+.22*max(0.,dot(n,normalize(vec3(.56,1.,.25))));
 	// Reflets violets et dorés sur le parvis du casino.

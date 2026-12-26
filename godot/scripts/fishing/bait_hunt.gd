@@ -180,7 +180,7 @@ func _free(p: Vector3) -> bool:
 		# De la place pour les ombres qui tournent, sinon elles passent sur les pierres.
 		var off: Vector3 = (p - world.cave.global_position - Coelacave.POND) / Vector3(Coelacave.POND_SIZE.x - CAVE_ORBIT, 1.0, Coelacave.POND_SIZE.y - CAVE_ORBIT)
 		return Vector2(off.x, off.z).length() < 1.0
-	return Trails.depth(p.x, p.z) > 1.1 and absf(world.water_level(p.x, p.z) - level) < 0.2 and Bridge.gap(p.x, p.z) > Bridge.HALF_WIDTH + 1.5
+	return Trails.depth(p.x, p.z) > 1.1 and absf(world.water_level(p.x, p.z) - level) < 0.2 and Bridge.gap(p.x, p.z) > Bridge.HALF_WIDTH + 1.5 and not Glacier.iced(p.x, p.z, 0.9)
 
 
 # --- Mise en place -----------------------------------------------------------------

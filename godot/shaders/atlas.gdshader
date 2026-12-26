@@ -1,10 +1,11 @@
 // Carte des lacs, sous de gros nuages en pixel art : ceux du pays partent quand le FishoBus l'a présenté,
-// ceux du volcan quand on y a mis les pattes. Ils se dissipent en rétrécissant, à partir de là où est le lapin.
+// ceux du volcan et de la Banquise quand on y a mis les pattes. Ils se dissipent en rétrécissant, à partir de là où est le lapin.
 shader_type canvas_item;
 uniform sampler2D areas : filter_nearest;
 // 1 : tout est couvert, 0 : tout est levé. gust : d'où vient le vent qui les chasse, en mètres.
 uniform float veil = 1.0;
-// La même chose pour tout ce qui n'est pas le volcan.
+// La même chose pour la Banquise, puis pour tout le reste.
+uniform float rime = 1.0;
 uniform float mist = 0.0;
 uniform vec2 gust = vec2(0.0);
 uniform float side = 341.0;
@@ -41,8 +42,10 @@ float cloud(vec2 m) {
 			high = max(high, 0.86 + 0.26 * r.y - length(g - at - 0.08 * sin(TIME * vec2(0.5, 0.7) + r * 6.28)));
 			continue;
 		}
-		bool lava = !(spot.y < 6.0 || max(spot.x, spot.y) > 238.0 || abs(texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 - 25.0) > 8.0);
-		float over = lava ? veil : mist;
+		float lake = texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 / 25.0;
+		bool lava = spot.y > 6.0 && max(spot.x, spot.y) < 238.0 && abs(lake - 1.0) < 0.3;
+		bool snow = spot.y < -6.0 && spot.y > -210.0 && abs(lake - 6.0) < 0.3;
+		float over = lava ? veil : snow ? rime : mist;
 		if (over <= 0.0) {
 			continue;
 		}
@@ -74,7 +77,7 @@ void fragment() {
 		COLOR.rgb = best;
 	}
 	vec2 m = (UV - 0.5) * span * side;
-	if (mist > 0.0 || (veil > 0.0 && min(m.x, m.y) > -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
+	if (mist > 0.0 || (veil > 0.0 && min(m.x, m.y) > -20.0) || (rime > 0.0 && m.y < -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
 		float high = cloud(m);
 		if (high > 0.0) {
 			COLOR.a = 1.0;

@@ -42,6 +42,8 @@ varying vec3 wood_at;
 
 // Neige posée sur ce qui regarde le ciel (0 : aucune ; plus c'est haut, plus elle s'étale).
 uniform float snow = 0.0;
+// À cette hauteur, la pointe d'un sapin est toute blanche.
+uniform float snow_tip = 1000.0;
 
 vec3 wood_color(vec3 col, vec3 p) {
 	p = floor(p * 24.0) / 24.0;
@@ -110,6 +112,7 @@ void fragment() {
 		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 		vec3 lump = floor(stone_at * 7.0);
 		up += 0.3 * (fract(sin(dot(lump, vec3(12.9, 78.2, 37.7))) * 43758.5) - 0.5);
+		up += 0.8 * smoothstep(0.72, 0.94, stone_at.y / snow_tip);
 		c.rgb = up > 1.0 - snow ? vec3(0.93, 0.96, 1.0) : c.rgb * vec3(0.82, 0.90, 1.0);
 	}
 	if (see_through && !IN_SHADOW_PASS) {

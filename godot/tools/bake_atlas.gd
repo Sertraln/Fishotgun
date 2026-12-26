@@ -41,16 +41,23 @@ func run() -> void:
 			var rocky := shore.get_pixel(x, z).a * 0.5
 			var at := Vector2((x + 0.5) / 2.0 - 170.5, (z + 0.5) / 2.0 - 170.5)
 			var burnt := Volcano.shape(at.x, at.y, 0.0) if at.x > Volcano.FROM.x and at.y > Volcano.FROM.y else Vector3.ZERO
-			if Bridge.over(at.x, at.y):
+			var frost := Glacier.shape(at.x, at.y, 0.0)
+			if Glacier.iced(at.x, at.y):
+				c = Color(0.93, 0.98, 1.0)
+			elif Bridge.over(at.x, at.y):
 				c = _planks(at)
 			elif h < world.water_level(at.x, at.y):
 				c = _water(shore.get_pixel(x, z).r * 12.0, sheets.get_pixel(x * 2 % 256, z * 2 % 256))
 				if Volcano.high(at.x, at.y):
 					c = c.lerp(Color(0.62, 0.93, 0.94), 0.5)
+				elif Glacier.high(at.x, at.y):
+					c = c.lerp(Color(0.42, 0.72, 0.85), 0.4)
 			elif at.distance_to(Geometry2D.get_closest_point_to_segment(at, Volcano.LIP[0], Volcano.LIP[1])) < 4.2 and burnt.x > 0.0:
 				c = Color(0.93, 0.98, 0.98) if (x * 3 + z) % 7 < 4 else Color(0.62, 0.86, 0.93)
 			elif blades.get_pixel(x % 128, z % 128).g * 11.7 - floorf(blades.get_pixel(x % 128, z % 128).g * 11.7) < burnt.y * 1.3 - 0.15:
 				c = _burnt(x, z, h, burnt.z)
+			elif fmod(blades.get_pixel(x % 128, z % 128).g * 11.7, 1.0) < frost.y * 1.3 - 0.15:
+				c = _snow(x, z, frost.z, rocky)
 			elif _near_water(shore, x, z):
 				c = Color(0.91, 0.79, 0.55)
 			elif rocky > 0.27:
@@ -90,14 +97,19 @@ func _beyond(world: Node3D, sheets: Image) -> void:
 		var hot := Rect2(Volcano.FROM, Volcano.TO - Volcano.FROM).has_point(Vector2(at.x, at.z))
 		var water: float = world.water_level(at.x, at.z) if hot else world.WATER_LEVEL
 		var burnt := Volcano.shape(at.x, at.z, 0.0) if hot else Vector3.ZERO
+		var frost := Glacier.shape(at.x, at.z, 0.0)
+		if Glacier.high(at.x, at.z):
+			water = Glacier.LEVEL
 		var grain := fmod(blades.get_pixel(x * 4 % 128, z * 4 % 128).g * 11.7, 1.0)
 		if h < water:
 			c = _water(1.0 if near.max() > water else 9.0, sheets.get_pixel(x * 4 % 256, z * 4 % 256))
-			if water > world.WATER_LEVEL:
+			if hot and water > world.WATER_LEVEL:
 				c = c.lerp(Color(0.62, 0.93, 0.94), 0.5)
 		elif grain < burnt.y * 1.3 - 0.15:
 			var last := trails.get_width() - 1
 			c = _burnt(clampi(int((at.x + 170.5) * 2.0), 0, last), clampi(int((at.z + 170.5) * 2.0), 0, last), h, burnt.z)
+		elif grain < frost.y * 1.3 - 0.15:
+			c = Color(0.52, 0.59, 0.72) if absf(near[0] - near[1]) + absf(near[2] - near[3]) > 6.5 + 3.0 * grain else Color(0.88, 0.93, 0.985).lerp(Color(0.96, 0.985, 1.0), grain)
 		elif near.min() < water and water == world.WATER_LEVEL:
 			c = Color(0.91, 0.79, 0.55)
 		elif absf(near[0] - near[1]) + absf(near[2] - near[3]) > 5.0:
@@ -111,7 +123,7 @@ func _beyond(world: Node3D, sheets: Image) -> void:
 
 
 ## Partage la carte entre les lacs (areas.png) : chaque coin va au lac le plus proche, sans passer
-## du plateau du volcan à la plaine. Autour de la place, et du terrier jusqu'à la place, c'est le village, connu dès le départ.
+## du plateau du volcan ni de la Banquise à la plaine. Autour de la place, et du terrier jusqu'à la place, c'est le village, connu dès le départ.
 func _share_out(shore: Image) -> Error:
 	const SIDE := 341
 	var owner_of := PackedInt32Array()
@@ -123,7 +135,7 @@ func _share_out(shore: Image) -> Error:
 	above.resize(SIDE * SIDE)
 	for i in SIDE * SIDE:
 		var at := Vector2(i % SIDE, i / SIDE) - Vector2.ONE * 170.0
-		above[i] = 1 if Volcano.high(at.x, at.y) or Volcano.shape(at.x, at.y, 0.0).x > 1.5 else 0
+		above[i] = 1 if Volcano.high(at.x, at.y) or Volcano.shape(at.x, at.y, 0.0).x > 1.5 else 6 if Glacier.shape(at.x, at.y, 0.0).y > 0.3 else 0
 	# L'eau de chaque lac, à partir du point de son nom.
 	# Par le nœud : les autoloads n’existent pas encore quand un outil est compilé.
 	var lakes: Dictionary = root.get_node("FishDB").LAKES
@@ -160,7 +172,7 @@ func _share_out(shore: Image) -> Error:
 					if a < 0 or b < 0 or a >= SIDE or b >= SIDE:
 						continue
 					var j := b * SIDE + a
-					if owner_of[j] == -1 or (owner_of[j] == 1) != (above[i] == 1):
+					if owner_of[j] == -1 or (owner_of[j] if owner_of[j] in [1, 6] else 0) != above[i]:
 						continue
 					if owner_of[i] == -1 or p.distance_to(source[j]) < p.distance_to(source[i]):
 						owner_of[i] = owner_of[j]
@@ -187,6 +199,18 @@ func _burnt(x: int, z: int, h: float, lava: float) -> Color:
 		c = c.darkened(0.25)
 	c = c.lerp(Color(0.60, 0.50, 0.44), smoothstep(0.2, 0.5, trails.get_pixel(x, z).r))
 	return c * (1.0 + 0.16 * fmod(m.g * 11.7, 1.0)) if m.r > 0.004 else c * 0.86
+
+
+## La Banquise vue de haut : neige en plaques, roche bleue sur les pentes, glace au bord de l'eau, chemins tassés.
+func _snow(x: int, z: int, ice: float, rocky: float) -> Color:
+	var m := blades.get_pixel(x % 128, z % 128)
+	var luck := fmod(m.g * 11.7, 1.0)
+	var c := Color(0.88, 0.93, 0.985).lerp(Color(0.965, 0.985, 1.0), luck)
+	if rocky > 0.22 + 0.12 * luck:
+		c = Color(0.42, 0.49, 0.64).lerp(Color(0.54, 0.61, 0.74), luck)
+	c = c.lerp(Color(0.70, 0.88, 0.95), ice)
+	c = c.lerp(Color(0.70, 0.77, 0.88), 0.9 * smoothstep(0.22, 0.45, trails.get_pixel(x, z).r))
+	return c if m.r > 0.004 else c * 0.96
 
 
 ## Écume contre la rive, puis eau claire, puis bleu profond avec quelques nappes.

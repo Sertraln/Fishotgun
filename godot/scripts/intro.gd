@@ -313,23 +313,39 @@ func _cradle() -> void:
 	var lift := [0.0, 0.0, 0.0, 0.0]
 	var asking := [false]
 	var back := [0.0]
+	# Depuis quand chacun est réveillé, et l'heure de l'image d'avant.
+	var up_since := [-1.0, -1.0, -1.0, -1.0]
+	var last := [0.0]
 	_company(babies, [den.mamie.wool, book])
 	_beat = func(t: float):
 		# Chacun gigote à sa façon, avec des pauses ; celui qu'on regarde se dresse, bien réveillé.
 		for i in 4:
 			var one: Alive = babies[i].get_meta("alive")
 			var up: float = lift[i]
-			one.eyes = moods[i][0] if up < 0.5 else ["wide", "open", "happy", "open"][i]
-			one.mouth = moods[i][1] if up < 0.5 else ["own", "own", "big", "big"][i]
+			if up < 0.5:
+				up_since[i] = -1.0
+			else:
+				if up_since[i] < 0.0:
+					up_since[i] = 0.0
+					one.flick(i % 2)
+				up_since[i] += t - last[0]
+			# Pendant le choix, tous dorment sauf celui qu'on montre.
+			var awake: Array = HeroPick.wake(i, up_since[i])
+			var asleep: bool = up < 0.5 and not asking[0]
+			one.eyes = moods[i][0] if asleep else awake[1]
+			one.mouth = moods[i][1] if asleep else awake[2]
 			# Pendant le choix, ils lèvent tous le museau vers nous.
 			one.stare = cam if up > 0.5 or asking[0] else null
-			one.tilt.x = 0.5 if one.stare else 0.0
+			one.tilt = awake[3] + Vector3(0.5 if one.stare else 0.0, 0, 0)
+			# Moutarde bondit avant même d'ouvrir les yeux.
+			var hop: float = 0.16 * sin(PI * up_since[i] / 0.5) if i == 3 and up_since[i] > 0.0 and up_since[i] < 0.5 else 0.0
 			var fuss := (maxf(0.0, _whim(i, t * 0.5) * 1.6) if i < 3 else 0.7 + 0.3 * _whim(i, t)) * (1.0 - 0.7 * up)
 			babies[i].rotation.z = [0.08, 0.03, 0.12, 0.09][i] * sin(t * [2.3, 1.1, 3.4, 6.1][i] + i) * fuss
 			# Ils se renversent un peu en arrière : vus d'au-dessus, on lit leur visage.
 			babies[i].rotation.x = 0.06 * _whim(i + 9, t * 0.6) + 0.30 * back[0]
-			babies[i].position.y = 0.05 + [0.05, 0.01, 0.07, 0.03][i] * absf(sin(t * [2.0, 1.1, 3.1, 6.1][i])) * fuss + 0.10 * up
+			babies[i].position.y = 0.05 + [0.05, 0.01, 0.07, 0.03][i] * absf(sin(t * [2.0, 1.1, 3.1, 6.1][i])) * fuss + 0.10 * up + hop
 			babies[i].scale = Vector3.ONE * 0.36 * Kin.LIST[i].size * (1.0 + 0.10 * up)
+		last[0] = t
 		den.mamie.gaze = Vector3(-0.30, 0.05 + 0.30 * _whim(20, t * 0.35), 0.05 * _whim(21, t * 0.3))
 	await _shade(0.0, 1.4 if _from == "" else 0.4)
 	if _from == "":
