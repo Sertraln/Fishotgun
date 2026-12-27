@@ -7,6 +7,8 @@ const HEIGHT := 119.0
 
 var _count: Label
 var _title: Label
+## Ce qui reste de la trempe de la forge.
+var _fire: Label
 var _view: Control
 var _bait: TextureRect
 var _shown := ""
@@ -24,6 +26,8 @@ func _ready() -> void:
 	# Mêmes chiffres que les écailles, en haut à gauche.
 	_count = Ink.label(self, "", 24, Ink.RUST)
 	Ink.place(_count, 182, 40, 74, 30)
+	_fire = Ink.label(self, "", 14, Color("d8321c"))
+	Ink.place(_fire, 182, 67, 74, 20)
 	_title = Ink.label(self, "", 14, Ink.INK)
 	_title.position = Vector2(16, 91)
 	Game.changed.connect(refresh)
@@ -45,6 +49,7 @@ func refresh() -> void:
 		_view.position = Vector2(-2, 4)
 		move_child(_view, 1)
 	_title.text = "%s   Niv. %d" % [Weapons.LIST[Game.weapon].name, level]
+	_fire.text = "Feu x%d" % Game.flame if Game.flame else ""
 	_bait.texture = load(Baits.icon(Game.bait))
 	# Les miettes ne se comptent pas.
 	_count.text = "" if Game.bait == Baits.FREE else "x%d" % int(Game.baits.get(Game.bait, 0))

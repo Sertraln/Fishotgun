@@ -172,7 +172,7 @@ func _share_out(shore: Image) -> Error:
 					if a < 0 or b < 0 or a >= SIDE or b >= SIDE:
 						continue
 					var j := b * SIDE + a
-					if owner_of[j] == -1 or (owner_of[j] if owner_of[j] in [1, 6] else 0) != above[i]:
+					if owner_of[j] == -1 or (1 if owner_of[j] in [1, 7, 8] else 6 if owner_of[j] == 6 else 0) != above[i]:
 						continue
 					if owner_of[i] == -1 or p.distance_to(source[j]) < p.distance_to(source[i]):
 						owner_of[i] = owner_of[j]

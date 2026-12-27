@@ -32,6 +32,17 @@ static func box(color: Color, edge := DARK, width := 3, relief := 4) -> StyleBox
 	s.shadow_offset = Vector2(1, relief)
 	return s
 
+## Un nombre tel qu'on l'écrit partout : 950, 1K, 12,5K, 3,2M. Arrondi vers le bas, pour ne jamais annoncer plus qu'on n'a.
+static func short(n: int) -> String:
+	for step: Array in [[1000000000, "Md"], [1000000, "M"], [1000, "K"]]:
+		if absi(n) >= step[0]:
+			var whole: int = absi(n) / step[0]
+			# Trois chiffres en tout.
+			var fine := 100 if whole < 10 else 10 if whole < 100 else 1
+			var copy := str(floorf(absi(n) * float(fine) / step[0]) / fine).trim_suffix(".0").replace(".", ",")
+			return ("-" if n < 0 else "") + copy + step[1]
+	return str(n)
+
 static func label(parent: Node, copy: String, px := 22, color := PAPER, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
 	l.text = copy

@@ -8,6 +8,9 @@ const SAGA := ["Un ami de la famille", "Le bus-poisson", "Première pêche", "Un
 ## Le bout de la route, sur le GPS du Don. Personne n'y est jamais arrivé.
 const TERMINUS := Vector3(138, 0, -142)
 
+## Ceux qui donnent les quêtes annexes.
+const FOLK := ["Beetle", "Scarabraise", "Scarabosse"]
+
 enum State { OPEN, ACTIVE, DONE }
 ## Les premiers pas : la lance du marchand, l'arrêt de la boutique, la première prise.
 enum Step { NONE = -1, GIFT, STOP, FISH }
@@ -33,6 +36,8 @@ const KEEPER := preload("res://assets/models/Shopkeeper_rounded.glb")
 ## tint : sa couleur, pour écrire son nom ; node : son nœud dans le monde ; head : construit sa tête sous un Node3D.
 static func log_book() -> Array[Dictionary]:
 	var all: Array[Dictionary] = [_beetle()]
+	if Game.brood or Game.greeted:
+		all.append(_eggs())
 	if Game.dex_complete():
 		all.append(_terminus())
 	if first_steps() != Step.NONE:
@@ -42,6 +47,9 @@ static func log_book() -> Array[Dictionary]:
 
 ## Ce personnage a quelque chose à proposer, ou attend qu'on revienne le voir (attention.gd).
 static func calls(node: String) -> bool:
+	# Scarabienvenue n'a pas de quête, mais il ne tient plus en place tant qu'on ne lui a pas parlé.
+	if node == "Scarabienvenue":
+		return not Game.greeted
 	return log_book().any(func(q): return q.node == node and q.get("calls", false))
 
 
@@ -65,7 +73,7 @@ static func saga_hint() -> String:
 
 ## Les autres quêtes, dans l'ordre de log_book().
 static func side_quests() -> Array[Dictionary]:
-	return log_book().filter(func(q): return q.node == "Beetle")
+	return log_book().filter(func(q): return q.node in FOLK)
 
 
 static func first_steps() -> Step:
@@ -147,6 +155,28 @@ static func _terminus() -> Dictionary:
 	return q
 
 
+## Les cinq œufs de Scarabosse.
+static func _eggs() -> Dictionary:
+	var q := {"who": Scarabosse.TITLE, "tint": Scarabosse.TINT, "node": "Scarabosse", "at": Vector3(Scarabosse.SPOT.x, 0, Scarabosse.SPOT.y), "head": Scarabosse.head,
+		"state": State.ACTIVE, "title": "Cinq œufs de phénix", "goals": [], "hint": "Au chaud, en haut, ou bien cachés."}
+	match Game.brood:
+		0:
+			q.state = State.OPEN
+			q.calls = true
+			q.title = "Le vieux fou du village"
+			q.hint = "Va le voir, dans sa coquille."
+		1:
+			var found := Game.eggs.size()
+			q.goals = [["Œufs de phénix", found, Phoenix.LIST.size()]]
+			if Game.eggs.values().has(1):
+				q.calls = true
+				q.hint = "Rapporte-lui ta trouvaille."
+		_:
+			q.state = State.DONE
+			q.hint = "Ils sont cinq, et tous ont faim."
+	return q
+
+
 static func _beetle() -> Dictionary:
 	var q := {"who": Beetle.TITLE, "tint": Beetle.TINT, "node": "Beetle", "at": Vector3(Beetle.SPOT.x, 0, Beetle.SPOT.y), "head": Beetle.head,
 		"state": State.ACTIVE, "title": "", "goals": [], "hint": ""}
@@ -158,15 +188,28 @@ static func _beetle() -> Dictionary:
 			q.hint = "Va lui parler, au pied du volcan."
 			return q
 		1:
-			q.title = "Poissons contre pioche"
-			q.hint = "Ils nagent juste là, dans son lac."
+			q.title = "Une pioche : le fer"
+			q.hint = "Les lacs du volcan en sont pleins."
 		2:
+			q.title = "Une pioche : le feu"
+			q.hint = "Vise la lueur orange, au volcan."
+		3:
+			q.title = "Une pioche : le manche"
+			q.hint = "Vise la fumée, au volcan."
+		Game.AT_FORGE:
+			q.title = "À la forge !"
+			q.hint = "Porte tout ça à Scarabraise."
+			q.node = "Scarabraise"
+			q.at = Vector3(ScarabTown.FORGE.x, 0, ScarabTown.FORGE.y)
+			q.calls = true
+			return q
+		5:
 			q.title = "Le dormeur d'obsidienne"
 			q.hint = "Il dort dans la Cœlacave." if Game.cave_open else "Casse les éboulis du chemin noir."
 		_:
 			q.state = State.DONE
 			q.title = "Le gué du volcan"
-			q.hint = "Les pierres sont sorties de l'eau !"
+			q.hint = "Les pierres mènent au volcan."
 			return q
 	var ready := true
 	for id: String in Game.QUESTS[Game.quest]:

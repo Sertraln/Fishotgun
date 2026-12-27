@@ -47,7 +47,10 @@ const BUS_STOPS := [
 		[Vector3(20, 0, 22), Vector3(-34, 30, 36), "Et le grand : des pinces, des dents, et une cascade d'eau chaude au bout.", 0]]},
 	{"id": "volcan", "name": "Volcan", "pos": Vector3(66, 0, 82), "tour": [
 		[Vector3(153, 24, 119), Vector3(-46, 26, 44), "Voilà le volcan ! Il fume, il grogne, mais il n'a mangé personne. Cette semaine."],
-		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. Ce qui y nage a le cuir épais.", 1]]},
+		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. Ce qui y nage a le cuir épais.", 1],
+		[Vector3(135, 9, 25), Vector3(-6, 24, 34), "Derrière la colline, il y en a un petit, dans son creux. On y cuit doucement.", 7],
+		[Vector3(129, 10, -48), Vector3(-10, 30, 44), "Et tout au nord, un troisième, au milieu des geysers. Ne te mets pas dessus. Enfin… si, une fois.", 8],
+		[Vector3(71, 10, 90), Vector3(-15, 13, -14), "Et ici, c'est Scarabourg ! Les scarabées sont charmants. Un peu cuits, mais charmants."]]},
 	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 140), "tour": [
 		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17), "Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !"],
 		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant.", 1]]},
@@ -135,6 +138,9 @@ func _ready() -> void:
 	Transition.step(0.8)
 	Ford.new().plant(self)
 	Beetle.new().plant(self)
+	ScarabTown.new().plant(self)
+	Phoenix.new().plant(self)
+	Geyser.plant(self)
 	Coelacave.new().plant(self)
 	Crater.new().plant(self)
 	Transition.step(0.9)
@@ -150,7 +156,7 @@ func _ready() -> void:
 	Toon.uncover($Shopkeeper)
 	day_night.set_process(not preview)
 	_follow_curve(self)
-	for building in ["Casino", "Burrow", "Shop", "Volcano", "Crater"]:
+	for building in ["Casino", "Burrow", "Shop", "Volcano", "Crater", "ScarabTown", "Phoenix"]:
 		_stay_in_sight(get_node(building))
 	if preview:
 		hud.hide()
@@ -1012,6 +1018,9 @@ func _present_stop() -> void:
 		Net.invite(stop.id)
 	await _call_bus(stop)
 	Net.part()
+	if stop.id == "volcan":
+		# Le bus à peine reparti, le village a son mot à dire.
+		await (get_node("Scarabienvenue") as Scarabienvenue).greet()
 
 
 ## Appelle le Fishobus : chacun le sien, les autres restent où ils sont.

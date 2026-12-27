@@ -1,7 +1,8 @@
 class_name Volcano
 extends Node3D
-## La Grande Mâchoire : un plateau volcanique posé sur le terrain d'origine, avec son lac d'eau
-## chaude en hauteur, le volcan sur l'île et la cascade qui se jette dans le lac voisin.
+## Le pays du volcan : un plateau de cendre posé sur le terrain d'origine, et ses trois lacs d'eau chaude. La Grande
+## Mâchoire, avec le volcan sur son île et la cascade qui se jette dans le lac voisin ; le Bain-Marie, dans son creux
+## entre les collines ; la Cocotte, tout au nord, au milieu des geysers. Le village des scarabées est à l'arrivée.
 ## Le relief est calculé une fois par tools/bake_volcano.gd à partir de shape() ; tout ce qui
 ## dessine la carte (rives, chemins, atlas) lit la même fonction.
 
@@ -12,15 +13,45 @@ const LEVEL := HEIGHT - 1.0 / 3.0
 const LIP := [Vector2(60.5, 57.0), Vector2(66.5, 40.0)]
 ## Bord du plateau (x, z). À l'intérieur le sol est à pleine hauteur, dehors il tombe en falaise.
 const EDGE: PackedVector2Array = [
-	Vector2(66.5, 40), Vector2(70, 35), Vector2(78, 33), Vector2(86, 30), Vector2(92, 28), Vector2(100, 28), Vector2(108, 30),
-	Vector2(114, 26), Vector2(122, 18), Vector2(132, 10), Vector2(144, 8), Vector2(156, 14), Vector2(160, 34), Vector2(172, 46),
-	Vector2(178, 62), Vector2(184, 76), Vector2(215, 80), Vector2(215, 215), Vector2(66, 215), Vector2(64, 194), Vector2(58, 185),
+	Vector2(66.5, 40), Vector2(70, 35), Vector2(78, 33), Vector2(84, 29), Vector2(85, 22), Vector2(84.5, 14), Vector2(84, 4),
+	Vector2(85, -6), Vector2(87, -16), Vector2(90, -26), Vector2(90, -36), Vector2(89, -46), Vector2(92, -58), Vector2(99, -70),
+	Vector2(110, -79), Vector2(124, -85), Vector2(140, -86), Vector2(154, -80), Vector2(164, -68), Vector2(170, -52),
+	Vector2(172, -36), Vector2(172, -18), Vector2(171, 0), Vector2(173, 20), Vector2(176, 40), Vector2(180, 60), Vector2(184, 76), Vector2(215, 80), Vector2(215, 215), Vector2(66, 215), Vector2(64, 194), Vector2(58, 185),
 	Vector2(52, 175), Vector2(40, 169), Vector2(28, 166), Vector2(24, 156), Vector2(26, 142), Vector2(29, 130), Vector2(34, 118),
 	Vector2(40, 108), Vector2(47, 100), Vector2(53, 92), Vector2(54, 83), Vector2(54, 74), Vector2(56, 66), Vector2(58, 61), Vector2(60.5, 57)]
+## Les rives des trois lacs. La première dépasse du plateau à la cascade (l'eau y déborde) et derrière le volcan.
+const JAW: PackedVector2Array = [
+	Vector2(57, 56), Vector2(62, 59.3), Vector2(67, 60.5), Vector2(73, 60), Vector2(80, 63.5), Vector2(84.5, 69), Vector2(86.5, 75),
+	Vector2(86, 82), Vector2(88, 89), Vector2(87, 97), Vector2(81, 104), Vector2(73, 107), Vector2(66, 110), Vector2(60, 114),
+	Vector2(55, 120), Vector2(50, 127), Vector2(46, 133), Vector2(46, 139), Vector2(52, 142), Vector2(55, 149), Vector2(56, 157),
+	Vector2(66, 160), Vector2(77, 163), Vector2(88, 159), Vector2(100, 162), Vector2(113, 160), Vector2(126, 163), Vector2(140, 159),
+	Vector2(154, 161), Vector2(168, 157), Vector2(180, 151), Vector2(192, 146), Vector2(210, 140), Vector2(210, 98), Vector2(190, 93),
+	Vector2(177, 85), Vector2(169, 73), Vector2(159, 63), Vector2(147, 57), Vector2(134, 53), Vector2(122, 52), Vector2(110, 49),
+	Vector2(98, 51), Vector2(88, 48), Vector2(78, 46), Vector2(70, 43), Vector2(62, 37)]
+const BATH: PackedVector2Array = [
+	Vector2(121, 17), Vector2(128, 11.5), Vector2(138, 11), Vector2(147, 16), Vector2(152, 25), Vector2(148, 33), Vector2(139, 38),
+	Vector2(129, 36), Vector2(121, 31), Vector2(118.5, 24)]
+const STEAMER: PackedVector2Array = [
+	Vector2(105, -50), Vector2(108, -60), Vector2(118, -67), Vector2(131, -69), Vector2(144, -65), Vector2(152, -56), Vector2(153, -45),
+	Vector2(146, -36), Vector2(135, -32), Vector2(126, -36), Vector2(116, -33), Vector2(108, -39)]
+## Les geysers (scripts/geyser.gd) : x, z, hauteur du cône. Le dernier est la Théière : il monte jusqu'aux nuages.
+const GEYSERS: Array[Vector3] = [
+	Vector3(98, -20, 0.9), Vector3(107, -14.5, 0.7), Vector3(99, -34, 1.0), Vector3(116, -21, 0.9), Vector3(129, -21, 0.8),
+	Vector3(143, -24, 1.0), Vector3(158, -40, 0.9), Vector3(100, 38, 0.8), Vector3(133, -77.5, 1.9)]
+## Celui qui dort pour de bon : un cône creux, assez large pour y descendre.
+const DEAD := Vector3(160, -57, 2.8)
+## Le village des scarabées (scripts/scarab_town.gd) : sa place, et le rayon où le sol est plat.
+const TOWN := Vector2(70, 92)
+const TOWN_FLAT := 24.0
+## Ce qu'on trouve au bout des sentiers : le grand arbre mort de la forêt du sud, et le rocher au milieu du Bain-Marie.
+const NEST := Vector2(114, 171)
+const ISLET := Vector2(136, 24.5)
 ## Largeur de la falaise, vue de dessus.
 const CLIFF := 3.2
 ## La montée du sud, du carrefour au plateau.
 const RAMP: PackedVector2Array = [Vector2(24, 100), Vector2(31, 95), Vector2(38, 88.5), Vector2(46, 84.5), Vector2(54, 83)]
+## Celle de la Banquise, au nord-ouest.
+const COLD_RAMP: PackedVector2Array = [Vector2(61, -32), Vector2(69, -35), Vector2(78, -37.5), Vector2(90, -38)]
 ## Celle du nord, du nord du Lac Carotte au pont (scripts/bridge.gd).
 const NORTH_RAMP: PackedVector2Array = [Vector2(66, 9), Vector2(72, 14), Vector2(77, 20), Vector2(79, 27), Vector2(77.5, 34)]
 const RAMP_HALF := 3.4
@@ -51,7 +82,7 @@ const BEETLE := Vector2(73, 68.5)
 const FORD_FROM := Vector2(83.5, 80)
 const FORD_TO := Vector2(123.5, 117.2)
 ## Coins de la zone recalculée (x, z).
-const FROM := Vector2i(12, 2)
+const FROM := Vector2i(12, -100)
 const TO := Vector2i(199, 199)
 
 const GROUND := "res://assets/models/volcan.res"
@@ -62,7 +93,7 @@ static var _rough: FastNoiseLite
 
 ## Vrai sur le plateau : c'est le lac du haut qui y donne le niveau de l'eau.
 static func high(x: float, z: float) -> bool:
-	return x > 24.0 and z > 8.0 and Geometry2D.is_point_in_polygon(Vector2(x, z), EDGE)
+	return x > 24.0 and z > -87.0 and Geometry2D.is_point_in_polygon(Vector2(x, z), EDGE)
 
 
 static func _noise(p: Vector2) -> float:
@@ -90,10 +121,12 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 			gap = minf(gap, p.distance_to(spill))
 			ledge = 0.0
 		rise = 1.0 - smoothstep(ledge, ledge + CLIFF, gap)
-	var h := lerpf(base, HEIGHT + minf(base, 0.4), rise)
+	# Plat au village, et en haut de la montée du froid : une bosse y ferait une marche.
+	var plain := maxf(1.0 - smoothstep(TOWN_FLAT - 8.0, TOWN_FLAT, p.distance_to(TOWN)), 1.0 - smoothstep(5.0, 12.0, p.distance_to(COLD_RAMP[-1])))
+	var h := lerpf(base, HEIGHT + clampf(base, 0.0, 0.4) + 1.3 * maxf(_noise(p * 0.45), 0.0) * (1.0 - plain), rise)
 	var ash := smoothstep(0.0, 0.1, rise)
 	# Les montées.
-	for path: PackedVector2Array in [RAMP, NORTH_RAMP]:
+	for path: PackedVector2Array in [RAMP, NORTH_RAMP, COLD_RAMP]:
 		var length := 0.0
 		var walked := 0.0
 		var aside := INF
@@ -112,6 +145,21 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 			ash = maxf(ash, smoothstep(RAMP_HALF + 0.5, RAMP_HALF + 1.4, aside))
 	# Les collines d'origine dépassent du plateau : un rien de cendre par-dessus.
 	h = maxf(h, base + 0.35 * ash)
+	# Les lacs, creusés dans le plateau.
+	if rise > 0.0:
+		for lake: PackedVector2Array in [JAW, BATH, STEAMER]:
+			var inside := _within(p, lake)
+			if inside > -5.0:
+				inside += 1.1 * _noise(p * 2.3)
+				h = lerpf(minf(h, HEIGHT + 0.25), h, smoothstep(-1.2, -5.0, inside)) - 2.6 * smoothstep(-1.4, 5.0, inside) * rise
+	# Les cônes des geysers : une pente douce, et un trou au milieu.
+	for one: Vector3 in GEYSERS + [DEAD]:
+		var out := p.distance_to(Vector2(one.x, one.y))
+		if out < 9.0:
+			var hole := 2.1 if one == DEAD else 0.7
+			var rim := hole + 0.7
+			h += one.z * (1.0 - smoothstep(rim, rim + 1.9 * one.z + 1.0, out * (1.0 + 0.12 * _noise(p * 3.0))))
+			h -= (one.z + (0.3 if one == DEAD else 0.5)) * (1.0 - smoothstep(hole - 0.5, hole + 0.5, out))
 	# Bourrelet au bord du monde, pour que le lac ne se vide pas dans le vide.
 	h += 7.0 * smoothstep(183.0, 192.0, x + 3.0 * _noise(p)) * rise
 	# Le volcan.
@@ -165,6 +213,14 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 		var hall := (1.0 - smoothstep(1.9, 2.9, absf(p.x - CAVE_DOOR.x))) * smoothstep(151.0, 152.4, p.y)
 		h += MOUND_TOP * pow(smoothstep(0.0, 0.8, body), 0.75) * (1.0 - hall)
 	return Vector3(h, ash, lava)
+
+
+## De combien p est dans cette forme, en mètres : négatif dehors.
+static func _within(p: Vector2, form: PackedVector2Array) -> float:
+	var gap := INF
+	for i in form.size():
+		gap = minf(gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, form[i], form[(i + 1) % form.size()])))
+	return gap if Geometry2D.is_point_in_polygon(p, form) else -gap
 
 
 # --- Pose dans le monde --------------------------------------------------------
@@ -322,8 +378,8 @@ func dress(world: Node3D) -> void:
 		func(dice: RandomNumberGenerator) -> Vector3:
 			var p := PEAK + Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.0, 3.5)
 			return Vector3(p.x, HEIGHT + CONE - 3.0, p.y))
-	_puffs("Steam", 170, {"period": 6.5, "rise": 6.5, "drift": 1.4, "wind": Vector2(-2.6, -1.0), "sizes": Vector2(1.6, 6.0), "young": Color(1, 1, 1, 0.34), "old": Color(1, 1, 1, 0.12)}, _afloat.bind(world, 0.0))
-	var beads := _batch("Boiling", 150, true)
+	_puffs("Steam", 300, {"period": 6.5, "rise": 6.5, "drift": 1.4, "wind": Vector2(-2.6, -1.0), "sizes": Vector2(1.6, 6.0), "young": Color(1, 1, 1, 0.34), "old": Color(1, 1, 1, 0.12)}, _afloat.bind(world, 0.0))
+	var beads := _batch("Boiling", 260, true)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 31
 	for i in beads.instance_count:
@@ -340,7 +396,7 @@ func dress(world: Node3D) -> void:
 ## Un point au hasard sur le lac chaud, à « margin » mètres au moins de la rive.
 func _afloat(dice: RandomNumberGenerator, world: Node3D, margin: float) -> Vector3:
 	for turn in 200:
-		var p := Vector2(dice.randf_range(38, 190), dice.randf_range(22, 184))
+		var p := Vector2(dice.randf_range(38, 190), dice.randf_range(-72, 192))
 		if high(p.x, p.y) and range(5).all(func(i):
 			var q := p + (Vector2.from_angle(i * TAU / 4.0) * margin if i < 4 else Vector2.ZERO)
 			var h: Variant = world.ground_height(q.x, q.y)
@@ -382,19 +438,23 @@ func _puffs(title: String, count: int, look: Dictionary, place: Callable) -> voi
 	(get_node(title) as MultiMeshInstance3D).material_override = paint
 
 
-## Troncs calcinés et blocs de basalte semés sur la berge du plateau.
+## Troncs calcinés et blocs de basalte semés sur le plateau ; tout au sud, une vraie forêt brûlée, qui cache le nid.
 func _char_trees(world: Node3D) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 19
 	var trunks: Array[Transform3D] = []
 	var rocks: Array[Transform3D] = []
-	for turn in 1500:
-		if trunks.size() >= 26 and rocks.size() >= 40:
+	for turn in 5000:
+		if trunks.size() >= 110 and rocks.size() >= 80:
 			break
-		var p := Vector2(dice.randf_range(24, 180), dice.randf_range(12, 188))
+		var p := Vector2(dice.randf_range(24, 182), dice.randf_range(-86, 192))
+		if turn % 5 < 2:
+			p = Vector2(dice.randf_range(74, 176), dice.randf_range(158, 192))
 		if not high(p.x, p.y) or Trails.worn(p.x, p.y) > 0.05 or p.distance_to(PEAK) < 32.0:
 			continue
 		if world.bus_stops.any(func(s): return Vector2(s.position.x, s.position.z).distance_to(p) < 9.0):
+			continue
+		if p.distance_to(TOWN) < 25.0 or p.distance_to(NEST) < 8.0 or (GEYSERS + [DEAD]).any(func(g): return p.distance_to(Vector2(g.x, g.y)) < g.z + 7.0):
 			continue
 		var h: Variant = world.ground_height(p.x, p.y)
 		var beside: Variant = world.ground_height(p.x + 1.0, p.y + 1.0)
@@ -410,10 +470,10 @@ func _char_trees(world: Node3D) -> void:
 		# Ni autour de l'explorateur, du gué et de la grotte.
 		if p.distance_to(BEETLE) < 6.0 or p.distance_to(FORD_FROM) < 5.0 or p.distance_to(CAVE_DOOR) < 9.0 or p.distance_to(MOUND) < 13.0:
 			continue
-		if trunks.size() < 26 and turn % 2:
+		if trunks.size() < 110 and turn % 2:
 			trunks.append(Transform3D(pose.rotated(Vector3.RIGHT, dice.randf_range(-0.12, 0.12)).scaled(Vector3.ONE * dice.randf_range(0.8, 1.3)), at - Vector3.UP * 0.1))
 			Props.pillar(self, at, 0.4, 5.0)
-		elif rocks.size() < 40:
+		elif rocks.size() < 80 and turn % 2 == 0:
 			var size := dice.randf_range(0.5, 1.5)
 			rocks.append(Transform3D(pose.scaled(Vector3(size, size * dice.randf_range(0.7, 1.5), size)), at - Vector3.UP * 0.15))
 	# La file d'orgues qui ferme l'arrière de l'île, partout où l'on pourrait marcher jusqu'au mur.

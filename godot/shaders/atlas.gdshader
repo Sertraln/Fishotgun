@@ -43,7 +43,8 @@ float cloud(vec2 m) {
 			continue;
 		}
 		float lake = texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 / 25.0;
-		bool lava = spot.y > 6.0 && max(spot.x, spot.y) < 238.0 && abs(lake - 1.0) < 0.3;
+		// Le pays du volcan a trois lacs : 1, 7 et 8.
+		bool lava = spot.x > 6.0 && spot.y > -110.0 && max(spot.x, spot.y) < 238.0 && (abs(lake - 1.0) < 0.3 || abs(lake - 7.5) < 0.8);
 		bool snow = spot.y < -6.0 && spot.y > -210.0 && abs(lake - 6.0) < 0.3;
 		float over = lava ? veil : snow ? rime : mist;
 		if (over <= 0.0) {
@@ -77,7 +78,7 @@ void fragment() {
 		COLOR.rgb = best;
 	}
 	vec2 m = (UV - 0.5) * span * side;
-	if (mist > 0.0 || (veil > 0.0 && min(m.x, m.y) > -20.0) || (rime > 0.0 && m.y < -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
+	if (mist > 0.0 || (veil > 0.0 && m.x > -20.0 && m.y > -130.0) || (rime > 0.0 && m.y < -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
 		float high = cloud(m);
 		if (high > 0.0) {
 			COLOR.a = 1.0;

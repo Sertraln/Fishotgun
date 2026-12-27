@@ -108,7 +108,7 @@ func _show(which: String) -> void:
 		Ink.label(sheet, title, 38, Ink.GOLD).position = Vector2(32, 21)
 	Ink.place(Ink.button(sheet, Ink.key("back", "Rester" if page == "bus" else "Fermer"), _close, Ink.PAPER, 17), 797, 20, 193, 49)
 	if page not in ["settings", "bus"]:
-		Ink.label(sheet, "%d \ue000" % Game.scales, 22, Ink.MINT).position = Vector2(672 if page in BOOK else 560, 32)
+		Ink.label(sheet, "%s \ue000" % Ink.short(Game.scales), 22, Ink.MINT).position = Vector2(672 if page in BOOK else 560, 32)
 		# À plusieurs, chacun a ses écailles et son sac : de qui sont ceux-là ?
 		if Party.several():
 			var name_ := Ink.label(sheet, "P%d" % (Game.whose + 1), 22, Kin.SEATS[Game.whose].lightened(0.2), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -295,6 +295,7 @@ func _toggle(key: String) -> void:
 ## La fiche garde la même mise en page, espèce connue ou non : le portrait et sa rareté, l'histoire, puis les chiffres.
 func _dex() -> void:
 	_dex_seen = true
+	_progress()
 	_fish_board()
 	var data := FishDB.get_fish(selected)
 	var known := Game.unlocked[selected]
@@ -348,7 +349,7 @@ func _dex() -> void:
 		for y in [328, 386]:
 			for x in range(24, 336, 9):
 				paper.draw_rect(Rect2(x, y, 6, TEXEL), Color("c9a971")))
-	var facts := [["Record", BagBar.size_text(Game.best.get(data.id, data.cm)) if known else "???"], ["Pêchés", str(int(Game.totals.get(data.id, 0)))], ["Prix moyen", "%d \ue000" % (FishDB.stats(selected).price * FishDB.MUTATIONS[form].value) if known else "???"]]
+	var facts := [["Record", BagBar.size_text(Game.best.get(data.id, data.cm)) if known else "???"], ["Pêchés", Ink.short(int(Game.totals.get(data.id, 0)))], ["Prix moyen", "%s \ue000" % Ink.short(int(FishDB.stats(selected).price * FishDB.MUTATIONS[form].value)) if known else "???"]]
 	for i in 3:
 		var x: float = [18, 128, 226][i]
 		var wide: float = [110, 98, 116][i]
@@ -361,10 +362,26 @@ func _dex() -> void:
 	if known:
 		# La piste reste lisible une fois l'espèce trouvée, en plus petit.
 		_note(paper, data.hint, 13, 26, 434, 308, 34)
-	var whole := "Fishodex : %d %%" % Game.dex_percent()
-	if Game.dex_complete():
-		whole += "   Complet ! " + ("Reste les variantes." if Game.gps and Game.dex_percent() < 200 else "" if Game.gps else "Montre-le à Lionel, au casino.")
-	Ink.label(sheet, whole, 18, Ink.GOLD).position = Vector2(34, 563)
+
+## Où en est le Fishodex, en haut de la page : une jauge pour les espèces, puis une seconde couche par-dessus, de 100 à
+## 200 %, pour les variantes.
+func _progress() -> void:
+	var done := Game.dex_percent()
+	var over := done >= 100
+	Ink.label(sheet, "%d %%" % done, 34, Color("a8321f")).position = Vector2(34, 72)
+	var rail := Ink.panel(sheet, 164, 80, 442, 28, Color("cdb98f"))
+	rail.name = "Progress"
+	var fill := func(part: float, color: Color):
+		if part > 0.0:
+			Ink.panel(rail, 3, 3, maxf(436.0 * part, 14.0), 22, color, color.darkened(0.12))
+	fill.call(minf(done / 100.0, 1.0), Color("7cc48a"))
+	if over:
+		fill.call((done - 100) / 100.0, Color("e9a9d8"))
+	var all := range(FishDB.count()).filter(func(i): return not FishDB.is_boss(i))
+	var note := "%d espèces sur %d" % [all.filter(func(i): return Game.unlocked[i]).size(), all.size()]
+	if over:
+		note = "Complet, variantes comprises !" if done >= 200 else "Complet ! Reste les variantes." if Game.gps else "Complet ! Montre-le à Lionel, au casino."
+	Ink.place(Ink.label(rail, note, 16, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 0, 3, 442, 22)
 
 ## Les quatre variantes, empilées à droite du portrait : celles qu'on a déjà attrapées se regardent d'un clic.
 func _forms(window: Control) -> void:
@@ -408,20 +425,20 @@ func _fish_board() -> void:
 	for z in FishDB.ZONES.size():
 		var ones := all.filter(func(i): return FishDB.get_fish(i).zone == z)
 		var on := z == zone
-		var tab := Ink.button(sheet, "%s  %d/%d" % [Game.zone_name(z), ones.filter(func(i): return Game.unlocked[i]).size(), ones.size()], _select.bind(ones[0]), Ink.GOLD if on else Ink.PAPER, 17 if on else 15)
+		var tab := Ink.button(sheet, "%s  %d/%d" % [Game.zone_name(z), ones.filter(func(i): return Game.unlocked[i]).size(), ones.size()], _select.bind(ones[0]), Ink.GOLD if on else Ink.PAPER, 16 if on else 15)
 		tab.name = "Zone_%d" % z
 		tab.custom_minimum_size.y = 36
-		Ink.place(tab, 31 + z * 193, 80, 187, 36)
+		Ink.place(tab, 31 + z * 193, 116, 187, 36)
 		if not on and ones.any(func(i): return FishDB.get_fish(i).id in Game.fresh):
 			Ink.panel(tab, 172, -3, 15, 15, Color("c8442f"), Ink.DARK)
 	for row in FishDB.RARITY_STATS.size():
 		var here := all.filter(func(i): return FishDB.get_fish(i).zone == zone and FishDB.get_fish(i).rarity == row and not FishDB.is_boss(i))
-		var y := 124.0 + row * 86.0
+		var y := 158.0 + row * 82.0
 		# Les deux dernières raretés n'ont que quelques élus : le boss prend la place qui reste.
 		_rank_line(row, y, 606.0 if row < 3 else 316.0)
 		for col in here.size():
 			_fish_slot(here[col], Rect2(31 + col * (97 if here.size() < 7 else 580 / here.size()), y + 20, 92, 62))
-	_boss_slot(all.filter(func(i): return FishDB.get_fish(i).zone == zone and FishDB.is_boss(i))[0], Rect2(334, 384, 272, 166))
+	_boss_slot(all.filter(func(i): return FishDB.get_fish(i).zone == zone and FishDB.is_boss(i))[0], Rect2(334, 408, 272, 160))
 
 
 ## Le boss de la zone : une affiche à lui tout seul.
@@ -578,7 +595,7 @@ func _select(i: int) -> void:
 func _trade(action: String) -> void:
 	match action:
 		"all":
-			message = "Tout est vendu   +%d \ue000" % Game.total_value()
+			message = "Tout est vendu   +%s \ue000" % Ink.short(Game.total_value())
 			Game.sell()
 		_:
 			Game.buy(action)
@@ -618,7 +635,7 @@ func _counter() -> void:
 		if i >= Game.bag.size():
 			p.modulate.a = 0.45
 			continue
-		var b := Ink.button(card, "%d \ue000" % Game.price(Game.bag[i]), _sell.bind(i), Ink.GOLD, 17 if side > 95.0 else 14)
+		var b := Ink.button(card, "%s \ue000" % Ink.short(Game.price(Game.bag[i])), _sell.bind(i), Ink.GOLD, 17 if side > 95.0 else 14)
 		b.custom_minimum_size.y = 40
 		Ink.place(b, p.position.x, 66 + side, side, 40)
 		b.tooltip_text = "Vendre"
@@ -627,12 +644,12 @@ func _counter() -> void:
 	Ink.cutout(Ink.sticker(drawer, "res://assets/ui/icones/coquillage.png", 22, 16, 66), 66, Ink.Look.STICKER, 1.16)
 	Ink.label(drawer, "%d trouvaille%s de plage" % [Game.shells, "s" if Game.shells > 1 else ""], 20, Ink.DARK).position = Vector2(106, 20)
 	Ink.label(drawer, "25 \ue000 pièce", 16, Ink.BLUE).position = Vector2(106, 52)
-	var all := Ink.button(sheet, "Tout vendre\n+%d \ue000" % Game.total_value(), _trade.bind("all"), Ink.GOLD, 20)
+	var all := Ink.button(sheet, "Tout vendre\n+%s \ue000" % Ink.short(Game.total_value()), _trade.bind("all"), Ink.GOLD, 20)
 	all.disabled = Game.total_value() == 0
 	Ink.place(all, 620, 434, 358, 88)
 
 func _sell(slot: int) -> void:
-	message = "Vendu !   +%d \ue000" % Game.price(Game.bag[slot])
+	message = "Vendu !   +%s \ue000" % Ink.short(Game.price(Game.bag[slot]))
 	Game.sell(slot)
 	_show("shop")
 
@@ -662,7 +679,7 @@ func _armory() -> void:
 		b.add_child(icon)
 		icon.position = Vector2(9, 8)
 		Ink.label(b, info.name, 15, Ink.DARK).position = Vector2(10, 59)
-		var state := "Niv. %d" % at if at else "Bientôt" if Weapons.waits_for(id) else "%d \ue000" % info.price
+		var state := "Niv. %d" % at if at else "Bientôt" if Weapons.waits_for(id) else "%s \ue000" % Ink.short(info.price)
 		Ink.label(b, state, 14, Color("24544f") if at else Color("8a4a12")).position = Vector2(10, 75)
 		if id == Game.weapon:
 			Ink.place(Ink.label(b, "En main", 13, Color("a8321f"), HORIZONTAL_ALIGNMENT_RIGHT), 82, 76, 62, 16)
@@ -709,7 +726,7 @@ func _armory() -> void:
 	var line := "Prochain :  %s  (%s)" % [up[0], Weapons.describe(up)] if up else "Au sommet de son art." if level \
 		else "En vente quand ton arme %s sera au niveau %d." % [Weapons.LIST[before].name, Weapons.NEXT_AT] if before else "Pas encore à toi."
 	Ink.label(card, line, 17, Color("8f4015")).position = Vector2(344, 204)
-	var buy := Ink.button(card, "Au maximum" if due < 0 else ("Acheter      %d \ue000" if level == 0 else "Améliorer      %d \ue000") % due, _forge.bind(id), Ink.GOLD, 20)
+	var buy := Ink.button(card, "Au maximum" if due < 0 else ("Acheter      %s \ue000" if level == 0 else "Améliorer      %s \ue000") % Ink.short(due), _forge.bind(id), Ink.GOLD, 20)
 	buy.disabled = due < 0 or Game.scales < due or before != ""
 	Ink.place(buy, 344, 236, 340, 48)
 	if level > 0:
@@ -760,7 +777,7 @@ func _supplies() -> void:
 		note.text = goods[i][2]
 		Ink.place(Ink.label(card, goods[i][3], 17, Color("a8321f"), HORIZONTAL_ALIGNMENT_CENTER), 4, 276, 221, 24)
 		var due := Game.cost(id)
-		var b := Ink.button(card, "Complet" if due < 0 else "%d \ue000" % due, _trade.bind(id), Ink.GOLD, 20)
+		var b := Ink.button(card, "Complet" if due < 0 else "%s \ue000" % Ink.short(due), _trade.bind(id), Ink.GOLD, 20)
 		b.disabled = due < 0 or Game.scales < due
 		Ink.place(b, 20, 308, 189, 50)
 
@@ -788,7 +805,7 @@ func _tackle() -> void:
 		Ink.place(note, 122, 40, 176, 80)
 		note.text = "%s\n%s" % [info.note, Baits.perks(id)]
 		Ink.label(card, "Tu en as %d" % int(Game.baits.get(id, 0)), 15, Color("a8321f")).position = Vector2(18, 138)
-		var b := Ink.button(card, "%d pour %d \ue000" % [info.pack, info.price] if info.pack > 1 else "%d \ue000" % info.price, _trade.bind(id), Ink.GOLD, 17)
+		var b := Ink.button(card, "%d pour %s \ue000" % [info.pack, Ink.short(info.price)] if info.pack > 1 else "%s \ue000" % Ink.short(info.price), _trade.bind(id), Ink.GOLD, 17)
 		b.disabled = Game.scales < info.price
 		Ink.place(b, 122, 128, 172, 44)
 
@@ -854,7 +871,7 @@ func _bag() -> void:
 	var trait_: String = "%s   (x%s)" % [mutation.name, str(mutation.value).trim_suffix(".0").replace(".", ",")] if fish.mut else FishDB.label(FishDB.index_of(fish.id))
 	Ink.place(Ink.label(card, trait_, 18, [Color("6b5840"), Color("4d7f93"), Color("a06a00"), Color("7a3fc0")][fish.mut], HORIZONTAL_ALIGNMENT_CENTER), 6, 242, 334, 26)
 	Ink.place(Ink.label(card, ("%s, taille x%.1f" % [BagBar.size_text(fish.cm), float(fish.cm) / info.cm]).replace(".", ","), 19, Ink.BLUE, HORIZONTAL_ALIGNMENT_CENTER), 6, 276, 334, 28)
-	Ink.place(Ink.label(card, "%d \ue000" % Game.price(fish), 24, Color("8f4015"), HORIZONTAL_ALIGNMENT_CENTER), 6, 308, 334, 34)
+	Ink.place(Ink.label(card, "%s \ue000" % Ink.short(Game.price(fish)), 24, Color("8f4015"), HORIZONTAL_ALIGNMENT_CENTER), 6, 308, 334, 34)
 	Ink.place(Ink.button(card, "Ranger" if Game.held == bag_pick else "Porter et montrer", func():
 		Game.hold(bag_pick)
 		_show("bag"), Ink.GOLD, 19), 24, 350, 298, 46)

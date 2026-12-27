@@ -138,6 +138,8 @@ func _muster() -> void:
 		var gun := MeshInstance3D.new()
 		add_child(gun)
 		Weapons.dress(gun, f.weapon, Weapons.skin(f.weapon, f.level))
+		if f.hot:
+			Weapons.ignite(gun)
 		f.gun = gun
 		f.gun_size = worn.global_basis.get_scale().x if worn else 1.0
 		if worn:
@@ -149,7 +151,9 @@ func _enlist(key: int, number: int, body: Node3D, mine: bool) -> void:
 	var weapon: String = kit.weapon if mine and kit.weapon else "lance"
 	var level := maxi(1, int(kit.arms.get(weapon, 1))) if mine else 1
 	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "hearts": most, "down": false, "back": 0.0, "safe": 0.0,
-		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "ring": -1, "streak": 0, "gun": null})
+		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "ring": -1, "streak": 0, "gun": null,
+		# L'arme trempée par Scarabraise frappe plus fort, ici aussi ; et la plume de phénix relève une fois.
+		"hot": mine and kit.flame > 0, "plume": mine and Game.brood == 2})
 
 
 func _standing() -> Array[Dictionary]:
@@ -863,9 +867,22 @@ func _wound(f: Dictionary) -> void:
 	if f.hearts > 0:
 		f.body.velocity.y = 5.0
 		_say(f, "Aïe !", Ink.RED)
+	elif f.plume:
+		_rekindle(f)
 	else:
 		_fall_down(f)
 	_tell(f)
+
+
+## La plume de phénix se consume à sa place : un cœur, et un instant de répit.
+func _rekindle(f: Dictionary) -> void:
+	f.plume = false
+	f.hearts = 1
+	f.safe = _now + GRACE * 1.6
+	f.body.velocity.y = 7.0
+	Music.sfx("catch")
+	Torch.burst(lair, lair.to_local(f.body.global_position) + Vector3.UP * 0.8, 40, 6.0, 0.16)
+	_say(f, "La plume !", Ink.GOLD)
 
 
 func _fall_down(f: Dictionary) -> void:
@@ -997,17 +1014,17 @@ func _fire(f: Dictionary, mouse: Vector2) -> void:
 		_dent(kind)
 		antre.shake = maxf(antre.shake, 0.12 if perfect else 0.06)
 		if Net.on():
-			Net.fight.rpc("coup", [kind])
+			Net.fight.rpc("coup", [kind, f.hot])
 		if Net.leading():
-			_count_hit(kind)
+			_count_hit(kind, f.hot)
 
 
 ## kind : 0 un bon tir, 1 un tir parfait, 2 dans la gueule.
-func _count_hit(kind: int) -> void:
+func _count_hit(kind: int, hot := false) -> void:
 	if _over or _move.get("kind") == "mue":
 		return
 	if kind < 2:
-		_lose(WORTH[phase][kind])
+		_lose(WORTH[phase][kind] * (Game.FLAME_BOOST if hot else 1.0))
 	elif _move.get("kind") == "morsure" and _bites < _move.need:
 		_set_bites(_bites + 1)
 		if Net.on():
@@ -1038,7 +1055,7 @@ func _shoot(f: Dictionary, to: Vector2, tint := Color.WHITE) -> void:
 	fx.kind = f.weapon
 	fx.from = antre.on_screen(lair.to_local(f.gun.global_position if f.gun else f.body.global_position + Vector3.UP))
 	fx.to = to
-	fx.glow = f.arm.tint
+	fx.glow = Weapons.HOT if f.hot else f.arm.tint
 	fx.modulate = tint
 	_pixels.add_child(fx)
 
@@ -1085,11 +1102,12 @@ func _hear(peer: int, what: String, data: Array) -> void:
 		"pret":
 			_ready_peers[peer] = true
 		"coup":
-			if data.size() == 1 and data[0] is int and data[0] in [0, 1, 2]:
+			if data.size() == 2 and data[0] is int and data[0] in [0, 1, 2] and data[1] is bool:
+				f.hot = data[1]
 				_shoot(f, antre.on_screen(_jaws() if data[0] == 2 else antre.fish_at), Color(Color.WHITE.lerp(Kin.SEATS[f.number], 0.5), 0.6))
 				_dent(data[0])
 				if Net.leading():
-					_count_hit(data[0])
+					_count_hit(data[0], data[1])
 		"dents":
 			if head and data.size() == 1 and data[0] is int:
 				_set_bites(clampi(data[0], 0, MOUTHFULS * 4))

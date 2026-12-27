@@ -1,6 +1,6 @@
 extends SceneTree
 ## godot --headless --script res://tests/quest_run.gd
-## La quête de Scarabert de bout en bout : poissons, pioche, grotte, gué. Profil distinct.
+## La quête de Scarabert de bout en bout : poissons, forge, grotte, gué. Profil distinct.
 var game
 var db
 var talk
@@ -25,17 +25,24 @@ func key(action: String) -> void:
 		root.push_input(ev)
 
 
-## Passe les répliques et prend la réponse « answer » à chaque question, jusqu'à la fin de l'échange.
-func chat(answer: int) -> void:
-	var beetle = w.get_node("Beetle")
-	assert(w._current_interactable() == beetle.get_node("Talk"))
+## Passe les répliques et donne les réponses dans l'ordre (la dernière resservira), jusqu'à la fin de l'échange.
+func chat(answers: Array, who := "Beetle") -> void:
+	var one = w.get_node(who)
+	assert(w._current_interactable() == one.get_node("Talk"), who)
 	key("interact")
+	await listen(answers, one)
+
+
+func listen(answers: Array, one) -> void:
+	var left := answers.duplicate()
 	var end := Time.get_ticks_msec() + 40000
-	while beetle._talking or talk.active:
-		assert(Time.get_ticks_msec() < end, "Scarabert ne finit pas")
+	while one._talking or talk.active:
+		assert(Time.get_ticks_msec() < end, "%s ne finit pas" % one.name)
 		if talk._choosing:
-			talk._choice_buttons[answer].pressed.emit()
-		elif talk.active and talk._choices.visible == false:
+			talk._choice_buttons[left[0]].pressed.emit()
+			if left.size() > 1:
+				left.pop_front()
+		elif talk.active and talk._choices.visible == false or w.has_node("Obtained"):
 			key("interact")
 		await process_frame
 	assert(w.player.controls_enabled and not w.travelling)
@@ -66,7 +73,8 @@ func waters() -> void:
 				assert(fish.zone == db.Zone.VOLCAN and fish.category in [db.Category.VOLCANIQUE, db.Category.LEGENDE], fish.name)
 	assert(seen[db.COELACAVE].has(coela))
 	for lake: int in seen:
-		for rank in 5:
+		# L'Impossible du volcan ne quitte pas sa grotte.
+		for rank in 4 if lake != db.COELACAVE and lake in db.ZONES[db.Zone.VOLCAN][1] else 5:
 			assert(seen[lake].keys().any(func(i): return db.get_fish(i).rarity == rank), "lac %d, rareté %d" % [lake, rank])
 	for zone in db.ZONES.size():
 		assert(range(db.count()).filter(func(i): return db.is_boss(i) and db.get_fish(i).zone == zone).size() == 1)
@@ -80,6 +88,11 @@ func crossing(leap: bool, back := false) -> float:
 	stops.append(Vector3(Volcano.FORD_TO.x, 0, Volcano.FORD_TO.y))
 	if back:
 		stops.reverse()
+	return await hop(stops, leap)
+
+
+## Le vrai lapin, au clavier, d'une étape à la suivante ; il saute passé « brink » mètres. Rend la part du chemin faite.
+func hop(stops: Array, leap: bool, brink := 0.8) -> float:
 	var start: Vector3 = stops[0]
 	await put(start.x, start.z)
 	var next := 1
@@ -105,7 +118,7 @@ func crossing(leap: bool, back := false) -> float:
 		# Sans enchaîner : un saut pris dans l'élan du précédent va plus loin.
 		var edge: Vector3 = here - stops[next - 1]
 		edge.y = 0.0
-		if leap and w.player.is_on_floor() and edge.length() > 0.8 and to.length() > 1.6 and w.player._last_ground > 0.15:
+		if leap and w.player.is_on_floor() and edge.length() > brink and to.length() > 2.0 * brink and w.player._last_ground > 0.15:
 			Input.action_press("jump")
 		else:
 			Input.action_release("jump")
@@ -117,7 +130,13 @@ func crossing(leap: bool, back := false) -> float:
 	return next / float(stops.size())
 
 
-func run() -> void:
+## Devant l'enclume du forgeron.
+func smithy() -> Vector3:
+	return w.get_node("ScarabTown/Forge").to_global(Vector3(0, 0, -2.4))
+
+
+## Un monde neuf, sur un profil à part.
+func enter() -> void:
 	game = root.get_node("Game")
 	db = root.get_node("FishDB")
 	talk = root.get_node("Dialogue")
@@ -125,7 +144,6 @@ func run() -> void:
 	game.profile = "user://test_quest_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
 	game.fishing_taught = true
-	waters()
 	for id in ["boutique", "volcan"]:
 		game.stops[id] = true
 	game.give_lance()
@@ -135,6 +153,11 @@ func run() -> void:
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 20.0, "menu")
 	await current_scene.launch(game.slot())
 	w = current_scene.world
+
+
+func run() -> void:
+	await enter()
+	waters()
 	Engine.time_scale = 4.0
 	var cave = w.get_node("Coelacave")
 	var ford = w.get_node("Ford")
@@ -154,29 +177,36 @@ func run() -> void:
 
 	# Refuser ne lance rien, accepter lance la première mission.
 	await put(Volcano.BEETLE.x, Volcano.BEETLE.y + 2.0)
-	var pick: Node3D = w.get_node("Pickaxe")
-	assert(pick.visible and not w.hud.pickaxe.visible)
-	await chat(1)
+	assert(not w.hud.pickaxe.visible)
+	await chat([1])
 	assert(game.quest == 0)
-	await chat(0)
+	await chat([0])
 	assert(game.quest == 1)
 	# Le sac n'a que trois places : il accepte les poissons en plusieurs fois, et laisse les autres.
 	var stone: int = db.index_of("poisson_pierre")
 	game.add_fish(stone, 1, 40)
 	game.add_fish(stone, 1, 41)
 	game.add_fish(0, 0, 30)
-	await chat(1)
+	await chat([1])
 	assert(game.bag.size() == 3)
-	await chat(0)
-	assert(game.quest == 1 and game.bag.size() == 1 and game.given == {"poisson_pierre": 2})
+	game.bag.remove_at(1)
+	await chat([0])
+	assert(game.quest == 1 and game.bag.size() == 1 and game.given == {"poisson_pierre": 1})
 	game.load_profile()
-	assert(game.quest == 1 and game.given == {"poisson_pierre": 2})
-	game.add_fish(stone, 1, 42)
-	game.add_fish(db.index_of("koi_magma"), 1, 60)
-	await chat(0)
-	assert(game.quest == 2 and game.has_pickaxe() and game.given.is_empty() and game.bag.size() == 1)
-	assert(not pick.visible and w.hud.pickaxe.visible and not w.has_node("Obtained"))
-	print("Première mission et pioche OK")
+	assert(game.quest == 1 and game.given == {"poisson_pierre": 1})
+	# Chaque étape rend un morceau de la pioche et ouvre la suivante.
+	for step in [1, 2, 3]:
+		assert(game.quest == step)
+		game.add_fish(stone if step == 1 else db.index_of(["koi_magma", "murene_merguez"][step - 2]), 1, 60)
+		await chat([0])
+		assert(game.quest == step + 1 and game.given.is_empty() and game.bag.size() == 1 and not game.has_pickaxe())
+	print("Les trois morceaux OK")
+	# Seule la forge en fait une pioche.
+	await put(66, 90)
+	assert(await hop([Vector3(66, 0, 90), smithy()], false) == 1.0)
+	await chat([3], "Scarabraise")
+	assert(game.quest == game.AT_FORGE + 1 and game.has_pickaxe() and w.hud.pickaxe.visible and w.player.camera.current and not w.has_node("Obtained"))
+	print("Pioche forgée OK")
 
 	# Trois coups de pioche ouvrent la grotte.
 	await put(door.x, door.y - 0.6)
@@ -220,12 +250,12 @@ func run() -> void:
 	assert(not ford.up)
 	await put(Volcano.BEETLE.x, Volcano.BEETLE.y + 2.0)
 	game.add_fish(db.index_of("coelacanthe_obsidienne"), 1, 180)
-	await chat(0)
+	await chat([0])
 	assert(game.quest == game.QUEST_DONE and ford.up and ford._stones.all(func(s): return s.visible))
 	assert(w.player.camera.current and w.hud.visible)
 	game.load_profile()
 	assert(game.quest == game.QUEST_DONE and game.cave_open)
-	print("Seconde mission et scène du gué OK")
+	print("Cœlacanthe et scène du gué OK")
 	Engine.time_scale = 1.0
 	var walked := await crossing(false)
 	assert(walked < 0.3, "gué franchi en marchant (%.2f)" % walked)

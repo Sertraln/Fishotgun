@@ -28,6 +28,8 @@ const RANKS := [
 ## Un seul raté pardonné ; il en profite pour reprendre cette part de sa vie.
 const TRIES := 1
 const HEAL := 0.1
+## Dans la Cœlacave, une touche sur tant est celle du cœlacanthe : on y vient pour lui.
+const DORMER := 8
 ## Une feinte commence comme un vrai cercle, et ne vire au rouge qu'après ce délai.
 const BLUFF := 0.25
 ## Il accélère à mesure que sa vie baisse : au bout du combat, tout va plus vite de cette part.
@@ -130,6 +132,7 @@ var _tin_name: Label
 var _tin_count: Label
 var _sack: Label
 var _swap: Label
+var _ember: Label
 var _how: Label
 var _life: FishLife
 var _danger: ColorRect
@@ -201,6 +204,7 @@ func _build() -> void:
 	_gun = MeshInstance3D.new()
 	add_child(_gun)
 	Weapons.dress(_gun, kit.weapon, Weapons.skin(kit.weapon, int(kit.arms.get(kit.weapon, 0))))
+	Weapons.ignite(_gun, kit.flame > 0)
 	var worn := player.model.find_child("Shotgun", true, false) as MeshInstance3D
 	if worn:
 		_gun_size = worn.global_basis.get_scale().x
@@ -282,6 +286,9 @@ func _build_ui() -> void:
 	_how = Ink.label(_root, "", px)
 	Ink.tag(_how)
 	_how.position = Vector2(48, 150 + px)
+	_ember = Ink.label(_root, "", px, Weapons.HOT.lightened(0.25))
+	Ink.tag(_ember)
+	_ember.position = Vector2(48, 164 + 3.2 * px if shared else 178.0 + px)
 	var out := Ink.label(_root, Ink.key("back", "Arrêter", _padded()), px + 1)
 	Ink.tag(out)
 	out.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -516,9 +523,9 @@ func _cast(to: Vector3) -> void:
 func _call_fish() -> void:
 	step = Step.WAIT
 	_clock = 0.0
-	rank = forced if forced >= 0 else Game.as_player(who.seat, roll.bind(used))
+	rank = _present(forced) if forced >= 0 else _here(Game.as_player(who.seat, roll.bind(used)))
 	fish = _specimen(_species(rank))
-	hp = RANKS[rank].hp
+	hp = _full()
 	_life.value = 1.0
 	_life.trail = 1.0
 	tries = TRIES
@@ -560,8 +567,26 @@ static func roll(with: String) -> int:
 	return 0
 
 
+## Dans la grotte, le dormeur est la raison d'être de l'étang : l'Impossible y mord une fois sur DORMER.
+func _here(at: int) -> int:
+	return RANKS.size() - 1 if lake == FishDB.COELACAVE and randi() % DORMER == 0 else _present(at)
+
+
+## Il n'est que là : dans les autres lacs du volcan, qui n'ont pas d'Impossible, on descend d'un cran.
+func _present(at: int) -> int:
+	while not range(FishDB.count()).any(func(i): return FishDB.get_fish(i).rarity == at and FishDB.lives_in(i, lake)):
+		at -= 1
+	return at
+
+
+## Sa vie au complet. Le dormeur de la grotte est tout engourdi : il en a moitié moins que les autres Impossibles.
+func _full() -> float:
+	return RANKS[rank].hp * (0.5 if lake == FishDB.COELACAVE and rank == RANKS.size() - 1 else 1.0)
+
+
 ## Une espèce de ce lac, de cette rareté : les crans de RANKS sont ceux de FishDB.Rarity.
 func _species(at: int) -> int:
+	at = _present(at)
 	var all: Array = range(FishDB.count()).filter(func(i): return FishDB.get_fish(i).rarity == at and FishDB.lives_in(i, lake))
 	var local := all.filter(func(i): return FishDB.get_fish(i).category in FishDB.lake_families(lake))
 	return (local if local and randf() < 0.66 else all).pick_random()
@@ -671,7 +696,7 @@ func _dive() -> void:
 
 ## Plus sa vie baisse, plus il est pressé.
 func _pace() -> float:
-	return 1.0 - RUSH * (1.0 - hp / RANKS[rank].hp)
+	return 1.0 - RUSH * (1.0 - hp / _full())
 
 
 ## Pour ceux qui courent dans tout le lac : un point d'eau que la caméra du combat voit, à un bon bond de « from ».
@@ -777,7 +802,7 @@ func _fire(mouse: Vector2) -> void:
 	fx.kind = kit.weapon
 	fx.from = _screen(_gun.global_position)
 	fx.to = mouse
-	fx.glow = arm.tint
+	fx.glow = Weapons.HOT if kit.flame else arm.tint
 	var off := _clock - _beat
 	var slack := _slack()
 	# Une salve : chaque perle arrive un peu avant ou un peu après, et se juge toute seule.
@@ -815,7 +840,7 @@ func echo(from: BaitHunt, spot: Vector3) -> void:
 	fx.kind = from.kit.weapon
 	fx.from = _screen(from._gun.global_position)
 	fx.to = _screen(spot)
-	fx.glow = from.arm.tint
+	fx.glow = Weapons.HOT if from.kit.flame else from.arm.tint
 	fx.modulate = Color(Color.WHITE.lerp(Kin.SEATS[from.who.seat], 0.5), 0.5)
 	_pixels.add_child(fx)
 
@@ -828,7 +853,7 @@ func _slack() -> float:
 ## « part » : ce qui a touché d'une salve de perles.
 func _hit(perfect: bool, part := 1.0) -> void:
 	_fired = true
-	var force: float = arm.dmg * part * (arm.crit if perfect else 1.0)
+	var force: float = arm.dmg * part * (arm.crit if perfect else 1.0) * (Game.FLAME_BOOST if kit.flame else 1.0)
 	hp = maxf(0.0, hp - force)
 	_streak = _streak + 1 if perfect else 0
 	_tugged = arm.slow > 0.0
@@ -844,7 +869,7 @@ func _hit(perfect: bool, part := 1.0) -> void:
 		# Le dernier coup se savoure, d'autant plus que la bête est rare.
 		_freeze = 0.15 + 0.12 * rank
 		_caught()
-	elif rank >= 2 and not _raging and hp <= RANKS[rank].hp * 0.35:
+	elif rank >= 2 and not _raging and hp <= _full() * 0.35:
 		_raging = true
 		_judge("Il enrage !", Ink.RED)
 		Music.sfx("rumble")
@@ -864,7 +889,7 @@ func _miss(why: String) -> void:
 		_judge(why + " Rattrapé !", Ink.MINT)
 		return
 	tries -= 1
-	hp = minf(RANKS[rank].hp, hp + RANKS[rank].hp * HEAL)
+	hp = minf(_full(), hp + _full() * HEAL)
 	_judge(why + (" Dernière chance !" if tries == 0 else ""), Ink.RED)
 	if tries == 0:
 		_life.beat()
@@ -931,6 +956,8 @@ func _fall() -> void:
 func _caught() -> void:
 	step = Step.HAUL
 	learnt = true
+	Game.as_player(who.seat, Game.cool_down)
+	Weapons.ignite(_gun, kit.flame > 0)
 	_drop_glints()
 	Music.sfx("splash")
 	# Réservée tout de suite : quitter le jeu maintenant ne la fait pas perdre.
@@ -1194,6 +1221,8 @@ func _refresh() -> void:
 	_swap.text = Ink.key("bait", "Choisir l'appât" if not shared else "Changer d'appât", _padded())
 	# À plusieurs, l'eau d'abord : la touche marche toujours, on ne l'affiche plus.
 	_how.visible = _swap.visible and not shared
+	_ember.visible = _swap.visible and kit.flame > 0
+	_ember.text = "Arme brûlante : encore %d prise%s" % [kit.flame, "s" if kit.flame > 1 else ""]
 	_how.text = Ink.key("quests", "Comment pêcher ?", _padded())
 	_life.visible = step in [Step.DIVE, Step.LEAP]
 	# Dans un quart d'écran, pas de place pour les deux.
@@ -1201,7 +1230,7 @@ func _refresh() -> void:
 	if not _life.visible:
 		return
 	var title: String = FishDB.get_fish(FishDB.index_of(fish.id)).name if _leapt and _met() else "???"
-	_life.show_state(title, hp / RANKS[rank].hp, Color("d9705f") if _raging else RANKS[rank].color.darkened(0.08), tries > 0)
+	_life.show_state(title, hp / _full(), Color("d9705f") if _raging else RANKS[rank].color.darkened(0.08), tries > 0)
 
 
 ## Déjà dans le Fishodex ? Sinon, son nom reste un mystère tant qu'on ne l'a pas attrapé.

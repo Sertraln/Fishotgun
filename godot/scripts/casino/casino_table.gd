@@ -146,7 +146,7 @@ func refresh() -> void:
 		_stake_hint.text = "[LB] [RB]   −10  +10          [LT] [RT]   −100  +100" if Pad.showing() else ""
 		_stake_hint.visible = Pad.showing()
 	if _wallet:
-		_wallet.text = "%d \ue000" % Game.scales
+		_wallet.text = "%s \ue000" % Ink.short(Game.scales)
 	for b in _play_buttons:
 		b.disabled = busy or stake <= 0 or stake > Game.scales
 

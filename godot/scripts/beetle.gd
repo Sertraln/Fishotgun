@@ -1,95 +1,27 @@
 class_name Beetle
-extends Node3D
+extends Scarab
 ## Scarabert, le scarabée explorateur, sur la rive sud de la Grande Mâchoire, près du pont.
-## Contre des poissons, il cède sa pioche volcanique, puis réveille le gué du volcan.
+## Il veut savoir ce qui ronfle dans le volcan. Contre des poissons, il rend les trois morceaux dont Scarabraise fait la
+## pioche volcanique ; puis, contre le cœlacanthe, il réveille le gué du volcan.
 ## L'avancement est dans Game.quest et Game.given ; modèles : tools/scarabee.py.
 
 const SPOT := Volcano.BEETLE
 const TITLE := "Scarabert"
 ## Le bleu de sa carapace, éclairci pour se lire sur le papier.
 const TINT := Color("8fa2ff")
-const PITCH := 0.7
 const LOOK := preload("res://assets/models/scarabee.glb")
 const PICKAXE := preload("res://assets/models/pioche_volcanique.glb")
-
-var world: Node3D
-var _head: Node3D
-var _body: Node3D
-var _pick: Node3D
-var _clock := 0.0
-var _talking := false
-var _actor: Attention
-var _look := Vector3.ZERO
-var _lids: Array[MeshInstance3D] = []
+## Les trois morceaux de la pioche, dans l'ordre des étapes 1 à 3 : nom, et ce qu'on en dit.
+const PIECES := [["Écailles de poisson roc", "Plus dures que la tête de celui qui les portait. Pour le fer."],
+	["Cœur de lave", "Il bat encore. Doucement, mais il bat. Pour la chauffe."],
+	["Cuir de murène", "Il sent le barbecue. Pour le manche."]]
 
 
 func plant(w: Node3D) -> void:
 	name = "Beetle"
-	world = w
-	w.add_child(self)
-	w._place_on_ground(self, SPOT.x, SPOT.y)
-	rotation.y = PI
-	var look := LOOK.instantiate()
-	add_child(look)
-	Toon.apply(look)
-	Toon.as_character(look)
-	Toon.outline(look)
-	_head = look.find_child("Tete", true, false)
-	_body = look.find_child("Corps", true, false)
-	add_child(Toon.blob_shadow(1.2))
-	get_child(-1).position.y = 0.04
-	Props.pillar(self, Vector3.ZERO, 0.45, 1.8)
-	_sew_lids()
-	_actor = Attention.give(self, w, 2.85, func(look: Vector3): _look = look, _wear, "Beetle")
-	var talk := Interactable.new()
-	talk.name = "Talk"
-	talk.prompt = "[E]   Parler à %s" % TITLE
-	talk.radius = 3.4
-	add_child(talk)
-	talk.interacted.connect(func(_by): talk_to())
-	_plant_rock()
-	Game.changed.connect(refresh)
-	refresh()
-
-
-## Des paupières qui se ferment : ses yeux sont sculptés d'un bloc avec sa tête.
-func _sew_lids() -> void:
-	for side: float in [-1.0, 1.0]:
-		var lid := MeshInstance3D.new()
-		lid.mesh = SphereMesh.new()
-		lid.mesh.radial_segments = 16
-		lid.mesh.rings = 8
-		lid.material_override = Props.material(Color("5361a6"))
-		_head.add_child(lid)
-		lid.position = Vector3(0.225 * side, 0.375, -0.5)
-		lid.rotation.y = -0.42 * side
-		lid.scale = Vector3(0.29, 0.3, 0.13)
-		lid.hide()
-		_lids.append(lid)
-
-
-func _wear(look: String) -> void:
-	for lid in _lids:
-		lid.visible = look == "blink"
-
-
-## La pioche, plantée dans un rocher à côté de lui tant qu'il ne l'a pas donnée.
-func _plant_rock() -> void:
-	var rock := MeshInstance3D.new()
-	rock.mesh = Props.rock(5)
-	rock.material_override = Props.material(Color("82727a"))
-	world.add_child(rock)
-	rock.name = "PickaxeRock"
-	world._place_on_ground(rock, SPOT.x + 2.3, SPOT.y - 0.5, 0.2)
-	rock.scale = Vector3(1.05, 0.72, 0.9)
-	Props.hull(world, rock)
-	_pick = pickaxe()
-	world.add_child(_pick)
-	_pick.name = "Pickaxe"
-	# Le fer mord la pierre, le manche en l'air.
-	_pick.global_position = rock.global_position + Vector3(0.62, 1.98, 0.35)
-	_pick.rotation = Vector3(0.12, 0.0, PI - 0.42)
-	_pick.scale = Vector3.ONE * 1.15
+	title = TITLE
+	pitch = 0.7
+	settle(w, LOOK, SPOT, PI, 2.85, [[Vector3(-0.225, 0.375, -0.5), 0.14, 0.42], [Vector3(0.225, 0.375, -0.5), 0.14, -0.42]], Color("5361a6"))
 
 
 static func pickaxe(inked := true) -> Node3D:
@@ -112,123 +44,140 @@ static func _plain(mi: MeshInstance3D) -> void:
 		mi.set_surface_override_material(s, plain)
 
 
+## Un morceau de la pioche, à construire sous « root » : 0 les écailles, 1 le cœur, 2 le cuir.
+static func piece(root: Node3D, which: int) -> void:
+	match which:
+		0:
+			for i in 7:
+				var at := Vector3(0.34 * cos(i * TAU / 6.0), 0.34 * sin(i * TAU / 6.0), 0.02 * i) if i < 6 else Vector3(0, 0, 0.16)
+				var scale_ := MeshInstance3D.new()
+				scale_.mesh = Props.rock(i + 11)
+				scale_.material_override = Props.stone([Color("8d8078"), Color("a99b8d"), Color("756a68")][i % 3])
+				root.add_child(scale_)
+				scale_.position = at
+				scale_.scale = Vector3(0.27, 0.32, 0.09)
+				scale_.rotation = Vector3(-0.35, 0, i * TAU / 6.0)
+		1:
+			for side: float in [-1.0, 1.0]:
+				var lobe := Props.part(root, "ball", Vector3(0.17 * side, 0.12, 0), Vector3(0.46, 0.52, 0.42), Color("e2412a"))
+				lobe.rotation.z = 0.5 * side
+				Props.part(root, "ball", Vector3(0.20 * side, 0.20, 0.17), Vector3(0.13, 0.17, 0.10), Color("ffb14a"), true)
+			var tip := Props.turned(root, [Vector2(0.0, -0.42), Vector2(0.17, -0.18), Vector2(0.29, 0.02), Vector2(0.27, 0.10)], Vector3.ZERO, Color("e2412a"))
+			tip.scale.z = 0.72
+			Props.root(root, [Vector3(0.02, 0.30, 0), Vector3(0.05, 0.46, 0), Vector3(0.18, 0.54, 0)], 0.13, 0.09, Color("4a2a33"))
+			for vein: Array in [[Vector3(-0.05, 0.18, 0.19), Vector3(-0.09, -0.02, 0.21), Vector3(-0.01, -0.22, 0.13)], [Vector3(0.10, 0.05, 0.21), Vector3(0.06, -0.10, 0.18), Vector3(0.02, -0.28, 0.10)]]:
+				Props.root(root, vein, 0.045, 0.02, Color("ffd257"))
+		2:
+			# Une lanière roulée sur elle-même, le bout qui dépasse.
+			var curl := PackedVector3Array()
+			for i in 22:
+				var r := 0.10 + 0.0155 * i
+				curl.append(Vector3(r * cos(i * 0.62), r * sin(i * 0.62), 0))
+			curl.append(curl[-1] + Vector3(0.26, -0.14, 0))
+			for z: float in [-0.12, 0.0, 0.12]:
+				Props.root(root, PackedVector3Array(Array(curl).map(func(p): return p + Vector3(0, 0, z))), 0.10, 0.10, Color("b8432f") if z else Color("e0803a"))
+	Toon.outline(root)
+
+
 ## Sa tête seule, pour les parchemins de quête.
 static func head(root: Node3D) -> void:
-	var look := LOOK.instantiate()
-	root.add_child(look)
-	Toon.apply(look)
-	Toon.outline(look)
-	var top := look.find_child("Tete", true, false) as MeshInstance3D
-	root.set_meta("focus", top.transform * top.get_aabb())
-
-
-func refresh() -> void:
-	_pick.visible = not Game.has_pickaxe()
-
-
-func _process(delta: float) -> void:
-	_clock += delta
-	# Il respire ; le reste vient d'Attention.
-	_body.scale.y = 1.0 + 0.018 * sin(_clock * 2.4)
-	_head.position.y = 1.08 + 0.02 * sin(_clock * 2.4 - 0.5)
-	_head.rotation = _look + Vector3(0, 0, 0.03 * sin(_clock * 1.3))
+	portrait(root, LOOK)
 
 
 ## « 2 Poissons-pierre et 1 Koï Magma ».
 static func wish(left: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for id: String in left:
-		var title: String = FishDB.get_fish(FishDB.index_of(id)).name
+		var fish: String = FishDB.get_fish(FishDB.index_of(id)).name
 		if left[id] > 1:
-			title = title.replace("Poisson-", "Poissons-")
-		parts.append("%d %s" % [left[id], title])
+			fish = fish.replace("Poisson-", "Poissons-")
+		parts.append("%d %s" % [left[id], fish])
 	return " et ".join(parts)
 
 
-func talk_to() -> void:
-	if _talking or Dialogue.active or Transition.busy or world.travelling:
-		return
-	# Il va donner sa pioche, ou réveiller les pierres : de grandes scènes.
-	if Game.quest_slots() and world.held_up():
-		return
-	_talking = true
-	var player: CharacterBody3D = world.player
-	player.set_controls_enabled(false)
-	player.stop_momentum()
+## Il va remettre un morceau, ou réveiller les pierres.
+func _grand() -> bool:
+	return not Game.quest_slots().is_empty()
+
+
+func _chat() -> void:
 	match Game.quest:
 		0: await _meet()
-		Game.QUEST_DONE: await _say(["Les pierres tiennent bon ! Saute de l'une à l'autre, le volcan est au bout.", "Moi, je surveille d'ici. Quelqu'un doit bien prendre des notes."])
+		Game.AT_FORGE: await _say(["Écailles, cœur, cuir : tu as tout ! File chez Scarabraise, à la forge du village. C'est le toit noir qui fume.",
+			"Reviens me voir avec la pioche. Et tes sourcils, si possible."])
+		Game.QUEST_DONE: await _say(_farewell())
 		_: await _collect()
-	_step_back()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	player.set_controls_enabled(true)
-	_talking = false
 
 
-## Le gros plan s'ouvre à la première réplique et reste jusqu'à la fin, ou jusqu'à la prochaine scène.
-func _step_in() -> void:
-	world.hud.set_overlay_visible(false)
-	_actor.converse()
-
-
-func _step_back() -> void:
-	_actor.release()
-	world.hud.set_overlay_visible(true)
-
-
-func _say(lines: PackedStringArray) -> void:
-	_step_in()
-	await Dialogue.say(TITLE, lines, PITCH)
+## Le gué est là : il ne reste que ce qui ronfle au bout.
+func _farewell() -> PackedStringArray:
+	if int(Game.bosses.get("croque_magma", 0)) == 2:
+		return ["Le Croque-Magma, en personne… et c'est toi qui l'as pêché ! J'ai tout noté. J'ai un peu exagéré ma part.", "Quel silence, maintenant. J'avais pris l'habitude des ronflements."]
+	return ["Les pierres tiennent bon ! Saute de l'une à l'autre, l'entrée du volcan est au bout.",
+		"Les vieux du village appellent ce qui ronfle là-dedans le Croque-Magma. Il ne mâche pas, il croque. C'est dans le nom.",
+		"Passe d'abord à la forge : une arme trempée dans la lave le chatouillera bien plus fort. Moi, je surveille d'ici. Quelqu'un doit bien prendre des notes."]
 
 
 func _meet() -> void:
 	await _say([
 		"Halte-là, l'oreillard ! Scarabert, explorateur. Six pattes, zéro vertige.",
-		"Je dois atteindre ce volcan. Hélas, l'eau bout, et ma carapace n'est pas garantie contre la cuisson.",
-		"Pêche-moi dans ce lac %s. Je te donnerai ma pioche volcanique, celle qui est plantée là." % wish(Game.QUESTS[1])])
-	if await Dialogue.ask(TITLE, "Marché conclu ?", ["Marché conclu !", "Plus tard"], PITCH) != 0:
+		"Tu entends ? Dans le volcan, quelque chose ronfle. De plus en plus fort. Et moi, je veux savoir quoi.",
+		"Un gué de pierre mène là-bas, mais il dort sous le lac. Pour le réveiller, il me faut une pioche volcanique. Ça ne s'achète pas : ça se forge, avec trois morceaux de poisson.",
+		"D'abord, le fer. Pêche-moi %s : leurs écailles sont plus dures que la pierre." % wish(Game.QUESTS[1])])
+	if await _ask("Marché conclu ?", ["Marché conclu !", "Plus tard"]) != 0:
 		return
 	Game.quest = 1
 	Game.save()
-	await _say(["Parfait ! Lance ta ligne d'ici. Les Poissons-pierre pullulent, la Koï est plus discrète."])
+	await _say(["Parfait ! Tous les lacs d'ici en sont pleins. Si un caillou te regarde, c'est lui."])
 
 
 func _collect() -> void:
 	var slots := Game.quest_slots()
-	_step_in()
 	if slots.is_empty():
-		var lines: PackedStringArray = ["Il me manque encore %s. Tout ça nage dans ce lac !" % wish(Game.quest_left())]
-		if Game.quest == 2:
-			lines = ["Le Cœlacanthe d'Obsidienne ! Il dort dans la grotte, tout au bout du chemin noir, au sud-ouest du lac."]
-			lines.append("Il se fait prier : reste devant l'étang, il finira par passer." if Game.cave_open else "L'entrée est bouchée par des éboulis. Ta pioche n'en fera qu'une bouchée.")
-		await _say(lines)
+		await _say(_reminder())
 		return
 	var offer := {}
 	for i in slots:
 		offer[Game.bag[i].id] = offer.get(Game.bag[i].id, 0) + 1
-	if await Dialogue.ask(TITLE, "Je vois %s dans ton sac… C'est pour moi ?" % wish(offer), ["Tiens, cadeau !", "Pas touche"], PITCH) != 0:
+	if await _ask("Je vois %s dans ton sac… C'est pour moi ?" % wish(offer), ["Tiens, cadeau !", "Pas touche"]) != 0:
 		return
+	var step := Game.quest
+	var last := step == Game.QUEST_DONE - 1
 	var ford: Ford = world.get_node("Ford")
-	ford.waiting = Game.quest == 2
+	ford.waiting = last
 	var complete := Game.hand_over()
 	Music.sfx("coins")
 	if not complete:
 		ford.waiting = false
 		await _say(["Merci bien ! Il me manque encore %s." % wish(Game.quest_left())])
-	elif Game.quest == 2:
-		await _reward()
-	else:
+	elif last:
 		await _wake(ford)
+	else:
+		await _reward(step)
 
 
-func _reward() -> void:
-	await _say(["Quelles bêtes splendides ! Chose promise, chose due : à toi la pioche."])
-	_step_back()
-	await Obtained.show_off(world, "Pioche volcanique", "Elle fend la roche de lave comme du beurre.", func(root: Node3D): root.add_child(pickaxe()))
-	world.player.set_controls_enabled(false)
-	await _say([
-		"Suis le chemin noir jusqu'au bout, au sud-ouest du lac. Une grotte y est bouchée par des éboulis.",
-		"Un Cœlacanthe d'Obsidienne y dort depuis des millions d'années. Apporte-le-moi, et je te montrerai comment marcher jusqu'au volcan !"])
+func _reminder() -> PackedStringArray:
+	var missing := wish(Game.quest_left())
+	match Game.quest:
+		1: return ["Il me manque encore %s. Si un caillou te regarde, c'est lui." % missing]
+		2: return ["J'attends toujours %s. Cherche une lueur orange sous l'eau. Ou de la fumée. Ou les deux." % missing]
+		3: return ["Il me faut encore %s. Suis l'odeur de barbecue." % missing]
+	return ["Le Cœlacanthe d'Obsidienne ! Personne n'en a jamais ramené un. C'est le poisson impossible du volcan.",
+		"Il dort dans l'étang de la Cœlacave. Tout engourdi, le pauvre : profites-en, il finira bien par mordre." if Game.cave_open \
+		else "Il dort dans une grotte, tout au bout du chemin noir, au sud-ouest du lac. L'entrée est bouchée par des éboulis : ta pioche n'en fera qu'une bouchée."]
+
+
+## Il garde le poisson, et rend le morceau qui sert à la pioche.
+func _reward(step: int) -> void:
+	await _say([["Quelles belles têtes de pioche ! Regarde comme on épluche ça : crac, crac."],
+		["Une Koï Magma ! Elle sera mieux dans mon aquarium. Son cœur de rechange, lui, est pour toi. Si, si, elles en ont deux."],
+		["Oh, qu'elle est piquante ! Je lui prends juste sa vieille peau : elle en change tous les étés."]][step - 1])
+	await _hand(PIECES[step - 1][0], PIECES[step - 1][1], piece.bind(step - 1))
+	match step:
+		1: await _say(["Ça, c'est pour le fer. Maintenant, il faut de quoi le chauffer, et pas avec des allumettes.", "Rapporte-moi %s. Son cœur brûle depuis sa naissance." % wish(Game.QUESTS[2])])
+		2: await _say(["Range-le vite, il me fait fondre les gants. Reste le manche : du bois brûlerait. Il faut du cuir qui a l'habitude.", "%s, s'il te plaît. Sans moutarde." % wish(Game.QUESTS[3])])
+		3: await _say(["Tu as tout : les écailles, le cœur, le cuir. La suite, ce n'est plus mon métier.",
+			"Va voir Scarabraise, à la forge du village. Il ne dit pas bonjour, il dit « hmpf ». C'est pareil."])
 
 
 func _wake(ford: Ford) -> void:
@@ -239,7 +188,9 @@ func _wake(ford: Ford) -> void:
 	await _offer_back()
 	await ford.awaken()
 	world.player.set_controls_enabled(false)
-	await _say(["Ha ! Voilà ton chemin. Saute bien au milieu, et ne regarde pas l'eau : elle, elle te regarde."])
+	await _say(["Ha ! Voilà ton chemin. Saute bien au milieu, et ne regarde pas l'eau : elle, elle te regarde.",
+		"Au bout, il y a une entrée. Et dans l'entrée, ce qui ronfle. Les vieux l'appellent le Croque-Magma.",
+		"Un conseil : avant d'y aller, fais tremper ton arme dans la lave, chez Scarabraise. Contre lui, ça change tout."])
 
 
 ## Le cœlacanthe retourne au lac, en cloche.

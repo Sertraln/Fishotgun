@@ -5,9 +5,9 @@ extends CanvasLayer
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 const HELP := """ALLER          tp <lieu> ou tp <x> <z>      enter <terrier / casino / bureau>      fly : vole à travers tout (Espace, Ctrl, Maj)
 DÉBLOQUER      all : tout d'un coup      fishodex <n> : n espèces (rien : complet ; 0 : vide ; 200 : avec les variantes)      finds : trouvailles
-               map : arrêts et lacs      cave : Cœlacave      office : Bureau et GPS      quest <0 à 3> : Scarabert
+               map : arrêts et lacs      cave : Cœlacave      office : Bureau et GPS      quest <0 à 6> : Scarabert      eggs : œufs de phénix
 SAC            scales <n> : écailles      bag <n> : places du sac, bag empty le vide      baits <n> : n de chaque appât
-               weapons <1 à 7>      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
+               weapons <1 à 7>      flame : arme trempée      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
 TEMPS          time <h>, time stop, time go      day      night      weather <rain / sun>      slow <x> : 0.2 ralentit, 3 accélère
 LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit / shopkeeper / old_shopkeeper>
 SCÈNES         intro : le début      intro choix : le lapin      intro album : l'enfance      intro birthday : ce matin
@@ -22,7 +22,7 @@ const COMMANDS := {
 	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [], "coop": ["2", "3", "4", "1"],
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
-	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
+	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "flame": [], "eggs": [], "weapons": [],
 	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "mue", "fin", "reset"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
@@ -251,7 +251,7 @@ func _run(text: String) -> void:
 		"scales":
 			var n := int(arg) if arg.is_valid_int() else 10000
 			Game.scales = maxi(0, Game.scales + n)
-			_print("+%d \ue000 (total %d)." % [n, Game.scales])
+			_print("+%s \ue000 (total %s)." % [Ink.short(n), Ink.short(Game.scales)])
 		"weather":
 			if arg == "rain":
 				Game.set_weather("pluie", -1.0, float(words[2]) if words.size() > 2 and words[2].is_valid_float() else 2.5)
@@ -290,9 +290,18 @@ func _run(text: String) -> void:
 			if arg.is_valid_int():
 				Game.quest = clampi(int(arg), 0, Game.QUEST_DONE)
 				Game.given = {}
+				Game.changed.emit()
 				_print("Quête du scarabée : étape %d." % Game.quest)
 			else:
-				_print("Usage : quest 2")
+				_print("Usage : quest 2  (de 0 à %d ; %d : aller à la forge)" % [Game.QUEST_DONE, Game.AT_FORGE])
+		"flame":
+			Game.flame = Game.FLAME_USES
+			_print("Arme trempée : %d prises." % Game.flame)
+		"eggs":
+			for one in Phoenix.LIST:
+				Game.eggs[one.id] = Game.eggs.get(one.id, 1)
+			Game.changed.emit()
+			_print("Les cinq œufs de phénix sont trouvés : va voir Scarabosse.")
 		"weapons":
 			var n := clampi(int(arg) if arg.is_valid_int() else Weapons.MAX_LEVEL, 1, Weapons.MAX_LEVEL)
 			for id in Weapons.LIST:

@@ -39,7 +39,7 @@ const LIST := [
 	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -11.72), "wall": true,
 		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
 		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
-	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(117, 0, -45),
+	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(104, 0, -26),
 		"note": "Colle-la à ton oreille : « Ici l'entraineur Oleander ! Le camp psychique attend ta recrue ! »",
 		"hint": "Au nord-est du Lac Carotte, posée sur une pierre."},
 ]

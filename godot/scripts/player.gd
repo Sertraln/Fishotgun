@@ -28,6 +28,15 @@ var _hero := "pruneau"
 var seat := 0
 var seated := false
 var _seat_return := Vector3.ZERO
+## Le geyser qui le porte (geyser.gd). Ensuite il plane, les pattes en l'air, jusqu'à toucher le sol ou l'eau.
+var spout: Geyser
+var gliding := false
+## Sur le nuage ou juste au-dessous (cloud_isle.gd) : aucun point de retour ne s'y note.
+var aloft := false
+## Vitesse de chute quand il plane, et avancée du vol qui le dépose sur le nuage (négatif : pas encore parti).
+const GLIDE := 4.6
+var _toss := -1.0
+var _toss_from := Vector3.ZERO
 const MAX_AIR_SPEED := 15.5
 const MAX_CHAIN := 5
 @export var walk_speed := 6.0
@@ -207,6 +216,8 @@ func _refresh_hands() -> void:
 	if gun and kit.weapon and look != _gun_look:
 		_gun_look = look
 		Weapons.dress(gun, kit.weapon, peel)
+	if gun:
+		Weapons.ignite(gun, kit.flame > 0 and not kit.weapon.is_empty())
 	update_cat()
 	var fish: Dictionary = kit.bag[kit.held] if kit.held in range(kit.bag.size()) else {}
 	if is_same(fish, _load_of) or (fish.is_empty() and _load_of.is_empty()):
@@ -230,17 +241,76 @@ func _refresh_hands() -> void:
 
 ## Lève les bras et les yeux au ciel, face à la caméra (scripts/obtained.gd), ou reprend sa pose.
 func cheer(on: bool) -> void:
-	if is_instance_valid(_load):
-		_load.visible = not on
-	if _arms:
-		_arms.skyward = on
-		_arms.wanted = 1.0 if on or is_instance_valid(_load) else 0.0
+	_flail(on)
 	var look := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _neck:
 		look.tween_property(_neck, "pitch", 0.55 if on else 0.0, 0.3)
 	if on:
 		var facing := pivot.global_rotation.y + PI
 		look.tween_property(model, "rotation:y", model.rotation.y + angle_difference(model.rotation.y, facing), 0.3)
+
+
+## Les bras au ciel, ce qu'il porte rangé.
+func _flail(on: bool) -> void:
+	if is_instance_valid(_load):
+		_load.visible = not on
+	if _arms:
+		_arms.skyward = on
+		_arms.wanted = 1.0 if on or is_instance_valid(_load) else 0.0
+
+
+## Un geyser l'emporte.
+func soar(from: Geyser) -> void:
+	spout = from
+	gliding = false
+	_toss = -1.0
+	stop_momentum()
+	velocity = Vector3.ZERO
+	_flail(true)
+
+
+## Porté : il flotte au sommet, tourne et se débat. L'eau qui retombe le lâche ; sauter fait partir plus tôt.
+func _ride(delta: float) -> void:
+	var top := spout.crest() - Vector3.UP * 0.2
+	if _toss >= 0.0:
+		_toss = minf(_toss + delta / 1.3, 1.0)
+		global_position = _toss_from.lerp(spout.goal, _toss) + Vector3.UP * 3.2 * sin(_toss * PI)
+		if _toss >= 1.0:
+			_let_go()
+	elif spout.holds_up() and not (controls_enabled and global_position.y > top.y - 1.0 and Input.is_action_just_pressed(_on("jump"))):
+		global_position = global_position.lerp(top, 1.0 - exp(-13.0 * delta))
+	elif spout.goal.is_finite():
+		_toss = 0.0
+		_toss_from = global_position
+		Music.sfx("jump")
+	else:
+		var push := _push() if controls_enabled else Vector2.ZERO
+		var yaw: float = get_parent().split.eye_of(self).global_basis.get_euler().y
+		_let_go()
+		velocity = Vector3(push.x, 0.0, push.y).rotated(Vector3.UP, yaw) * walk_speed * sprint_multiplier + Vector3.UP * jump_velocity
+		Music.sfx("jump")
+	var clock := Time.get_ticks_msec() * 0.001
+	model.rotation = Vector3(0.18 * sin(clock * 11.0), model.rotation.y + delta * 3.4, 0.24 * sin(clock * 8.0)) if Game.motion else Vector3(0.0, model.rotation.y, 0.0)
+	_play("walk")
+	if _anim:
+		_anim.speed_scale = 3.0
+	_update_camera(delta)
+	_update_shadow()
+
+
+## Lâché en l'air : il plane jusqu'en bas.
+func _let_go() -> void:
+	spout = null
+	gliding = true
+	velocity = Vector3.ZERO
+
+
+## Le sol, l'eau ou un voyage : fini de planer.
+func _touch_down() -> void:
+	if gliding or spout:
+		spout = null
+		gliding = false
+		_flail(false)
 
 
 ## Tend les deux bras devant lui par-dessus l'animation en cours, ou vers le ciel.
@@ -440,8 +510,18 @@ func _physics_process(delta: float) -> void:
 		_update_camera(delta)
 		_update_shadow()
 		return
+	if spout:
+		_ride(delta)
+		return
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+		if aloft and not gliding and velocity.y < -GLIDE:
+			gliding = true
+			_flail(true)
+		if gliding:
+			velocity.y = maxf(velocity.y, -GLIDE)
+	else:
+		_touch_down()
 
 	var input := Vector2.ZERO
 	if controls_enabled:
@@ -455,7 +535,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = jump_velocity + mini(_chain,4)*0.22
 			Music.sfx("jump")
 			# Point d'appel du saut : on y revient si ce saut finit dans l'eau.
-			if global_position.y > water_level + 0.15:
+			if global_position.y > water_level + 0.15 and not aloft:
 				_jump_spot = global_position
 				_from_jump = true
 
@@ -502,6 +582,7 @@ func _physics_process(delta: float) -> void:
 	_touch_water(plunge)
 	if not _in_water and global_position.y < water_level - water_depth_limit:
 		_in_water = true
+		_touch_down()
 		fell_in_water.emit()
 
 	_update_model(dir, delta)
@@ -599,7 +680,7 @@ func _track_safe_position(delta: float) -> void:
 	if _safe_timer < 0.25:
 		return
 	_safe_timer = 0.0
-	if is_on_floor() and global_position.y > water_level + 0.15:
+	if not aloft and is_on_floor() and global_position.y > water_level + 0.15:
 		_safe_positions.append(global_position)
 		if _safe_positions.size() > 8:
 			_safe_positions.pop_front()
@@ -706,6 +787,7 @@ func set_controls_enabled(on: bool, alone := false) -> void:
 
 ## Les autres arrivent avec lui, à ses côtés.
 func arrive(bank: Vector3, destination: Vector3, alone := false) -> void:
+	_touch_down()
 	var pals := [] if alone else _followers()
 	for i in pals.size():
 		get_parent().call_off(pals[i])

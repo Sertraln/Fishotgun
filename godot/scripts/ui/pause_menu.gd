@@ -161,7 +161,7 @@ func open() -> void:
 func refresh() -> void:
 	var h := Game.time_of_day
 	var told := [str(Game.day), "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)], "Pluie" if Game.is_raining() else "Beau temps", "%d / %d" % [Game.bag.size(), Game.bag_slots],
-		"%d \ue000" % Game.scales, "%d / %d" % [Game.unlocked.count(true), FishDB.count()], str(Game.catches)]
+		"%s \ue000" % Ink.short(Game.scales), "%d / %d" % [Game.unlocked.count(true), FishDB.count()], Ink.short(Game.catches)]
 	for i in told.size():
 		_facts[i].text = told[i]
 	_sit()

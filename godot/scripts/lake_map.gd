@@ -540,7 +540,7 @@ func _places() -> Array[Dictionary]:
 	for i in book.size():
 		var q: Dictionary = book[i]
 		# Le marchand et Lionel ont déjà leur pastille.
-		if q.state != Quests.State.DONE and q.node == "Beetle":
+		if q.state != Quests.State.DONE and q.node in Quests.FOLK:
 			add.call(flat(q.at), "!" if q.state == Quests.State.OPEN else "?", Color("e0912f"), q.who, q.title, hud.route.bind(-5 - i))
 	for one: Array in [[&"veil", Vector2(118, 112)], [&"rime", Vector2(-10, -98)]]:
 		if parting == one[0] or get(one[0]) < 0.5 or mist > 0.5 and parting != &"mist":

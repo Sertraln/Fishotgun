@@ -96,6 +96,9 @@ func play(at: Crater, brief := false, from := "") -> void:
 		if again != 0:
 			await _leave()
 			return
+	# Le boss compte comme une prise : les armes trempées refroidissent.
+	for one in world.players:
+		Game.as_player(one.seat, Game.cool_down)
 	Game.beat_boss(BOSS)
 	await _fall()
 

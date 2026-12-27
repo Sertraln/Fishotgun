@@ -116,6 +116,8 @@ func local() -> void:
 	check(crater.missing() != "", "P2 pêche")
 	w.players[1].fishing = false
 	check(crater.missing() == "", "tout le monde est là : %s" % crater.missing())
+	# Le premier est passé à la forge.
+	game.flame = game.FLAME_USES
 	Engine.time_scale = 4.0
 	crater._enter()
 	var lair: Node = w.get_node("Antre")
@@ -125,6 +127,7 @@ func local() -> void:
 	# Une image dure trop longtemps, en accéléré, pour viser juste.
 	Engine.time_scale = 1.0
 	var f := fight()
+	check(f.fighters[0].hot and not f.fighters[1].hot, "une seule arme trempée")
 	check(f.fighters.size() == 2 and f.full > FightScript.LIFE and w.players.all(func(one): return one.controls_enabled), "deux lapins, un poisson")
 	# Un à terre : il attend dix secondes, puis revient tout seul.
 	check(f.most == 2 and FightScript.HEARTS == [3, 2, 1, 1], "deux vies chacun à deux")
@@ -146,7 +149,7 @@ func local() -> void:
 	f.fighters[0].ring = -1
 	await until(func(): return f._now >= f._ring.at, 5.0, "l'instant juste")
 	f._fire(f.fighters[0], f.target())
-	check(f.hp < f.full and f.full - f.hp <= FightScript.WORTH[0][1], "touché : %.1f" % (f.full - f.hp))
+	check(f.hp < f.full and f.full - f.hp <= FightScript.WORTH[0][1] * game.FLAME_BOOST, "touché : %.1f" % (f.full - f.hp))
 	f.fighters[0].safe = INF
 	await until(func(): return not f.fighters[1].down, 14.0, "P2 revient")
 	check(f._now - fell > 9.5 and f.fighters[1].hearts == f.most, "au bout de dix secondes : %.1f" % (f._now - fell))
@@ -179,6 +182,16 @@ func local() -> void:
 	f = fight()
 	check(f.hp == f.full and f.phase == 0, "une vie toute neuve, son armure aussi")
 	check(game.bosses.get("croque_magma") == 1, "déjà vu")
+	f._count_hit(0, true)
+	check(is_equal_approx(f.full - f.hp, FightScript.WORTH[0][0] * game.FLAME_BOOST), "la trempe : %.1f" % (f.full - f.hp))
+	# La plume de phénix relève une fois, pas deux.
+	var one: Dictionary = f.fighters[0]
+	one.plume = true
+	for turn in 2:
+		one.hearts = 1
+		one.safe = 0.0
+		f._wound(one)
+		check(one.down == (turn == 1), "la plume, %d" % turn)
 	f._lose(9999.0)
 	await until(func(): return f.phase == 1, 6.0, "encore la mue")
 	f._lose(9999.0)
@@ -187,6 +200,7 @@ func local() -> void:
 	lair._halt.skip.call()
 	await read(func(): return not w.has_node("Antre") and not root.get_node("Transition").busy, "la fin")
 	after()
+	check(game.flame == game.FLAME_USES - 1, "tout le combat ne compte que pour une prise : %d" % game.flame)
 	Engine.time_scale = 1.0
 	# Tiré de la sauvegarde, le volcan reste bouché.
 	game.save()

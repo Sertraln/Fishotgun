@@ -143,7 +143,7 @@ func _carry_pickaxe() -> void:
 func refresh() -> void:
 	pickaxe.visible = _overlay and Game.has_pickaxe() and not Party.several()
 	map_key.text = Ink.key("map", "Carte")
-	wallet.text = str(Game.scales)
+	wallet.text = Ink.short(Game.scales)
 	# La fiche suit le nombre d'écailles.
 	(wallet.get_parent() as Control).size.x = maxf(112.0, 78.0 + wallet.get_theme_font("font").get_string_size(wallet.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
 	dex.position.x = (wallet.get_parent() as Control).size.x + 18.0
@@ -336,7 +336,7 @@ func _patter() -> String:
 	if Quests.first_steps() == Quests.Step.FISH:
 		return "Lance un appât, attends que ça morde, et tire quand les cercles se touchent !"
 	if Game.total_value() > 0:
-		return "Ça sent la marée ! Ton sac vaut %d \ue000. On fait affaire ?" % Game.total_value()
+		return "Ça sent la marée ! Ton sac vaut %s \ue000. On fait affaire ?" % Ink.short(Game.total_value())
 	if Weapons.LIST.keys().any(func(id): return Weapons.cost(id) in range(1, Game.scales + 1) and not Weapons.waits_for(id)):
 		return "Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?"
 	return ["Il y en a qui brillent, une fois hors de l'eau. Blanc, doré, mauve… Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le Lac des Pins, surtout la nuit.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]

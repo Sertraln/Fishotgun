@@ -89,7 +89,7 @@ func _survey() -> void:
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				climb = maxf(climb, absf(height(x + d.x, z + d.y) - here))
 				shore = shore or height(x + d.x * 3, z + d.y * 3) < low
-			if here < low or climb > 0.9 or maxi(absi(x), absi(z)) > 162:
+			if here < low or climb > 0.9 or maxi(absi(x), absi(z)) > 167:
 				grid.set_point_solid(id)
 				continue
 			var cost := 3.0 + climb * 14.0 + (6.0 if shore else 0.0)
@@ -171,6 +171,32 @@ func _trace_all() -> void:
 	_stamp(Vector2(Volcano.ASCENT[-1].x, Volcano.ASCENT[-1].z), 3.4, 0.95)
 	_stamp(Volcano.QUAY, 3.4, 0.95)
 	_trace(fork, Volcano.CAVE_DOOR, true)
+	# Le pays du volcan : la place du village, le tour des deux lacs du nord, la descente vers la Banquise,
+	# et la rive du sud jusqu'au grand arbre.
+	_trace(stops.volcan, Volcano.TOWN, true)
+	_trace(Volcano.TOWN, Vector2(62, 107), true)
+	_trace(Vector2(62, 107), Volcano.CAVE_DOOR, true)
+	var field := Vector2(96, -27)
+	var bath := Vector2(141, 42)
+	var gap := Vector2(157, 4)
+	var teapot := Vector2(133, -73.5)
+	_trace(Bridge.NORTH, Vector2(89, 6), true)
+	_trace(Vector2(89, 6), field, true)
+	_trace(Bridge.NORTH, bath, true)
+	_trace(bath, gap, true)
+	_trace(gap, Vector2(150, -30), true)
+	_trace(field, Vector2(150, -30), true)
+	_trace(field, Vector2(97, -56), true)
+	_trace(Vector2(97, -56), teapot, true)
+	_trace(teapot, Vector2(157, -50), true)
+	_trace(Vector2(157, -50), Vector2(150, -30), true)
+	_trace(stops.glacier, Volcano.COLD_RAMP[0], true)
+	# Trop raide pour la recherche de chemin, qui en ferait le tour.
+	for i in Volcano.COLD_RAMP.size() - 1:
+		for k in 10:
+			_stamp(Volcano.COLD_RAMP[i].lerp(Volcano.COLD_RAMP[i + 1], k / 10.0), 3.4, 0.9)
+	_trace(Volcano.COLD_RAMP[-1], field, true)
+	_trace(Volcano.CAVE_DOOR, Volcano.NEST + Vector2(0, -4), true)
 	# Vers le nord, la Banquise et son lac.
 	_trace(stops.boutique, stops.glacier, true)
 	# Sentiers vers les berges, les tables et les feux de camp.

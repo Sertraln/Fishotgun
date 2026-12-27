@@ -135,9 +135,9 @@ func spin() -> void:
 			bounce.tween_property(_reels[i],"rotation",-.13,.14)
 			bounce.tween_property(_reels[i],"rotation",0.,.20).set_trans(Tween.TRANS_BACK)
 	if win > 0:
-		settle(win, "%s ! Tu gagnes %d \ue000 net" % ["Trio" if win == stake * 4 else "Paire", win - stake])
+		settle(win, "%s ! Tu gagnes %s \ue000 net" % ["Trio" if win == stake * 4 else "Paire", Ink.short(win - stake)])
 	else:
-		settle(0, "Perdu, −%d \ue000" % stake)
+		settle(0, "Perdu, −%s \ue000" % Ink.short(stake))
 
 
 func _payout() -> int:

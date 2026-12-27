@@ -67,11 +67,11 @@ const FISH := [
 	{"id": "cyprinodon_diable", "cm": 30, "name": "Cyprinodon du Diable", "rarity": Rarity.DISCRETS, "zone": Zone.VOLCAN, "category": Category.VOLCANIQUE, "nature": Category.COMMUN, "description": "Tout son peuple tient dans un seul trou d'eau, au fond du désert. Celui-ci a déménagé.", "hint": "Petit et discret, au pied du volcan."},
 	{"id": "koi_magma", "cm": 90, "name": "Koï Magma", "rarity": Rarity.DISCRETS, "zone": Zone.VOLCAN, "category": Category.VOLCANIQUE, "nature": Category.MAGIQUE, "description": "Une carpe porte-bonheur, à condition de ne pas la caresser.", "hint": "Une lueur de lave sous l'eau du volcan."},
 	{"id": "baudroie_cratere", "cm": 150, "name": "Baudroie du Cratère", "rarity": Rarity.INSAISISSABLES, "zone": Zone.VOLCAN, "category": Category.VOLCANIQUE, "nature": Category.MAGIQUE, "description": "Elle porte son propre volcan sur le dos. Il est rarement éteint.", "hint": "Rare : suis la lanterne, eaux volcaniques."},
-	{"id": "coelacanthe_obsidienne", "cm": 180, "name": "Cœlacanthe d'Obsidienne", "rarity": Rarity.INSAISISSABLES, "zone": Zone.VOLCAN, "category": Category.VOLCANIQUE, "nature": Category.MAGIQUE, "only": COELACAVE, "description": "On le croyait disparu depuis soixante millions d'années. Il dormait derrière des éboulis.", "hint": "Dort dans une grotte bouchée, au bout du chemin noir."},
+	{"id": "coelacanthe_obsidienne", "cm": 180, "name": "Cœlacanthe d'Obsidienne", "rarity": Rarity.IMPOSSIBLES, "zone": Zone.VOLCAN, "category": Category.VOLCANIQUE, "nature": Category.MAGIQUE, "only": COELACAVE, "description": "On le croyait disparu depuis soixante millions d'années. Il dormait derrière des éboulis.", "hint": "Dort dans une grotte bouchée, au bout du chemin noir."},
 	{"id": "axolotl_royal", "cm": 60, "name": "Axolotl Royal", "rarity": Rarity.INESPERES, "zone": Zone.VILLAGE, "category": Category.LEGENDE, "description": "Il règne sur trois cailloux et une algue. Avec beaucoup de bienveillance.", "hint": "Sa Majesté règne sur les lacs du village."},
 	{"id": "anguille_orage", "cm": 190, "name": "Anguille d'Orage", "rarity": Rarity.INESPERES, "zone": Zone.VILLAGE, "category": Category.LEGENDE, "nature": Category.COMMUN, "description": "Elle a avalé un éclair quand elle était petite. Elle ne l'a jamais digéré.", "hint": "Si un lac du village crépite, tiens bien ta lance."},
 	{"id": "narval_sorbet", "cm": 230, "name": "Narval Sorbet", "rarity": Rarity.INESPERES, "zone": Zone.BANQUISE, "category": Category.LEGENDE, "nature": Category.REQUIN, "description": "Sa corne est à la fraise. Ne la lèche pas, il déteste ça.", "hint": "Il fond au soleil : cherche-le au froid."},
-	{"id": "leviathan_poche", "cm": 70, "name": "Léviathan de Poche", "rarity": Rarity.IMPOSSIBLES, "zone": Zone.VOLCAN, "category": Category.LEGENDE, "description": "La terreur des abysses, en format voyage. Il rugit, mais il faut tendre l'oreille.", "hint": "De minuscules empreintes, dans la cendre."},
+	{"id": "leviathan_poche", "cm": 70, "name": "Léviathan de Poche", "rarity": Rarity.INESPERES, "zone": Zone.VOLCAN, "category": Category.LEGENDE, "description": "La terreur des abysses, en format voyage. Il rugit, mais il faut tendre l'oreille.", "hint": "De minuscules empreintes, dans la cendre."},
 	{"id": "baleine_etoilee", "cm": 400, "name": "Baleine Étoilée", "rarity": Rarity.IMPOSSIBLES, "zone": Zone.BANQUISE, "category": Category.LEGENDE, "nature": Category.REQUIN, "description": "Quand elle remonte respirer, il manque un bout du ciel.", "hint": "Compte les étoiles, au-dessus de la banquise."},
 	{"id": "lapoisson", "cm": 100, "name": "Lapoisson", "rarity": Rarity.IMPOSSIBLES, "zone": Zone.VILLAGE, "category": Category.LEGENDE, "description": "Des oreilles, des écailles. Personne n'ose lui demander de quel côté de la famille il vient.", "hint": "Un cousin éloigné, venu habiter près du village."},
 	{"id": "guppy_braise", "cm": 30, "name": "Guppy Braise", "rarity": Rarity.ABONDANTS, "zone": Zone.VOLCAN, "category": Category.VOLCANIQUE, "nature": Category.COMMUN, "description": "Sa queue brûle depuis toujours. Il nage très vite, au cas où.", "hint": "Une allumette qui frétille, près du volcan."},
@@ -145,7 +145,7 @@ const FAMILIES := ["Poissons", "Crustacés", "Requins", "Créatures magiques", "
 const TINTS := [Color("65e2ce"), Color("ff9960"), Color("83caff"), Color("de9aff"), Color("ff7d5c"), Color("ffd35e"), Color("bfe6f5")]
 
 ## Dans l'ordre de Zone : nom et lacs.
-const ZONES := [["Le village", [0, 4, 5]], ["Le volcan", [1, COELACAVE]], ["La banquise", [6]]]
+const ZONES := [["Le village", [0, 4, 5]], ["Le volcan", [1, 7, 8, COELACAVE]], ["La banquise", [6]]]
 
 
 ## Par numéro : nom, familles qu'on y croise le plus, centre, et arrêt de bus dont la découverte révèle le lac.
@@ -155,13 +155,15 @@ const LAKES := {
 	1: ["Grande Mâchoire", [Category.VOLCANIQUE], Vector2(98, 84), "volcan"],
 	4: ["Lac des Pins", [Category.COMMUN, Category.MAGIQUE], Vector2(-48, 57), "boutique"],
 	5: ["Petit Museau", [Category.COMMUN], Vector2(-58, 2), "boutique"],
+	7: ["Bain-Marie", [Category.VOLCANIQUE, Category.COMMUN], Vector2(135, 24), "volcan"],
+	8: ["La Cocotte", [Category.VOLCANIQUE, Category.MAGIQUE], Vector2(129, -50), "volcan"],
 	6: ["Grand Frisson", [Category.REQUIN, Category.POLAIRE], Vector2(-9, -94), "glacier"],
 }
 ## La région sous les nuages de la carte : celle du volcan, au numéro de son lac.
 const CLOUDED := 1
 const FROZEN := 6
 ## Les régions qui ont leurs propres nuages, levés le jour où l'on y trouve un arrêt de FishoBus (lake_map.gd).
-const SHROUDS := {CLOUDED: &"veil", FROZEN: &"rime"}
+const SHROUDS := {CLOUDED: &"veil", 7: &"veil", 8: &"veil", FROZEN: &"rime"}
 ## L'étang de la grotte. Il n'est pas dans LAKES : la carte n'a que les plans d'eau du dehors.
 const COELACAVE := 10
 

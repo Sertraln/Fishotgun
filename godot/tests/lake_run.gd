@@ -214,7 +214,7 @@ func obstacles(w) -> void:
 
 ## On pêche partout, sans point fixe : chaque berge a son banc de poissons, dans le bon lac.
 func shores(w, game) -> void:
-	assert(w.banks.size() == 12)
+	assert(w.banks.size() == 18)
 	var spot = w.fishing_spot
 	for bank in w.banks:
 		w.player.arrive(bank.global_position, bank.global_position + Vector3.FORWARD)
@@ -228,7 +228,7 @@ func shores(w, game) -> void:
 	spot.seek(w.SHOP_POS)
 	assert(not spot.player_inside())
 	signed += 1
-	print("Pêche ouverte sur les 12 berges, pas devant la boutique")
+	print("Pêche ouverte sur les 18 berges, pas devant la boutique")
 
 
 ## Un saut dans le lac éclabousse une seule fois, puis le lapin revient entier sur la rive.
@@ -247,7 +247,7 @@ func splashes(w) -> void:
 	p.global_position = Vector3(goal.x, level + 1.5, goal.z)
 	p.velocity = Vector3(0, -4, 0)
 	await until(func(): return p._in_water, 3.0)
-	assert(w.has_node("Splash") and seen.size() == 1 and seen[0] > 0.6)
+	assert(w.has_node("Splash") and seen.size() == 1 and seen[0] > 0.6, "%s %s" % [w.has_node("Splash"), seen])
 	await until(func(): return not p._in_water and p.controls_enabled, 5.0)
 	assert(seen.size() == 1 and p.global_position.y > level and is_equal_approx(p.model.position.y, stand))
 	await create_timer(0.8).timeout
@@ -257,10 +257,12 @@ func splashes(w) -> void:
 	print("Éclaboussure et retour sur la rive OK")
 
 
-## Le lac du volcan est perché, et la montée s'y rend à pied depuis la plaine.
+## Les trois lacs du volcan sont perchés, et les montées s'y rendent à pied depuis la plaine et la neige.
 func volcano(w) -> void:
 	assert(is_equal_approx(w.water_level(112, 88), Volcano.LEVEL) and is_equal_approx(w.water_level(17, 18), w.WATER_LEVEL))
-	for path: PackedVector2Array in [Volcano.RAMP, Volcano.NORTH_RAMP]:
+	for pool in [Vector2(135, 32), Vector2(129, -50)]:
+		assert(is_equal_approx(w.water_level(pool.x, pool.y), Volcano.LEVEL) and w.ground_height(pool.x, pool.y) < Volcano.LEVEL)
+	for path: PackedVector2Array in [Volcano.RAMP, Volcano.NORTH_RAMP, Volcano.COLD_RAMP]:
 		var before := -INF
 		var steepest := 0.0
 		for i in path.size() - 1:
@@ -437,7 +439,7 @@ func discovery(w, game) -> void:
 	game.stops = {"volcan": true}
 	game.save()
 	game.load_profile()
-	assert(game.discovered == {1: true} and game.lake_name(1) == "Grande Mâchoire")
+	assert(game.discovered == {1: true, 7: true, 8: true} and game.lake_name(1) == "Grande Mâchoire")
 	game.stops = stops
 	signed += 1
 	print("Découverte des lacs OK")
@@ -916,6 +918,18 @@ func run() -> void:
 	await until(func(): return w.travelling, 2.0)
 	assert(game.stops.has("volcan"))
 	await talk_through(w, func(): return not w.travelling)
+	# Le bus reparti, le village souhaite la bienvenue, une seule fois.
+	var host = w.get_node("Scarabienvenue")
+	var dialog = root.get_node("Dialogue")
+	await until(func(): return host._talking, 3.0)
+	while host._talking:
+		if dialog._choosing:
+			dialog._choice_buttons[-1].pressed.emit()
+		elif dialog.active:
+			key("interact")
+		await create_timer(0.1).timeout
+	assert(game.greeted and w.player.controls_enabled)
+	await process_frame
 	assert(w.player.camera.current and w.hud.visible)
 	assert(game.lake_name(1) == "Grande Mâchoire" and game.lake_name(6) == "???")
 	print("Découverte d'un arrêt et de son lac OK")

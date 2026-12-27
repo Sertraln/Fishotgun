@@ -221,7 +221,7 @@ var profile := "user://lake.cfg"
 const SLOTS := 3
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh","bosses","forms"]
+const PROGRESS := ["flame","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh","bosses","forms","tale","greeted","eggs","brood"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","catches","records","pending"]
@@ -271,6 +271,14 @@ var shop_gift := false
 ## pour celle en cours, par identifiant.
 var quest := 0
 var given := {}
+## Version de l'histoire du volcan dans la sauvegarde : avant la 1, Scarabert donnait lui-même sa pioche.
+var tale := 1
+## Scarabienvenue a souhaité la bienvenue (scripts/scarab_town.gd).
+var greeted := false
+## Les œufs de phénix (scripts/phoenix.gd), par identifiant : 1 trouvé, 2 remis au vieux Scarabosse. Et où en est sa
+## demande : 0 pas encore faite, 1 acceptée, 2 les cinq sont éclos et la plume est à nous.
+var eggs := {}
+var brood := 0
 ## L'entrée de la Cœlacave est dégagée.
 var cave_open := false
 ## Le videur a décroché le cordon du Bureau ; le GPS du Don, qui montre le Terminus, est en poche.
@@ -315,8 +323,14 @@ class Kit:
 	## Appâts en boîte (scripts/baits.gd), par identifiant, et celui qu'on lancera.
 	var baits := {"ver": 5}
 	var bait := "ver"
+	## Prises que l'arme, trempée dans la lave par Scarabraise, fera encore brûlante.
+	var flame := 0
 
-const KIT := ["shells","luck","bag","bag_slots","arms","weapon","baits","bait","scales"]
+const KIT := ["shells","luck","bag","bag_slots","arms","weapon","baits","bait","scales","flame"]
+## Une trempe : combien de prises, combien de fois plus de dégâts, et son prix.
+const FLAME_USES := 5
+const FLAME_BOOST := 1.5
+const FLAME_PRICE := 300
 ## Prix des cases suivantes : le sac va de 3 à 9 places.
 const BAG_COSTS := [200, 500, 1000, 2000, 3500, 6000]
 ## Les affaires de P1 à P4, et de qui l'on parle : world.player, celui qui agit, ou le temps d'un appel (as_player).
@@ -352,6 +366,9 @@ var baits: Dictionary:
 var bait: String:
 	get: return kits[whose].bait
 	set(v): kits[whose].bait = v
+var flame: int:
+	get: return kits[whose].flame
+	set(v): kits[whose].flame = v
 ## Annonce à afficher en entrant dans le village (ancienne sauvegarde convertie).
 var notice := ""
 ## Espèces déjà attrapées au moins une fois (pour le Fishodex).
@@ -517,9 +534,11 @@ func _drop(slot: int) -> void:
 	elif held > slot:
 		held -= 1
 
-## Ce que demande le scarabée à chaque étape. À QUEST_DONE, le gué est sorti de l'eau.
-const QUESTS := [{}, {"poisson_pierre": 3, "koi_magma": 1}, {"coelacanthe_obsidienne": 1}]
-const QUEST_DONE := 3
+## Ce que demande Scarabert à chaque étape : de quoi faire la pioche, un morceau à la fois, puis (AT_FORGE) d'aller la
+## forger chez Scarabraise, puis le cœlacanthe. À QUEST_DONE, le gué est sorti de l'eau.
+const QUESTS := [{}, {"poisson_pierre": 2}, {"koi_magma": 1}, {"murene_merguez": 1}, {}, {"coelacanthe_obsidienne": 1}]
+const AT_FORGE := 4
+const QUEST_DONE := 6
 
 ## Ce qu'il attend encore : identifiant → nombre.
 func quest_left() -> Dictionary:
@@ -559,7 +578,19 @@ func hand_over() -> bool:
 	return complete
 
 func has_pickaxe() -> bool:
-	return quest >= 2
+	return quest > AT_FORGE
+
+
+## Scarabraise a forgé la pioche avec les trois morceaux.
+func forge_pickaxe() -> void:
+	quest = AT_FORGE + 1
+	given = {}
+	save()
+
+
+## Une prise, ou un boss battu : l'arme trempée refroidit d'un cran.
+func cool_down() -> void:
+	flame = maxi(0, flame - 1)
 
 ## Prend ce poisson dans les bras, ou le range s'il y est déjà.
 func hold(slot: int) -> void:
@@ -570,6 +601,7 @@ func hold(slot: int) -> void:
 func cost(what: String) -> int:
 	match what:
 		"luck": return (luck+1)*500 if luck < 5 else -1
+		"flame": return FLAME_PRICE if flame < FLAME_USES else -1
 		"bag": return BAG_COSTS[bag_slots-3] if bag_slots-3 < BAG_COSTS.size() else -1
 	return Baits.LIST[what].price if Baits.LIST.has(what) and what != Baits.FREE else -1
 
@@ -581,6 +613,7 @@ func buy(what: String) -> void:
 	match what:
 		"luck": luck += 1
 		"bag": bag_slots += 1
+		"flame": flame = FLAME_USES
 		_:
 			baits[what] = int(baits.get(what, 0)) + Baits.LIST[what].pack
 			bait = what
@@ -733,7 +766,7 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses","forms"]:
+	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses","forms","eggs"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	# Avant, il suffisait d'entrer dans une région pour en chasser les nuages : ses lacs étaient notés « false ».
@@ -743,6 +776,12 @@ func load_profile() -> void:
 		if stops.has(FishDB.LAKES[i][3]) and not discovered.has(i):
 			discovered[i] = true
 	quest = clampi(int(cfg.get_value("village","quest",0)),0,QUEST_DONE)
+	if int(cfg.get_value("village","tale",0)) < 1:
+		# Il demandait tout d'un coup : ce qui lui a déjà été remis compte pour les nouvelles étapes.
+		var stones := int(given.get("poisson_pierre",0))
+		quest = [0, 1 if stones < 2 else 3 if given.has("koi_magma") else 2, AT_FORGE + 1, QUEST_DONE][mini(quest,3)]
+		given = {"poisson_pierre": stones} if quest == 1 and stones else {}
+	brood = clampi(int(cfg.get_value("village","brood",0)),0,2)
 	kits = [Kit.new(), Kit.new(), Kit.new(), Kit.new()]
 	for i in kits.size():
 		as_player(i, _load_kit.bind(cfg, "village" if i == 0 else "p%d" % (i + 1), "game" if i == 0 else "p%d" % (i + 1)))
@@ -786,7 +825,7 @@ func load_profile() -> void:
 	weather = cfg.get_value("village","weather","beau")
 	rain_from = float(cfg.get_value("village","rain_from",0.0))
 	rain_hours = clampf(float(cfg.get_value("village","rain_hours",0.0)), 0.0, 6.0)
-	for key in ["tutorial_done","fishing_taught","fullscreen","ending_seen","shop_gift","cave_open","office_open","gps","quests_folded"]:
+	for key in ["tutorial_done","fishing_taught","fullscreen","ending_seen","shop_gift","cave_open","office_open","gps","greeted","quests_folded"]:
 		set(key,cfg.get_value("village",key,false) == true)
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -805,6 +844,7 @@ func _load_kit(cfg: ConfigFile, part: String, purse: String) -> void:
 	scales = maxi(0, int(cfg.get_value(purse, "scales", 100)))
 	shells = maxi(0,int(cfg.get_value(part,"shells",0)))
 	luck = clampi(int(cfg.get_value(part,"luck",0)),0,5)
+	flame = clampi(int(cfg.get_value(part,"flame",0)),0,FLAME_USES)
 	var box: Variant = cfg.get_value(part,"baits",{"ver": 5})
 	baits = {}
 	for id in Baits.LIST:
@@ -849,7 +889,7 @@ func _convert(cfg: ConfigFile) -> void:
 		var paid := 0
 		for fish in bag.slice(bag_slots):
 			paid += price(fish)
-		notice = "Le sac n'a plus que %d places : %d prises vendues pour %d \ue000." % [bag_slots, bag.size() - bag_slots, paid]
+		notice = "Le sac n'a plus que %d places : %d prises vendues pour %s \ue000." % [bag_slots, bag.size() - bag_slots, Ink.short(paid)]
 		scales += paid
 		bag.resize(bag_slots)
 

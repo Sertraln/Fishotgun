@@ -103,6 +103,49 @@ static func dress(gun: MeshInstance3D, id: String, skin := 0) -> void:
 	gun.extra_cull_margin = 4.0
 
 
+## La couleur d'une arme trempée dans la lave (Game.flame), et ses flammèches.
+const HOT := Color("ff7a2a")
+
+
+static func ignite(gun: MeshInstance3D, on := true) -> void:
+	var lit := gun.get_node_or_null("Flammes")
+	if lit and not on:
+		gun.remove_child(lit)
+		lit.queue_free()
+	if lit or not on:
+		return
+	var box := gun.get_aabb()
+	var fire := CPUParticles3D.new()
+	fire.name = "Flammes"
+	fire.amount = 44
+	fire.lifetime = 0.5
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fire.emission_box_extents = box.size * Vector3(0.3, 0.42, 0.3)
+	fire.position = box.get_center()
+	fire.direction = Vector3.UP
+	fire.spread = 18.0
+	fire.gravity = Vector3(0, 3.0, 0)
+	fire.initial_velocity_min = 0.3
+	fire.initial_velocity_max = 1.5
+	fire.scale_amount_min = 0.6
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 1))
+	fade.add_point(Vector2(1, 0))
+	fire.scale_amount_curve = fade
+	var flake := BoxMesh.new()
+	flake.size = Vector3.ONE * 0.2
+	fire.mesh = flake
+	var tint := Gradient.new()
+	tint.colors = [Color("ffe27a"), Color("d8321c")]
+	fire.color_ramp = tint
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.vertex_color_use_as_albedo = true
+	fire.material_override = paint
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gun.add_child(fire)
+
+
 ## Apparence de l'arme au niveau atteint : la dernière amélioration change sa peau.
 static func skin(id: String, at: int) -> int:
 	return LIST[id].skin if at >= MAX_LEVEL else 0
