@@ -581,7 +581,8 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 		var map := MapReveal.new()
 		layer.add_child(map)
 		if FishDB.CLOUDED in fresh:
-			await map.show_off(w, fresh, Vector2(112, 38), 0.95)
+			# De la Cocotte, au nord, jusqu'au cratère : toute la zone tient dans le cadre.
+			await map.show_off(w, fresh, Vector2(100, 40), 0.74)
 		elif FishDB.FROZEN in fresh:
 			await map.show_off(w, fresh, Vector2(-9, -92), 1.4)
 		else:

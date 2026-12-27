@@ -21,7 +21,8 @@ func show_off(world: Node3D, lakes: Array, focus: Vector2, zoom: float) -> void:
 	# Le voile d'abord : la carte garde ses nuages au moment où les lacs deviennent connus.
 	_chart.zoom = zoom
 	_chart.focus = focus
-	_chart.big = 27
+	# De loin, des noms plus petits : ils passeraient sous les nuages d'à côté.
+	_chart.big = roundi(27.0 * minf(1.0, zoom))
 	for lake: int in lakes:
 		_chart.secret.append(FishDB.LAKES[lake][0])
 	_chart.follow(world.player, null)

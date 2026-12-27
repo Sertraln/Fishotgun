@@ -518,8 +518,8 @@ func _places() -> Array[Dictionary]:
 		for i in FishDB.LAKES:
 			var lake: Array = FishDB.LAKES[i]
 			var n := Game.lake_count(i)
-			# Le grand lac du volcan est plein d'îles : son nom se pose au large.
-			add.call(lake[2] + (Vector2(20, -22) if i == FishDB.CLOUDED else Vector2.ZERO), null, FishDB.TINTS[lake[1][0]], lake[0], "%s, %s" % [" et ".join(lake[1].map(func(one): return FishDB.FAMILIES[one])), "%d prise%s" % [n, "s" if n > 1 else ""] if n else "encore aucune prise"], hud.route.bind(i))
+			# Le grand lac du volcan est plein d'îles : son nom se pose au large. Celui du Bain-Marie s'écarte des nuages de l'est.
+			add.call(lake[2] + {FishDB.CLOUDED: Vector2(23, -22), 7: Vector2(-9, 0)}.get(i, Vector2.ZERO), null, FishDB.TINTS[lake[1][0]], lake[0], "%s, %s" % [" et ".join(lake[1].map(func(one): return FishDB.FAMILIES[one])), "%d prise%s" % [n, "s" if n > 1 else ""] if n else "encore aucune prise"], hud.route.bind(i))
 		if Game.cave_open:
 			add.call(Volcano.MOUND, "?", Color("7a4f9e"), Game.lake_name(FishDB.COELACAVE), "Une grotte, et son étang noir", hud._aim.bind(world.get_node_or_null("Coelacave"), Game.lake_name(FishDB.COELACAVE)))
 	# L'arrêt n'existe pas encore pour qui n'a pas vu le marchand.
