@@ -216,4 +216,4 @@ func _sit() -> void:
 	var gun := Weapons.icon(Game.weapon, level, Vector2i(136, 62))
 	_seat.add_child(gun)
 	gun.position = Vector2(304, 14)
-	Ink.place(Ink.label(_seat, "%s, niv. %d" % [Weapons.LIST[Game.weapon].kind, level], 14, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 292, 80, 160, 20)
+	Ink.place(Ink.label(_seat, "%s, niv. %d" % [Weapons.LIST[Game.weapon].name, level], 14, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 286, 80, 166, 20)

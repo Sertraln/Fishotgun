@@ -15,35 +15,35 @@ const NEXT_AT := 5
 ## coûte à peu près le prix de la suivante, et la rend plus forte que la suivante toute neuve. À chacun de choisir.
 const LIST := {
 	"lance": {"shots": 1, "burst": 1, "trick": "Fragile face aux gros, mais ses tirs parfaits sont plus faciles.",
-		"name": "Pique-Carotte", "kind": "Lance", "skin": 4, "skin_name": "Arc-en-ciel", "tint": Color("f08a3c"),
+		"name": "Pique-Carotte", "skin": 4, "skin_name": "Arc-en-ciel", "tint": Color("f08a3c"),
 		"price": 0, "costs": [180, 240, 310, 400, 550, 700], "dmg": 8, "wide": 0.0, "crit": 1.5, "grab": 0.05, "slow": 0.0, "save": 0.0,
 		"ups": [["Pointe taillée", "dmg", 2], ["Fanes lestées", "dmg", 2], ["Carotte bio", "dmg", 2],
 			["Plein cœur", "crit", 0.3], ["Lancer du poignet", "dmg", 2], ["Arc-en-ciel", "dmg", 4]]},
 	"pistolet": {"shots": 2, "burst": 1, "trick": "Deux bulles par bond. Trop tôt ? Il en reste une.",
-		"name": "Crache-Bulle", "kind": "Pistolet", "skin": 5, "skin_name": "Radioactif", "tint": Color("f2c84b"),
+		"name": "Crache-Bulle", "skin": 5, "skin_name": "Radioactif", "tint": Color("f2c84b"),
 		"price": 1300, "costs": [300, 380, 480, 600, 850, 1050], "dmg": 11, "wide": 0.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
 		"ups": [["Joues gonflées", "dmg", 2], ["Salive économe", "save", 0.1], ["Petits plombs", "dmg", 2],
 			["Lèvres huilées", "dmg", 3], ["Grosse salive", "save", 0.1], ["Radioactif", "dmg", 5]]},
 	"arc": {"shots": 1, "burst": 1, "trick": "Un tir parfait frappe deux fois plus fort, parfois davantage.",
-		"name": "Arc-en-Arête", "kind": "Arc", "skin": 8, "skin_name": "Aurore", "tint": Color("7fc7b2"),
+		"name": "Arc-en-Arête", "skin": 8, "skin_name": "Aurore", "tint": Color("7fc7b2"),
 		"price": 2000, "costs": [450, 570, 720, 900, 1250, 1600], "dmg": 20, "wide": 0.0, "crit": 2.0, "grab": 0.25, "slow": 0.0, "save": 0.0,
 		"ups": [["Arêtes polies", "dmg", 3], ["Œil de carpe", "crit", 0.25], ["Corde en boyau", "dmg", 4],
 			["Flèche barbelée", "dmg", 4], ["Souffle retenu", "crit", 0.25], ["Aurore", "dmg", 7]]},
 	"harpon": {"shots": 1, "burst": 1, "trick": "Chaque touche ralentit le bond suivant.",
-		"name": "Grand Sourire", "kind": "Harpon", "skin": 6, "skin_name": "Ectoplasme", "tint": Color("6fa8c9"),
+		"name": "Grand Sourire", "skin": 6, "skin_name": "Ectoplasme", "tint": Color("6fa8c9"),
 		"price": 3000, "costs": [650, 820, 1050, 1300, 1800, 2300], "dmg": 36, "wide": 0.0, "crit": 1.5, "grab": 0.1, "slow": 0.8, "save": 0.0,
 		"ups": [["Dents neuves", "dmg", 6], ["Morsure tenace", "slow", 0.5], ["Moulinet huilé", "dmg", 7],
 			["Acier de fond", "dmg", 8], ["Corde tressée", "grab", 0.15], ["Ectoplasme", "dmg", 11]]},
 	"huitre": {"shots": 1, "burst": 3, "trick": "Trois perles par tir. Les trois au but, c'est un tir parfait.",
-		"name": "Mitraill'Huître", "kind": "Mitraillette", "skin": 9, "skin_name": "Nacre", "tint": Color("b48fd6"),
+		"name": "Mitraill'Huître", "skin": 9, "skin_name": "Nacre", "tint": Color("b48fd6"),
 		"price": 4300, "costs": [900, 1150, 1450, 1800, 2500, 3200], "dmg": 44, "wide": 0.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
 		"ups": [["Perles calibrées", "dmg", 8], ["Coquille épaisse", "save", 0.1], ["Citron pressé", "dmg", 9],
 			["Triple canon", "dmg", 10], ["Bouche grande ouverte", "wide", 14.0], ["Nacre", "dmg", 16]]},
 	"fusil": {"shots": 1, "burst": 1, "trick": "Vise large, frappe très fort. Taillé pour les impossibles.",
-		"name": "Fishotgun", "kind": "Fusil à pompe", "skin": 7, "skin_name": "Magma", "tint": Color("e0664a"),
+		"name": "Fishotgun", "skin": 2, "skin_name": "Carpe d'or", "tint": Color("e0664a"),
 		"price": 6000, "costs": [1300, 1650, 2050, 2600, 3500, 4500], "dmg": 84, "wide": 26.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
 		"ups": [["Chevrotine", "dmg", 14], ["Canon évasé", "wide", 14.0], ["Pompe huilée", "dmg", 17],
-			["Poudre fine", "dmg", 20], ["Double détente", "crit", 0.3], ["Magma", "dmg", 30]]},
+			["Poudre fine", "dmg", 20], ["Double détente", "crit", 0.3], ["Carpe d'or", "dmg", 30]]},
 }
 
 static var _meshes := {}
@@ -185,11 +185,6 @@ static func _lance(c: Clay) -> void:
 	for i in 3:
 		var way := Vector3(cos(i * 2.2 + 0.5), 0, sin(i * 2.2 + 0.5))
 		c.fin([Vector3(0, -2.56, 0) + way * 0.3, Vector3(0, -2.72, 0) + way * 0.27, Vector3(0, -2.6, 0) + way * 0.5], 0.05, flesh)
-	for side: float in [-1.0, 1.0]:
-		_eye(c, Vector3(side * 0.44, -1.6, -0.2), side, 0.17)
-		# Une joue rose, et un sparadrap de l'autre côté du sourire.
-		c.ball(Vector3(side * 0.51, -1.48, 0.12), Vector3(0.04, 0.08, 0.06), Color("ff6f5e"), Color("ff6f5e"), 6)
-		c.tube([[Vector3(side * 0.47, -1.7, 0.2), 0.03, 0.03, INK], [Vector3(side * 0.46, -1.82, 0.23), 0.03, 0.03, INK], [Vector3(side * 0.47, -1.93, 0.16), 0.03, 0.03, INK]], 4)
 	# Fanes rabattues vers l'arrière, et une touffe au bout du manche.
 	for i in 6:
 		var way := Vector3(cos(i * TAU / 6.0), 0, sin(i * TAU / 6.0))
@@ -406,32 +401,50 @@ static func _huitre(c: Clay) -> void:
 	c.tube([[Vector3(0, 0.12, 0.5), 0.045, 0.045, STEEL], [Vector3(0, 0.08, 0.86), 0.045, 0.045, STEEL], [Vector3(0, 0.42, 1.0), 0.045, 0.045, STEEL], [Vector3(0, 0.78, 0.88), 0.045, 0.045, STEEL]], 6)
 
 
-## La Fishotgun : une rascasse rouge qui a avalé un fusil à pompe. Le canon lui sort de la gueule, la crosse de la queue.
+## Une carpe koï qui recrache un canon : gros yeux ronds, barbillons, grandes écailles. En or au niveau 7.
 static func _fusil(c: Clay) -> void:
-	var hide := Color("d9462f")
-	var dark := Color("a82a22")
-	var belly := Color("ffd9a0")
+	var red := Color("ea5a2c")
+	var dark := Color("b83a1e")
+	var white := Color("fff1dc")
+	var belly := Color("ffe0b0")
+	var fins := Color("ffa24a")
+	var lip := Color("ffb79a")
 	var brass := Color("e6b84a")
-	# Le corps, de la queue à la gueule grande ouverte.
-	c.tube([[Vector3(0, 1.5, 0.12), 0.17, 0.24, dark], [Vector3(0, 1.15, 0.05), 0.3, 0.4, hide], [Vector3(0, 0.6, -0.04), 0.47, 0.6, hide], [Vector3(0, 0.0, -0.08), 0.55, 0.68, hide],
-		[Vector3(0, -0.5, -0.06), 0.53, 0.64, hide], [Vector3(0, -0.86, -0.02), 0.47, 0.56, Color("ff8a6a")], [Vector3(0, -1.0, 0.0), 0.46, 0.55, Color("ff8a6a")], [Vector3(0, -1.04, 0.0), 0.36, 0.45, Color("7a1f24")], [Vector3(0, -0.7, 0.0), 0.0, 0.0, Color("7a1f24")]], 12, belly, 0.45)
+	# Le corps, de la queue à la bouche : dodu, blanc taché de rouge.
+	var body: Array = [[Vector3(0, 1.62, 0.14), 0.15, 0.24, red], [Vector3(0, 1.3, 0.08), 0.24, 0.36, red], [Vector3(0, 0.95, 0.0), 0.38, 0.54, white], [Vector3(0, 0.6, -0.06), 0.49, 0.7, white],
+		[Vector3(0, 0.25, -0.1), 0.56, 0.79, red], [Vector3(0, -0.12, -0.1), 0.58, 0.79, red], [Vector3(0, -0.45, -0.06), 0.55, 0.69, white], [Vector3(0, -0.78, 0.0), 0.46, 0.53, white], [Vector3(0, -1.0, 0.03), 0.36, 0.4, lip]]
+	c.tube(body, 14, belly, 0.5)
+	# Les grosses lèvres rondes, serrées sur le canon.
+	c.tube([[Vector3(0, -0.96, 0.03), 0.36, 0.4, lip], [Vector3(0, -1.04, 0.03), 0.45, 0.49, lip], [Vector3(0, -1.15, 0.03), 0.45, 0.49, lip], [Vector3(0, -1.23, 0.03), 0.36, 0.4, Color("7a1f24")], [Vector3(0, -1.0, 0.03), 0.0, 0.0, Color("7a1f24")]], 12)
 	for side: float in [-1.0, 1.0]:
-		_eye(c, Vector3(side * 0.44, -0.46, -0.36), side, 0.22)
-		# La paupière lourde de celui qui en a vu d'autres.
-		c.tube([[Vector3(side * 0.42, -0.2, -0.62), 0.07, 0.07, dark], [Vector3(side * 0.58, -0.44, -0.58), 0.08, 0.08, dark], [Vector3(side * 0.52, -0.72, -0.44), 0.05, 0.05, dark]], 6)
-		# Ouïe, écailles et nageoire de côté.
-		c.tube([[Vector3(side * 0.5, 0.0, -0.42), 0.04, 0.04, dark], [Vector3(side * 0.585, -0.06, -0.08), 0.045, 0.045, dark], [Vector3(side * 0.5, 0.0, 0.26), 0.04, 0.04, dark]], 5)
-		for spot: Array in [[0.28, -0.32], [0.3, 0.02], [0.56, -0.16], [0.6, 0.16], [0.82, -0.26], [0.86, 0.02], [1.1, -0.1]]:
-			c.ball(Vector3(side * (0.545 - 0.17 * spot[0] * spot[0]) * sqrt(maxf(0.2, 1.0 - pow(absf(spot[1] + 0.06) / 0.72, 2.0))), spot[0], spot[1]), Vector3(0.04, 0.1, 0.1), Color("ff8a5a"), Color("ff8a5a"), 6)
-		c.fin([Vector3(side * 0.5, 0.12, 0.22), Vector3(side * 0.98, 0.62, 0.52), Vector3(side * 0.92, 0.86, 0.3), Vector3(side * 0.46, 0.46, 0.18)], 0.08, Color("ffb03d"))
-		# Dents.
-		for i in 3:
-			c.tube([[Vector3(side * (0.12 + i * 0.13), -1.0, -0.47 + i * i * 0.05), 0.055, 0.055, BONE], [Vector3(side * (0.12 + i * 0.12), -1.17, -0.41 + i * i * 0.05), 0.0, 0.0, BONE]], 4)
-	# La crête épineuse.
-	for i in 5:
-		var y := -0.18 + i * 0.32
-		var tall := [0.44, 0.58, 0.52, 0.4, 0.26][i] as float
-		c.fin([Vector3(0, y - 0.13, -0.58 + 0.05 * i * i * 0.3), Vector3(0, y + 0.16, -0.68 - tall + 0.03 * i * i), Vector3(0, y + 0.24, -0.52 + 0.05 * i * i * 0.35)], 0.09, Color("ffb03d") if i % 2 else dark)
+		_eye(c, Vector3(side * 0.46, -0.58, -0.28), side, 0.21)
+		# Ouïe, puis les écailles en tuiles, chacune cernée de sombre.
+		c.tube([[Vector3(side * 0.44, -0.3, -0.56), 0.05, 0.05, dark], [Vector3(side * 0.6, -0.2, -0.16), 0.06, 0.06, dark], [Vector3(side * 0.52, -0.3, 0.26), 0.05, 0.05, dark]], 6)
+		for row in 5:
+			for k in 5 - int(row > 2):
+				var turn := -1.05 + k * 0.42 + 0.21 * (row % 2) + 0.1 * int(row > 2)
+				var white_one := row in [2, 3] and (k + row) % 3 > 0
+				for coat in 2:
+					# L'écaille, plaquée sur le flanc : le bord sombre, puis la tuile claire un peu au-dessus.
+					var size := 1.0 - 0.2 * coat
+					var edge: Array = []
+					for n in 8:
+						var a := TAU * n / 8.0
+						edge.append(_on_body(body, 1.1 - row * 0.25 + (cos(a) * 0.17 - 0.02 * coat) * size, turn + sin(a) * 0.27 * size, side) * Vector3(1.05 + 0.04 * coat, 1, 1.02 + 0.02 * coat))
+					var tint := Color("ff7a45") if not white_one else Color("fffaf0")
+					c.fin(edge, 0.05, tint if coat else fins if white_one else dark)
+		# Deux barbillons de chaque côté de la bouche.
+		c.tube([[Vector3(side * 0.36, -1.08, 0.24), 0.07, 0.07, fins], [Vector3(side * 0.6, -1.2, 0.46), 0.055, 0.055, fins], [Vector3(side * 0.7, -1.1, 0.74), 0.045, 0.045, fins], [Vector3(side * 0.62, -0.92, 0.92), 0.0, 0.0, fins]], 6)
+		c.tube([[Vector3(side * 0.4, -1.06, -0.1), 0.05, 0.05, fins], [Vector3(side * 0.6, -1.16, -0.02), 0.04, 0.04, fins], [Vector3(side * 0.68, -1.06, 0.14), 0.0, 0.0, fins]], 5)
+		# Nageoire de côté, en éventail.
+		c.fin([Vector3(side * 0.5, -0.12, 0.3), Vector3(side * 0.94, 0.14, 0.72), Vector3(side * 1.02, 0.42, 0.66), Vector3(side * 0.9, 0.62, 0.48), Vector3(side * 0.5, 0.14, 0.24)], 0.08, fins)
+	# La longue nageoire du dos, haute devant.
+	var crest := [[-0.34, 0.06], [-0.12, 0.42], [0.18, 0.58], [0.5, 0.56], [0.8, 0.5], [1.08, 0.42], [1.3, 0.14]]
+	for i in crest.size() - 1:
+		var low := func(y: float) -> float: return -0.8 + 0.52 * maxf(0.0, y - 0.25)
+		var a: float = crest[i][0]
+		var b: float = crest[i + 1][0]
+		c.fin([Vector3(0, a, low.call(a) + 0.1), Vector3(0, a, low.call(a) - crest[i][1]), Vector3(0, b, low.call(b) - crest[i + 1][1]), Vector3(0, b, low.call(b) + 0.1)], 0.1, fins if i % 2 else red)
 	# Le canon et son magasin, une bague de laiton, le guidon en étoile de mer.
 	c.tube([[Vector3(0, -0.7, -0.14), 0.2, 0.2, STEEL], [Vector3(0, -3.15, -0.14), 0.2, 0.2, STEEL_LIGHT], [Vector3(0, -3.17, -0.14), 0.27, 0.27, STEEL], [Vector3(0, -3.42, -0.14), 0.3, 0.3, STEEL],
 		[Vector3(0, -3.43, -0.14), 0.19, 0.19, INK], [Vector3(0, -3.2, -0.14), 0.0, 0.0, INK]], 10)
@@ -444,18 +457,24 @@ static func _fusil(c: Clay) -> void:
 		pump.append([Vector3(0, -1.46 - i * 0.12, 0.26), 0.31 if i % 2 else 0.27, 0.3 if i % 2 else 0.26, WOOD if i % 2 else WOOD_DARK])
 	pump.append([Vector3(0, -2.26, 0.24), 0.2, 0.2, WOOD_DARK])
 	c.tube(pump, 9)
-	# Trois cartouches de rechange, dans une bretelle au flanc.
-	for i in 3:
-		var at := Vector3(0.5, 0.98 - i * 0.24, 0.32)
-		c.tube([[at + Vector3(0, 0, -0.17), 0.09, 0.09, Color("3cc4c0")], [at + Vector3(0, 0, 0.1), 0.09, 0.09, brass], [at + Vector3(0, 0, 0.2), 0.1, 0.1, brass], [at + Vector3(0, 0, 0.21), 0.0, 0.0, brass]], 7)
-	# La crosse : la queue tient dans le bois.
+	# La crosse : la grande queue en éventail la prend entre ses deux lobes.
 	c.tube([[Vector3(0, 1.36, 0.14), 0.2, 0.26, WOOD_DARK], [Vector3(0, 1.8, 0.26), 0.18, 0.26, WOOD], [Vector3(0, 2.4, 0.42), 0.21, 0.4, WOOD], [Vector3(0, 2.72, 0.5), 0.23, 0.46, WOOD_DARK], [Vector3(0, 2.86, 0.54), 0.22, 0.44, INK], [Vector3(0, 2.88, 0.54), 0.0, 0.0, INK]], 9)
 	for flank: float in [-1.0, 1.0]:
-		c.fin([Vector3(0, 1.55, 0.14 + flank * 0.14), Vector3(0, 2.02, 0.16 + flank * 0.78), Vector3(0, 2.3, 0.2 + flank * 0.66), Vector3(0, 1.85, 0.2 + flank * 0.12)], 0.1, Color("ffb03d"))
+		c.fin([Vector3(0, 1.42, 0.12 + flank * 0.1), Vector3(0, 1.72, 0.14 + flank * 0.66), Vector3(0, 2.2, 0.2 + flank * 1.02), Vector3(0, 2.36, 0.24 + flank * 0.84), Vector3(0, 1.98, 0.22 + flank * 0.2)], 0.12, fins)
+		c.fin([Vector3(0, 1.4, 0.12 + flank * 0.06), Vector3(0, 1.62, 0.14 + flank * 0.4), Vector3(0, 1.92, 0.18 + flank * 0.5), Vector3(0, 1.8, 0.2 + flank * 0.1)], 0.16, red)
 	# Poignée, pontet, détente.
 	c.tube([[Vector3(0, 0.72, 0.5), 0.17, 0.2, WOOD_DARK], [Vector3(0, 1.02, 1.12), 0.17, 0.2, WOOD], [Vector3(0, 1.08, 1.26), 0.0, 0.0, WOOD_DARK]], 8)
 	c.tube([[Vector3(0, 0.1, 0.56), 0.045, 0.045, STEEL], [Vector3(0, 0.12, 0.92), 0.045, 0.045, STEEL], [Vector3(0, 0.48, 1.04), 0.045, 0.045, STEEL], [Vector3(0, 0.86, 0.9), 0.045, 0.045, STEEL]], 6)
 	c.tube([[Vector3(0, 0.42, 0.55), 0.045, 0.045, INK], [Vector3(0, 0.36, 0.86), 0.035, 0.035, INK]], 5)
+
+
+## Un point sur le flanc d'un corps fait en tube ; « turn » descend du dos (-) vers le ventre (+).
+static func _on_body(body: Array, y: float, turn: float, side: float) -> Vector3:
+	for i in body.size() - 1:
+		if y <= body[i][0].y and y >= body[i + 1][0].y:
+			var u: float = inverse_lerp(body[i][0].y, body[i + 1][0].y, y)
+			return Vector3(side * cos(turn) * lerpf(body[i][1], body[i + 1][1], u), y, lerpf(body[i][0].z, body[i + 1][0].z, u) + sin(turn) * lerpf(body[i][2], body[i + 1][2], u))
+	return Vector3.ZERO
 
 
 ## Pâte à modeler : tubes à anneaux de couleur, boules et nageoires, réunis en un seul maillage.

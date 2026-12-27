@@ -661,8 +661,8 @@ func _armory() -> void:
 		var icon := Weapons.icon(id, at, Vector2i(134, 50))
 		b.add_child(icon)
 		icon.position = Vector2(9, 8)
-		Ink.label(b, info.kind if id != "fusil" else "Fusil", 15, Ink.DARK).position = Vector2(10, 59)
-		var state := "Niv. %d%s" % [at, " max" if at == Weapons.MAX_LEVEL else ""] if at else "Bientôt" if Weapons.waits_for(id) else "%d \ue000" % info.price
+		Ink.label(b, info.name, 15, Ink.DARK).position = Vector2(10, 59)
+		var state := "Niv. %d" % at if at else "Bientôt" if Weapons.waits_for(id) else "%d \ue000" % info.price
 		Ink.label(b, state, 14, Color("24544f") if at else Color("8a4a12")).position = Vector2(10, 75)
 		if id == Game.weapon:
 			Ink.place(Ink.label(b, "En main", 13, Color("a8321f"), HORIZONTAL_ALIGNMENT_RIGHT), 82, 76, 62, 16)

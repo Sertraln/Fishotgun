@@ -44,7 +44,7 @@ func refresh() -> void:
 		add_child(_view)
 		_view.position = Vector2(-2, 4)
 		move_child(_view, 1)
-	_title.text = "%s   Niv. %d" % [Weapons.LIST[Game.weapon].kind, level]
+	_title.text = "%s   Niv. %d" % [Weapons.LIST[Game.weapon].name, level]
 	_bait.texture = load(Baits.icon(Game.bait))
 	# Les miettes ne se comptent pas.
 	_count.text = "" if Game.bait == Baits.FREE else "x%d" % int(Game.baits.get(Game.bait, 0))
