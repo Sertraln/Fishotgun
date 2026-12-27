@@ -12,12 +12,13 @@ extends Node3D
 
 signal settled(won: bool)
 
-const HEARTS := 3
+## Selon le nombre de lapins : trois cœurs seul, deux chacun à deux, un seul chacun au-delà.
+const HEARTS := [3, 2, 1, 1]
 ## Vie du poisson pour un joueur, dans chacun des deux temps, et part de plus pour chaque ami.
 const LIFE := 200.0
 const MORE := 0.85
-## Son rang de pêche dans chaque temps : le cercle, l'écart permis et les feintes en viennent (BaitHunt.RANKS).
-const RANK := [3, 4]
+## Son rythme dans chaque temps, avec les mêmes mots qu'à la pêche (BaitHunt.RANKS) : inespéré, puis impossible.
+const PACE := [{"tell": 0.74, "good": 0.08, "perfect": 0.031, "feint": 0.3, "flip": 0.42}, {"tell": 0.67, "good": 0.075, "perfect": 0.029, "feint": 0.33, "flip": 0.48}]
 ## Ce qu'ôte un bon tir, puis un tir parfait. Le même pour toutes les armes.
 const WORTH := [[4.0, 6.0], [8.0, 12.0]]
 ## Trois tirs dans la gueule par lapin debout, et la part de sa vie que ça lui coûte.
@@ -60,6 +61,8 @@ var hp := LIFE
 var full := LIFE
 ## Un par lapin : key (numéro de connexion, ou place), number (P1 à P4), body, mine, hearts, down, back, safe, ring.
 var fighters: Array[Dictionary] = []
+## Les cœurs de chacun au complet.
+var most := 3
 var _now := 0.0
 var _before := 0.0
 var _move := {}
@@ -86,7 +89,6 @@ var _root: Control
 var _ink: Control
 var _pixels: SubViewport
 var _life: FishLife
-var _rank: Label
 var _cross: Crosshair
 var _mouse := Vector2.ZERO
 var _cards: Array[Control] = []
@@ -120,8 +122,10 @@ func _muster() -> void:
 	else:
 		for one: CharacterBody3D in world.players:
 			_enlist(one.seat, one.number(), one, true)
+	most = HEARTS[clampi(fighters.size(), 1, HEARTS.size()) - 1]
 	for i in fighters.size():
 		var f := fighters[i]
+		f.hearts = most
 		if not f.mine:
 			continue
 		var x := (i - (fighters.size() - 1) / 2.0) * 2.6
@@ -144,7 +148,7 @@ func _enlist(key: int, number: int, body: Node3D, mine: bool) -> void:
 	var kit: Game.Kit = Game.kits[body.seat if mine else 0]
 	var weapon: String = kit.weapon if mine and kit.weapon else "lance"
 	var level := maxi(1, int(kit.arms.get(weapon, 1))) if mine else 1
-	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "hearts": HEARTS, "down": false, "back": 0.0, "safe": 0.0,
+	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "hearts": most, "down": false, "back": 0.0, "safe": 0.0,
 		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "ring": -1, "streak": 0, "gun": null})
 
 
@@ -316,7 +320,7 @@ static func _pool(dice: RandomNumberGenerator, far_from := Vector3.INF) -> Vecto
 ## Des bonds d'un bout à l'autre du bassin : des ricochets, des demi-tours en l'air, des cercles à laisser passer, et des
 ## gerbes de lave là où il n'est pas.
 func _plan_hops(dice: RandomNumberGenerator, start: float, count: int) -> void:
-	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	var rank: Dictionary = PACE[phase]
 	var here := Vector3(dice.randf_range(-10, 10), Lair.LAVA, -20)
 	for i in count:
 		var skip := i > 0 and dice.randf() < 0.35
@@ -354,7 +358,7 @@ func _plan_waves(dice: RandomNumberGenerator, kinds: Array, first: float, every:
 ## Il fonce sur l'un, parfois pour de faux, puis mord la terre pour de bon.
 func _plan_bites(dice: RandomNumberGenerator) -> void:
 	var shams := int(_told and dice.randf() < 0.5) if phase == 0 else 1 + int(dice.randf() < 0.4)
-	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	var rank: Dictionary = PACE[phase]
 	_move.lunges = []
 	var start := 0.0
 	for i in shams + 1:
@@ -382,7 +386,7 @@ func _do_dance(t: float) -> void:
 	if t < lead:
 		call("_intro_" + _move.intro, t)
 		return
-	var beat: float = BaitHunt.RANKS[RANK[phase]].tell
+	var beat: float = PACE[phase].tell
 	var busy := false
 	for i in _move.hops.size():
 		var hop: Dictionary = _move.hops[i]
@@ -645,7 +649,7 @@ func _do_shed(t: float) -> void:
 			if f.mine:
 				if f.down:
 					_rise(f)
-				f.hearts = HEARTS
+				f.hearts = most
 				_tell(f)
 	var u := t - BOOM
 	_heat = 1.0 - smoothstep(0.0, 1.4, u)
@@ -880,7 +884,7 @@ func _fall_down(f: Dictionary) -> void:
 ## Il revient, avec tous ses cœurs.
 func _rise(f: Dictionary) -> void:
 	f.down = false
-	f.hearts = HEARTS
+	f.hearts = most
 	f.safe = _now + GRACE
 	f.body.set_physics_process(true)
 	f.body.set_controls_enabled(true, true)
@@ -967,7 +971,7 @@ func _fire(f: Dictionary, mouse: Vector2) -> void:
 	Music.shot(f.weapon)
 	if f.body.seat == Party.piloted:
 		_cross.fire()
-	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	var rank: Dictionary = PACE[phase]
 	var here := target()
 	var on: bool = mouse.distance_to(here) <= _radius() * 0.95 + 14.0
 	var off: float = _now - _ring.at
@@ -1094,7 +1098,7 @@ func _hear(peer: int, what: String, data: Array) -> void:
 				hp = clampf(data[0], 0.0, hp)
 		"etat":
 			if data.size() == 2 and data[0] is int and data[1] is bool:
-				f.hearts = clampi(data[0], 0, HEARTS)
+				f.hearts = clampi(data[0], 0, most)
 				if data[1] and not f.down:
 					f.back = _now + BACK_AFTER
 					_say(f, "P%d à terre !" % (f.number + 1), Ink.RED)
@@ -1138,13 +1142,6 @@ func _build_ui() -> void:
 	_life.position.y += 8
 	# Les cœurs sont sous les portraits.
 	_life._heart.hide()
-	_rank = Ink.label(_root, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
-	Ink.stroke(_rank, 7)
-	_rank.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_rank.offset_left = -150
-	_rank.offset_right = 150
-	_rank.offset_top = 122
-	_rank.offset_bottom = 146
 	_cross = Crosshair.new()
 	_root.add_child(_cross)
 	_mouse = Vector2(640, 260)
@@ -1183,7 +1180,7 @@ func _deal_cards() -> void:
 		Ink.stroke(tag, 6)
 		tag.position = Vector2(74, 6)
 		tag.visible = fighters.size() > 1
-		for k in HEARTS:
+		for k in most:
 			var heart := TextureRect.new()
 			heart.name = "Coeur%d" % k
 			heart.texture = FishLife.HEART
@@ -1195,14 +1192,11 @@ func _deal_cards() -> void:
 
 func _refresh() -> void:
 	_life.show_state(FishDB.get_fish(FishDB.index_of(Antre.BOSS)).name, hp / full, Color("8fb0b4") if phase == 0 else Color("e97d45").lerp(Color("a83131"), 1.0 - hp / full), true)
-	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
-	_rank.text = rank.name
-	_rank.add_theme_color_override("font_color", rank.color)
 	_cross.position = _mouse
 	_cross.visible = fighters.any(func(f): return f.mine and not f.down and f.body.seat == Party.piloted and not Party.padded(Party.piloted)) and not Pad.showing()
 	for i in _cards.size():
 		_cards[i].modulate = Color(0.6, 0.55, 0.65) if fighters[i].down else Color.WHITE
-		for k in HEARTS:
+		for k in most:
 			(_cards[i].get_node("Coeur%d" % k) as TextureRect).modulate = Color.WHITE if k < fighters[i].hearts else Color(0.25, 0.2, 0.3, 0.55)
 
 
@@ -1233,7 +1227,7 @@ func _paint() -> void:
 		if _ring.feint and gone > BaitHunt.BLUFF:
 			BaitHunt.crossed(_ink, at, _radius())
 		else:
-			BaitHunt.closing(_ink, at, _radius(), (_ring.at - _now) / _ring.beat, absf(_now - _ring.at) <= BaitHunt.RANKS[RANK[phase]].good)
+			BaitHunt.closing(_ink, at, _radius(), (_ring.at - _now) / _ring.beat, absf(_now - _ring.at) <= PACE[phase].good)
 	# Un ami à terre : dans combien de temps il revient.
 	for f in fighters:
 		if f.down and fighters.size() > 1:

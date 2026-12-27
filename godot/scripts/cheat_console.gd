@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 const HELP := """ALLER          tp <lieu> ou tp <x> <z>      enter <terrier / casino / bureau>      fly : vole à travers tout (Espace, Ctrl, Maj)
-DÉBLOQUER      all : tout d'un coup      fishodex <n> : n espèces (rien : complet ; 0 : vide)      finds : trouvailles
+DÉBLOQUER      all : tout d'un coup      fishodex <n> : n espèces (rien : complet ; 0 : vide ; 200 : avec les variantes)      finds : trouvailles
                map : arrêts et lacs      cave : Cœlacave      office : Bureau et GPS      quest <0 à 3> : Scarabert
 SAC            scales <n> : écailles      bag <n> : places du sac, bag empty le vide      baits <n> : n de chaque appât
                weapons <1 à 7>      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
@@ -183,7 +183,11 @@ func _run(text: String) -> void:
 				else:
 					Game.totals.erase(id)
 					Game.best.erase(id)
-			_print("Fishodex : %d/%d." % [n, FishDB.count()])
+				if i >= n or not arg.is_valid_int():
+					Game.forms.erase(id)
+				if arg == "200" and not FishDB.is_boss(i):
+					Game.forms[id] = 0b1110
+			_print("Fishodex : %d/%d, %d %%." % [n, FishDB.count(), Game.dex_percent()])
 		"all":
 			for one in ["fishodex", "finds", "map", "cave", "office", "weapons", "bag 9", "baits 50", "scales 50000"]:
 				_run(one)
@@ -293,7 +297,7 @@ func _run(text: String) -> void:
 			var n := clampi(int(arg) if arg.is_valid_int() else Weapons.MAX_LEVEL, 1, Weapons.MAX_LEVEL)
 			for id in Weapons.LIST:
 				Game.arms[id] = n
-			_print("Quatre armes au niveau %d." % n)
+			_print("Toutes les armes au niveau %d." % n)
 		"fish":
 			if Game.bag_full():
 				_print("Le sac est plein.")

@@ -10,24 +10,30 @@ extends Node3D
 signal finished
 
 ## Du banal à l'impossible. « one_in » : une touche sur tant est au moins aussi rare.
-## hp : vie, à user avec la puissance de l'arme (Weapons.punch) ; tell : secondes pour viser ; good, perfect : écart
+## hp : vie, à user avec les dégâts de l'arme (Weapons.LIST) ; tell : secondes pour viser ; good, perfect : écart
 ## permis, en secondes ; hops : ricochets par bond ; feint : part de cercles qui virent au rouge ;
 ## run : longueur d'un bond, en mètres ; reach : jusqu'où il s'écarte de l'appât ; flip : chances de
-## faire demi-tour ; wild : irrégularité du rythme ; fov : recul de la caméra.
-## Réglé par simulation pour un joueur moyen (écart de 45 à 50 ms) : un insaisissable est hors de portée de la lance,
-## tombe une fois sur cinq au fusil, et six fois sur dix au fusil de niveau 7.
+## faire demi-tour ; wild : irrégularité du rythme ; fov et back : recul de la caméra ;
+## roam : il court dans tout le lac, et « reach » se compte depuis le lapin.
+## Réglé par simulation pour un joueur moyen (écart de 48 ms), avec les armes (Weapons.LIST). Chaque cran est plus rapide
+## et a plus de vie que le précédent. Un Insaisissable cède une fois sur dix à la lance neuve, une fois sur deux à la
+## lance de niveau 7 ; un Impossible, une fois sur cinq au fusil neuf, trois fois sur cinq au fusil de niveau 7.
 const RANKS := [
-	{"name": "Abondant", "color": Color("fff4d8"), "one_in": 1, "hp": 24, "tell": 1.05, "good": 0.17, "perfect": 0.06, "hops": 1, "feint": 0.0, "run": 2.6, "reach": 3.0, "flip": 0.0, "wild": 0.05, "fov": 47.0},
-	{"name": "Discret", "color": Color("ffcb2e"), "one_in": 3, "hp": 90, "tell": 0.92, "good": 0.115, "perfect": 0.046, "hops": 2, "feint": 0.08, "run": 3.6, "reach": 4.2, "flip": 0.2, "wild": 0.12, "fov": 50.0},
-	{"name": "Insaisissable", "color": Color("c58bff"), "one_in": 15, "hp": 860, "tell": 0.82, "good": 0.088, "perfect": 0.034, "hops": 3, "feint": 0.25, "run": 5.0, "reach": 5.6, "flip": 0.35, "wild": 0.2, "fov": 55.0},
-	{"name": "Inespéré", "color": Color("ff9a3d"), "one_in": 80, "hp": 1150, "tell": 0.74, "good": 0.08, "perfect": 0.031, "hops": 4, "feint": 0.3, "run": 6.0, "reach": 6.8, "flip": 0.42, "wild": 0.24, "fov": 60.0},
-	{"name": "Impossible", "color": Color("ff6fb5"), "one_in": 500, "hp": 1500, "tell": 0.67, "good": 0.075, "perfect": 0.029, "hops": 5, "feint": 0.33, "run": 7.0, "reach": 8.0, "flip": 0.48, "wild": 0.28, "fov": 65.0},
+	{"name": "Abondant", "color": Color("fff4d8"), "one_in": 1, "hp": 24, "tell": 1.05, "good": 0.17, "perfect": 0.06, "hops": 1, "feint": 0.0, "run": 2.6, "reach": 3.0, "roam": false, "flip": 0.0, "wild": 0.05, "fov": 47.0, "back": 1.0},
+	{"name": "Discret", "color": Color("ffcb2e"), "one_in": 3, "hp": 100, "tell": 0.92, "good": 0.115, "perfect": 0.046, "hops": 2, "feint": 0.08, "run": 3.6, "reach": 4.2, "roam": false, "flip": 0.2, "wild": 0.1, "fov": 50.0, "back": 1.0},
+	{"name": "Insaisissable", "color": Color("c58bff"), "one_in": 15, "hp": 360, "tell": 0.81, "good": 0.098, "perfect": 0.039, "hops": 3, "feint": 0.18, "run": 5.0, "reach": 6.0, "roam": false, "flip": 0.3, "wild": 0.15, "fov": 55.0, "back": 1.0},
+	{"name": "Inespéré", "color": Color("ff9a3d"), "one_in": 80, "hp": 560, "tell": 0.71, "good": 0.094, "perfect": 0.036, "hops": 4, "feint": 0.24, "run": 11.0, "reach": 22.0, "roam": true, "flip": 0.4, "wild": 0.2, "fov": 60.0, "back": 1.8},
+	{"name": "Impossible", "color": Color("ff6fb5"), "one_in": 500, "hp": 1300, "tell": 0.62, "good": 0.082, "perfect": 0.032, "hops": 5, "feint": 0.3, "run": 18.0, "reach": 38.0, "roam": true, "flip": 0.48, "wild": 0.24, "fov": 64.0, "back": 3.0},
 ]
 ## Un seul raté pardonné ; il en profite pour reprendre cette part de sa vie.
 const TRIES := 1
 const HEAL := 0.1
 ## Une feinte commence comme un vrai cercle, et ne vire au rouge qu'après ce délai.
 const BLUFF := 0.25
+## Il accélère à mesure que sa vie baisse : au bout du combat, tout va plus vite de cette part.
+const RUSH := 0.18
+## Écart entre deux perles d'une salve, en secondes.
+const SALVO := 0.035
 ## Sans cœur, chaque plongée a cette chance de faire passer un cœur ailé, qui traverse l'écran en ANGEL_TIME secondes.
 const ANGEL_ODDS := 0.08
 const ANGEL_TIME := 3.8
@@ -98,6 +104,8 @@ var _shake := 0.0
 var _hurt := 0.0
 var _mouse := Vector2.ZERO
 var _home: Transform3D
+## Le point de vue du combat : plus haut et plus loin quand il court dans tout le lac.
+var _far: Transform3D
 ## Les ombres qui tournent : {node, long, speed, turn, side, wait, seen}. La première mordra.
 var _shoal: Array[Dictionary] = []
 var _shadow: MeshInstance3D
@@ -388,10 +396,10 @@ func _field() -> Rect2:
 	return Rect2(all * Vector2(0.06, 0.13), all * Vector2(0.88, 0.6))
 
 
-## Place de la caméra : au-dessus du lapin, rapprochée si un décor gêne.
-func _view() -> Transform3D:
+## Place de la caméra : au-dessus du lapin, rapprochée si un décor gêne. « more » : combien de fois plus loin.
+func _view(more := 1.0) -> Transform3D:
 	var from: Vector3 = who.global_position + Vector3.UP * 2.2
-	var back := Vector3.UP * 4.4 - ahead * 5.6
+	var back := (Vector3.UP * 4.4 - ahead * 5.6) * more
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + back, 1))
 	var at := from + back * (1.0 if hit.is_empty() else clampf(from.distance_to(hit.position) / back.length() - 0.1, 0.4, 1.0))
 	return Transform3D(Basis.IDENTITY, at).looking_at(who.global_position + ahead * 6.0, Vector3.UP)
@@ -572,6 +580,12 @@ func _specimen(kind: int) -> Dictionary:
 func _bite() -> void:
 	step = Step.BITE
 	_clock = 0.5 + 0.22 * rank
+	var of: Dictionary = RANKS[rank]
+	# Dans la grotte, la mare tient déjà dans l'image, et plus loin la caméra sortirait des murs.
+	var small := lake == FishDB.COELACAVE
+	_far = _view(1.0 if small else of.back)
+	if of.roam and not small:
+		_far = _far.looking_at(who.global_position + ahead * of.reach * 0.4, Vector3.UP)
 	_bait.hide()
 	_sign = preload("res://scripts/fishing/bite_fx.gd").new()
 	_sign.rank = rank
@@ -643,16 +657,47 @@ func _swim(one: Dictionary, delta: float, rush := false, away := false) -> float
 func _dive() -> void:
 	step = Step.DIVE
 	var of: Dictionary = RANKS[rank]
-	_wait = 0.8 * randf_range(1.0 - of.wild, 1.0 + 2.0 * of.wild)
+	_wait = 0.8 * of.tell * _pace() * randf_range(1.0 - of.wild, 1.0 + 2.0 * of.wild)
 	_clock = _wait
 	_tugged = false
 	hops = randi_range(1, of.hops)
 	var side := (eye.global_basis.x * Vector3(1, 0, 1)).normalized() * (1.0 if randf() < 0.5 else -1.0)
-	_from = _reachable(-side * of.reach * randf_range(0.25, 0.9))
-	_decoy = _reachable(side * of.reach * randf_range(0.5, 0.9)) if rank >= 2 and randf() < 0.6 else _from
+	_from = _anywhere(_shadow.position) if of.roam else _reachable(-side * of.reach * randf_range(0.25, 0.9))
+	_decoy = (_anywhere(_from) if of.roam else _reachable(side * of.reach * randf_range(0.5, 0.9))) if rank >= 2 and randf() < 0.6 else _from
 	_to = _next_stop(side)
 	if tries == 0 and not _blessed and randf() < ANGEL_ODDS:
 		_send_angel()
+
+
+## Plus sa vie baisse, plus il est pressé.
+func _pace() -> float:
+	return 1.0 - RUSH * (1.0 - hp / RANKS[rank].hp)
+
+
+## Pour ceux qui courent dans tout le lac : un point d'eau que la caméra du combat voit, à un bon bond de « from ».
+func _anywhere(from: Vector3) -> Vector3:
+	var of: Dictionary = RANKS[rank]
+	var foot := Vector3(who.global_position.x, level, who.global_position.z)
+	var was := [eye.global_transform, eye.fov]
+	eye.global_transform = _far
+	eye.fov = of.fov
+	var field := _field().grow(-40.0)
+	var best := bait
+	var miss := INF
+	for i in 40:
+		# Tiré sur l'écran plutôt que sur l'eau : il va aussi souvent dans les coins qu'au milieu.
+		var p := _water_under(field.position + field.size * Vector2(randf(), randf()))
+		var gap := p.distance_to(foot)
+		if gap < 4.5 or gap > of.reach or not _free(p) or not field.has_point(_screen(p + Vector3.UP * 2.5)):
+			continue
+		var off := absf(p.distance_to(from) - of.run * randf_range(0.75, 1.25))
+		# Pas derrière une berge ni sous le pont.
+		if off < miss and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_far.origin, p + Vector3.UP * 0.8, 1)).is_empty():
+			miss = off
+			best = p
+	eye.global_transform = was[0]
+	eye.fov = was[1]
+	return best
 
 
 ## Point d'eau libre à cet écart de l'appât, ramené vers lui si la berge ou le bord de l'écran gêne.
@@ -670,6 +715,8 @@ func _reachable(off: Vector3) -> Vector3:
 ## Où il retombera : tout droit ou en demi-tour, plus ou moins loin, un peu en biais.
 func _next_stop(way: Vector3) -> Vector3:
 	var of: Dictionary = RANKS[rank]
+	if of.roam:
+		return _anywhere(_from)
 	way = (way * Vector3(1, 0, 1)).normalized()
 	if randf() < of.flip:
 		way = -way
@@ -709,7 +756,7 @@ func _hop(first := false) -> void:
 	var of: Dictionary = RANKS[rank]
 	# Jamais deux feintes de suite, ni sur le premier bond : il y a toujours un vrai tir à faire.
 	feint = not first and not feint and randf() < of.feint
-	_beat = of.tell * randf_range(1.0 - of.wild, 1.0 + of.wild) * (1.0 if learnt else 1.4) * (1.0 if first else 0.85) * (0.9 if _raging else 1.0)
+	_beat = of.tell * randf_range(1.0 - of.wild, 1.0 + of.wild) * (1.0 if learnt else 1.4) * (1.0 if first else 0.85) * _pace()
 	if _tugged:
 		_beat *= 1.0 + 0.2 * arm.slow
 	_tugged = false
@@ -733,9 +780,11 @@ func _fire(mouse: Vector2) -> void:
 	fx.glow = arm.tint
 	var off := _clock - _beat
 	var slack := _slack()
+	# Une salve : chaque perle arrive un peu avant ou un peu après, et se juge toute seule.
+	var hits := range(arm.burst).filter(func(i): return absf(off + (i - (arm.burst - 1) / 2.0) * SALVO) <= slack).size()
 	var on: bool = mouse.distance_to(here) <= _ring() * 0.85 + 14.0 + arm.wide
 	# La visée est aidée : si le tir porte, il va droit sur le poisson.
-	if on and absf(off) <= slack and not feint:
+	if on and hits and not feint:
 		fx.to = here
 	_pixels.add_child(fx)
 	# Où part le tir, à la distance du poisson : les autres le voient de chez eux.
@@ -747,8 +796,10 @@ func _fire(mouse: Vector2) -> void:
 		_miss("Une feinte !")
 	elif not on:
 		_miss("À côté !")
-	elif absf(off) > slack:
+	elif not hits:
 		_miss("Trop tôt !" if off < 0.0 else "Trop tard !")
+	elif arm.burst > 1:
+		_hit(hits == arm.burst, float(hits) / arm.burst)
 	else:
 		_hit(absf(off) <= RANKS[rank].perfect * (1.0 + 1.5 * arm.grab))
 
@@ -774,9 +825,10 @@ func _slack() -> float:
 	return RANKS[rank].good * (1.0 + arm.wide * 0.004)
 
 
-func _hit(perfect: bool) -> void:
+## « part » : ce qui a touché d'une salve de perles.
+func _hit(perfect: bool, part := 1.0) -> void:
 	_fired = true
-	var force: float = Weapons.punch(arm) * (arm.crit if perfect else 1.0)
+	var force: float = arm.dmg * part * (arm.crit if perfect else 1.0)
 	hp = maxf(0.0, hp - force)
 	_streak = _streak + 1 if perfect else 0
 	_tugged = arm.slow > 0.0
@@ -868,7 +920,7 @@ func _fall() -> void:
 	step = Step.HAUL
 	_drop_glints()
 	Music.cue(340, 0.38)
-	_judge("Adieu, %s…" % FishDB.get_fish(FishDB.index_of(fish.id)).name, Ink.RED, 1.8)
+	_judge("Adieu, %s…" % FishDB.get_fish(FishDB.index_of(fish.id)).name if _met() else "Il t'a échappé…", Ink.RED, 1.8)
 	await get_tree().create_timer(2.8).timeout
 	if is_inside_tree() and step == Step.HAUL:
 		_ready_to_cast()
@@ -1014,9 +1066,10 @@ func _process(delta: float) -> void:
 		var near := step in [Step.COME, Step.BITE, Step.DIVE, Step.LEAP]
 		var rest: Vector3 = who.global_position + ahead * 6.0
 		# Et recule quand la bête est rare : elle court bien plus loin.
-		eye.fov = lerpf(eye.fov, RANKS[rank].fov if step in [Step.BITE, Step.DIVE, Step.LEAP] else 48.0, minf(1.0, delta * 2.2))
-		var look := _home.looking_at(rest.lerp(bait, 0.45) if near else rest, Vector3.UP)
-		eye.global_transform = eye.global_transform.interpolate_with(look, minf(1.0, delta * 2.5))
+		var fight := step in [Step.BITE, Step.DIVE, Step.LEAP]
+		eye.fov = lerpf(eye.fov, RANKS[rank].fov if fight else 48.0, minf(1.0, delta * (4.0 if fight else 2.2)))
+		var look := _far if fight and RANKS[rank].roam else _home.looking_at(rest.lerp(bait, 0.45) if near else rest, Vector3.UP)
+		eye.global_transform = eye.global_transform.interpolate_with(look, minf(1.0, delta * (4.0 if fight else 2.5)))
 	match step:
 		Step.WAIT, Step.COME:
 			_clock += delta
@@ -1086,7 +1139,7 @@ func _scatter(delta: float) -> void:
 func _arc(t: float) -> Vector3:
 	var u := clampf(t, 0.0, 1.0) * 2.0 - 1.0
 	var side := 0.5 + 0.5 * (0.7 * u + 0.3 * u * u * u)
-	return _from.lerp(_to, side) + Vector3.UP * (1.0 - pow(absf(u), 2.5)) * (1.35 + _long * 0.18) * _high
+	return _from.lerp(_to, side) + Vector3.UP * (1.0 - pow(absf(u), 2.5)) * (1.35 + _long * 0.18 + 0.06 * _from.distance_to(_to)) * _high
 
 
 ## Tourne un dessin vers la caméra, le museau dans la direction « way » de l'écran.
@@ -1147,8 +1200,13 @@ func _refresh() -> void:
 	_tin.visible = not shared or not (_life.visible or step == Step.PRIZE)
 	if not _life.visible:
 		return
-	var title: String = FishDB.get_fish(FishDB.index_of(fish.id)).name if _leapt else "???"
+	var title: String = FishDB.get_fish(FishDB.index_of(fish.id)).name if _leapt and _met() else "???"
 	_life.show_state(title, hp / RANKS[rank].hp, Color("d9705f") if _raging else RANKS[rank].color.darkened(0.08), tries > 0)
+
+
+## Déjà dans le Fishodex ? Sinon, son nom reste un mystère tant qu'on ne l'a pas attrapé.
+func _met() -> bool:
+	return Game.unlocked[FishDB.index_of(fish.id)]
 
 
 func _ring() -> float:

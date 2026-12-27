@@ -1,6 +1,6 @@
 extends Node2D
 ## Ce qui part de l'arme : la lance file et plonge, le pistolet crache des bulles, le harpon tend sa
-## corde, le fusil arrose. Purement visuel : la touche est déjà comptée au clic.
+## corde, le fusil arrose, l'arc décoche, l'huître mitraille. Purement visuel : la touche est déjà comptée au clic.
 var kind := "fusil"
 var from := Vector2.ZERO
 var to := Vector2.ZERO
@@ -9,7 +9,7 @@ var glow := Color.WHITE
 var age := 0.0
 var seeds: Array[Vector3] = []
 
-const LIFE := {"lance": 0.42, "pistolet": 0.30, "harpon": 0.55, "fusil": 0.36}
+const LIFE := {"lance": 0.42, "pistolet": 0.30, "arc": 0.40, "harpon": 0.55, "huitre": 0.42, "fusil": 0.36}
 const INK := Color("0d0a0c")
 
 
@@ -53,6 +53,37 @@ func _draw() -> void:
 				var r := (5.0 + 4.0 * seeds[i].y) * (1.0 if p < 1.0 else 1.0 + 3.0 * t)
 				draw_circle(at, r, Color(glow, 0.35 * (1.0 - t)))
 				draw_arc(at, r, 0, TAU, 18, Color(1, 1, 1, 0.95 * (1.0 - t)), 2.5)
+		"arc":
+			# La flèche file en laissant un trait d'arc-en-ciel, puis vibre là où elle s'est plantée.
+			var fly := minf(age / 0.07, 1.0)
+			var tip := from.lerp(to, fly)
+			var hues := [Color("ff5a5a"), Color("ff9a3d"), Color("ffd84d"), Color("6fd66a"), Color("4fc3e8"), Color("b06fe0")]
+			for i in hues.size():
+				draw_line(from.lerp(tip, 0.15) + side * (i - 2.5) * 3.0, tip - way * 60.0 + side * (i - 2.5) * 3.0, Color(hues[i], 0.8 * (1.0 - t)), 3.0)
+			var lean := way.rotated(0.12 * sin(age * 90.0) * (1.0 - t) if fly >= 1.0 else 0.0)
+			var fade := Color(1, 1, 1, 1.0 - maxf(0.0, t * 2.0 - 1.0))
+			_stick(tip - lean * 92.0, tip - lean * 12.0, 5.0, Color("a86f45") * fade)
+			for flank: float in [-1.0, 1.0]:
+				_stick(tip - lean * 84.0, tip - lean * 104.0 + lean.orthogonal() * flank * 11.0, 4.0, Color("e8506e") * fade)
+			draw_colored_polygon(PackedVector2Array([tip + lean * 10.0, tip - lean * 16.0 + lean.orthogonal() * 10.0, tip - lean * 10.0, tip - lean * 16.0 - lean.orthogonal() * 10.0]), Color("fbf3dc") * fade)
+		"huitre":
+			# Trois perles l'une derrière l'autre, qui éclatent en ronds nacrés.
+			for i in 3:
+				var p := clampf((age - i * 0.035) / 0.08, 0.0, 1.0)
+				if p <= 0.0:
+					continue
+				var hit := to + Vector2.from_angle(seeds[i].x) * 12.0 * i
+				var at := from.lerp(hit, p)
+				if p < 1.0:
+					draw_line(at - way * 34.0, at, Color(1, 1, 1, 0.5), 7.0)
+					draw_circle(at, 10.0, INK)
+					draw_circle(at, 7.0, Color("fff6ee"))
+					draw_circle(at - Vector2(2, 2), 2.5, Color("ffc9dd"))
+				else:
+					var burst := clampf((age - 0.08 - i * 0.035) / 0.26, 0.0, 1.0)
+					draw_arc(hit, 6.0 + 24.0 * burst, 0, TAU, 18, Color([Color("ffc9dd"), Color("c9f2ff"), Color("e6d0ff")][i], 1.0 - burst), 4.0)
+			if age < 0.06:
+				draw_circle(from, 26.0, Color(1, 0.92, 0.97, 0.8))
 		"harpon":
 			var out := minf(age / 0.08, 1.0) if t < 0.55 else 1.0 - (t - 0.55) / 0.45
 			var tip := from.lerp(to, out)

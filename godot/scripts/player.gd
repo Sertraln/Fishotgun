@@ -284,7 +284,7 @@ class ArmsOut extends SkeletonModifier3D:
 
 ## Chat au bout du fusil (clin d'œil Postal 2), selon le choix fait dans le carnet.
 func update_cat() -> void:
-	CatGun.attach(model.find_child("Shotgun", true, false) as Node3D, Game.cat_gun)
+	CatGun.attach(model.find_child("Shotgun", true, false) as MeshInstance3D, Game.cat_gun)
 
 
 ## Coupe l'élan accumulé en enchaînant les sauts.

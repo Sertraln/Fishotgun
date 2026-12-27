@@ -127,7 +127,8 @@ func local() -> void:
 	var f := fight()
 	check(f.fighters.size() == 2 and f.full > FightScript.LIFE and w.players.all(func(one): return one.controls_enabled), "deux lapins, un poisson")
 	# Un à terre : il attend dix secondes, puis revient tout seul.
-	for i in 3:
+	check(f.most == 2 and FightScript.HEARTS == [3, 2, 1, 1], "deux vies chacun à deux")
+	for i in f.most:
 		f.fighters[1].safe = 0.0
 		f._wound(f.fighters[1])
 	check(f.fighters[1].down and not f._over, "P2 à terre")
@@ -148,7 +149,7 @@ func local() -> void:
 	check(f.hp < f.full and f.full - f.hp <= FightScript.WORTH[0][1], "touché : %.1f" % (f.full - f.hp))
 	f.fighters[0].safe = INF
 	await until(func(): return not f.fighters[1].down, 14.0, "P2 revient")
-	check(f._now - fell > 9.5 and f.fighters[1].hearts == 3, "au bout de dix secondes : %.1f" % (f._now - fell))
+	check(f._now - fell > 9.5 and f.fighters[1].hearts == f.most, "au bout de dix secondes : %.1f" % (f._now - fell))
 	f.fighters[1].safe = INF
 	# La gueule : trois tirs par lapin, pas un de moins.
 	Engine.time_scale = 4.0
@@ -165,7 +166,7 @@ func local() -> void:
 	f._lose(9999.0)
 	check(f._move.kind == "mue" and not f._over, "la mue")
 	await until(func(): return f.phase == 1, 6.0, "l'armure éclate")
-	check(f.hp == f.full and f.fighters.all(func(one): return one.hearts == 3), "le deuxième temps")
+	check(f.hp == f.full and f.fighters.all(func(one): return one.hearts == f.most), "le deuxième temps")
 	await until(func(): return f._waves.size() > 0 and f._falls.size() > 0, 15.0, "vagues et météores ensemble")
 	# Tous à terre : on y retourne.
 	Engine.time_scale = 4.0

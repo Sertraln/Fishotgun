@@ -360,7 +360,7 @@ func shot(weapon: String) -> void:
 		return
 	var id := "tir_" + weapon
 	if not tones.has(id):
-		tones[id] = _shot_clip(weapon) if weapon in ["harpon", "lance", "pistolet"] else load("res://assets/sfx/shot.wav")
+		tones[id] = _shot_clip(weapon) if weapon != "fusil" else load("res://assets/sfx/shot.wav")
 	var voice := AudioStreamPlayer.new()
 	voice.stream = tones[id]
 	voice.bus = "Effects"
@@ -368,7 +368,7 @@ func shot(weapon: String) -> void:
 	add_child(voice)
 	voice.finished.connect(voice.queue_free)
 	voice.play()
-	if weapon in ["harpon", "lance"]:
+	if weapon in ["harpon", "lance", "arc"]:
 		# Le temps que la pointe arrive (voir ShotFx).
 		await get_tree().create_timer(0.09).timeout
 		sfx("water")
@@ -379,7 +379,7 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()
 	clip.mix_rate = RATE
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	var long: float = {"harpon": 0.5, "lance": 0.26, "pistolet": 0.24}[weapon]
+	var long: float = {"harpon": 0.5, "lance": 0.26, "pistolet": 0.24, "arc": 0.45, "huitre": 0.26}[weapon]
 	var count := int(RATE * long)
 	var bytes := PackedByteArray()
 	bytes.resize(count * 2)
@@ -394,6 +394,8 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 			tone = 420.0 + 1000.0 * exp(-s * 9.0)
 		elif weapon == "lance":
 			tone = 260.0 + 620.0 * sin(PI * s / long)
+		elif weapon == "huitre":
+			tone = 1500.0
 		low += 2.0 * sin(PI * tone / RATE) * band
 		band += 2.0 * sin(PI * tone / RATE) * (randf_range(-1.0, 1.0) - low - 0.7 * band)
 		var v := 0.0
@@ -405,6 +407,18 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 				v += band * (0.55 + 0.45 * sin(TAU * 34.0 * s)) * minf(1.0, s * 25.0) * exp(-s * 5.0) * 0.6
 			"lance":
 				v = band * sin(PI * s / long) ** 2 * 1.5
+			"arc":
+				# La corde vibre et s'éteint, la flèche siffle.
+				phase += TAU * (196.0 + 40.0 * exp(-s * 60.0)) / RATE
+				v = (sin(phase) + 0.5 * sin(phase * 2.01) + 0.25 * sin(phase * 3.02)) * exp(-s * 13.0) * 0.6
+				v += band * sin(PI * minf(1.0, s / 0.16)) * 0.7
+			"huitre":
+				# Trois clacs de coquille, à l'écart des perles (BaitHunt.SALVO), et un tintement de nacre.
+				for k in 3:
+					var t := s - k * 0.035
+					if t > 0.0:
+						v += band * exp(-t * 90.0) * 1.3 + sin(TAU * (150.0 + 1200.0 * exp(-t * 120.0)) * t) * exp(-t * 45.0) * 0.7
+						v += sin(TAU * [1660.0, 1976.0, 2489.0][k] * t) * exp(-t * 28.0) * 0.16
 			"pistolet":
 				# Trois bulles : de petites notes rondes qui montent.
 				for bubble: Array in [[0.0, 380.0], [0.06, 520.0], [0.115, 450.0]]:

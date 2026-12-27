@@ -26,6 +26,8 @@ static func fill(world: Node3D, at: Vector3) -> void:
 	_hang(stock, "lance", Vector2(0.0, 2.84), 0.36)
 	_hang(stock, "harpon", Vector2(-1.55, 2.42), 0.2)
 	_hang(stock, "pistolet", Vector2(1.42, 2.3), 0.23)
+	_hang(stock, "arc", Vector2(-1.5, 1.45), 0.2)
+	_hang(stock, "huitre", Vector2(1.5, 0.92), 0.2)
 	for side: float in [-1.0, 1.0]:
 		for y: float in [LOW, HIGH, TOP]:
 			Props.part(stock, "box", Vector3(side * SIDE, y - 0.03, -1.35), Vector3(0.5, 0.06, 2.1), PLANK)

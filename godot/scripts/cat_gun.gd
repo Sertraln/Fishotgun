@@ -1,10 +1,8 @@
 class_name CatGun
 ## Clin d'œil à Postal 2 : un chat roux enfilé au bout du fusil à pompe.
-## Le chat se pose au bout du canon du modèle « Shotgun » (canon le long de -Y
+## Le chat se pose au bout de l'arme portée, quelle qu'elle soit (canon le long de -Y
 ## dans l'espace du mesh) et miaule à chaque tir quand il est équipé.
 
-## Bout du canon dans l'espace du mesh Shotgun (mesures sur player_rounded.glb).
-const MUZZLE := Vector3(0, -2.05, -0.2)
 const NODE := "CatMuzzle"
 
 static var _meow: AudioStreamWAV
@@ -20,7 +18,7 @@ static func build_cat(parent: Node3D) -> Node3D:
 
 
 ## Pose (ou retire) le chat au bout d'un mesh Shotgun, selon Game.cat_gun.
-static func attach(gun: Node3D, on: bool) -> void:
+static func attach(gun: MeshInstance3D, on: bool) -> void:
 	if gun == null:
 		return
 	var old := gun.get_node_or_null(NODE)
@@ -28,13 +26,15 @@ static func attach(gun: Node3D, on: bool) -> void:
 		if old:
 			old.queue_free()
 		return
+	var tip := Vector3(0, gun.mesh.get_aabb().position.y + 0.12, -0.14)
 	if old:
+		old.position = tip
 		return
 	var holder := Node3D.new()
 	holder.name = NODE
 	gun.add_child(holder)
 	# Le chat regarde le long du canon (-Y du mesh), le dos du côté -Z (dessus du fusil).
-	holder.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)), MUZZLE)
+	holder.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)), tip)
 	holder.scale = Vector3.ONE * 2.6
 	build_cat(holder).position = Vector3(0, -0.03, -0.1)
 

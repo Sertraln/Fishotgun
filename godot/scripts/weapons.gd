@@ -5,31 +5,45 @@ extends RefCounted
 ## prendre sa place telle quelle dans son dos, dans les vignettes et sous le chat.
 
 const MAX_LEVEL := 7
-## Une touche ôte dmg / delay × hunt de vie (voir punch). shots : tirs par bond ; crit : multiplicateur d'un tir
-## parfait ; wide : visée élargie, en pixels ; grab : tir parfait plus facile ; slow : ralentit le bond suivant ;
-## save : chance qu'un raté soit pardonné ; trick : ce qui la distingue.
-## ups : ce qu'apporte chaque niveau, du 2e au 7e (nom, chiffre touché, ajout).
+## Le niveau d'une arme qui débloque la suivante à la boutique.
+const NEXT_AT := 5
+## dmg : vie ôtée par une touche ; shots : tirs par bond ; burst : perles d'une salve, chacune compte pour sa part ;
+## crit : multiplicateur d'un tir parfait ; wide : visée élargie, en pixels ; grab : tir parfait plus facile ;
+## slow : ralentit le bond suivant ; save : chance qu'un raté soit pardonné ; trick : ce qui la distingue.
+## ups : ce qu'apporte chaque niveau, du 2e au 7e (nom, chiffre touché, ajout) ; costs : leur prix.
+## De la plus faible à la plus forte, et réglé par simulation avec BaitHunt.RANKS : finir une arme (niveaux 6 et 7)
+## coûte à peu près le prix de la suivante, et la rend plus forte que la suivante toute neuve. À chacun de choisir.
 const LIST := {
-	"lance": {"hunt": 0.55, "shots": 1, "trick": "Fragile face aux gros, mais ses tirs parfaits sont plus faciles.",
+	"lance": {"shots": 1, "burst": 1, "trick": "Fragile face aux gros, mais ses tirs parfaits sont plus faciles.",
 		"name": "Pique-Carotte", "kind": "Lance", "skin": 4, "skin_name": "Arc-en-ciel", "tint": Color("f08a3c"),
-		"price": 0, "step": 150, "dmg": 14, "delay": 0.85, "wide": 0.0, "crit": 1.5, "grab": 0.05, "slow": 0.0, "save": 0.0,
-		"ups": [["Pointe taillée", "dmg", 3], ["Fanes lestées", "delay", -0.09], ["Carotte bio", "dmg", 4],
-			["Lancer du poignet", "delay", -0.10], ["Plein cœur", "crit", 0.4], ["Arc-en-ciel", "dmg", 5]]},
-	"pistolet": {"hunt": 0.62, "shots": 2, "trick": "Deux bulles par bond. Trop tôt ? Il en reste une.",
+		"price": 0, "costs": [180, 240, 310, 400, 550, 700], "dmg": 8, "wide": 0.0, "crit": 1.5, "grab": 0.05, "slow": 0.0, "save": 0.0,
+		"ups": [["Pointe taillée", "dmg", 2], ["Fanes lestées", "dmg", 2], ["Carotte bio", "dmg", 2],
+			["Plein cœur", "crit", 0.3], ["Lancer du poignet", "dmg", 2], ["Arc-en-ciel", "dmg", 4]]},
+	"pistolet": {"shots": 2, "burst": 1, "trick": "Deux bulles par bond. Trop tôt ? Il en reste une.",
 		"name": "Crache-Bulle", "kind": "Pistolet", "skin": 5, "skin_name": "Radioactif", "tint": Color("f2c84b"),
-		"price": 300, "step": 250, "dmg": 6, "delay": 0.24, "wide": 0.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
-		"ups": [["Joues gonflées", "delay", -0.02], ["Salive économe", "save", 0.2], ["Petits plombs", "dmg", 1],
-			["Lèvres huilées", "delay", -0.02], ["Grosse salive", "save", 0.2], ["Radioactif", "dmg", 3]]},
-	"harpon": {"hunt": 1.45, "shots": 1, "trick": "Chaque touche ralentit le bond suivant.",
+		"price": 1300, "costs": [300, 380, 480, 600, 850, 1050], "dmg": 11, "wide": 0.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
+		"ups": [["Joues gonflées", "dmg", 2], ["Salive économe", "save", 0.1], ["Petits plombs", "dmg", 2],
+			["Lèvres huilées", "dmg", 3], ["Grosse salive", "save", 0.1], ["Radioactif", "dmg", 5]]},
+	"arc": {"shots": 1, "burst": 1, "trick": "Un tir parfait frappe deux fois plus fort, parfois davantage.",
+		"name": "Arc-en-Arête", "kind": "Arc", "skin": 8, "skin_name": "Aurore", "tint": Color("7fc7b2"),
+		"price": 2000, "costs": [450, 570, 720, 900, 1250, 1600], "dmg": 20, "wide": 0.0, "crit": 2.0, "grab": 0.25, "slow": 0.0, "save": 0.0,
+		"ups": [["Arêtes polies", "dmg", 3], ["Œil de carpe", "crit", 0.25], ["Corde en boyau", "dmg", 4],
+			["Flèche barbelée", "dmg", 4], ["Souffle retenu", "crit", 0.25], ["Aurore", "dmg", 7]]},
+	"harpon": {"shots": 1, "burst": 1, "trick": "Chaque touche ralentit le bond suivant.",
 		"name": "Grand Sourire", "kind": "Harpon", "skin": 6, "skin_name": "Ectoplasme", "tint": Color("6fa8c9"),
-		"price": 1800, "step": 450, "dmg": 24, "delay": 1.15, "wide": 0.0, "crit": 1.5, "grab": 0.16, "slow": 0.8, "save": 0.0,
-		"ups": [["Corde tressée", "grab", 0.06], ["Dents neuves", "dmg", 6], ["Moulinet huilé", "delay", -0.10],
-			["Morsure tenace", "slow", 0.5], ["Acier de fond", "dmg", 6], ["Ectoplasme", "dmg", 8]]},
-	"fusil": {"hunt": 1.0, "shots": 1, "trick": "Vise large, frappe fort. Taillé pour les insaisissables.",
+		"price": 3000, "costs": [650, 820, 1050, 1300, 1800, 2300], "dmg": 36, "wide": 0.0, "crit": 1.5, "grab": 0.1, "slow": 0.8, "save": 0.0,
+		"ups": [["Dents neuves", "dmg", 6], ["Morsure tenace", "slow", 0.5], ["Moulinet huilé", "dmg", 7],
+			["Acier de fond", "dmg", 8], ["Corde tressée", "grab", 0.15], ["Ectoplasme", "dmg", 11]]},
+	"huitre": {"shots": 1, "burst": 3, "trick": "Trois perles par tir. Les trois au but, c'est un tir parfait.",
+		"name": "Mitraill'Huître", "kind": "Mitraillette", "skin": 9, "skin_name": "Nacre", "tint": Color("b48fd6"),
+		"price": 4300, "costs": [900, 1150, 1450, 1800, 2500, 3200], "dmg": 44, "wide": 0.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
+		"ups": [["Perles calibrées", "dmg", 8], ["Coquille épaisse", "save", 0.1], ["Citron pressé", "dmg", 9],
+			["Triple canon", "dmg", 10], ["Bouche grande ouverte", "wide", 14.0], ["Nacre", "dmg", 16]]},
+	"fusil": {"shots": 1, "burst": 1, "trick": "Vise large, frappe très fort. Taillé pour les impossibles.",
 		"name": "Fishotgun", "kind": "Fusil à pompe", "skin": 7, "skin_name": "Magma", "tint": Color("e0664a"),
-		"price": 6000, "step": 900, "dmg": 22, "delay": 0.62, "wide": 26.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
-		"ups": [["Chevrotine", "dmg", 4], ["Canon évasé", "wide", 14.0], ["Pompe huilée", "delay", -0.05],
-			["Poudre fine", "dmg", 5], ["Double détente", "delay", -0.05], ["Magma", "dmg", 7]]},
+		"price": 6000, "costs": [1300, 1650, 2050, 2600, 3500, 4500], "dmg": 84, "wide": 26.0, "crit": 1.5, "grab": 0.0, "slow": 0.0, "save": 0.0,
+		"ups": [["Chevrotine", "dmg", 14], ["Canon évasé", "wide", 14.0], ["Pompe huilée", "dmg", 17],
+			["Poudre fine", "dmg", 20], ["Double détente", "crit", 0.3], ["Magma", "dmg", 30]]},
 }
 
 static var _meshes := {}
@@ -43,11 +57,6 @@ static func stats(id: String, level: int) -> Dictionary:
 	return s
 
 
-## Dégâts d'une touche.
-static func punch(arm: Dictionary) -> float:
-	return arm.dmg / arm.delay * arm.hunt
-
-
 static func level(id: String) -> int:
 	return int(Game.arms.get(id, 0))
 
@@ -55,13 +64,23 @@ static func level(id: String) -> int:
 ## Prix de l'arme ou de son prochain niveau, -1 quand elle est au maximum.
 static func cost(id: String) -> int:
 	var n := level(id)
-	return LIST[id].price if n == 0 else -1 if n >= MAX_LEVEL else LIST[id].step * n
+	return LIST[id].price if n == 0 else -1 if n >= MAX_LEVEL else LIST[id].costs[n - 1]
+
+
+## L'arme d'avant, qu'il faut mener au niveau NEXT_AT pour pouvoir acheter celle-ci ; rien si elle est déjà en vente.
+static func waits_for(id: String) -> String:
+	var ids := LIST.keys()
+	var at := ids.find(id)
+	# Une sauvegarde d'avant peut avoir une arme plus loin dans la liste : elle ne ferme rien derrière elle.
+	if at == 0 or ids.slice(at).any(func(one): return level(one) > 0) or level(ids[at - 1]) >= NEXT_AT:
+		return ""
+	return ids[at - 1]
 
 
 ## Ce qu'apporte une amélioration, en clair.
 static func describe(up: Array) -> String:
 	match up[1]:
-		"dmg", "delay": return "frappe plus fort"
+		"dmg": return "+%d de dégâts" % up[2]
 		"wide": return "vise plus large"
 		"crit": return "tirs parfaits +%d %%" % roundi(up[2] * 100.0)
 		"grab": return "tir parfait plus facile"
@@ -122,17 +141,15 @@ static func icon(id: String, at: int, side: Vector2i, spin := false) -> Control:
 
 static func mesh(id: String) -> Mesh:
 	if not _meshes.has(id):
-		if id == "fusil":
-			var source: Node3D = (load("res://assets/models/player_rounded.glb") as PackedScene).instantiate()
-			_meshes[id] = (source.find_child("Shotgun", true, false) as MeshInstance3D).mesh
-			source.free()
-		else:
-			var clay := Clay.new()
-			match id:
-				"lance": _lance(clay)
-				"pistolet": _pistolet(clay)
-				"harpon": _harpon(clay)
-			_meshes[id] = clay.bake()
+		var clay := Clay.new()
+		match id:
+			"lance": _lance(clay)
+			"pistolet": _pistolet(clay)
+			"arc": _arc(clay)
+			"harpon": _harpon(clay)
+			"huitre": _huitre(clay)
+			"fusil": _fusil(clay)
+		_meshes[id] = clay.bake()
 	return _meshes[id]
 
 
@@ -158,16 +175,25 @@ static func _lance(c: Clay) -> void:
 		var y := -0.62 - i * 0.13
 		c.tube([[Vector3(0, y, 0), 0.13, 0.13, BONE], [Vector3(0, y - 0.055, 0), 0.19, 0.19, BONE.darkened(0.12 * (i % 2))], [Vector3(0, y - 0.12, 0), 0.13, 0.13, BONE]], 8)
 	# La carotte : anneaux creusés, puis pointe taillée au couteau.
-	var root := Color("f0812e")
-	var groove := Color("c75a1d")
-	c.tube([[Vector3(0, -1.05, 0), 0.1, 0.1, groove], [Vector3(0, -1.12, 0), 0.36, 0.36, root], [Vector3(0, -1.35, 0), 0.45, 0.45, root],
-		[Vector3(0, -1.62, 0), 0.43, 0.43, groove], [Vector3(0, -1.68, 0), 0.41, 0.41, root], [Vector3(0, -2.05, 0), 0.36, 0.36, groove],
-		[Vector3(0, -2.12, 0), 0.34, 0.34, root], [Vector3(0, -2.42, 0), 0.29, 0.29, groove], [Vector3(0, -2.48, 0), 0.28, 0.28, root],
-		[Vector3(0, -2.72, 0), 0.25, 0.25, Color("ffc27a")], [Vector3(0, -3.75, 0), 0.0, 0.0, Color("ffc27a")]], 9)
+	var root := Color("ff8a2e")
+	var groove := Color("d9641c")
+	var flesh := Color("ffd08a")
+	c.tube([[Vector3(0, -1.02, 0), 0.12, 0.12, groove], [Vector3(0, -1.1, 0), 0.42, 0.42, root], [Vector3(0, -1.34, 0), 0.54, 0.54, root],
+		[Vector3(0, -1.78, 0), 0.52, 0.52, root], [Vector3(0, -2.02, 0), 0.47, 0.47, groove], [Vector3(0, -2.08, 0), 0.45, 0.45, root], [Vector3(0, -2.36, 0), 0.38, 0.38, groove],
+		[Vector3(0, -2.42, 0), 0.36, 0.36, root], [Vector3(0, -2.68, 0), 0.31, 0.31, flesh], [Vector3(0, -3.95, 0), 0.0, 0.0, flesh]], 10)
+	# Copeaux restés accrochés au bord de la taille.
+	for i in 3:
+		var way := Vector3(cos(i * 2.2 + 0.5), 0, sin(i * 2.2 + 0.5))
+		c.fin([Vector3(0, -2.56, 0) + way * 0.3, Vector3(0, -2.72, 0) + way * 0.27, Vector3(0, -2.6, 0) + way * 0.5], 0.05, flesh)
+	for side: float in [-1.0, 1.0]:
+		_eye(c, Vector3(side * 0.44, -1.6, -0.2), side, 0.17)
+		# Une joue rose, et un sparadrap de l'autre côté du sourire.
+		c.ball(Vector3(side * 0.51, -1.48, 0.12), Vector3(0.04, 0.08, 0.06), Color("ff6f5e"), Color("ff6f5e"), 6)
+		c.tube([[Vector3(side * 0.47, -1.7, 0.2), 0.03, 0.03, INK], [Vector3(side * 0.46, -1.82, 0.23), 0.03, 0.03, INK], [Vector3(side * 0.47, -1.93, 0.16), 0.03, 0.03, INK]], 4)
 	# Fanes rabattues vers l'arrière, et une touffe au bout du manche.
 	for i in 6:
 		var way := Vector3(cos(i * TAU / 6.0), 0, sin(i * TAU / 6.0))
-		_leaf(c, Vector3(0, -1.0, 0) + way * 0.14, way, 1.0, Color("4fae4a") if i % 2 else Color("7bd05a"))
+		_leaf(c, Vector3(0, -1.0, 0) + way * 0.16, way, 1.25, Color("4fae4a") if i % 2 else Color("7bd05a"))
 	for i in 3:
 		var way := Vector3(cos(i * TAU / 3.0 + 0.4), 0, sin(i * TAU / 3.0 + 0.4))
 		_leaf(c, Vector3(0, 2.8, 0), way * 0.6, 0.7, Color("7bd05a"))
@@ -232,8 +258,9 @@ static func _harpon(c: Clay) -> void:
 			c.tube([[Vector3(side * out, y, -0.08), 0.085, 0.05, BONE], [Vector3(side * out * 0.95, y, 0.12), 0.0, 0.0, BONE]], 4)
 			if i < 4:
 				c.tube([[Vector3(side * out * 0.92, y - 0.02, 0.34 + i * 0.05), 0.075, 0.05, BONE], [Vector3(side * out * 0.88, y - 0.02, 0.16 + i * 0.05), 0.0, 0.0, BONE]], 4)
-		c.ball(Vector3(side * 0.43, -0.28, -0.36), Vector3(0.12, 0.13, 0.13), Color.WHITE, Color.WHITE, 8)
-		c.ball(Vector3(side * 0.50, -0.31, -0.37), Vector3(0.07, 0.085, 0.085), INK, INK, 7)
+		_eye(c, Vector3(side * 0.42, -0.26, -0.36), side, 0.18)
+		# Le sourcil froncé, et une cicatrice.
+		c.tube([[Vector3(side * 0.5, -0.02, -0.62), 0.05, 0.05, hide.darkened(0.45)], [Vector3(side * 0.56, -0.24, -0.54), 0.06, 0.06, hide.darkened(0.45)], [Vector3(side * 0.5, -0.46, -0.44), 0.04, 0.04, hide.darkened(0.45)]], 5)
 		# Ouïes.
 		for i in 3:
 			c.tube([[Vector3(side * 0.5, 0.42 + i * 0.17, -0.3), 0.03, 0.03, hide.darkened(0.45)], [Vector3(side * 0.54, 0.42 + i * 0.17, 0.02), 0.03, 0.03, hide.darkened(0.45)]], 4)
@@ -249,6 +276,186 @@ static func _harpon(c: Clay) -> void:
 	# Crosse et poignée.
 	c.tube([[Vector3(0, 1.1, 0.08), 0.2, 0.24, WOOD_DARK], [Vector3(0, 1.7, 0.2), 0.17, 0.22, WOOD], [Vector3(0, 2.3, 0.34), 0.2, 0.36, WOOD], [Vector3(0, 2.5, 0.38), 0.21, 0.4, WOOD_DARK], [Vector3(0, 2.52, 0.38), 0.0, 0.0, WOOD_DARK]], 8)
 	c.tube([[Vector3(0, 0.95, 0.3), 0.17, 0.2, WOOD_DARK], [Vector3(0, 1.2, 0.95), 0.17, 0.19, WOOD], [Vector3(0, 1.24, 1.05), 0.0, 0.0, WOOD_DARK]], 8)
+
+
+## Un œil rond qui regarde devant, avec son reflet. « side » : de quel côté de la tête.
+static func _eye(c: Clay, at: Vector3, side: float, r: float) -> void:
+	c.ball(at, Vector3(r * 0.8, r, r), Color.WHITE, Color.WHITE, 9)
+	c.ball(at + Vector3(side * r * 0.52, -r * 0.28, 0.0), Vector3(r * 0.45, r * 0.62, r * 0.62), INK, INK, 8)
+	c.ball(at + Vector3(side * r * 0.9, -r * 0.5, -r * 0.25), Vector3.ONE * r * 0.2, Color.WHITE, Color.WHITE, 6)
+
+
+## Un squelette de poisson plié en arc, la tête en haut et la queue en bas ; sa corde a les sept couleurs.
+static func _arc(c: Clay) -> void:
+	var bone := Color("fbf3dc")
+	var shade := Color("d9c9a4")
+	# Un bras d'arc, du centre au bout : il recule en s'écartant.
+	var limb := func(u: float) -> Vector3: return Vector3(0, -0.75 + 1.35 * u * u, u * 2.15)
+	for side: float in [-1.0, 1.0]:
+		var spine: Array = []
+		for i in 11:
+			var u := side * i / 10.0
+			spine.append([limb.call(u), 0.15 - 0.006 * i + 0.035 * (i % 2), 0.15 - 0.006 * i + 0.035 * (i % 2), bone if i % 2 else shade])
+		c.tube(spine, 7)
+		# Les arêtes, plus courtes vers les bouts, couchées vers l'arrière.
+		for i in 5:
+			var u := side * (0.27 + i * 0.125)
+			var foot: Vector3 = limb.call(u)
+			var out := (limb.call(u + side * 0.02) - foot as Vector3).normalized().cross(Vector3.RIGHT) * -side
+			for flank: float in [-1.0, 1.0]:
+				var tip := foot - out * -(0.72 - 0.09 * i) + Vector3(flank * (0.42 - 0.05 * i), 0, side * 0.2)
+				c.tube([[foot, 0.055, 0.055, bone], [foot.lerp(tip, 0.55) + Vector3(flank * 0.08, 0, 0), 0.05, 0.05, bone], [tip, 0.0, 0.0, bone]], 5)
+	# La tête, au bout du haut : crâne, orbite vide, mâchoire ouverte.
+	var head: Vector3 = limb.call(-1.0)
+	var up := (head - limb.call(-0.9) as Vector3).normalized()
+	c.tube([[head - up * 0.08, 0.2, 0.2, bone], [head + up * 0.16, 0.34, 0.36, bone], [head + up * 0.5, 0.31, 0.32, bone], [head + up * 0.82, 0.16, 0.18, bone], [head + up * 0.95, 0.0, 0.0, bone]], 9)
+	for side: float in [-1.0, 1.0]:
+		c.ball(head + up * 0.36 + Vector3(side * 0.26, -0.03, 0), Vector3(0.1, 0.13, 0.13), INK, INK, 8)
+		c.ball(head + up * 0.36 + Vector3(side * 0.34, -0.06, -0.03), Vector3(0.035, 0.045, 0.045), Color.WHITE, Color.WHITE, 6)
+		for i in 3:
+			c.tube([[head + up * (0.6 + i * 0.1) + Vector3(side * (0.25 - i * 0.05), -0.1, 0), 0.03, 0.03, INK], [head + up * (0.62 + i * 0.1) + Vector3(side * (0.24 - i * 0.05), 0.08, 0), 0.03, 0.03, INK]], 4)
+	# La queue, au bout du bas.
+	var tail: Vector3 = limb.call(1.0)
+	var down := (tail - limb.call(0.9) as Vector3).normalized()
+	var wide := down.cross(Vector3.RIGHT)
+	for flank: float in [-1.0, 1.0]:
+		c.fin([tail - down * 0.05, tail + down * 0.7 + wide * flank * 0.5, tail + down * 0.42 + wide * flank * 0.05], 0.12, bone)
+	# La poignée de cuir, et la corde tendue jusqu'à l'encoche, une couleur par brin.
+	c.tube([[limb.call(-0.2), 0.2, 0.2, WOOD_DARK], [limb.call(-0.17), 0.24, 0.24, WOOD], [limb.call(0.0), 0.22, 0.22, WOOD], [limb.call(0.17), 0.24, 0.24, WOOD_DARK], [limb.call(0.2), 0.2, 0.2, WOOD_DARK]], 8)
+	var nock := Vector3(0, 1.35, 0)
+	var hues := [Color("ff5a5a"), Color("ff9a3d"), Color("ffd84d"), Color("6fd66a"), Color("4fc3e8"), Color("5b7be8"), Color("b06fe0")]
+	for end: Vector3 in [head, tail]:
+		var string: Array = []
+		for i in 8:
+			string.append([end.lerp(nock, i / 7.0), 0.045, 0.045, hues[mini(i, 6)]])
+		c.tube(string, 5)
+	# La flèche : hampe, empennage en nageoires, pointe en hameçon double.
+	c.tube([[nock, 0.06, 0.06, WOOD], [Vector3(0, -2.3, 0), 0.06, 0.06, WOOD]], 6)
+	c.tube([[Vector3(0, -2.2, 0), 0.11, 0.11, STEEL], [Vector3(0, -2.36, 0), 0.13, 0.13, STEEL_LIGHT], [Vector3(0, -2.95, 0), 0.0, 0.0, STEEL_LIGHT]], 6)
+	for k in 3:
+		var way := Vector3(cos(k * TAU / 3.0 + PI / 2.0), 0, sin(k * TAU / 3.0 + PI / 2.0))
+		c.fin([Vector3(0, 0.35, 0) + way * 0.05, Vector3(0, 0.7, 0) + way * 0.36, Vector3(0, 1.2, 0) + way * 0.36, Vector3(0, 1.05, 0) + way * 0.05], 0.05, Color("e8506e") if k else Color("4fc3e8"))
+	for side: float in [-1.0, 1.0]:
+		c.fin([Vector3(0, -2.55, side * 0.08), Vector3(0, -2.3, side * 0.1), Vector3(0, -2.02, side * 0.34)], 0.07, STEEL_LIGHT)
+
+
+## Une valve d'huître : un éventail bombé, à côtes et à bord ondulé. « up » : 1 pour celle du dessus, -1 pour celle du dessous.
+static func _valve(c: Clay, up: float, gape: float, skin: Color, band: Color) -> void:
+	const ROWS := 6
+	const RIBS := 14
+	var hinge := Vector3(0, 0.95, 0.0)
+	var point := func(i: int, j: int, inside: bool) -> Vector3:
+		var a := lerpf(-1.75, 1.75, i / float(RIBS))
+		var v := j / float(ROWS)
+		var wave := 0.05 * v * (1.0 if i % 2 else -1.0)
+		var r := v * (1.78 + 0.1 * cos(a * 2.0) + wave)
+		var high := sin(minf(v * 1.12, 1.0) * PI * 0.86) * (0.5 if inside else 0.68) + (0.0 if inside else 0.05 + wave * 0.7)
+		var p := Vector3(sin(a) * r * 0.62, -cos(a) * r - 0.0, -up * high)
+		# La charnière est à l'arrière ; la valve pivote autour d'elle pour ouvrir la bouche.
+		return hinge + p.rotated(Vector3.RIGHT, up * gape)
+	for j in ROWS:
+		for i in RIBS:
+			for inside: bool in [false, true]:
+				var p := [point.call(i, j, inside), point.call(i + 1, j, inside), point.call(i + 1, j + 1, inside), point.call(i, j + 1, inside)]
+				var n: Vector3 = (p[2] - p[0] as Vector3).cross(p[1] - p[3]).normalized()
+				if n.z * -up * (-1.0 if inside else 1.0) < 0.0:
+					n = -n
+				c._quad(p, [n, n, n, n], Color("ffe3ee") if inside else band if j in [2, 4] else skin.lightened(0.1) if i % 2 else skin)
+	# Le bourrelet nacré du bord.
+	var rim: Array = []
+	for i in RIBS + 1:
+		rim.append([(point.call(i, ROWS, true) + point.call(i, ROWS, false)) / 2.0, 0.07, 0.07, Color("fff2f7")])
+	c.tube(rim, 5)
+
+
+## Une huître grande ouverte sur trois canons, un chargeur en oursin dessous et des perles plein la bouche.
+static func _huitre(c: Clay) -> void:
+	var skin := Color("7a6a94")
+	var band := Color("b7a3cf")
+	_valve(c, 1.0, 0.36, skin, band)
+	_valve(c, -1.0, 0.16, skin.darkened(0.1), band.darkened(0.08))
+	# La langue, et les yeux qui dépassent de la bouche.
+	c.ball(Vector3(0, -0.15, 0.12), Vector3(0.66, 0.85, 0.2), Color("f08fb0"), Color("d9709a"), 12)
+	for side: float in [-1.0, 1.0]:
+		c.tube([[Vector3(side * 0.3, -0.35, -0.15), 0.09, 0.09, Color("f08fb0")], [Vector3(side * 0.4, -0.72, -0.68), 0.08, 0.08, Color("f08fb0")]], 6)
+		_eye(c, Vector3(side * 0.42, -0.82, -0.82), side, 0.23)
+	# Trois canons en triangle, tenus par une bague de laiton.
+	var brass := Color("e6bf62")
+	for i in 3:
+		var a := i * TAU / 3.0 + PI / 2.0
+		var off := Vector3(cos(a) * 0.2, 0, sin(a) * 0.2 + 0.02)
+		c.tube([[off + Vector3(0, -0.4, 0), 0.13, 0.13, STEEL], [off + Vector3(0, -2.5, 0), 0.13, 0.13, STEEL_LIGHT], [off + Vector3(0, -2.52, 0), 0.18, 0.18, STEEL],
+			[off + Vector3(0, -2.72, 0), 0.18, 0.18, STEEL], [off + Vector3(0, -2.73, 0), 0.11, 0.11, INK], [off + Vector3(0, -2.6, 0), 0.0, 0.0, INK]], 8)
+	for y: float in [-1.45, -2.15]:
+		c.tube([[Vector3(0, y, 0.02), 0.36, 0.36, brass], [Vector3(0, y - 0.05, 0.02), 0.41, 0.41, brass], [Vector3(0, y - 0.17, 0.02), 0.41, 0.41, brass], [Vector3(0, y - 0.22, 0.02), 0.36, 0.36, brass]], 10)
+	# Les perles qui attendent leur tour sur la lèvre du bas.
+	for i in 5:
+		c.ball(Vector3(-0.56 + i * 0.28, -0.62 + 0.1 * absf(i - 2.0), 0.24), Vector3.ONE * (0.13 if i % 2 else 0.16), Color("fffaf2"), Color("e8d7ee"), 8)
+	# L'oursin.
+	var urchin := Vector3(0, -0.35, 1.02)
+	c.ball(urchin, Vector3(0.4, 0.42, 0.4), Color("5a3a78"), Color("452a60"), 10)
+	for i in 3:
+		for j in 8:
+			var a := -0.75 + i * 0.75
+			var b := j * TAU / 8.0 + i * 0.4
+			var way := Vector3(cos(a) * cos(b), cos(a) * sin(b), sin(a) + 0.15).normalized()
+			c.tube([[urchin + way * 0.36, 0.055, 0.055, Color("8a5fb8")], [urchin + way * 0.66, 0.0, 0.0, Color("c9a3ea")]], 5)
+	# Crosse, poignée et détente.
+	c.tube([[Vector3(0, 0.8, 0.02), 0.26, 0.28, WOOD_DARK], [Vector3(0, 1.3, 0.08), 0.19, 0.22, WOOD], [Vector3(0, 2.05, 0.22), 0.21, 0.36, WOOD], [Vector3(0, 2.3, 0.26), 0.22, 0.42, WOOD_DARK], [Vector3(0, 2.33, 0.26), 0.0, 0.0, WOOD_DARK]], 8)
+	c.tube([[Vector3(0, 0.62, 0.35), 0.18, 0.21, WOOD_DARK], [Vector3(0, 0.95, 1.12), 0.18, 0.2, WOOD], [Vector3(0, 1.0, 1.24), 0.0, 0.0, WOOD_DARK]], 8)
+	c.tube([[Vector3(0, 0.12, 0.5), 0.045, 0.045, STEEL], [Vector3(0, 0.08, 0.86), 0.045, 0.045, STEEL], [Vector3(0, 0.42, 1.0), 0.045, 0.045, STEEL], [Vector3(0, 0.78, 0.88), 0.045, 0.045, STEEL]], 6)
+
+
+## La Fishotgun : une rascasse rouge qui a avalé un fusil à pompe. Le canon lui sort de la gueule, la crosse de la queue.
+static func _fusil(c: Clay) -> void:
+	var hide := Color("d9462f")
+	var dark := Color("a82a22")
+	var belly := Color("ffd9a0")
+	var brass := Color("e6b84a")
+	# Le corps, de la queue à la gueule grande ouverte.
+	c.tube([[Vector3(0, 1.5, 0.12), 0.17, 0.24, dark], [Vector3(0, 1.15, 0.05), 0.3, 0.4, hide], [Vector3(0, 0.6, -0.04), 0.47, 0.6, hide], [Vector3(0, 0.0, -0.08), 0.55, 0.68, hide],
+		[Vector3(0, -0.5, -0.06), 0.53, 0.64, hide], [Vector3(0, -0.86, -0.02), 0.47, 0.56, Color("ff8a6a")], [Vector3(0, -1.0, 0.0), 0.46, 0.55, Color("ff8a6a")], [Vector3(0, -1.04, 0.0), 0.36, 0.45, Color("7a1f24")], [Vector3(0, -0.7, 0.0), 0.0, 0.0, Color("7a1f24")]], 12, belly, 0.45)
+	for side: float in [-1.0, 1.0]:
+		_eye(c, Vector3(side * 0.44, -0.46, -0.36), side, 0.22)
+		# La paupière lourde de celui qui en a vu d'autres.
+		c.tube([[Vector3(side * 0.42, -0.2, -0.62), 0.07, 0.07, dark], [Vector3(side * 0.58, -0.44, -0.58), 0.08, 0.08, dark], [Vector3(side * 0.52, -0.72, -0.44), 0.05, 0.05, dark]], 6)
+		# Ouïe, écailles et nageoire de côté.
+		c.tube([[Vector3(side * 0.5, 0.0, -0.42), 0.04, 0.04, dark], [Vector3(side * 0.585, -0.06, -0.08), 0.045, 0.045, dark], [Vector3(side * 0.5, 0.0, 0.26), 0.04, 0.04, dark]], 5)
+		for spot: Array in [[0.28, -0.32], [0.3, 0.02], [0.56, -0.16], [0.6, 0.16], [0.82, -0.26], [0.86, 0.02], [1.1, -0.1]]:
+			c.ball(Vector3(side * (0.545 - 0.17 * spot[0] * spot[0]) * sqrt(maxf(0.2, 1.0 - pow(absf(spot[1] + 0.06) / 0.72, 2.0))), spot[0], spot[1]), Vector3(0.04, 0.1, 0.1), Color("ff8a5a"), Color("ff8a5a"), 6)
+		c.fin([Vector3(side * 0.5, 0.12, 0.22), Vector3(side * 0.98, 0.62, 0.52), Vector3(side * 0.92, 0.86, 0.3), Vector3(side * 0.46, 0.46, 0.18)], 0.08, Color("ffb03d"))
+		# Dents.
+		for i in 3:
+			c.tube([[Vector3(side * (0.12 + i * 0.13), -1.0, -0.47 + i * i * 0.05), 0.055, 0.055, BONE], [Vector3(side * (0.12 + i * 0.12), -1.17, -0.41 + i * i * 0.05), 0.0, 0.0, BONE]], 4)
+	# La crête épineuse.
+	for i in 5:
+		var y := -0.18 + i * 0.32
+		var tall := [0.44, 0.58, 0.52, 0.4, 0.26][i] as float
+		c.fin([Vector3(0, y - 0.13, -0.58 + 0.05 * i * i * 0.3), Vector3(0, y + 0.16, -0.68 - tall + 0.03 * i * i), Vector3(0, y + 0.24, -0.52 + 0.05 * i * i * 0.35)], 0.09, Color("ffb03d") if i % 2 else dark)
+	# Le canon et son magasin, une bague de laiton, le guidon en étoile de mer.
+	c.tube([[Vector3(0, -0.7, -0.14), 0.2, 0.2, STEEL], [Vector3(0, -3.15, -0.14), 0.2, 0.2, STEEL_LIGHT], [Vector3(0, -3.17, -0.14), 0.27, 0.27, STEEL], [Vector3(0, -3.42, -0.14), 0.3, 0.3, STEEL],
+		[Vector3(0, -3.43, -0.14), 0.19, 0.19, INK], [Vector3(0, -3.2, -0.14), 0.0, 0.0, INK]], 10)
+	c.tube([[Vector3(0, -0.7, 0.24), 0.14, 0.14, STEEL], [Vector3(0, -2.86, 0.24), 0.14, 0.14, STEEL], [Vector3(0, -2.88, 0.24), 0.17, 0.17, brass], [Vector3(0, -3.0, 0.24), 0.17, 0.17, brass], [Vector3(0, -3.04, 0.24), 0.0, 0.0, brass]], 8)
+	c.tube([[Vector3(0, -2.62, 0.04), 0.27, 0.42, brass], [Vector3(0, -2.76, 0.04), 0.27, 0.42, brass]], 10)
+	c.ball(Vector3(0, -3.28, -0.48), Vector3(0.07, 0.08, 0.08), Color("ffd45c"), Color("ffd45c"), 6)
+	# La pompe, en bois cannelé.
+	var pump: Array = [[Vector3(0, -1.42, 0.24), 0.2, 0.2, WOOD_DARK]]
+	for i in 7:
+		pump.append([Vector3(0, -1.46 - i * 0.12, 0.26), 0.31 if i % 2 else 0.27, 0.3 if i % 2 else 0.26, WOOD if i % 2 else WOOD_DARK])
+	pump.append([Vector3(0, -2.26, 0.24), 0.2, 0.2, WOOD_DARK])
+	c.tube(pump, 9)
+	# Trois cartouches de rechange, dans une bretelle au flanc.
+	for i in 3:
+		var at := Vector3(0.5, 0.98 - i * 0.24, 0.32)
+		c.tube([[at + Vector3(0, 0, -0.17), 0.09, 0.09, Color("3cc4c0")], [at + Vector3(0, 0, 0.1), 0.09, 0.09, brass], [at + Vector3(0, 0, 0.2), 0.1, 0.1, brass], [at + Vector3(0, 0, 0.21), 0.0, 0.0, brass]], 7)
+	# La crosse : la queue tient dans le bois.
+	c.tube([[Vector3(0, 1.36, 0.14), 0.2, 0.26, WOOD_DARK], [Vector3(0, 1.8, 0.26), 0.18, 0.26, WOOD], [Vector3(0, 2.4, 0.42), 0.21, 0.4, WOOD], [Vector3(0, 2.72, 0.5), 0.23, 0.46, WOOD_DARK], [Vector3(0, 2.86, 0.54), 0.22, 0.44, INK], [Vector3(0, 2.88, 0.54), 0.0, 0.0, INK]], 9)
+	for flank: float in [-1.0, 1.0]:
+		c.fin([Vector3(0, 1.55, 0.14 + flank * 0.14), Vector3(0, 2.02, 0.16 + flank * 0.78), Vector3(0, 2.3, 0.2 + flank * 0.66), Vector3(0, 1.85, 0.2 + flank * 0.12)], 0.1, Color("ffb03d"))
+	# Poignée, pontet, détente.
+	c.tube([[Vector3(0, 0.72, 0.5), 0.17, 0.2, WOOD_DARK], [Vector3(0, 1.02, 1.12), 0.17, 0.2, WOOD], [Vector3(0, 1.08, 1.26), 0.0, 0.0, WOOD_DARK]], 8)
+	c.tube([[Vector3(0, 0.1, 0.56), 0.045, 0.045, STEEL], [Vector3(0, 0.12, 0.92), 0.045, 0.045, STEEL], [Vector3(0, 0.48, 1.04), 0.045, 0.045, STEEL], [Vector3(0, 0.86, 0.9), 0.045, 0.045, STEEL]], 6)
+	c.tube([[Vector3(0, 0.42, 0.55), 0.045, 0.045, INK], [Vector3(0, 0.36, 0.86), 0.035, 0.035, INK]], 5)
 
 
 ## Pâte à modeler : tubes à anneaux de couleur, boules et nageoires, réunis en un seul maillage.

@@ -192,7 +192,71 @@ func build(world: Node3D) -> void:
 	body.set_collision_layer_value(8, true)
 	body.add_child(shape)
 	add_child(body)
+	_close_off(world)
 	_pour(world.get_node("Water"))
+
+
+## Combien ce point est à l'intérieur de ce qu'on ne doit pas atteindre (en mètres, négatif dehors) : toute l'île, sauf
+## l'arrivée du gué, le quai, le sentier et la terrasse de l'entrée.
+static func shut(p: Vector2) -> float:
+	var island := (1.34 - ((p - PEAK) / ISLAND).length()) * ISLAND.y
+	var free := maxf((1.35 - ((p - QUAY) / QUAY_SIZE).length()) * QUAY_SIZE.y, (1.3 - ((p - Vector2(128.5, 125.5)) / Vector2(5.0, 9.0)).length()) * 5.0)
+	free = maxf(free, 5.0 - p.distance_to(FORD_TO))
+	free = maxf(free, TERRACE + 0.9 - p.distance_to(Vector2(ASCENT[-1].x, ASCENT[-1].z)))
+	# Le couloir de l'entrée.
+	free = maxf(free, 2.8 - p.distance_to(Geometry2D.get_closest_point_to_segment(p, CRATER_DOOR, CRATER_DOOR + Vector2(0, -3.5).rotated(-CRATER_TURN))))
+	for i in ASCENT.size() - 1:
+		free = maxf(free, ASCENT_HALF + 1.5 - p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(ASCENT[i].x, ASCENT[i].z), Vector2(ASCENT[i + 1].x, ASCENT[i + 1].z))))
+	return minf(island, -free)
+
+
+## La crête de l'est passe à trois mètres de l'île : un saut suffisait à monter sur le volcan par-derrière, sans le gué.
+## Un mur suit donc le tour de l'île, et d'autres ferment le bord du monde. Là où l'on peut marcher jusqu'à lui,
+## des orgues de basalte le montrent (_char_trees).
+func _close_off(world: Node3D) -> void:
+	var faces := PackedVector3Array()
+	for line in _shut_lines():
+		var a := Vector3(line[0].x, HEIGHT - 4.0, line[0].y)
+		var b := Vector3(line[1].x, HEIGHT - 4.0, line[1].y)
+		var up := Vector3.UP * (CONE + 30.0)
+		faces.append_array([a, b, b + up, a, b + up, a + up])
+	var ring := ConcavePolygonShape3D.new()
+	ring.backface_collision = true
+	ring.set_faces(faces)
+	var body := Props.obstacle(self)
+	body.name = "Shut"
+	Props._fit(body, ring)
+	# Les bords du plateau, puis ceux du terrain d'origine.
+	var soil: MeshInstance3D = world.get_node("Terrain")
+	var land: AABB = soil.transform * soil.mesh.get_aabb()
+	var near := land.position + Vector3.ONE * 3.0
+	var far := land.end - Vector3.ONE * 3.0
+	for wall: Array in [[Vector2(183, 71), Vector2(183, 196)], [Vector2(56, 196), Vector2(183, 196)], [Vector2(183, 75), Vector2(far.x, 75)],
+			[Vector2(near.x, near.z), Vector2(far.x, near.z)], [Vector2(far.x, near.z), Vector2(far.x, far.z)],
+			[Vector2(near.x, far.z), Vector2(far.x, far.z)], [Vector2(near.x, near.z), Vector2(near.x, far.z)]]:
+		var slab := BoxShape3D.new()
+		slab.size = Vector3(wall[1].x - wall[0].x + 1.0, 120.0, wall[1].y - wall[0].y + 1.0)
+		var mid: Vector2 = (wall[0] + wall[1]) / 2.0
+		Props._fit(body, slab, Vector3(mid.x, 40.0, mid.y))
+
+
+## Le tour de la zone fermée, en petits segments : la ligne où « shut » change de signe, sur une grille d'un mètre.
+static func _shut_lines() -> Array:
+	var lines := []
+	for x in range(int(PEAK.x) - 34, int(PEAK.x) + 34):
+		for z in range(int(PEAK.y) - 28, int(PEAK.y) + 30):
+			for corners: Array in [[Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1)], [Vector2(x, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)]]:
+				var cut := []
+				for i in 3:
+					var a: Vector2 = corners[i]
+					var b: Vector2 = corners[(i + 1) % 3]
+					var fa := shut(a)
+					var fb := shut(b)
+					if (fa > 0.0) != (fb > 0.0):
+						cut.append(a.lerp(b, fa / (fa - fb)))
+				if cut.size() == 2:
+					lines.append(cut)
+	return lines
 
 
 func _pour(sea: MeshInstance3D) -> void:
@@ -352,6 +416,17 @@ func _char_trees(world: Node3D) -> void:
 		elif rocks.size() < 40:
 			var size := dice.randf_range(0.5, 1.5)
 			rocks.append(Transform3D(pose.scaled(Vector3(size, size * dice.randf_range(0.7, 1.5), size)), at - Vector3.UP * 0.15))
+	# La file d'orgues qui ferme l'arrière de l'île, partout où l'on pourrait marcher jusqu'au mur.
+	var row: Array[Transform3D] = []
+	for line in _shut_lines():
+		var p: Vector2 = line[0]
+		var h: Variant = world.ground_height(p.x, p.y)
+		if h == null or h < LEVEL - 0.5 or h > HEIGHT + 5.5 or p.distance_to(CRATER_DOOR) < 5.0:
+			continue
+		if row.any(func(t): return Vector2(t.origin.x, t.origin.z).distance_to(p) < 1.7):
+			continue
+		row.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.35, dice.randf_range(1.0, 1.6), 1.35)), Vector3(p.x, h - 0.3, p.y)))
+	rocks.append_array(row)
 	_scatter("BurntTrees", _burnt_tree(), trunks)
 	_scatter("Basalt", _basalt(), rocks)
 	Props.hull_batch($Basalt, ($Basalt as MultiMeshInstance3D).multimesh.mesh, rocks)

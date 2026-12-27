@@ -275,6 +275,8 @@ func volcano(w) -> void:
 				before = h
 		assert(before > Volcano.HEIGHT - 1.5 and steepest < 0.8, "%.2f %.2f" % [before, steepest])
 		print("Montée du volcan : arrive à %.1f m, pente max %.2f" % [before, steepest])
+	# Un mur fait le tour de l'île : le gué est la seule entrée.
+	assert(w.find_child("Shut", true, false) != null and Volcano.shut(Volcano.FORD_TO) < 0.0 and Volcano.shut(Volcano.PEAK) > 0.0)
 	signed += 1
 
 
@@ -286,14 +288,14 @@ func arsenal(game, db) -> void:
 		var power := {}
 		for id in guns.LIST:
 			var s: Dictionary = guns.stats(id, level)
-			power[id] = guns.punch(s)
+			power[id] = s.dmg * s.shots
 			if level > 1:
 				var before: Dictionary = guns.stats(id, level - 1)
-				assert(s != before and power[id] >= guns.punch(before), id)
-			assert(s.delay > 0.05 and s.save < 0.9)
+				assert(s != before and power[id] >= before.dmg * before.shots, id)
+			assert(s.save < 0.9)
 		assert(power.values().max() == power.fusil)
 	for id in guns.LIST:
-		assert(guns.LIST[id].ups.size() == guns.MAX_LEVEL - 1 and guns.skin(id, 6) == 0 and guns.skin(id, 7) > 0)
+		assert(guns.LIST[id].ups.size() == guns.MAX_LEVEL - 1 and guns.LIST[id].costs.size() == guns.MAX_LEVEL - 1 and guns.skin(id, 6) == 0 and guns.skin(id, 7) > 0)
 	# Tailles : la moitié est aussi rare que la moitié en plus, et chaque écart de 0,5 l'est cinq fois plus. Mutations : 8, 3 et 0,8 %.
 	seed(7)
 	var over := [0, 0, 0]
@@ -348,13 +350,31 @@ func satchel(game) -> void:
 	game.buy("bag")
 	game.upgrade("pistolet")
 	assert(game.bag_slots == 4 and not game.arms.has("pistolet"))
-	game.scales = 300 + 250
+	# Le pistolet attend que la lance soit au niveau 5, même quand on a de quoi le payer.
+	var guns = load("res://scripts/weapons.gd")
+	game.scales = guns.LIST.pistolet.price + guns.LIST.pistolet.costs[0]
+	game.upgrade("pistolet")
+	assert(guns.waits_for("pistolet") == "lance" and not game.arms.has("pistolet"))
+	game.arms.lance = guns.NEXT_AT
+	assert(guns.waits_for("pistolet") == "" and guns.waits_for("arc") == "pistolet")
 	game.upgrade("pistolet")
 	assert(game.weapon == "pistolet")
 	game.upgrade("pistolet")
 	assert(game.arms.pistolet == 2 and game.scales == 0)
 	game.load_profile()
-	assert(game.bag_slots == 4 and game.bag == [{"id": game.bag[0].id, "cm": 42, "mut": 2}] and game.arms == {"lance": 1, "pistolet": 2} and game.weapon == "pistolet")
+	assert(game.bag_slots == 4 and game.bag == [{"id": game.bag[0].id, "cm": 42, "mut": 2}] and game.arms == {"lance": 5, "pistolet": 2} and game.weapon == "pistolet")
+	# Une prise rare compte aussi pour la normale ; une variante suffit pour 100 %, toutes font 200 %.
+	assert(game.has_form(1, 0) and game.has_form(1, 1) and not game.has_form(1, 2) and not game.has_form(0, 1))
+	var all := [game.forms, game.unlocked.duplicate()]
+	game.forms = {}
+	game.unlocked.fill(true)
+	assert(game.dex_percent() == 100)
+	var fishes = root.get_node("FishDB")
+	for i in fishes.count():
+		game.forms[fishes.get_fish(i).id] = 15
+	assert(game.dex_percent() == 200)
+	game.forms = all[0]
+	game.unlocked.assign(all[1])
 	signed += 1
 	print("Sac et armes OK")
 
@@ -650,8 +670,8 @@ func trial(w, game) -> void:
 	# Chaque touche use sa vie selon l'arme ; un tir parfait ne rend pas d'essai.
 	h.tries = 0
 	h._hit(true)
-	assert(h.tries == 0 and is_equal_approx(h.hp, h.RANKS[3].hp - weapons.punch(h.arm) * h.arm.crit))
-	assert(weapons.punch(weapons.stats("lance", 1)) * 3.0 < weapons.punch(weapons.stats("fusil", 1)))
+	assert(h.tries == 0 and is_equal_approx(h.hp, h.RANKS[3].hp - h.arm.dmg * h.arm.crit))
+	assert(weapons.stats("lance", 1).dmg * 3.0 < weapons.stats("fusil", 1).dmg)
 	await finish(h)
 	var prize: Dictionary = h.fish
 	await until(func(): return h._card._told, 6.0)

@@ -6,6 +6,8 @@ signal waypoint(lake: int)
 var page := ""
 var sheet: Panel
 var selected := 0
+## La variante regardée sur la fiche : son rang dans FishDB.MUTATIONS.
+var form := 0
 var focus_before: Control
 var message := ""
 var explorer: CharacterBody3D
@@ -318,14 +320,21 @@ func _dex() -> void:
 	Ink.place(window, 24, 58, 312, 150)
 	# Un boss remplit toute son image : un peu plus petit, il ne passe pas sous son étiquette.
 	var side := 132.0 if boss else 150.0
+	if not Game.has_form(selected, form):
+		form = 0
 	var fish := Ink.sticker(window, FishDB.image_path(selected), 156 - side / 2.0, -4, side)
 	if known:
-		Ink.fish_sticker(fish, selected, side, 1.06)
+		Ink.fish_sticker(fish, selected, side, 1.06, form)
+		if form:
+			Glints.over(window, form, Vector2(156, 71), Vector2(88, 46), 17.0, 3)
 	else:
 		Ink.cutout(fish, side, Ink.Look.PRINT, 1.06)
 		fish.material.set_shader_parameter("print_ink", Color("e6d3a4d0"))
+	if not boss:
+		fish.position.x -= 18
+		_forms(window)
 	# Sa rareté, en étiquette à cheval sur le bas du portrait.
-	var rank := Ink.label(paper, FishDB.label(selected), 17, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	var rank := Ink.label(paper, FishDB.label(selected) + ("  " + FishDB.MUTATIONS[form].name if form else ""), 17, Ink.DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	var tag := Ink.worn(Ink.LABEL, tint.lerp(CARD, 0.35), 5)
 	tag.content_margin_left = 20
 	tag.content_margin_right = 20
@@ -339,7 +348,7 @@ func _dex() -> void:
 		for y in [328, 386]:
 			for x in range(24, 336, 9):
 				paper.draw_rect(Rect2(x, y, 6, TEXEL), Color("c9a971")))
-	var facts := [["Record", BagBar.size_text(Game.best.get(data.id, data.cm)) if known else "???"], ["Pêchés", str(int(Game.totals.get(data.id, 0)))], ["Prix moyen", "%d \ue000" % FishDB.stats(selected).price if known else "???"]]
+	var facts := [["Record", BagBar.size_text(Game.best.get(data.id, data.cm)) if known else "???"], ["Pêchés", str(int(Game.totals.get(data.id, 0)))], ["Prix moyen", "%d \ue000" % (FishDB.stats(selected).price * FishDB.MUTATIONS[form].value) if known else "???"]]
 	for i in 3:
 		var x: float = [18, 128, 226][i]
 		var wide: float = [110, 98, 116][i]
@@ -352,8 +361,36 @@ func _dex() -> void:
 	if known:
 		# La piste reste lisible une fois l'espèce trouvée, en plus petit.
 		_note(paper, data.hint, 13, 26, 434, 308, 34)
+	var whole := "Fishodex : %d %%" % Game.dex_percent()
 	if Game.dex_complete():
-		Ink.label(sheet, "Collection complète !" if Game.gps else "Collection complète ! Montre-la à Lionel, au casino.", 18, Ink.GOLD).position = Vector2(34, 563)
+		whole += "   Complet ! " + ("Reste les variantes." if Game.gps and Game.dex_percent() < 200 else "" if Game.gps else "Montre-le à Lionel, au casino.")
+	Ink.label(sheet, whole, 18, Ink.GOLD).position = Vector2(34, 563)
+
+## Les quatre variantes, empilées à droite du portrait : celles qu'on a déjà attrapées se regardent d'un clic.
+func _forms(window: Control) -> void:
+	for mut in FishDB.MUTATIONS.size():
+		var got := Game.has_form(selected, mut)
+		var chip := Button.new()
+		chip.name = "Forme_%d" % mut
+		var tint: Color = Color("8fd0e8") if mut == 1 else FishDB.MUTATIONS[mut].color
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			chip.add_theme_stylebox_override(state, Ink.box(CARD if got else CARD_HIDDEN, Ink.RUST if mut == form and got else tint.darkened(0.25), 3, 0))
+		chip.add_theme_stylebox_override("focus", Ink.focus_box())
+		chip.disabled = not got
+		chip.tooltip_text = (FishDB.MUTATIONS[mut].name if mut else "Normal") + ("" if got else " : pas encore attrapé")
+		chip.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		window.add_child(chip)
+		Ink.place(chip, 262, 3 + mut * 36, 46, 34)
+		var icon := Ink.sticker(chip, FishDB.image_path(selected), 7, 1, 32)
+		if got:
+			Ink.fish_sticker(icon, selected, 32, 1.12, mut)
+		else:
+			Ink.cutout(icon, 32, Ink.Look.PRINT, 1.12)
+		chip.pressed.connect(func():
+			form = mut
+			keep_focus = str(sheet.get_path_to(chip))
+			Music.cue([430, 620, 700, 820][mut], 1.3)
+			_show("dex"))
 
 ## Un texte à la ligne, centré dans sa case.
 func _note(paper: Control, copy: String, px: int, x: float, y: float, w: float, h: float) -> void:
@@ -433,6 +470,15 @@ func _fish_slot(i: int, rect: Rect2, side := 66.0) -> void:
 		Ink.cutout(image, side, Ink.Look.PRINT, 1.12)
 	else:
 		Ink.fish_sticker(image, i, side, 1.12)
+	# Une étoile par variante déjà attrapée.
+	var stars := [1, 2, 3].filter(func(mut): return Game.has_form(i, mut))
+	if stars:
+		b.draw.connect(func():
+			for k in stars.size():
+				var at := Vector2(rect.size.x - 13 - k * 15, rect.size.y - 9)
+				var tint: Color = Color("bfeaff") if stars[-1 - k] == 1 else FishDB.MUTATIONS[stars[-1 - k]].color
+				for ring: Array in [[7.0, Ink.DARK], [4.0, tint]]:
+					b.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -ring[0]), at + Vector2(ring[0], 0), at + Vector2(0, ring[0]), at + Vector2(-ring[0], 0)]), ring[1]))
 	if FishDB.get_fish(i).id in Game.fresh:
 		var mark := Ink.label(b, "Nouveau", 13, Ink.PAPER)
 		mark.add_theme_stylebox_override("normal", Ink.box(Color("c8442f"), Ink.DARK, 2, 0))
@@ -522,6 +568,7 @@ func _curio_icon(id: String) -> TextureRect:
 
 func _select(i: int) -> void:
 	selected = i
+	form = 0
 	# Regardé de près : ce n'est plus une nouveauté.
 	if FishDB.get_fish(i).id in Game.fresh:
 		Game.fresh.erase(FishDB.get_fish(i).id)
@@ -601,7 +648,7 @@ func _pick_arm(id: String) -> void:
 	shop_arm = id
 	_show("shop")
 
-## Le râtelier : quatre armes en haut, celle qu'on regarde en détail dessous.
+## Le râtelier : toutes les armes en haut, celle qu'on regarde en détail dessous.
 func _armory() -> void:
 	if shop_arm == "":
 		shop_arm = Game.weapon
@@ -610,15 +657,15 @@ func _armory() -> void:
 		var info: Dictionary = Weapons.LIST[id]
 		var at := Weapons.level(id)
 		var b := Ink.button(sheet, "", _pick_arm.bind(id), Ink.GOLD if id == shop_arm else Ink.PAPER)
-		Ink.place(b, 34 + i * 241, 150, 229, 92)
-		var icon := Weapons.icon(id, at, Vector2i(100, 72))
+		Ink.place(b, 34 + i * 160, 150, 152, 96)
+		var icon := Weapons.icon(id, at, Vector2i(134, 50))
 		b.add_child(icon)
-		icon.position = Vector2(9, 9)
-		Ink.label(b, info.kind if id != "fusil" else "Fusil", 18, Ink.DARK).position = Vector2(118, 12)
-		var state := "%d \ue000" % info.price if at == 0 else "Niv. %d%s" % [at, " max" if at == Weapons.MAX_LEVEL else ""]
-		Ink.label(b, state, 16, Color("8a4a12") if at == 0 else Color("24544f")).position = Vector2(118, 36)
+		icon.position = Vector2(9, 8)
+		Ink.label(b, info.kind if id != "fusil" else "Fusil", 15, Ink.DARK).position = Vector2(10, 59)
+		var state := "Niv. %d%s" % [at, " max" if at == Weapons.MAX_LEVEL else ""] if at else "Bientôt" if Weapons.waits_for(id) else "%d \ue000" % info.price
+		Ink.label(b, state, 14, Color("24544f") if at else Color("8a4a12")).position = Vector2(10, 75)
 		if id == Game.weapon:
-			Ink.label(b, "En main", 14, Color("a8321f")).position = Vector2(118, 60)
+			Ink.place(Ink.label(b, "En main", 13, Color("a8321f"), HORIZONTAL_ALIGNMENT_RIGHT), 82, 76, 62, 16)
 	var id := shop_arm
 	var info: Dictionary = Weapons.LIST[id]
 	var level := Weapons.level(id)
@@ -640,25 +687,30 @@ func _armory() -> void:
 	var now := Weapons.stats(id, maxi(level, 1))
 	var next := Weapons.stats(id, mini(maxi(level, 0) + 1, Weapons.MAX_LEVEL))
 	# Nom, valeur, valeur au niveau suivant, plein de la jauge.
-	var rows := [["Dégâts", Weapons.punch(now), Weapons.punch(next), 78.0], ["Tir parfait", Weapons.punch(now) * now.crit, Weapons.punch(next) * next.crit, 117.0], ["Tirs par bond", now.shots, next.shots, 2.0]]
+	var rows := [["Dégâts", now.dmg, next.dmg, 300.0], ["Tir parfait", now.dmg * now.crit, next.dmg * next.crit, 300.0], ["Perles" if now.burst > 1 else "Tirs", now.shots * now.burst, next.shots * next.burst, 3.0]]
+	# En racine : sinon, la jauge des premières armes ne se verrait pas.
+	var fill := func(v: float, most: float) -> float: return sqrt(minf(v / most, 1.0)) * 306.0
 	for i in 3:
 		var y := 84 + i * 26
 		Ink.label(card, rows[i][0], 16, Ink.DARK).position = Vector2(344, y)
 		var rail := Ink.panel(card, 462, y + 4, 312, 15, Color("cdb98f"))
-		var gain := minf(rows[i][2] / rows[i][3], 1.0) * 306.0
+		var gain: float = fill.call(rows[i][2], rows[i][3])
 		if gain > 0.0 and level > 0:
 			Ink.panel(rail, 3, 3, gain, 9, Color("8fd18a"), Color("8fd18a"))
-		Ink.panel(rail, 3, 3, minf(rows[i][1] / rows[i][3], 1.0) * 306.0, 9, info.tint, info.tint)
-		Ink.label(card, str(roundi(rows[i][1])), 16, Ink.DARK).position = Vector2(786, y)
+		Ink.panel(rail, 3, 3, fill.call(rows[i][1], rows[i][3]), 9, info.tint, info.tint)
+		var better := level in range(1, Weapons.MAX_LEVEL) and roundi(rows[i][2]) > roundi(rows[i][1])
+		Ink.label(card, str(roundi(rows[i][1])) + (" > %d" % roundi(rows[i][2]) if better else ""), 16, Ink.DARK).position = Vector2(786, y)
 	for i in Weapons.MAX_LEVEL:
 		var pip := Ink.panel(card, 344 + i * 62, 170, 56, 24, info.tint if i < level else Color("cdb98f"))
 		Ink.place(Ink.label(pip, str(i + 1), 14, Ink.DARK if i < level else Color("8d7a58"), HORIZONTAL_ALIGNMENT_CENTER), 0, 2, 56, 20)
 	var due := Weapons.cost(id)
 	var up: Array = info.ups[level - 1] if level in range(1, Weapons.MAX_LEVEL) else []
-	var line := "Prochain :  %s  (%s)" % [up[0], Weapons.describe(up)] if up else "Au sommet de son art." if level else "Pas encore à toi."
+	var before := Weapons.waits_for(id)
+	var line := "Prochain :  %s  (%s)" % [up[0], Weapons.describe(up)] if up else "Au sommet de son art." if level \
+		else "En vente quand ton arme %s sera au niveau %d." % [Weapons.LIST[before].name, Weapons.NEXT_AT] if before else "Pas encore à toi."
 	Ink.label(card, line, 17, Color("8f4015")).position = Vector2(344, 204)
 	var buy := Ink.button(card, "Au maximum" if due < 0 else ("Acheter      %d \ue000" if level == 0 else "Améliorer      %d \ue000") % due, _forge.bind(id), Ink.GOLD, 20)
-	buy.disabled = due < 0 or Game.scales < due
+	buy.disabled = due < 0 or Game.scales < due or before != ""
 	Ink.place(buy, 344, 236, 340, 48)
 	if level > 0:
 		var wear := Ink.button(card, "En main" if id == Game.weapon else "Équiper", _wield.bind(id), Ink.MINT, 20)
@@ -669,6 +721,10 @@ func _forge(id: String) -> void:
 	Game.upgrade(id)
 	var level := Weapons.level(id)
 	message = "%s est à toi !" % Weapons.LIST[id].name if level == 1 else "%s :  %s" % [Weapons.LIST[id].name, Weapons.LIST[id].ups[level - 2][0]]
+	# Le niveau qui met l'arme suivante en rayon.
+	var after: int = Weapons.LIST.keys().find(id) + 1
+	if level == Weapons.NEXT_AT and after < Weapons.LIST.size() and Weapons.level(Weapons.LIST.keys()[after]) == 0:
+		message += "     Nouveau en rayon : %s" % Weapons.LIST[Weapons.LIST.keys()[after]].name
 	Music.cue(790, 1.8)
 	if level == Weapons.MAX_LEVEL:
 		Music.sfx("catch")
@@ -776,12 +832,12 @@ func _bag() -> void:
 		var at := Weapons.level(id)
 		var b := Ink.button(sheet, "", _wield.bind(id), Ink.GOLD if id == Game.weapon else Ink.PAPER)
 		b.disabled = at == 0
-		Ink.place(b, x, 362, 138, 122)
-		var icon := Weapons.icon(id, at, Vector2i(118, 76))
+		Ink.place(b, x, 362, 92, 122)
+		var icon := Weapons.icon(id, at, Vector2i(76, 76))
 		b.add_child(icon)
-		icon.position = Vector2(10, 10)
-		Ink.place(Ink.label(b, "En main" if id == Game.weapon else "Niv. %d" % at if at else "En boutique", 14, Ink.DARK if at else Ink.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 0, 92, 138, 20)
-		x += 146
+		icon.position = Vector2(8, 10)
+		Ink.place(Ink.label(b, "En main" if id == Game.weapon else "Niv. %d" % at if at else "Boutique", 14, Ink.DARK if at else Ink.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 0, 92, 92, 20)
+		x += 97
 	Ink.label(sheet, "%s      Chance %d/5" % [Baits.LIST[Game.bait].name + ("" if Game.bait == Baits.FREE else " x%d" % Game.baits[Game.bait]), Game.luck], 18, Ink.MINT).position = Vector2(42, 500)
 	var keys := "Sans ouvrir le sac :   [%s]  poisson" % (Game.key_name("hold_next") if Pad.showing() else "1 à 9")
 	Ink.label(sheet, keys, 14, Ink.MUTED).position = Vector2(42, 532)

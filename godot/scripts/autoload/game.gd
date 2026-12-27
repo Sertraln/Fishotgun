@@ -221,12 +221,14 @@ var profile := "user://lake.cfg"
 const SLOTS := 3
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh","bosses"]
+const PROGRESS := ["shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh","bosses","forms"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","catches","records","pending"]
 ## Espèces découvertes que le joueur n'a pas encore vues dans son Fishodex, de la plus ancienne à la dernière.
 var fresh := []
+## Variantes déjà attrapées de chaque espèce, une par bit (1 << rang dans FishDB.MUTATIONS). La normale va avec l'espèce.
+var forms := {}
 ## Les boss, par identifiant : 1 une fois vus, 2 une fois battus.
 var bosses := {}
 var catches := 0
@@ -400,9 +402,26 @@ func dex_complete() -> bool:
 	return range(unlocked.size()).all(func(i): return unlocked[i] or FishDB.is_boss(i))
 
 
+## Cette variante est-elle au Fishodex ? Une prise, quelle qu'elle soit, donne aussi la normale.
+func has_form(index: int, mut: int) -> bool:
+	return unlocked[index] and (mut == 0 or int(forms.get(FishDB.get_fish(index).id, 0)) & 1 << mut != 0)
+
+
+## Le Fishodex en pour cent : 100 quand chaque espèce y est, sous n'importe quelle variante, puis jusqu'à 200 avec toutes
+## les variantes. Les boss n'en ont pas, et ne comptent pas encore (dex_complete).
+func dex_percent() -> int:
+	_ensure_dex()
+	var all := range(unlocked.size()).filter(func(i): return not FishDB.is_boss(i))
+	var known := all.filter(func(i): return unlocked[i]).size()
+	if known < all.size():
+		return known * 100 / all.size()
+	var found: int = all.reduce(func(sum, i): return sum + [1, 2, 3].filter(func(mut): return has_form(i, mut)).size(), 0)
+	return 100 + found * 100 / (all.size() * 3)
+
+
 func add_fish(index: int, lake: int, cm: int, mut := 0) -> void:
 	bag.append({"id": FishDB.get_fish(index).id, "cm": cm, "mut": mut})
-	record_fish(index, lake, cm)
+	record_fish(index, lake, cm, mut)
 
 
 ## Un boss battu ne tient pas dans un sac : il entre au Fishodex comme un trophée.
@@ -412,9 +431,14 @@ func beat_boss(id: String) -> void:
 	record_fish(index, -1, FishDB.get_fish(index).cm)
 
 
-func record_fish(index: int, lake: int, cm: int) -> void:
+func record_fish(index: int, lake: int, cm: int, mut := 0) -> void:
 	_ensure_dex()
 	var id_fish: String = FishDB.get_fish(index).id
+	if mut and unlocked[index] and not has_form(index, mut) and not id_fish in fresh:
+		# Une variante de plus sur une espèce connue : la fiche est à revoir.
+		fresh.append(id_fish)
+	if mut:
+		forms[id_fish] = int(forms.get(id_fish, 0)) | 1 << mut
 	best[id_fish] = maxi(int(best.get(id_fish,0)), cm)
 	totals[id_fish] = int(totals.get(id_fish,0))+1
 	if not unlocked[index]:
@@ -567,7 +591,7 @@ func buy(what: String) -> void:
 ## Achète l'arme, ou son niveau suivant.
 func upgrade(id: String) -> void:
 	var due := Weapons.cost(id)
-	if due < 0 or scales < due:
+	if due < 0 or scales < due or Weapons.waits_for(id):
 		return
 	scales -= due
 	arms[id] = int(arms.get(id, 0)) + 1
@@ -709,7 +733,7 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses"]:
+	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses","forms"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	# Avant, il suffisait d'entrer dans une région pour en chasser les nuages : ses lacs étaient notés « false ».
@@ -729,6 +753,11 @@ func load_profile() -> void:
 		if unlocked[i]:
 			totals.get_or_add(id, 1)
 			best.get_or_add(id, FishDB.get_fish(i).cm)
+	# Les variantes ne se notaient pas avant : celles qui sont encore dans un sac comptent.
+	for kit in kits:
+		for fish in kit.bag:
+			if fish.mut:
+				forms[fish.id] = int(forms.get(fish.id, 0)) | 1 << int(fish.mut)
 	# Rien pêché et jamais parlé au marchand : sa lance attend encore à la boutique.
 	if catches == 0 and pending.is_empty() and cfg.get_value("village","tutorial_done",false) != true and arms.keys() in [[], ["lance"]]:
 		arms = {}

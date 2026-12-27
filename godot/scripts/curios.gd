@@ -183,19 +183,14 @@ func _wall_hooks(look: Node3D) -> void:
 
 ## Le fusil du lapin, couché dans l'herbe, avec le chat au bout du canon.
 func _build_chat(n: Node3D) -> void:
-	var source: Node3D = (load("res://assets/models/player_rounded.glb") as PackedScene).instantiate()
-	var mesh := source.find_child("Shotgun", true, false) as MeshInstance3D
 	var gun := MeshInstance3D.new()
 	gun.name = "Shotgun"
-	if mesh:
-		gun.mesh = mesh.mesh
-	source.free()
 	n.add_child(gun)
+	Weapons.dress(gun, "fusil", 0)
 	gun.scale = Vector3.ONE * 0.3
 	# Canon (-Y du mesh) vers l'avant, posé à plat.
 	gun.rotation = Vector3(PI / 2.0, 0, 0)
 	gun.position = Vector3(0, 0.12, -0.15)
-	Toon.apply(gun)
 	CatGun.attach(gun, true)
 
 

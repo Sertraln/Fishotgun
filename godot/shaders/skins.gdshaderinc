@@ -1,5 +1,5 @@
 // Peaux spéciales, partagées par les poissons (carnet, prise, dans les bras) et les armes au niveau 7.
-// 1 shiny, 2 golden, 3 celestial, 4 arc-en-ciel, 5 radioactif, 6 ectoplasme, 7 magma.
+// 1 shiny, 2 golden, 3 celestial, 4 arc-en-ciel, 5 radioactif, 6 ectoplasme, 7 magma, 8 aurore, 9 nacre.
 float skin_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5);
 }
@@ -63,6 +63,19 @@ vec3 reskin(vec3 c, int id, vec2 p, float t) {
 		vec3 rock = skin_ramp(v, vec3(0.10, 0.07, 0.08), vec3(0.22, 0.16, 0.18), vec3(0.36, 0.28, 0.30), vec3(0.60, 0.48, 0.46));
 		float heat = 0.75 + 0.25 * sin(t * 2.0 + p.y * 0.08);
 		return crack < 0.105 ? vec3(1.0, 0.86, 0.34) * heat : crack < 0.17 ? vec3(0.98, 0.40, 0.08) * heat : rock;
+	}
+	if (id == 8) {
+		// Des rideaux de lumière qui ondulent sur une nuit bleue.
+		float veil = skin_noise(vec2(p.x * 0.05 + t * 0.25, p.y * 0.02));
+		float curtain = 0.5 + 0.5 * sin(p.y * 0.12 + veil * 7.0 - t * 1.2);
+		vec3 night = skin_ramp(v, vec3(0.03, 0.06, 0.16), vec3(0.08, 0.20, 0.36), vec3(0.14, 0.42, 0.52), vec3(0.72, 1.0, 0.92));
+		return mix(night, mix(vec3(0.25, 1.0, 0.62), vec3(0.78, 0.42, 1.0), veil), 0.7 * smoothstep(0.45, 0.95, curtain) * (0.35 + v));
+	}
+	if (id == 9) {
+		// Une perle : blanc crémeux, irisé de rose, de vert et de bleu.
+		float sheen = fract(p.x * 0.006 + p.y * 0.009 + v * 0.55 + skin_noise(p * 0.05) * 0.5 + t * 0.08);
+		vec3 o = skin_ramp(v, vec3(0.34, 0.28, 0.42), vec3(0.70, 0.64, 0.78), vec3(0.93, 0.88, 0.94), vec3(1.0, 0.99, 0.97));
+		return clamp(o * (0.80 + 0.32 * skin_hue(sheen)) + 0.04, 0.0, 1.0);
 	}
 	return c;
 }
