@@ -160,7 +160,7 @@ const LAKES := {
 ## La région sous les nuages de la carte : celle du volcan, au numéro de son lac.
 const CLOUDED := 1
 const FROZEN := 6
-## Les régions qui ont leurs propres nuages, levés le jour où l'on y met les pattes (lake_map.gd).
+## Les régions qui ont leurs propres nuages, levés le jour où l'on y trouve un arrêt de FishoBus (lake_map.gd).
 const SHROUDS := {CLOUDED: &"veil", FROZEN: &"rime"}
 ## L'étang de la grotte. Il n'est pas dans LAKES : la carte n'a que les plans d'eau du dehors.
 const COELACAVE := 10

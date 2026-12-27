@@ -40,7 +40,7 @@ func plant(w: Node3D) -> void:
 	get_child(-1).position.y = 0.04
 	Props.pillar(self, Vector3.ZERO, 0.45, 1.8)
 	_sew_lids()
-	_actor = Attention.give(self, w, 2.85, func(look: Vector3): _look = look, _wear)
+	_actor = Attention.give(self, w, 2.85, func(look: Vector3): _look = look, _wear, "Beetle")
 	var talk := Interactable.new()
 	talk.name = "Talk"
 	talk.prompt = "[E]   Parler à %s" % TITLE

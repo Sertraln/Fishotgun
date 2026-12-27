@@ -404,21 +404,21 @@ func old_save(game) -> void:
 	print("Ancienne sauvegarde OK")
 
 
-## Le volcan : ??? puis nom, enregistré, et nuages levés à l'ouverture de la carte.
+## Le volcan : ??? tant qu'on n'y a pas trouvé d'arrêt de FishoBus, même en y entrant.
 func discovery(w, game) -> void:
 	var stops: Dictionary = game.stops
 	game.stops = {}
-	assert(game.lake_name(4) == "Lac des Pins" and game.lake_name(1) == "???" and game.discover(1) and not game.discover(1))
-	assert(game.lake_name(1) == "Grande Mâchoire" and w.hud.fresh_map())
+	assert(game.lake_name(4) == "Lac des Pins" and game.lake_name(1) == "???")
+	# Une ancienne sauvegarde, où l'on n'avait fait qu'entrer.
+	game.discovered = {1: false}
+	game.save()
 	game.load_profile()
-	assert(game.discovered == {1: false})
+	assert(game.discovered.is_empty() and game.lake_name(1) == "???")
+	game.stops = {"volcan": true}
+	game.save()
+	game.load_profile()
+	assert(game.discovered == {1: true} and game.lake_name(1) == "Grande Mâchoire")
 	game.stops = stops
-	key("map")
-	await process_frame
-	assert(game.discovered == {1: true} and not w.hud.fresh_map())
-	key("map")
-	await process_frame
-	assert(not paused)
 	signed += 1
 	print("Découverte des lacs OK")
 

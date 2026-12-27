@@ -72,7 +72,7 @@ func plant(parent: Node3D, w: Node3D, p: Vector3, facing := PI) -> void:
 func listen() -> void:
 	_actor = Attention.give(self, world, 4.0, func(look: Vector3): _look = look, func(mood: String):
 		_blink = float(mood == "blink")
-		_talk = float(mood == "talk"))
+		_talk = float(mood == "talk"), "Casino")
 
 
 ## Un point du modèle, en cotes de magouille.py : à sa droite, en hauteur, devant lui.

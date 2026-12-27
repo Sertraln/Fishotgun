@@ -40,6 +40,11 @@ static func log_book() -> Array[Dictionary]:
 	return all
 
 
+## Ce personnage a quelque chose à proposer, ou attend qu'on revienne le voir (attention.gd).
+static func calls(node: String) -> bool:
+	return log_book().any(func(q): return q.node == node and q.get("calls", false))
+
+
 ## L'étape en cours de la quête principale ; SAGA.size() quand l'histoire est finie.
 static func saga_step() -> int:
 	if first_steps() != Step.NONE:
@@ -90,6 +95,8 @@ static func _beginning() -> Dictionary:
 	var q := {"who": "Le marchand", "tint": Color("f2a35c"), "node": "ShopkeeperTalk", "at": Vector3(-28, 0, -9), "head": _keeper_head,
 		"state": State.ACTIVE, "title": SAGA[0], "goals": [], "hint": "Va le voir à sa boutique."}
 	match first_steps():
+		Step.GIFT:
+			q.calls = true
 		Step.STOP:
 			q.title = SAGA[1]
 			q.hint = "Approche-toi de l'arrêt Boutique."
@@ -126,6 +133,8 @@ static func _terminus() -> Dictionary:
 		"state": State.ACTIVE, "title": SAGA[4], "goals": [], "hint": "Montre ton Fishodex au casino."}
 	if Game.office_open:
 		q.hint = "Fouille derrière le cordon."
+	else:
+		q.calls = true
 	if Game.gps:
 		q.title = SAGA[5]
 		# Tous les arrêts y mènent : le guidage choisit le plus proche.
@@ -144,6 +153,7 @@ static func _beetle() -> Dictionary:
 	match Game.quest:
 		0:
 			q.state = State.OPEN
+			q.calls = true
 			q.title = "L'explorateur du volcan"
 			q.hint = "Va lui parler, au pied du volcan."
 			return q
@@ -166,5 +176,6 @@ static func _beetle() -> Dictionary:
 		ready = ready and have == need
 		q.goals.append([FishDB.get_fish(FishDB.index_of(id)).name, have, need])
 	if ready:
+		q.calls = true
 		q.hint = "Tout y est : apporte-lui !"
 	return q

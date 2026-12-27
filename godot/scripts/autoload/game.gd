@@ -443,15 +443,6 @@ func zone_name(zone: int) -> String:
 	return FishDB.ZONES[zone][0] if zone == FishDB.Zone.VILLAGE or FishDB.ZONES[zone][1].any(func(lake): return discovered.has(lake)) else "???"
 
 
-## On découvre ce lac : renvoie false s'il était déjà connu. Au volcan et à la Banquise, la carte montrera encore les nuages partir.
-func discover(lake: int) -> bool:
-	if discovered.has(lake):
-		return false
-	discovered[lake] = not FishDB.SHROUDS.has(lake)
-	save()
-	return true
-
-
 func bag_full() -> bool:
 	return bag.size() >= bag_slots
 
@@ -721,6 +712,8 @@ func load_profile() -> void:
 	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
+	# Avant, il suffisait d'entrer dans une région pour en chasser les nuages : ses lacs étaient notés « false ».
+	discovered = discovered.keys().filter(func(lake): return discovered[lake] == true).reduce(func(all, lake): all[lake] = true; return all, {})
 	# Les lacs d'un arrêt déjà trouvé sont connus.
 	for i in FishDB.LAKES:
 		if stops.has(FishDB.LAKES[i][3]) and not discovered.has(i):

@@ -23,7 +23,7 @@ const COMMANDS := {
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "fin", "reset"],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "mue", "fin", "reset"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
 const LINES := 16
@@ -325,7 +325,7 @@ func _run(text: String) -> void:
 				_toggle(false)
 				_was_paused = false
 				get_tree().paused = false
-				Antre.new().play(crater, false, arg if arg in ["combat", "fin"] else "")
+				Antre.new().play(crater, false, arg if arg in ["combat", "mue", "fin"] else "")
 				return
 		"ending":
 			_toggle(false)

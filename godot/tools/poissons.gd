@@ -14,7 +14,7 @@ func _initialize() -> void:
 	_draw_all(pick.call(["morue_doudoune", "hareng_glacon", "truite_flocon", "crabe_moufle", "poisson_manchot", "meduse_aurore",
 		"guppy_braise", "raie_plancha", "murene_merguez", "hippocampe_soufre", "poisson_phenix", "calamar_fusee"]))
 	SIDE = 256
-	_draw_all(pick.call(["grand_surgele", "croque_magma", "carpe_doree"]))
+	_draw_all(pick.call(["grand_surgele", "croque_magma", "croque_magma_armure", "croque_magma_mort", "carpe_doree"]))
 	quit()
 
 
@@ -625,6 +625,153 @@ func croque_magma() -> void:
 		oval(one[0], one[1], one[2] * 0.7, one[2] * 0.64, Color("ffd45d"), false)
 		bolt([one[0] + 1, one[1] - one[2] * 0.6, one[0] + 1, one[1] + one[2] * 0.6], 1.6, Color("2a1721"))
 	_form([176, 92, 192, 84, 214, 88, 226, 86, 224, 91, 212, 93, 196, 90, 182, 97], "557074", true)
+	_hull("411c2d", Vector2(-1, 0.6), 0.0)
+
+
+## Première phase de son combat : la pierre et l'acier de son échine l'enferment tout entier. Rien ne dépasse, sauf le
+## feu au fond de sa gueule : c'est là qu'on tire.
+func croque_magma_armure() -> void:
+	ink = Color("181420")
+	var plate := func(flat: Array, tint: String, light: String, shade: String) -> void:
+		_cut(flat, tint)
+		_rim()
+		var mid := Vector2.ZERO
+		for i in range(0, flat.size(), 2):
+			mid += Vector2(flat[i], flat[i + 1]) / (flat.size() / 2.0)
+		# Un biseau clair en haut, un sombre en bas, et les rivets dans les coins.
+		var rim := func(toward: float) -> Array:
+			var out := []
+			for i in range(0, flat.size(), 2):
+				var p := Vector2(flat[i], flat[i + 1])
+				var q := p.lerp(mid, 0.10) + Vector2(0, toward)
+				out.append_array([q.x, q.y])
+			return out
+		_cut(flat, light, true)
+		_cut(rim.call(3.2), shade, true)
+		_cut(rim.call(-0.5), tint, true)
+		for i in range(0, flat.size(), 4):
+			var p := Vector2(flat[i], flat[i + 1]).lerp(mid, 0.27)
+			oval(p.x, p.y + 0.8, 2.3, 2.3, Color("181420"), false)
+			oval(p.x, p.y, 1.7, 1.7, Color("d5d6db"), false)
+	# La queue : des lames, une par rayon.
+	for one: Array in [[[70, 150, 48, 132, 34, 98, 12, 56, 58, 96, 74, 134], "557074"], [[66, 152, 40, 142, 22, 118, 2, 92, 44, 116, 70, 140], "394a50"], [[66, 158, 42, 162, 20, 160, 0, 158, 26, 146, 66, 146], "557074"], [[66, 160, 48, 178, 26, 186, 6, 194, 26, 170, 64, 152], "394a50"], [[70, 160, 56, 188, 44, 200, 26, 212, 40, 184, 62, 156], "557074"]]:
+		_cut(one[0], one[1])
+		_rim()
+		_cut([one[0][0], one[0][1], one[0][6], one[0][7], one[0][8], one[0][9]], "839a99", true)
+	# L'échine, la même que d'habitude : c'est elle qui a poussé partout.
+	for one: Array in [[70, 128, 24, 48, 84], [92, 112, 30, 74, 48], [120, 98, 38, 108, 14], [150, 86, 32, 148, 22], [176, 80, 24, 184, 36], [202, 80, 20, 214, 50]]:
+		var x: float = one[0]
+		var y: float = one[1]
+		var wide: float = one[2] / 2.0
+		var top := Vector2(one[3], one[4])
+		var tall := y - top.y
+		_cut([x - wide, y + 8, x - wide * 1.1, y - tall * 0.3, x - wide * 0.7 + (top.x - x) * 0.6, y - tall * 0.66, top.x, top.y, x + wide * 0.5 + (top.x - x) * 0.5, y - tall * 0.55, x + wide * 1.1, y - tall * 0.24, x + wide, y + 8], "394a50")
+		_rim()
+		_cut([top.x, top.y - 2, x - wide * 0.1, y - tall * 0.4, x - wide * 1.3, y - tall * 0.2, x - wide * 1.4, y - tall * 0.8], "839a99", true)
+		_cut([top.x, top.y, x + wide * 1.4, y - tall * 0.6, x + wide * 1.3, y + 9, x + wide * 0.1, y + 9, x + wide * 0.2, y - tall * 0.5], "202e37", true)
+	# La gueule : un haut-fourneau, et tout au fond le cœur à découvert.
+	_form([134, 130, 176, 110, 224, 98, 246, 96, 226, 116, 216, 140, 218, 164, 232, 190, 244, 208, 200, 210, 154, 196, 132, 164], "371c28")
+	_patch([130, 132, 170, 118, 212, 108, 204, 134, 206, 164, 218, 200, 160, 200, 130, 170], "8b232c")
+	_patch([130, 134, 168, 122, 200, 116, 196, 140, 198, 164, 206, 196, 158, 194, 130, 166], "d75e40")
+	oval(186, 155, 19, 21, Color("f8bf4e"), false)
+	oval(185, 154, 13, 15, Color("ffe9a0"), false)
+	oval(184, 152, 7, 8, Color("ffffff"), false)
+	# Dessous, la braise : elle ne se voit qu'aux joints.
+	_form([58, 154, 66, 132, 88, 110, 118, 94, 152, 82, 188, 76, 220, 76, 242, 84, 252, 98, 244, 108, 222, 110, 196, 118, 174, 128, 162, 142, 164, 162, 178, 180, 202, 192, 226, 194, 246, 190, 252, 204, 242, 222, 214, 236, 174, 240, 130, 234, 92, 216, 66, 186], "e97d45", true)
+	# Les plaques se recouvrent de la tête vers la queue.
+	plate.call([52, 156, 62, 128, 88, 106, 104, 130, 96, 160, 70, 172], "557074", "839a99", "394a50")
+	plate.call([58, 170, 72, 175, 98, 163, 108, 190, 92, 212, 70, 196], "394a50", "557074", "202e37")
+	plate.call([91, 104, 124, 87, 151, 80, 153, 104, 142, 126, 108, 131], "839a99", "d5d6db", "557074")
+	plate.call([101, 162, 109, 134, 143, 129, 159, 142, 161, 166, 142, 184, 112, 188], "557074", "839a99", "394a50")
+	plate.call([95, 214, 111, 191, 141, 187, 150, 208, 143, 238, 112, 230], "839a99", "d5d6db", "557074")
+	plate.call([146, 240, 153, 207, 145, 186, 164, 170, 182, 184, 197, 194, 190, 218, 194, 242], "394a50", "557074", "202e37")
+	plate.call([197, 242, 193, 219, 200, 194, 228, 197, 250, 190, 256, 207, 244, 226, 218, 240], "557074", "839a99", "394a50")
+	plate.call([145, 126, 156, 105, 154, 80, 190, 73, 222, 73, 246, 81, 255, 97, 246, 110, 222, 113, 196, 121, 174, 131, 160, 140], "557074", "839a99", "394a50")
+	# Une balafre dans l'acier : quelqu'un a déjà essayé.
+	bolt([112, 98, 122, 108, 120, 114, 132, 124], 2.6, Color("202e37"))
+	bolt([113, 98, 123, 108, 121, 114, 133, 124], 1.2, Color("f8bf4e"))
+	# La visière, et ce qui veille derrière.
+	_cut([170, 101, 196, 90, 238, 86, 243, 95, 206, 101, 176, 113], "181420")
+	for one: Array in [[212, 93, 5.4], [192, 99, 3.8], [230, 91, 3.4]]:
+		oval(one[0], one[1], one[2], one[2] * 0.66, Color("e97d45"), false)
+		oval(one[0], one[1], one[2] * 0.66, one[2] * 0.44, Color("fff0a8"), false)
+	# Des crocs d'acier, au complet.
+	for tooth: Array in [[172, 128, 178, 150, 190, 144, 188, 121], [191, 121, 196, 153, 211, 147, 209, 114], [212, 114, 219, 142, 231, 136, 228, 109], [231, 110, 236, 130, 248, 124, 249, 106], [184, 190, 192, 168, 204, 172, 204, 198], [207, 199, 212, 166, 226, 168, 226, 200], [229, 200, 236, 170, 249, 172, 250, 195]]:
+		_cut(tooth, "d5d6db")
+		_rim()
+		_cut([tooth[4], tooth[5], tooth[6], tooth[7], tooth[6] - 7, tooth[7]], "839a99", true)
+	# La patte, ferrée.
+	plate.call([88, 206, 112, 196, 130, 206, 126, 226, 100, 232, 82, 226], "839a99", "d5d6db", "557074")
+	for one: Array in [[80, 224, 70, 250, 92, 240, 98, 226], [96, 228, 92, 256, 110, 244, 112, 226], [110, 226, 112, 254, 126, 238, 126, 220]]:
+		_cut(one, "394a50")
+		_rim()
+		_cut([one[0], one[1], one[2], one[3], one[0] + 7, one[1]], "839a99", true)
+	_hull("0d0a14", Vector2(-1, 0.6), 0.0)
+
+
+## Après le rocher : éteint, cabossé, des croix à la place des yeux. C'est lui qu'on attrape.
+func croque_magma_mort() -> void:
+	ink = Color("2a1721")
+	# La queue, une braise froide.
+	_form([66, 142, 50, 128, 38, 108, 22, 92, 24, 108, 8, 112, 20, 126, 4, 138, 18, 150, 4, 166, 20, 172, 14, 196, 30, 190, 34, 212, 48, 190, 66, 168], "4f3f4f")
+	_patch([64, 144, 48, 134, 36, 116, 28, 106, 30, 118, 20, 120, 30, 130, 18, 140, 30, 148, 18, 162, 32, 164, 26, 182, 38, 180, 40, 194, 50, 176, 64, 164], "7d6b74")
+	_patch([62, 147, 50, 142, 42, 130, 36, 126, 40, 138, 32, 142, 42, 150, 34, 158, 44, 162, 42, 174, 52, 168, 62, 160], "a3949a")
+	# L'échine : deux lames cassées net, une de travers.
+	for one: Array in [[70, 128, 24, 42, 92, 0], [92, 112, 30, 84, 86, 1], [120, 98, 38, 96, 24, 0], [150, 86, 32, 150, 62, 1], [180, 80, 24, 204, 44, 0]]:
+		var x: float = one[0]
+		var y: float = one[1]
+		var wide: float = one[2] / 2.0
+		var top := Vector2(one[3], one[4])
+		var tall := y - top.y
+		if one[5]:
+			_cut([x - wide, y + 8, x - wide * 1.05, y - tall * 0.5, top.x - wide * 0.7, top.y + 4, top.x - wide * 0.1, top.y + 9, top.x + wide * 0.2, top.y - 3, top.x + wide * 0.9, top.y + 6, x + wide * 1.1, y - tall * 0.4, x + wide, y + 8], "557074")
+		else:
+			_cut([x - wide, y + 8, x - wide * 1.1, y - tall * 0.3, x - wide * 0.7 + (top.x - x) * 0.6, y - tall * 0.66, top.x, top.y, x + wide * 0.5 + (top.x - x) * 0.5, y - tall * 0.55, x + wide * 1.1, y - tall * 0.24, x + wide, y + 8], "557074")
+		_rim()
+		_cut([top.x - wide, top.y - 4, x - wide * 0.1, y - tall * 0.3, x - wide * 1.4, y + 4, x - wide * 1.8, y - tall], "96a9c1", true)
+		_cut([top.x + wide * 1.4, top.y - 4, x + wide * 1.5, y + 9, x + wide * 0.3, y + 9, x + wide * 0.4, y - tall * 0.4], "394a50", true)
+	# La gueule, éteinte.
+	_form([134, 130, 176, 110, 224, 98, 246, 96, 226, 116, 216, 140, 218, 164, 232, 190, 244, 208, 200, 210, 154, 196, 132, 164], "2a1721")
+	_patch([130, 132, 168, 120, 198, 114, 190, 140, 192, 164, 204, 200, 160, 200, 130, 170], "4a2433")
+	_patch([130, 138, 160, 128, 178, 124, 172, 148, 174, 166, 180, 186, 152, 184], "6b3140")
+	_form([58, 154, 66, 132, 88, 110, 118, 94, 152, 82, 188, 76, 220, 76, 242, 84, 252, 98, 244, 108, 222, 110, 196, 118, 174, 128, 162, 142, 164, 162, 178, 180, 202, 192, 226, 194, 246, 190, 252, 204, 242, 222, 214, 236, 174, 240, 130, 234, 92, 216, 66, 186], "7d6b74", true)
+	_patch([56, 170, 84, 194, 116, 210, 156, 216, 196, 218, 254, 204, 246, 236, 170, 246, 90, 226, 60, 196], "5b4a57")
+	var body := mask.duplicate()
+	_patch([68, 134, 90, 111, 120, 96, 154, 84, 190, 78, 222, 78, 240, 85, 214, 88, 186, 90, 156, 98, 126, 110, 98, 126, 76, 146], "a3949a")
+	for one: Array in [[80, 196, 90, 204, 94, 215], [98, 204, 110, 214, 114, 226], [120, 212, 132, 220, 136, 233], [144, 216, 156, 224, 160, 238]]:
+		line(one, 5.0, 3.6, Color("3c2f3b"))
+	# Les fissures ont refroidi ; une seule rougeoie encore un peu.
+	for one: Array in [[130, 150, 121, 143, 114, 146, 108, 158, 98, 158, 90, 149, 80, 152, 70, 160], [130, 150, 141, 146, 144, 136, 152, 130], [98, 158, 96, 168, 101, 178, 97, 188], [130, 150, 131, 164, 140, 172, 140, 184, 152, 192, 158, 206, 172, 210], [140, 184, 130, 190, 128, 200], [142, 118, 150, 110, 162, 110]]:
+		for i in range(0, one.size() - 2, 2):
+			bolt(one.slice(i, i + 4), 5.4 * (1.15 - 0.8 * i / (one.size() - 2.0)), Color("3c2f3b"))
+	bolt([131, 156, 132, 164, 140, 172, 140, 182], 2.0, Color("a83131"))
+	# La patte pend.
+	_form([92, 200, 114, 194, 128, 206, 124, 224, 118, 240, 112, 256, 104, 246, 96, 256, 90, 244, 80, 250, 80, 232, 84, 212], "7d6b74", true)
+	_patch([94, 204, 112, 198, 120, 206, 110, 212, 98, 216, 86, 226, 86, 214], "a3949a")
+	# Les dents qu'il lui reste.
+	for tooth: Array in [[180, 121, 186, 145, 199, 141, 196, 116], [226, 106, 224, 119, 230, 123, 234, 117, 239, 121, 243, 102], [222, 199, 217, 178, 228, 173, 236, 199]]:
+		_cut(tooth, "e6d3b8")
+		_rim()
+		_cut([tooth[0] - 1, tooth[1], tooth[2] - 1, tooth[3], tooth[2] + 4, tooth[3] + 2, tooth[0] + 4, tooth[1] - 2], "b79c88", true)
+	# La langue pend sur le côté, jusque sous le menton.
+	_form([150, 172, 168, 162, 190, 168, 204, 184, 210, 204, 214, 226, 212, 244, 203, 252, 193, 246, 190, 230, 190, 210, 184, 196, 170, 188, 156, 186], "d98a92", true)
+	_patch([150, 178, 168, 176, 184, 184, 194, 200, 198, 222, 198, 252, 188, 250, 186, 200, 166, 192], "b4606f")
+	line([176, 174, 194, 186, 203, 208, 204, 232], 2.0, 1.6, Color("8f4358"))
+	# Une belle bosse, encore chaude.
+	_form([150, 92, 150, 70, 160, 56, 174, 52, 188, 58, 194, 72, 192, 88], "d9857a", true)
+	_patch([146, 92, 160, 80, 178, 78, 198, 84, 196, 100, 150, 100], "b0606a")
+	oval(166, 64, 6, 4, Color("ffd9c4"), false)
+	# Deux sparadraps en croix.
+	for one: Array in [[[84, 128, 90, 120, 118, 138, 112, 146], "f1d3a8"], [[88, 146, 82, 138, 110, 120, 116, 128], "fff0d2"]]:
+		_cut(one[0], one[1])
+		_rim()
+	_cut([94, 130, 101, 125, 106, 133, 99, 138], "d9b18a", true)
+	# Les croix, et la suie du dernier souffle.
+	mask = body
+	for one: Array in [[216, 93, 9.0], [186, 104, 6.8]]:
+		for wide: Array in [[8.4, "2a1721"], [4.2, "fff4d8"]]:
+			for s in [-1.0, 1.0]:
+				bolt([one[0] - one[2], one[1] - one[2] * 0.8 * s, one[0] + one[2], one[1] + one[2] * 0.8 * s], wide[0], Color(wide[1]))
 	_hull("411c2d", Vector2(-1, 0.6), 0.0)
 
 

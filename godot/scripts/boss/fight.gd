@@ -3,40 +3,62 @@ extends Node3D
 ## Le combat contre le Croque-Magma : tous les lapins sur la même corniche, un seul poisson pour tous. On esquive en
 ## marchant et en sautant ; on tire quand le cercle se referme, comme à la pêche.
 ##
+## Deux temps. En armure, il se joue comme un poisson Inespéré : les tirs ne font que l'entamer, il faut le toucher trois
+## fois dans la gueule quand il vient mordre la corniche. Son armure éclate, et il se joue comme un Impossible : les
+## météores et les vagues en même temps.
+##
 ## À plusieurs en ligne, celui qui mène la scène (net.gd) choisit les attaques et compte la vie du poisson. Chacun joue
 ## chez soi l'attaque annoncée et ne juge que son propre lapin : personne ne perd un cœur à cause du réseau.
 
 signal settled(won: bool)
 
 const HEARTS := 3
-## Vie du poisson pour un joueur, et part de plus pour chaque ami. Un bon tir de lance en ôte 10.
-const LIFE := 225.0
+## Vie du poisson pour un joueur, dans chacun des deux temps, et part de plus pour chaque ami.
+const LIFE := 200.0
 const MORE := 0.85
-## Selon sa colère (0, 1 ou 2) : écart permis, écart d'un tir parfait, temps d'un demi-bond, repos entre deux attaques.
-const GOOD := [0.19, 0.17, 0.15]
-const PERFECT := [0.065, 0.058, 0.05]
-const BEAT := [1.0, 0.88, 0.78]
-const REST := [1.0, 0.7, 0.45]
-## Le premier tour apprend les attaques une par une.
-const LESSON := ["bond", "cailloux", "bond", "vague", "charge"]
-const KINDS := ["bond", "cailloux", "vague", "charge", "cri"]
-const DIVE := 0.95
+## Son rang de pêche dans chaque temps : le cercle, l'écart permis et les feintes en viennent (BaitHunt.RANKS).
+const RANK := [3, 4]
+## Ce qu'ôte un bon tir, puis un tir parfait. Le même pour toutes les armes.
+const WORTH := [[4.0, 6.0], [8.0, 12.0]]
+## Trois tirs dans la gueule par lapin debout, et la part de sa vie que ça lui coûte.
+const MOUTHFULS := 3
+const GULP := [0.22, 0.16]
+## Où est sa gueule sur son dessin, en parts de sa longueur.
+const JAWS := Vector3(0.23, -0.07, 0)
+## Les attaques de chaque temps : d'abord dans cet ordre, puis mélangées.
+const LESSON := [["bond", "morsure", "pluie", "morsure"], ["deluge", "morsure", "vague"]]
+const BAG := [["bond", "pluie", "morsure", "morsure"], ["deluge", "vague", "morsure", "bond"]]
+const KINDS := ["bond", "pluie", "morsure", "vague", "deluge", "mue"]
+const REST := [0.7, 0.4]
 const LONG := 9.0
-const ROCK_REACH := 1.15
-const CRASH_REACH := 2.8
-const WAVE_TOP := 0.62
+## Un météore tombe trois secondes après avoir visé, et laisse une flaque de lave.
+const ROCKS := 10
+const ROCK_TIME := 3.0
+const ROCK_REACH := 1.5
+const PUDDLE_REACH := 1.05
+const PUDDLE_TIME := 1.7
+const BITE_REACH := 2.0
+## Le rond de la morsure se fige ce temps-là avant le coup de dents.
+const FLEE := 0.7
+## Les vagues : hauteur, vitesse, et hauteur à laquelle on passe par-dessus.
+const WAVES := {"basse": [0.95, 12.5, 0.62], "traitre": [1.05, 12.5, 0.62], "haute": [2.7, 9.5, 2.4]}
+const WAVE_FROM := -24.0
+const PASSAGE := 1.9
+## Son armure éclate à cet instant de la mue.
+const BOOM := 3.9
 ## Après un coup, on est tranquille un moment.
 const GRACE := 1.7
-const HELP_REACH := 1.8
-const HELP_TIME := 1.4
+## À terre, on revient tout seul si un ami tient encore debout.
+const BACK_AFTER := 10.0
 
 var antre: Antre
 var world: Node3D
 var lair: Lair
+## 0 : en armure ; 1 : à vif.
+var phase := 0
 var hp := LIFE
 var full := LIFE
-var rage := 0
-## Un par lapin : key (numéro de connexion, ou place), number (P1 à P4), body, mine, hearts, down, safe, help, left, ring.
+## Un par lapin : key (numéro de connexion, ou place), number (P1 à P4), body, mine, hearts, down, back, safe, ring.
 var fighters: Array[Dictionary] = []
 var _now := 0.0
 var _before := 0.0
@@ -44,20 +66,27 @@ var _move := {}
 var _next := {}
 var _gap := 1.2
 var _count := 0
+var _lesson := 0
 var _bag: Array = []
 var _last := ""
-## La cible en cours : id, at (l'instant juste), beat, feint. Vide : rien à viser.
+## La cible en cours : id, at (l'instant juste), beat, feint, jaws (dans la gueule). Vide : rien à viser.
 var _ring := {}
-## Ce qui va tomber : at, reach, when, mark, et le caillou qui vole.
+## Ce qui va tomber : at, reach, from, when, mark, kind (« meteore », « crachat » ou « morsure »), et ce qui vole.
 var _falls: Array[Dictionary] = []
+var _puddles: Array[Dictionary] = []
 var _waves: Array[Dictionary] = []
+## Tirs reçus dans la gueule pendant cette morsure.
+var _bites := 0
 var _hurt := 0.0
+var _heat := 0.0
 var _over := false
 var _ready_peers := {}
+var _told := false
 var _root: Control
 var _ink: Control
 var _pixels: SubViewport
 var _life: FishLife
+var _rank: Label
 var _cross: Crosshair
 var _mouse := Vector2.ZERO
 var _cards: Array[Control] = []
@@ -67,6 +96,7 @@ func begin(home: Antre) -> void:
 	antre = home
 	world = home.world
 	lair = home.lair
+	antre.dress(Antre.ARMOR)
 	_muster()
 	full = LIFE * (1.0 + MORE * (fighters.size() - 1))
 	hp = full
@@ -96,7 +126,6 @@ func _muster() -> void:
 			continue
 		var x := (i - (fighters.size() - 1) / 2.0) * 2.6
 		f.body.arrive(lair.to_global(Vector3(x, 0.1, 4.6)), lair.to_global(Vector3(x, 0, -10)), true)
-		f.body.foe = lair.to_global(Vector3(0, 0, -16))
 		if is_instance_valid(f.body._load):
 			f.body._load.hide()
 		if f.body._arms:
@@ -115,14 +144,12 @@ func _enlist(key: int, number: int, body: Node3D, mine: bool) -> void:
 	var kit: Game.Kit = Game.kits[body.seat if mine else 0]
 	var weapon: String = kit.weapon if mine and kit.weapon else "lance"
 	var level := maxi(1, int(kit.arms.get(weapon, 1))) if mine else 1
-	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "hearts": HEARTS, "down": false, "safe": 0.0, "help": 0.0,
-		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "left": 0, "ring": -1, "streak": 0, "gun": null})
+	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "hearts": HEARTS, "down": false, "back": 0.0, "safe": 0.0,
+		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "ring": -1, "streak": 0, "gun": null})
 
 
-## Ce qu'ôte un bon tir. La racine rapproche les armes : la lance du début suffit, une arme montée va deux fois plus vite.
-static func force(arm: Dictionary) -> float:
-	var shots: int = arm.get("shots", 1)
-	return 10.0 * sqrt(Weapons.punch(arm) * shots / Weapons.punch(Weapons.stats("lance", 1))) / shots
+func _standing() -> Array[Dictionary]:
+	return fighters.filter(func(f): return not f.down)
 
 
 # --- Déroulé -------------------------------------------------------------------
@@ -135,7 +162,10 @@ func _process(delta: float) -> void:
 	_now += delta
 	_hurt = move_toward(_hurt, 0.0, delta * 3.0)
 	if not _move.is_empty():
-		call("_do_" + _move.kind, _now - _move.t0)
+		match _move.kind:
+			"morsure": _do_bite(_now - _move.t0)
+			"mue": _do_shed(_now - _move.t0)
+			_: _do_dance(_now - _move.t0)
 		if _now - _move.t0 >= _move.time:
 			_finish_move()
 	elif not _next.is_empty():
@@ -144,16 +174,13 @@ func _process(delta: float) -> void:
 	elif Net.leading() and _all_ready():
 		_gap -= delta
 		if _gap <= 0.0:
-			var made := _choose()
-			if Net.on():
-				Net.fight.rpc("geste", [made.n, made.kind, made.dice, made.spots, made.rage])
-			_open(made)
+			_announce(_choose())
 	_tumble()
 	_roll_waves()
 	for f in fighters:
 		if f.mine:
-			_tend(f, delta)
-	antre.paint.set_shader_parameter("heat", 0.75 * _hurt + (0.10 + 0.06 * sin(_now * 6.0)) * rage)
+			_tend(f)
+	antre.paint.set_shader_parameter("heat", maxf(_heat, 0.75 * _hurt + (0.06 + 0.05 * sin(_now * 6.0)) * phase))
 	_ink.queue_redraw()
 	_refresh()
 	if fighters.is_empty() or fighters.all(func(f): return f.down):
@@ -175,32 +202,28 @@ func _prune() -> void:
 			_deal_cards()
 
 
-func _choose() -> Dictionary:
+func _announce(made: Dictionary) -> void:
+	if Net.on():
+		Net.fight.rpc("geste", [made.n, made.kind, made.dice, made.who, made.need])
+	_open(made)
+
+
+func _choose(kind := "") -> Dictionary:
 	_count += 1
-	var kind := ""
-	var now := 2 if hp < full / 3.0 else 1 if hp < full * 2.0 / 3.0 else 0
-	if now > rage:
-		kind = "cri"
-	elif _count <= LESSON.size() and now == 0:
-		kind = LESSON[_count - 1]
-	else:
-		if _bag.is_empty():
-			_bag = ["bond", "cailloux", "vague", "charge", "bond"] if now < 2 else ["bond", "cailloux", "vague", "charge", "charge", "bond"]
-			_bag.shuffle()
-			# Jamais deux fois la même de suite, bonds à part.
-			if _bag[0] == _last:
-				_bag.push_back(_bag.pop_front())
-		kind = _bag.pop_front()
-	_last = kind
-	# Où ça tombe : sur chacun d'abord, puis autour.
-	var spots := PackedVector3Array()
-	var up := fighters.filter(func(f): return not f.down)
-	for i in 4 + 2 * now + up.size():
-		var near: Vector3 = lair.to_local(up[i % up.size()].body.global_position) if up else Vector3(0, 0, 4)
-		if i >= up.size():
-			near += Vector3(randf_range(-3.4, 3.4), 0, randf_range(-2.4, 2.4))
-		spots.append(_on_ledge(near))
-	return {"n": _count, "kind": kind, "dice": randi() % 100000, "spots": spots, "rage": now}
+	if not kind:
+		if _lesson < LESSON[phase].size():
+			kind = LESSON[phase][_lesson]
+			_lesson += 1
+		else:
+			if _bag.is_empty():
+				_bag = BAG[phase].duplicate()
+				_bag.shuffle()
+				if _bag[0] == _last:
+					_bag.push_back(_bag.pop_front())
+			kind = _bag.pop_front()
+		_last = kind
+	var up := _standing()
+	return {"n": _count, "kind": kind, "dice": randi() % 100000, "who": up.pick_random().key if up else 0, "need": MOUTHFULS * maxi(1, up.size())}
 
 
 static func _on_ledge(p: Vector3) -> Vector3:
@@ -212,48 +235,51 @@ func _open(made: Dictionary) -> void:
 	_move = made
 	_move.t0 = _now
 	_count = maxi(_count, made.n)
+	_ring = {}
+	_bites = 0
 	var dice := RandomNumberGenerator.new()
 	dice.seed = made.dice
-	var beat: float = BEAT[made.rage]
+	_move.merge({"intro": "", "hops": [], "rocks": [], "waves": [], "time": 0.0})
+	var many := ROCKS + 3 * (fighters.size() - 1)
 	match made.kind:
 		"bond":
-			_move.hops = []
-			var side := 1.0 if dice.randf() < 0.5 else -1.0
-			var start := 0.0
-			for i in 1 + made.rage:
-				var from := Vector3(-side * dice.randf_range(8.0, 11.0), Lair.LAVA, dice.randf_range(-13.0, -8.0))
-				var to := Vector3(side * dice.randf_range(7.0, 11.0), Lair.LAVA, dice.randf_range(-14.0, -9.0))
-				# Un premier bond n'est jamais une feinte.
-				_move.hops.append({"start": start, "from": from, "to": to, "feint": i > 0 and dice.randf() < 0.3 + 0.08 * made.rage, "high": dice.randf_range(6.0, 8.0)})
-				start += DIVE + 2.0 * beat
-				side = -side
-			_move.time = start + 0.2
-		"cailloux":
-			_move.x = dice.randf_range(-6.5, 6.5)
-			_move.every = [0.42, 0.34, 0.27][made.rage]
-			_move.last = 0.9 + _move.every * made.spots.size()
-			_move.time = _move.last + 2.1
+			if phase:
+				_plan_rocks(dice, 4, 1.0, 1.6)
+			_plan_hops(dice, 0.0, 4 + phase)
+		"pluie":
+			_move.intro = "crache"
+			_plan_rocks(dice, many, 1.0, 0.34)
+			_plan_hops(dice, 1.9, 3 + fighters.size() / 2)
 		"vague":
-			_move.side = 1.0 if dice.randf() < 0.5 else -1.0
-			_move.count = 1 + made.rage
-			_move.every = [1.4, 1.25, 1.1][made.rage]
-			_move.time = 1.0 + _move.every * _move.count + 1.3
-		"charge":
-			_move.wait = [1.5, 1.3, 1.15][made.rage]
-			_move.spot = Vector3(clampf(made.spots[0].x, -5.5, 5.5), 0, minf(made.spots[0].z, 4.2))
-			_move.side = 1.0 if _move.spot.x < 0.0 else -1.0
-			_mark(_move.spot, CRASH_REACH, _now + _move.wait)
-			_move.time = _move.wait + 4.3
-		"cri":
-			_move.time = 3.0
+			_move.intro = "plat"
+			var kinds := ["basse", "traitre", "double", "haute"]
+			for i in 4:
+				kinds.push_back(kinds.pop_at(dice.randi() % (4 - i)))
+			_plan_waves(dice, kinds + ["haute"], 4.0, 1.75)
+			_plan_hops(dice, 1.3, 5)
+		"deluge":
+			_move.intro = "crache"
+			_plan_rocks(dice, many, 1.0, 0.36)
+			_plan_waves(dice, [["basse", "traitre"][dice.randi() % 2], "basse", "traitre"], 5.0, 2.1)
+			# La plus haute vient quand les pierres sont tombées : on peut toujours courir au passage.
+			_plan_waves(dice, ["haute"], maxf(1.0 + 0.36 * many + ROCK_TIME, 9.4) + 1.6, 0.0)
+			_plan_hops(dice, 1.9, 5)
+		"morsure":
+			_plan_bites(dice)
+		"mue":
+			_sweep()
+			_move.time = BOOM + 2.7
+			_move.from = antre.fish_at if antre.fish.visible else Vector3(0, -8, -12)
+			antre.shade_near = 0.0
 
 
 func _finish_move() -> void:
 	_move = {}
 	_ring = {}
+	_heat = 0.0
 	antre.fish.hide()
 	antre.shade_near = 0.0
-	_gap = REST[rage]
+	_gap = REST[phase]
 
 
 ## Vrai l'image où l'attaque passe cet instant.
@@ -269,158 +295,388 @@ func _show_fish(at: Vector3, way: Vector2, twist := 0.0) -> void:
 	antre.fish_twist = twist + 0.25 * _hurt * sin(_hurt * 18.0)
 
 
-func _aim_at(id: int, when: float, beat: float, feint := false) -> void:
-	_ring = {"id": _move.n * 10 + id, "at": _move.t0 + when, "beat": beat, "feint": feint}
+func _aim_at(id: int, when: float, beat: float, feint := false, jaws := false) -> void:
+	_ring = {"id": _move.n * 100 + id, "at": _move.t0 + when, "beat": beat, "feint": feint, "jaws": jaws}
+
+
+# --- Ce qu'il prépare ------------------------------------------------------------
+
+## N'importe où dans le bassin, pourvu qu'on le voie.
+static func _pool(dice: RandomNumberGenerator, far_from := Vector3.INF) -> Vector3:
+	var spot := Vector3.ZERO
+	for i in 12:
+		var z := dice.randf_range(-22.0, -6.5)
+		var wide := 12.0 - z * 0.25
+		spot = Vector3(dice.randf_range(-wide, wide), Lair.LAVA, z)
+		if not far_from.is_finite() or absf(spot.x - far_from.x) > 8.0:
+			break
+	return spot
+
+
+## Des bonds d'un bout à l'autre du bassin : des ricochets, des demi-tours en l'air, des cercles à laisser passer, et des
+## gerbes de lave là où il n'est pas.
+func _plan_hops(dice: RandomNumberGenerator, start: float, count: int) -> void:
+	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	var here := Vector3(dice.randf_range(-10, 10), Lair.LAVA, -20)
+	for i in count:
+		var skip := i > 0 and dice.randf() < 0.35
+		var from := here if skip else _pool(dice)
+		var to := _pool(dice, from)
+		var turn: bool = dice.randf() < rank.flip
+		var hop := {"start": start, "dive": 0.12 if skip else dice.randf_range(0.55, 0.9), "was": here, "from": from, "to": to, "turn": turn, "high": dice.randf_range(4.8, 7.4),
+			# Un premier bond n'est jamais une feinte.
+			"feint": i > 0 and dice.randf() < rank.feint, "decoy": _pool(dice, from) if not skip and dice.randf() < 0.5 else Vector3.INF}
+		_move.hops.append(hop)
+		start += hop.dive + 2.0 * rank.tell
+		here = from if turn else to
+	_move.time = maxf(_move.time, start + 0.15)
+
+
+func _plan_rocks(dice: RandomNumberGenerator, count: int, start: float, every: float) -> void:
+	for i in count:
+		# Un sur trois devance celui qui court ; à vif, un sur quatre tombe au hasard.
+		var loose: bool = phase > 0 and i % 4 == 3
+		_move.rocks.append({"at": start + every * i, "lead": i % 3 == 2, "spot": Vector3(dice.randf_range(-8, 8), 0, dice.randf_range(0.8, 6.3)) if loose else Vector3.INF})
+	_move.time = maxf(_move.time, start + every * count)
+
+
+## « first » : quand la première touche les lapins. Une double, c'est deux vagues basses de suite.
+func _plan_waves(dice: RandomNumberGenerator, kinds: Array, first: float, every: float) -> void:
+	for kind: String in kinds:
+		for k in 2 if kind == "double" else 1:
+			var made := "basse" if kind == "double" else kind
+			var travel: float = (3.5 - WAVE_FROM) / WAVES[made][1] + (0.35 if made == "traitre" else 0.0)
+			_move.waves.append({"at": maxf(0.6, first + 0.85 * k - travel), "kind": made, "hole": dice.randf_range(-5.5, 5.5)})
+			_move.time = maxf(_move.time, first + 0.85 * k)
+		first += every + (0.7 if kind == "double" else 0.0) + (0.5 if kind == "haute" else 0.0)
+
+
+## Il fonce sur l'un, parfois pour de faux, puis mord la terre pour de bon.
+func _plan_bites(dice: RandomNumberGenerator) -> void:
+	var shams := int(_told and dice.randf() < 0.5) if phase == 0 else 1 + int(dice.randf() < 0.4)
+	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	_move.lunges = []
+	var start := 0.0
+	for i in shams + 1:
+		var wait := (1.75 if i == 0 else 1.35) - 0.15 * phase
+		_move.lunges.append({"start": start, "hit": start + wait, "real": i == shams, "side": dice.randi() % 2 * 2 - 1, "mark": null})
+		start += wait - 0.15
+	_move.hit = _move.lunges[-1].hit
+	_move.step = rank.tell * 0.92
+	_move.sham_ring = 1 + dice.randi() % 3 if phase else -1
+	_move.leave = _move.hit + 0.3 + _move.step * (5 + phase) + 0.25
+	_move.time = _move.leave + 0.95
 
 
 # --- Ses attaques --------------------------------------------------------------
 
-## Il traverse le lac d'un bond : c'est là qu'on tire. En colère, il crache au passage.
-func _do_bond(t: float) -> void:
-	var beat: float = BEAT[_move.rage]
+## Bonds, météores et vagues : tout ce qui se joue pendant qu'il court le bassin.
+func _do_dance(t: float) -> void:
+	for i in _move.rocks.size():
+		if _at(_move.rocks[i].at):
+			_aim_rock(i)
+	for wave: Dictionary in _move.waves:
+		if _at(wave.at):
+			_send_wave(wave)
+	var lead := 1.9 if _move.intro == "crache" else 1.3 if _move.intro == "plat" else 0.0
+	if t < lead:
+		call("_intro_" + _move.intro, t)
+		return
+	var beat: float = BaitHunt.RANKS[RANK[phase]].tell
+	var busy := false
 	for i in _move.hops.size():
 		var hop: Dictionary = _move.hops[i]
 		var u: float = t - hop.start
-		if u < 0.0 or u > DIVE + 2.0 * beat:
+		if u < 0.0 or u > hop.dive + 2.0 * beat:
 			continue
-		if u < DIVE:
-			var before: Vector3 = _move.hops[i - 1].to if i else Vector3(-hop.from.x * 0.4, 0, -22)
+		busy = true
+		if u < hop.dive:
 			antre.fish.hide()
-			antre.swim(before.lerp(hop.from, smoothstep(0.0, 0.85, u / DIVE)), hop.from - before, smoothstep(0.0, 0.3, u))
-			return
-		if _at(hop.start + DIVE):
+			_sneak(hop, u / hop.dive)
+			break
+		if _at(hop.start + hop.dive):
 			lair.splash(hop.from, 1.2)
-			_aim_at(i, hop.start + DIVE + beat, beat, hop.feint)
+			_aim_at(i, hop.start + hop.dive + beat, beat, hop.feint)
 		antre.shade_near = 0.0
-		var p := (u - DIVE) / (2.0 * beat)
+		var p: float = (u - hop.dive) / (2.0 * beat)
 		var where := func(k: float) -> Vector3:
 			var s := k * 2.0 - 1.0
-			return hop.from.lerp(hop.to, k) + Vector3.UP * ((1.0 - pow(absf(s), 2.4)) * float(hop.high) - 1.5)
+			# Un demi-tour : il repart d'où il vient, juste à l'instant de tirer.
+			var far := sin(k * PI) * 0.6 if hop.turn else k
+			return hop.from.lerp(hop.to, far) + Vector3.UP * ((1.0 - pow(absf(s), 2.4)) * float(hop.high) - 1.5)
 		var here: Vector3 = where.call(p)
-		_show_fish(here, antre.on_screen(where.call(p + 0.04)) - antre.on_screen(here))
-		if _move.rage > 0 and _at(hop.start + DIVE + beat * 1.15):
-			Music.play_file("res://assets/sfx/crache.ogg", -5.0, randf_range(0.9, 1.1))
-			for k in mini(fighters.size() + _move.rage - 1, _move.spots.size()):
-				_spit(here, _move.spots[(i * 2 + k) % _move.spots.size()], 1.25)
-		if p > 0.97 and _at(hop.start + DIVE + 2.0 * beat - 0.05):
-			lair.splash(hop.to, 1.0)
+		_show_fish(here, antre.on_screen(where.call(p + 0.03)) - antre.on_screen(where.call(p - 0.03)))
+		if _at(hop.start + hop.dive + 2.0 * beat - 0.05):
+			lair.splash(hop.from if hop.turn else hop.to, 0.9)
+		break
+	if not busy:
+		antre.fish.hide()
+		antre.shade_near = move_toward(antre.shade_near, 0.0, 0.05)
 
 
-## Il sort la tête et crache ses cailloux un par un. Quand il reprend son souffle, on le vise.
-func _do_cailloux(t: float) -> void:
-	var toward := -1.0 if _move.x > 0.0 else 1.0
-	var spot := Vector3(_move.x, 0, -8.5)
-	if t < 0.5:
-		antre.swim(spot, Vector3(toward, 0, 0), t / 0.3)
+## Son ombre zigzague vers l'endroit d'où il va jaillir, ou fait semblant d'aller ailleurs.
+func _sneak(hop: Dictionary, k: float) -> void:
+	if hop.dive < 0.2:
 		return
-	if _at(0.5):
-		lair.splash(spot, 0.9)
+	var goal: Vector3 = hop.from
+	var from: Vector3 = hop.was
+	if hop.decoy.is_finite():
+		if k < 0.5:
+			goal = hop.decoy
+			k *= 2.0
+		else:
+			if _at(hop.start + hop.dive * 0.5):
+				lair.splash(hop.decoy, 0.8)
+			from = hop.decoy
+			k = k * 2.0 - 1.0
+	var way := goal - from
+	var bend := way.cross(Vector3.UP).normalized() * sin(k * TAU) * 1.8
+	antre.swim(from.lerp(goal, smoothstep(0.0, 1.0, k)) + bend, way, 1.0)
+
+
+## La gueule au ciel, il crache ses pierres jusqu'à la voûte.
+func _intro_crache(t: float) -> void:
+	var spot := Vector3(_move.hops[0].was.x * 0.6, 0, -10.0)
+	if t < 0.4:
+		antre.swim(spot, Vector3(1, 0, 0), t / 0.3)
+		return
+	if _at(0.4):
+		lair.splash(spot, 1.0)
 		antre.shade_near = 0.0
 	var kick := 0.0
-	for i in _move.spots.size():
-		var when: float = 0.9 + _move.every * i
+	for i in 5:
+		var when := 0.8 + 0.18 * i
 		if _at(when):
-			Music.play_file("res://assets/sfx/crache.ogg", -5.0, randf_range(0.9, 1.15))
-			_spit(spot + Vector3(toward * 3.2, 2.8, 0.5), _move.spots[i], [1.35, 1.2, 1.05][_move.rage])
+			Music.play_file(Antre.SFX + "crache.ogg", -4.0, 0.85 + 0.08 * i)
+			_lob(spot + Vector3(0.6, 5.2, 0.3))
+			antre.shake = maxf(antre.shake, 0.08)
 		if t > when:
-			kick = maxf(kick, 1.0 - (t - when) / 0.25)
-	if _at(_move.last):
-		_aim_at(0, _move.last + 1.0, 1.0)
-	var up := smoothstep(0.5, 0.85, t) - smoothstep(_move.last + 1.5, _move.last + 1.95, t)
-	var breath: float = sin(t * 9.0) * 0.12 if t > _move.last else 0.0
-	_show_fish(spot + Vector3(-toward * 0.6 * kick, lerpf(-6.5, 1.4, up) + breath, 0), Vector2(toward, -0.55 - 0.35 * kick))
-	if up <= 0.0:
-		antre.fish.hide()
+			kick = maxf(kick, 1.0 - (t - when) / 0.16)
+	var up := smoothstep(0.4, 0.75, t) - smoothstep(1.6, 1.88, t)
+	_show_fish(spot + Vector3(0, lerpf(-7.0, 1.6, up) - 0.7 * kick, 0), Vector2(0.35, -1.0), 0.05 * kick)
 
 
-## Un plat, et la lave déferle sur la corniche : il faut sauter.
-func _do_vague(t: float) -> void:
-	var from := Vector3(-_move.side * 5.0, Lair.LAVA, -17.0)
+## Une pierre rouge file vers la voûte et disparaît.
+func _lob(from: Vector3) -> void:
+	var lump := lair._rock(lair, randi() % 7, from, Vector3.ONE * 0.9, Color("4d2b32"))
+	var glow := Props.part(lump, "ball", Vector3.ZERO, Vector3.ONE * 0.95, Color.WHITE, true)
+	glow.material_override = Surge.drop_paint()
+	Torch.burst(lair, from, 16, 6.0, 0.22)
+	var fly := lump.create_tween().set_parallel()
+	fly.tween_property(lump, "position", from + Vector3(randf_range(-7, 7), 22, randf_range(-2, 8)), 0.7).set_ease(Tween.EASE_OUT)
+	fly.tween_property(lump, "rotation", Vector3(6, 4, 5), 0.7)
+	fly.chain().tween_callback(lump.queue_free)
+
+
+## Un plat de tout son long : la lave se soulève.
+func _intro_plat(t: float) -> void:
+	var side := 1.0 if int(_move.dice) % 2 else -1.0
+	var from := Vector3(-side * 6.0, Lair.LAVA, -18.0)
 	if t < 0.35:
-		antre.swim(from, Vector3(_move.side, 0, 0), t / 0.3)
-	elif t < 1.0:
-		if _at(0.35):
-			lair.splash(from, 0.7)
-		antre.shade_near = 0.0
-		var p := (t - 0.35) / 0.65
-		_show_fish(from.lerp(Vector3(0, Lair.LAVA, -15.0), p) + Vector3.UP * (sin(p * PI) * 6.5 - 0.5), Vector2(_move.side, -0.7 + 0.9 * p))
-	elif _at(1.0):
-		antre.fish.hide()
-		lair.splash(Vector3(0, 0, -14.0), 2.0)
-		antre.shake = 0.22
-	for i in _move.count:
-		if _at(1.05 + _move.every * i):
-			_waves.append({"z": -12.5, "speed": [8.5, 9.4, 10.3][_move.rage], "node": _wave_mesh()})
-
-
-## Il s'abat sur la corniche, et y reste coincé un moment : trois tirs de suite.
-func _do_charge(t: float) -> void:
-	var spot: Vector3 = _move.spot
-	var from := Vector3(spot.x - _move.side * 9.0, Lair.LAVA, -9.0)
-	var fly := 0.75
-	var land := Vector3(spot.x - _move.side * 1.6, 2.1, 0.3)
-	var hit: float = _move.wait
-	if t < hit - fly:
-		antre.swim(from.lerp(Vector3(0, 0, -20), 1.0 - smoothstep(0.0, hit - fly, t)), Vector3(_move.side, 0, 0.4), t / 0.3)
+		antre.swim(from, Vector3(side, 0, 0), t / 0.3)
 		return
-	if _at(hit - fly):
-		lair.splash(from, 1.4)
-		Music.play_file("res://assets/sfx/boss_cri.ogg", -9.0, 1.35)
+	if _at(0.35):
+		lair.splash(from, 0.8)
 	antre.shade_near = 0.0
-	if t < hit:
-		var p := (t - hit + fly) / fly
-		_show_fish(from.lerp(land, p) + Vector3.UP * sin(p * PI) * 6.0, Vector2(_move.side, lerpf(-1.1, 1.0, p)))
-		return
-	if _at(hit):
-		antre.shake = 0.35
-		Music.sfx("crash")
-		lair.drop(Vector3(spot.x + 7.0, Lair.LAVA, -9), 0.8)
-		antre.dust = Color(0.55, 0.45, 0.42, 0.85)
-		antre._dust(lair, spot + Vector3(_move.side * 2.0, 0.1, 0.4), 12, 1.5, 1.2)
-	var stuck: float = t - hit
-	for i in 3:
-		if _at(hit + 0.15 + 0.95 * i):
-			_aim_at(i, hit + 0.15 + 0.95 * i + 0.8, 0.8)
-	if stuck < 3.3:
-		_show_fish(land + Vector3(0, 0.12 * absf(sin(stuck * 11.0)), 0), Vector2(_move.side, 0.75), 0.07 * sin(stuck * 23.0))
-	else:
-		var p := clampf((stuck - 3.3) / 0.7, 0.0, 1.0)
-		if _at(hit + 3.95):
-			lair.splash(from, 1.0)
-		_show_fish(land.lerp(from + Vector3.DOWN * 4.0, p) + Vector3.UP * sin(p * PI) * 4.5, Vector2(-_move.side, lerpf(-0.8, 1.2, p)))
-		if p >= 1.0:
+	var p := clampf((t - 0.35) / 0.8, 0.0, 1.0)
+	_show_fish(from.lerp(Vector3(side * 3.0, Lair.LAVA, -16.0), p) + Vector3.UP * (sin(p * PI) * 8.0 - 0.5), Vector2(side, -0.7 + 0.8 * p))
+	if _at(1.12):
+		lair.splash(Vector3(side * 3.0, 0, -15.0), 2.4)
+		antre.shake = 0.3
+	if p >= 1.0:
+		antre.fish.hide()
+
+
+## Il s'abat sur un lapin et mordille la terre là où il était : gueule grande ouverte, c'est là qu'on tire.
+func _do_bite(t: float) -> void:
+	for i in _move.lunges.size():
+		var one: Dictionary = _move.lunges[i]
+		var lock: float = one.hit - FLEE
+		if t < one.start or t > (one.hit if one.real else lock + 0.3):
+			continue
+		var prey := _prey(i)
+		if not one.mark:
+			one.mark = _mark(_on_ledge(prey), BITE_REACH, _move.t0 + one.hit, "morsure")
+			one.lane = _shade_from(prey, one.side)
+		# Le rond suit sa proie, puis se fige : c'est le moment de filer.
+		if t < lock:
+			one.mark.at = one.mark.at.lerp(_on_ledge(prey), 1.0 - exp(-10.0 * (_now - _before)))
+			one.mark.mark.position = one.mark.at + Vector3.UP * 0.05
+			var k := smoothstep(one.start, lock, t)
 			antre.fish.hide()
+			antre.swim(one.lane.lerp(Vector3(one.mark.at.x, 0, -3.6), k) + Vector3(sin(k * TAU) * 2.0, 0, 0), Vector3(one.mark.at.x - one.lane.x, 0, 4.0), minf(1.0, (t - one.start) / 0.3))
+		elif not one.real:
+			if _at(lock):
+				# Pour de faux : il replonge, le rond s'éteint.
+				lair.splash(Vector3(one.mark.at.x, 0, -3.6), 0.8)
+				_falls.erase(one.mark)
+				one.mark.mark.queue_free()
+			antre.swim(Vector3(one.mark.at.x, 0, -3.6 - 14.0 * (t - lock)), Vector3(one.side, 0, -3.0), 1.0 - (t - lock) / 0.3)
+		else:
+			if _at(lock):
+				lair.splash(Vector3(one.mark.at.x, 0, -3.6), 1.4)
+				Music.play_file(Antre.SFX + "boss_cri.ogg", -9.0, 1.35)
+			antre.shade_near = 0.0
+			var side := _bite_side()
+			var p := clampf((t - lock) / FLEE, 0.0, 1.0)
+			var from := Vector3(one.mark.at.x - side * 7.0, Lair.LAVA - 2.0, -5.0)
+			_place_jaws(from.lerp(_bite_spot(), p) + Vector3.UP * sin(p * PI) * 6.5, Vector2(side, lerpf(-0.9, 0.62, p)))
+		return
+	if t >= _move.hit:
+		_chew(t - _move.hit)
 
 
-## Il change d'humeur : un cri, la voûte tremble, et tout le monde retrouve un cœur.
-func _do_cri(t: float) -> void:
-	if _at(0.0) or t < 0.02:
-		antre.shade_near = 0.0
-	if _at(0.3):
-		lair.splash(Vector3(0, 0, -12), 1.8)
-		rage = _move.rage
-	var up := smoothstep(0.3, 0.75, t) - smoothstep(2.45, 2.9, t)
-	if t > 0.3:
-		_show_fish(Vector3(0, lerpf(-7.0, 4.6, up), -12), Vector2(0.75, -1.0 + 0.1 * sin(t * 40.0)), 0.05 * sin(t * 47.0))
-	if _at(0.8):
-		Music.play_file("res://assets/sfx/boss_cri.ogg", 0.0, 1.0 + 0.06 * _move.rage)
+## Où est celui qu'il vise. Une feinte en vise un autre.
+func _prey(i: int) -> Vector3:
+	var up := _standing()
+	if up.is_empty():
+		return Vector3(0, 0, 4)
+	var first := maxi(0, up.find_custom(func(f): return f.key == _move.who))
+	return lair.to_local(up[(first + _move.lunges.size() - 1 - i) % up.size()].body.global_position)
+
+
+func _shade_from(prey: Vector3, side: int) -> Vector3:
+	return Vector3(clampf(prey.x + side * 11.0, -15.0, 15.0), 0, -14.0)
+
+
+func _bite_side() -> float:
+	return 1.0 if _move.lunges[-1].mark.at.x < 0.0 else -1.0
+
+
+func _bite_spot() -> Vector3:
+	return _move.lunges[-1].mark.at + Vector3(0, 1.0, -0.7)
+
+
+## Pose le poisson pour que sa gueule soit là.
+func _place_jaws(at: Vector3, way: Vector2, twist := 0.0) -> void:
+	_show_fish(at, way, twist)
+	BaitHunt.face(antre.cam, antre.fish, lair.to_global(at), antre.fish_way, antre.fish_long, antre.fish_twist)
+	antre.fish_at = at * 2.0 - lair.to_local(antre.fish.to_global(JAWS))
+
+
+func _chew(u: float) -> void:
+	if not _move.lunges[-1].mark:
+		_move.lunges[-1].mark = {"at": _on_ledge(_prey(_move.lunges.size() - 1))}
+	var side := _bite_side()
+	var spot := _bite_spot()
+	if _at(_move.hit):
+		_told = true
 		antre.shake = 0.4
-		antre.lines(0.9, true, 1.4)
-		for i in 6:
-			lair.drop(Vector3(randf_range(-14, 14), Lair.LAVA, randf_range(-24, -8)), randf_range(0.8, 1.7))
+		Music.play_file(Antre.SFX + "morsure.ogg", 0.0)
+		Music.sfx("crash")
+		antre.dust = Color(0.55, 0.45, 0.42, 0.85)
+		antre._dust(lair, spot + Vector3(0, -0.8, 0.9), 12, 1.5, 1.2)
+		_shout(antre.on_screen(spot + Vector3.UP * 3.4), "Dans la gueule !", Ink.GOLD)
+	var stay: float = _move.leave - _move.hit
+	for i in 5 + phase:
+		var when: float = _move.hit + 0.3 + _move.step * i
+		if when + _move.step < _move.leave and _at(when) and _bites < _move.need:
+			_aim_at(i, when + _move.step * 0.8, _move.step * 0.8, i == _move.sham_ring, true)
+	if u < stay:
+		# Il mâche : deux coups de dents par seconde, la terre vole.
+		var chomp := absf(sin(u * 7.0))
+		if int(u * 7.0 / PI) != int((u - (_now - _before)) * 7.0 / PI):
+			Music.play_file(Antre.SFX + "morsure.ogg", -9.0, randf_range(1.05, 1.25))
+			Torch.burst(lair, spot + Vector3(0, -0.7, 0.8), 10, 4.0, 0.13, -9.0)
+			antre.shake = maxf(antre.shake, 0.06)
+		_place_jaws(spot + Vector3(side * 0.15 * chomp, 0.45 * chomp, 0), Vector2(side, 0.62 - 0.22 * chomp), 0.05 * sin(u * 23.0))
+		return
+	# Repu ou blessé, il retourne à la lave.
+	var p := clampf((u - stay) / 0.8, 0.0, 1.0)
+	var back := Vector3(spot.x - side * 9.0, Lair.LAVA - 4.0, -9.0)
+	if _at(_move.leave + 0.7):
+		lair.splash(back, 1.1)
+	_show_fish(antre.fish_at if p <= 0.0 else _move.get_or_add("last", antre.fish_at).lerp(back, p) + Vector3.UP * sin(p * PI) * 4.5, Vector2(-side, lerpf(-0.8, 1.2, p)), 0.0 if _bites < _move.need else p * TAU)
+	if p >= 1.0:
+		antre.fish.hide()
+
+
+## Trois fois dans la gueule : il lâche prise en hurlant.
+func _gag() -> void:
+	_ring = {}
+	_move.leave = _now - _move.t0 + 0.3
+	_move.time = _move.leave + 0.95
+	_hurt = 1.0
+	antre.shake = 0.45
+	antre.lines(0.7, true, 0.7)
+	antre.flash(0.35, 0.3)
+	Music.play_file(Antre.SFX + "boss_cri.ogg", -3.0, 1.5)
+	Torch.burst(lair, _jaws(), 60, 11.0, 0.3, -9.0)
+
+
+func _jaws() -> Vector3:
+	return lair.to_local(antre.fish.to_global(JAWS))
+
+
+## Plus de vie : il monte, il s'illumine, tout tremble, et son armure éclate.
+func _do_shed(t: float) -> void:
+	if _at(0.0) or _before <= _move.t0:
+		Music.cut()
+		Music.play_file(Antre.SFX + "boss_charge.ogg", -2.0, 3.4 / BOOM)
+		antre._glide(antre._shot(lair, Vector3(0, 6.2, 11.0), Vector3(0, 4.6, -11)), BOOM - 0.4)
+		antre.rubble = 0.4
+	if t < BOOM:
+		var k := t / BOOM
+		_heat = smoothstep(0.1, 1.0, k)
+		antre.halo_power = 1.2 * smoothstep(0.2, 0.9, k)
+		antre.tremor = 0.02 + 0.15 * k * k
+		var up := smoothstep(0.0, 0.45, k)
+		_show_fish(_move.from.lerp(Vector3(0, 5.6, -11), up) + Vector3.UP * 0.2 * sin(t * 2.0), Vector2(1, -0.2), 0.10 * k * sin(t * 47.0))
+		antre.fish_long = LONG * (1.0 + 0.16 * k * k)
+		return
+	if _at(BOOM):
+		phase = 1
+		hp = full
+		_lesson = 0
+		_bag.clear()
+		antre.halo_power = 0.0
+		antre.tremor = 0.0
+		antre.rubble = 0.0
+		antre.dress(Antre.BOSS)
+		antre.shake = 0.7
+		antre.flash(1.0, 0.6)
+		antre.lines(1.0, true, 1.6)
+		Music.play_file(Antre.SFX + "armure_eclate.ogg", 3.0)
+		Music.play_file(Antre.SFX + "boss_cri.ogg", 0.0, 1.05)
+		Music.play_cutscene(Antre.THEME, true)
+		_shards()
+		antre._glide(antre._shot(lair, Antre.EYE, Antre.EYE_ON), 1.6)
 		for f in fighters:
 			if f.mine:
 				if f.down:
 					_rise(f)
-				else:
-					f.hearts = mini(HEARTS, f.hearts + 1)
-					_tell(f)
-					_say(f, "Courage !", Color("7df0dc"))
+				f.hearts = HEARTS
+				_tell(f)
+	var u := t - BOOM
+	_heat = 1.0 - smoothstep(0.0, 1.4, u)
+	var down := pow(clampf((u - 1.7) / 0.75, 0.0, 1.0), 2.0)
+	_show_fish(Vector3(0, 5.6 - 13.0 * down, -11), Vector2(1.0, -0.4 + 2.0 * down), 0.06 * sin(u * 44.0) * (1.0 - smoothstep(1.0, 1.5, u)))
+	if _at(BOOM + 2.2):
+		lair.splash(Vector3(0, 0, -11), 2.2)
+
+
+## Les plaques volent dans toute la salle.
+func _shards() -> void:
+	var from: Vector3 = antre.fish_at
+	Torch.burst(lair, from, 90, 17.0, 0.34, -9.0, 1.4)
+	lair.splash(Vector3(from.x, 0, from.z), 1.8, true)
+	for i in 18:
+		var a := TAU * i / 18.0
+		var plate := lair._rock(lair, i, from + Vector3(cos(a) * 2.6, sin(a) * 1.8, 0.4), Vector3(1.3, 0.35, 1.0) * randf_range(0.7, 1.5), [Color("56706f"), Color("84998f"), Color("3a4a50")][i % 3])
+		var to := plate.position + Vector3(cos(a) * randf_range(8, 17), 0, randf_range(-5, 11))
+		to.y = -4.0
+		var fly := plate.create_tween().set_parallel()
+		var time := randf_range(0.9, 1.5)
+		fly.tween_property(plate, "position:x", to.x, time)
+		fly.tween_property(plate, "position:z", to.z, time)
+		fly.tween_method(func(k: float): plate.position.y = lerpf(from.y, to.y, k * k) + sin(k * PI) * (4.0 + 3.0 * sin(a)), 0.0, 1.0, time)
+		fly.tween_property(plate, "rotation", Vector3(randf(), randf(), randf()) * 16.0, time)
+		fly.chain().tween_callback(plate.queue_free)
 
 
 # --- Ce qui fait mal -------------------------------------------------------------
 
-func _mark(at: Vector3, reach: float, when: float) -> Dictionary:
+func _mark(at: Vector3, reach: float, when: float, kind: String) -> Dictionary:
 	var ring := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
 	flat.size = Vector2.ONE * reach * 2.0
@@ -432,100 +688,169 @@ func _mark(at: Vector3, reach: float, when: float) -> Dictionary:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lair.add_child(ring)
 	ring.position = at + Vector3.UP * 0.05
-	var made := {"at": at, "reach": reach, "from": _now, "when": when, "mark": ring, "rock": null}
+	var made := {"at": at, "reach": reach, "from": _now, "when": when, "mark": ring, "kind": kind, "rock": null}
 	_falls.append(made)
 	return made
 
 
+## Un météore choisit un lapin, là où il est à cet instant ; chacun son tour.
+func _aim_rock(i: int) -> void:
+	var rock: Dictionary = _move.rocks[i]
+	var up := _standing()
+	if up.is_empty():
+		return
+	var spot: Vector3 = rock.spot
+	if not spot.is_finite():
+		var f: Dictionary = up[(i + int(_move.dice)) % up.size()]
+		spot = lair.to_local(f.body.global_position)
+		if rock.lead and f.mine:
+			spot += f.body.velocity * Vector3(0.9, 0, 0.9)
+	_mark(_on_ledge(spot), ROCK_REACH, _now + ROCK_TIME, "meteore")
+
+
 ## Un caillou en fusion quitte sa gueule, en cloche.
 func _spit(from: Vector3, to: Vector3, time: float) -> void:
-	var made := _mark(to, ROCK_REACH, _now + time)
-	var rock := lair._rock(lair, randi() % 7, from, Vector3.ONE * 0.95, Color("4d2b32"))
-	Props.part(rock, "ball", Vector3.ZERO, Vector3.ONE * 0.92, Color("ff7a2a"), true)
-	made.rock = rock
+	var made := _mark(to, 1.15, _now + time, "crachat")
+	made.rock = lair._rock(lair, randi() % 7, from, Vector3.ONE * 0.95, Color("4d2b32"))
+	Props.part(made.rock, "ball", Vector3.ZERO, Vector3.ONE * 0.92, Color("ff7a2a"), true)
 	made.start = from
 	Torch.burst(lair, from, 14, 4.0, 0.2)
 
 
+## Une boule de roche en feu, et sa traîne.
+func _comet() -> Node3D:
+	var rock := Node3D.new()
+	lair.add_child(rock)
+	lair._rock(rock, randi() % 7, Vector3.ZERO, Vector3.ONE * 1.35, Color("4d2b32"))
+	var glow := Props.part(rock, "ball", Vector3(0, 0.12, -0.05), Vector3.ONE * 1.25, Color.WHITE, true)
+	glow.material_override = Surge.drop_paint()
+	Don.puffs(rock, 12, Color("ff9a3c"), {"period": 0.42, "rise": 6.0, "drift": 0.25, "sizes": Vector2(1.7, 0.4), "ember": 1.0})
+	Music.play_file(Antre.SFX + "meteore.ogg", -13.0, randf_range(0.9, 1.15))
+	return rock
+
+
 func _tumble() -> void:
 	for one in _falls.duplicate():
-		var p: float = clampf((_now - one.from) / (one.when - one.from), 0.0, 1.0)
+		var left: float = one.when - _now
+		var p := clampf(1.0 - left / (one.when - one.from), 0.0, 1.0)
 		one.mark.material_override.set_shader_parameter("fill", p)
-		if one.rock:
-			one.rock.position = one.start.lerp(one.at + Vector3.UP * 0.3, p) + Vector3.UP * sin(p * PI) * 5.0
-			one.rock.rotation += Vector3(0.13, 0.09, 0.11)
+		match one.kind:
+			"crachat":
+				one.rock.position = one.start.lerp(one.at + Vector3.UP * 0.3, p) + Vector3.UP * sin(p * PI) * 5.0
+				one.rock.rotation += Vector3(0.13, 0.09, 0.11)
+			"meteore":
+				if left < 1.1:
+					if not one.rock:
+						one.rock = _comet()
+					one.rock.position = one.at + Vector3(0.22, 1.0, -0.30) * maxf(left, 0.0) * 20.0 + Vector3.UP * 0.4
+					one.rock.get_child(0).rotation += Vector3(0.13, 0.09, 0.11)
 		if p < 1.0:
 			continue
 		_falls.erase(one)
 		one.mark.queue_free()
 		if one.rock:
 			one.rock.queue_free()
-			Music.sfx("stone")
-			Torch.burst(lair, one.at + Vector3.UP * 0.2, 18, 5.0, 0.16, -9.0)
+			var big: bool = one.kind == "meteore"
+			Music.play_file(Antre.SFX + "impact.ogg", -8.0 if big else -13.0, randf_range(0.9, 1.15) * (1.0 if big else 1.4))
+			Torch.burst(lair, one.at + Vector3.UP * 0.2, 30 if big else 18, 7.0 if big else 5.0, 0.2, -11.0)
 			antre.dust = Color(0.5, 0.38, 0.36, 0.8)
-			antre._dust(lair, one.at, 5, 0.8, 0.8)
-			antre.shake = maxf(antre.shake, 0.07)
+			antre._dust(lair, one.at, 5, 1.0, 0.8)
+			antre.shake = maxf(antre.shake, 0.13 if big else 0.07)
+			if big:
+				_puddle(one.at)
 		for f in fighters:
-			var off: Vector3 = lair.to_local(f.body.global_position) - one.at
-			if Vector2(off.x, off.z).length() < one.reach and off.y < 1.3:
-				_wound(f)
+			_scald(f, one.at, one.reach, 1.3)
+	for one in _puddles.duplicate():
+		var left: float = one.until - _now
+		one.view.scale = Vector3.ONE * minf(1.0, left / 0.5) * minf(1.0, (PUDDLE_TIME - left) / 0.12 + 0.3)
+		for f in fighters:
+			_scald(f, one.at, PUDDLE_REACH * minf(1.0, left / 0.5) - 0.1, 0.35)
+		if left <= 0.0:
+			_puddles.erase(one)
+			one.view.queue_free()
 
 
-func _wave_mesh() -> Node3D:
-	var made := Node3D.new()
-	lair.add_child(made)
-	var crest := MeshInstance3D.new()
-	var form := PrismMesh.new()
-	form.size = Vector3(1.5, 1.0, 24.0)
-	form.left_to_right = 0.72
-	crest.mesh = form
-	crest.rotation.y = PI / 2.0
-	crest.material_override = Cavern.liquid({"molten": true, "flow": Vector2(6, 9)}, Vector2(30, 3))
-	crest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	crest.extra_cull_margin = 8.0
-	made.add_child(crest)
-	var foam := CPUParticles3D.new()
-	foam.amount = 60
-	foam.lifetime = 0.5
-	foam.local_coords = false
-	foam.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	foam.emission_box_extents = Vector3(11, 0.1, 0.2)
-	foam.direction = Vector3.UP
-	foam.spread = 35.0
-	foam.gravity = Vector3(0, -9, 0)
-	foam.initial_velocity_min = 1.5
-	foam.initial_velocity_max = 3.5
-	foam.mesh = Torch.spark_mesh(0.17)
-	foam.color_ramp = Torch.cooling()
-	foam.position.y = 0.4
-	made.add_child(foam)
-	return made
+## Blesse ce lapin s'il est là.
+func _scald(f: Dictionary, at: Vector3, reach: float, high: float) -> void:
+	var off: Vector3 = lair.to_local(f.body.global_position) - at
+	if Vector2(off.x, off.z).length() < reach and off.y < high:
+		_wound(f)
+
+
+func _puddle(at: Vector3) -> void:
+	var view := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = PUDDLE_REACH
+	disc.bottom_radius = PUDDLE_REACH * 1.12
+	disc.height = 0.08
+	disc.radial_segments = 11
+	view.mesh = disc
+	view.material_override = Cavern.liquid({"molten": true}, Vector2.ONE * PUDDLE_REACH * 1.6)
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lair.add_child(view)
+	view.position = at + Vector3.UP * 0.05
+	view.rotation.y = randf() * TAU
+	_puddles.append({"at": at, "until": _now + PUDDLE_TIME, "view": view})
+
+
+func _send_wave(wave: Dictionary) -> void:
+	var look: Array = WAVES[wave.kind]
+	var hole := Vector2(wave.hole, PASSAGE) if wave.kind == "haute" else Vector2.ZERO
+	var node := Surge.make(lair, 25.0, look[0], hole)
+	node.scale.y = 0.02
+	_waves.append({"z": WAVE_FROM, "kind": wave.kind, "node": node, "speed": look[1], "top": look[2]})
 
 
 func _roll_waves() -> void:
 	for wave in _waves.duplicate():
-		wave.z += wave.speed * (_now - _before)
+		var was: float = wave.z
+		var speed: float = wave.speed
+		if wave.kind == "traitre":
+			# Elle hésite devant la corniche, puis se jette dessus.
+			speed = 2.7 if wave.z > -5.0 and wave.z < -3.4 else 17.0 if wave.z >= -3.4 else speed
+		wave.z += speed * (_now - _before)
 		# Elle grossit dans le lac, monte sur la corniche, et s'étale au bout.
-		var climb := smoothstep(-2.5, 0.2, wave.z)
-		var size := smoothstep(-12.5, -7.0, wave.z) * (1.0 - smoothstep(Lair.BACK - 0.8, Lair.BACK + 1.2, wave.z))
-		wave.node.position = Vector3(0, lerpf(Lair.LAVA, 0.0, climb) + 0.5 * size - 0.05, wave.z)
-		wave.node.scale = Vector3(1.0, maxf(size, 0.02), 1.0)
-		if wave.z - wave.speed * (_now - _before) < -0.8 and wave.z >= -0.8:
-			Music.play_file("res://assets/sfx/gerbe_lave.ogg", -6.0, 0.8)
-			antre.shake = maxf(antre.shake, 0.10)
+		var climb := smoothstep(-3.0, 0.0, wave.z)
+		var size := smoothstep(WAVE_FROM, -11.0, wave.z) * (1.0 - smoothstep(Lair.BACK - 0.6, Lair.BACK + 1.4, wave.z))
+		if wave.kind == "traitre" and wave.z < -3.4:
+			size *= 1.0 + 0.5 * smoothstep(-5.0, -3.4, wave.z)
+		wave.node.position = Vector3(0, lerpf(Lair.LAVA, 0.0, climb), wave.z)
+		wave.node.scale.y = maxf(size, 0.02)
+		if was < -0.8 and wave.z >= -0.8:
+			Music.play_file(Antre.SFX + "gerbe_lave.ogg", -5.0, 0.8 if wave.kind != "haute" else 0.6)
+			antre.shake = maxf(antre.shake, 0.12 if wave.kind != "haute" else 0.25)
+			for i in 7:
+				var x := -9.0 + 3.0 * i
+				if wave.node.at(x) > 0.5:
+					Torch.burst(lair, Vector3(x, 0.4, -0.4), 9, 6.0, 0.2, -13.0)
 		for f in fighters:
 			var at := lair.to_local(f.body.global_position)
-			if absf(at.z - wave.z) < 0.55 and at.y < WAVE_TOP:
+			if at.z > was - 0.5 and at.z < wave.z + 0.55 and at.y < wave.top and wave.node.at(at.x) > 0.6:
 				_wound(f)
-		if wave.z > Lair.BACK + 1.2:
+		if wave.z > Lair.BACK + 1.4:
 			_waves.erase(wave)
 			wave.node.queue_free()
+
+
+## Plus rien ne tombe, plus rien ne brûle.
+func _sweep() -> void:
+	for one in _falls:
+		one.mark.queue_free()
+		if one.rock:
+			one.rock.queue_free()
+	for one in _puddles:
+		one.view.queue_free()
+	for wave in _waves:
+		wave.node.queue_free()
+	_falls.clear()
+	_puddles.clear()
+	_waves.clear()
 
 
 # --- Les lapins --------------------------------------------------------------------
 
 func _wound(f: Dictionary) -> void:
-	if not f.mine or f.down or _now < f.safe:
+	if not f.mine or f.down or _now < f.safe or _move.get("kind") == "mue":
 		return
 	f.hearts -= 1
 	f.safe = _now + GRACE
@@ -541,7 +866,8 @@ func _wound(f: Dictionary) -> void:
 
 func _fall_down(f: Dictionary) -> void:
 	f.down = true
-	f.help = 0.0
+	f.back = _now + BACK_AFTER
+	f.body.foe = Vector3.INF
 	f.body.set_controls_enabled(false, true)
 	f.body.set_physics_process(false)
 	f.gun.hide()
@@ -551,35 +877,52 @@ func _fall_down(f: Dictionary) -> void:
 	drop.tween_property(f.body.model, "rotation:x", -PI / 2.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Il revient, avec tous ses cœurs.
 func _rise(f: Dictionary) -> void:
 	f.down = false
-	f.hearts = 1
+	f.hearts = HEARTS
 	f.safe = _now + GRACE
 	f.body.set_physics_process(true)
 	f.body.set_controls_enabled(true, true)
 	f.gun.show()
 	Music.cue(660, 1.6)
-	_say(f, "Debout !", Color("7df0dc"))
+	Torch.burst(lair, lair.to_local(f.body.global_position) + Vector3.UP * 0.3, 24, 5.0, 0.12)
+	_say(f, "De retour !", Color("7df0dc"))
 	_tell(f)
 
 
-## Chaque image, pour un lapin joué ici : son arme, son clignotement, et l'ami qui le relève.
-func _tend(f: Dictionary, delta: float) -> void:
+## Chaque image, pour un lapin joué ici : il vise la souris (ou le poisson, à la manette), et son arme avec lui.
+func _tend(f: Dictionary) -> void:
 	var body: CharacterBody3D = f.body
 	body.model.visible = f.down or _now >= f.safe or int(_now * 12.0) % 2 == 0
 	if f.down:
-		var near := fighters.any(func(one): return not one.down and one.body.global_position.distance_to(body.global_position) < HELP_REACH)
-		f.help = clampf(f.help + (delta if near else -delta) / HELP_TIME, 0.0, 1.0)
-		if f.help >= 1.0:
+		if _now >= f.back:
 			_rise(f)
 		return
+	var aim := _under(_mouse) if _by_mouse(f) else lair.to_global(antre.fish_at if antre.fish.visible else Vector3(antre._shade_at.x * minf(1.0, antre.shade_near * 3.0), 1.0, -12.0))
+	body.foe = Vector3(aim.x, body.global_position.y, aim.z)
 	var front: Vector3 = -body.model.global_basis.z.normalized() * Vector3(1, 0, 1)
 	var at: Vector3 = body.global_position + Vector3.UP * BaitHunt.GRIP.y + front * BaitHunt.GRIP.z + front.cross(Vector3.UP) * BaitHunt.GRIP.x
-	var aim: Vector3 = antre.fish.global_position if antre.fish.visible else body.global_position + front * 8.0 + Vector3.UP * 2.0
-	var tilt := clampf(asin(clampf((aim - at).normalized().y, -1.0, 1.0)), -0.2, 0.45)
+	var tilt := clampf(asin(clampf((aim - at).normalized().y, -1.0, 1.0)), -0.3, 0.5)
 	var way: Vector3 = front * cos(tilt) + Vector3.UP * sin(tilt)
 	var side: Vector3 = way.cross(Vector3.UP).normalized()
 	f.gun.global_transform = Transform3D(Basis(side, -way, -side.cross(way)).orthonormalized().scaled(Vector3.ONE * f.gun_size), at)
+
+
+func _by_mouse(f: Dictionary) -> bool:
+	return f.body.seat == Party.piloted and not Party.padded(Party.piloted) and not Pad.showing()
+
+
+## Ce que la souris montre : la corniche ou la lave si elle est devant le poisson, sinon l'air, à sa profondeur.
+func _under(spot: Vector2) -> Vector3:
+	var from := antre.cam.project_ray_origin(spot)
+	var way := antre.cam.project_ray_normal(spot)
+	var deep := lair.global_position.z + minf(-4.0, antre.fish_at.z if antre.fish.visible else -12.0)
+	if way.y < -0.01:
+		var flat := from + way * ((lair.global_position.y + 0.6 - from.y) / way.y)
+		if flat.z > deep:
+			return flat
+	return from + way * ((deep - from.z) / minf(way.z, -0.05))
 
 
 # --- Tirer -------------------------------------------------------------------------
@@ -598,68 +941,91 @@ func _unhandled_input(event: InputEvent) -> void:
 		var seat: int = f.body.seat
 		var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and seat == Party.piloted
 		if click or event.is_action_pressed(Party.act(seat, "interact")):
-			_fire(f, _mouse if click else antre.on_screen(antre.fish_at))
+			_fire(f, _mouse if _by_mouse(f) else target())
 			get_viewport().set_input_as_handled()
 
 
-func _slack(f: Dictionary) -> float:
-	return GOOD[rage] * (1.0 + f.arm.wide * 0.004)
-
-
 func _ring_open() -> bool:
-	return not _ring.is_empty() and _now >= _ring.at - _ring.beat and _now <= _ring.at + 0.35
+	return not _ring.is_empty() and antre.fish.visible and _now >= _ring.at - _ring.beat and _now <= _ring.at + 0.25
+
+
+## Où l'on vise, à l'écran : le poisson, ou sa gueule.
+func target() -> Vector2:
+	return antre.on_screen(_jaws() if _ring.get("jaws", false) else antre.fish_at)
 
 
 func _radius() -> float:
-	return clampf(antre.on_screen(antre.fish_at).distance_to(antre.on_screen(antre.fish_at + Vector3(LONG, 0, 0))) * 0.36, 60.0, 130.0)
+	if _ring.get("jaws", false):
+		return 46.0
+	return clampf(antre.on_screen(antre.fish_at).distance_to(antre.on_screen(antre.fish_at + Vector3(LONG, 0, 0))) * 0.34, 50.0, 130.0)
 
 
 func _fire(f: Dictionary, mouse: Vector2) -> void:
-	if f.down or not _ring_open():
+	if f.down or not _ring_open() or f.ring == _ring.id:
 		return
-	if f.ring != _ring.id:
-		f.ring = _ring.id
-		f.left = int(f.arm.get("shots", 1))
-	if f.left <= 0:
-		return
-	f.left -= 1
+	f.ring = _ring.id
 	Music.shot(f.weapon)
 	if f.body.seat == Party.piloted:
 		_cross.fire()
-	var here := antre.on_screen(antre.fish_at)
-	var on: bool = mouse.distance_to(here) <= _radius() * 0.95 + 14.0 + f.arm.wide
+	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	var here := target()
+	var on: bool = mouse.distance_to(here) <= _radius() * 0.95 + 14.0
 	var off: float = _now - _ring.at
 	_shoot(f, here if on else mouse)
 	if _ring.feint:
 		# Il l'attendait : un caillou part droit sur le tireur.
-		f.left = 0
 		f.streak = 0
 		_say(f, "Une feinte !", Ink.RED)
 		_spit(antre.fish_at, _on_ledge(lair.to_local(f.body.global_position)), 1.1)
 	elif not on:
 		_say(f, "À côté !", Ink.PAPER)
-	elif absf(off) > _slack(f):
+	elif absf(off) > rank.good:
 		_say(f, "Trop tôt !" if off < 0.0 else "Trop tard !", Ink.PAPER)
 	else:
-		var perfect: bool = absf(off) <= PERFECT[rage] * (1.0 + 1.5 * f.arm.grab)
-		var hit: float = force(f.arm) * (f.arm.crit if perfect else 1.0)
+		var perfect: bool = absf(off) <= rank.perfect
+		var kind := 2 if _ring.jaws else int(perfect)
 		f.streak = f.streak + 1 if perfect else 0
 		_say(f, "PARFAIT !" if perfect else "Touché !", Ink.GOLD if perfect else Ink.PAPER)
 		if perfect:
 			Music.perfect(mini(f.streak, 3))
 		else:
 			Music.cue(560, 1.5)
-		_dent()
+		_dent(kind)
 		antre.shake = maxf(antre.shake, 0.12 if perfect else 0.06)
 		if Net.on():
-			Net.fight.rpc("coup", [hit])
+			Net.fight.rpc("coup", [kind])
 		if Net.leading():
-			_lose(hit)
+			_count_hit(kind)
 
 
-func _dent() -> void:
-	_hurt = 1.0
-	Torch.burst(lair, antre.fish_at + Vector3(0, 0, 0.6), 26, 6.0, 0.2, -8.0)
+## kind : 0 un bon tir, 1 un tir parfait, 2 dans la gueule.
+func _count_hit(kind: int) -> void:
+	if _over or _move.get("kind") == "mue":
+		return
+	if kind < 2:
+		_lose(WORTH[phase][kind])
+	elif _move.get("kind") == "morsure" and _bites < _move.need:
+		_set_bites(_bites + 1)
+		if Net.on():
+			Net.fight.rpc("dents", [_bites])
+		if _bites >= _move.need:
+			_lose(full * GULP[phase])
+
+
+func _set_bites(count: int) -> void:
+	if _move.get("kind") != "morsure" or count <= _bites:
+		return
+	_bites = count
+	if _bites >= _move.need:
+		_gag()
+
+
+func _dent(kind: int) -> void:
+	_hurt = 1.0 if phase or kind == 2 else 0.35
+	if kind < 2 and phase == 0:
+		# L'armure encaisse.
+		Music.play_file(Antre.SFX + "armure.ogg", -4.0, randf_range(0.92, 1.1))
+	Torch.burst(lair, (_jaws() if kind == 2 else antre.fish_at) + Vector3(0, 0, 0.6), 26, 6.0, 0.2, -8.0)
 
 
 ## Le trait du tir, dessiné par-dessus l'image, comme à la pêche.
@@ -677,7 +1043,11 @@ func _lose(hit: float) -> void:
 	hp = maxf(0.0, hp - hit)
 	if Net.on():
 		Net.fight.rpc("vie", [hp])
-	if hp <= 0.0:
+	if hp > 0.0 or _over:
+		return
+	if phase == 0:
+		_announce(_choose("mue"))
+	else:
 		_settle(true)
 
 
@@ -703,7 +1073,7 @@ func _tell(f: Dictionary) -> void:
 ## Ce que les autres annoncent. Rien n'est cru sans être vérifié : la forme, les bornes, et qui a le droit de le dire.
 func _hear(peer: int, what: String, data: Array) -> void:
 	var who := fighters.filter(func(f): return f.key == peer and not f.mine)
-	if who.is_empty():
+	if who.is_empty() or _over:
 		return
 	var f: Dictionary = who[0]
 	var head: bool = Net._head().get("peer") == peer
@@ -711,11 +1081,14 @@ func _hear(peer: int, what: String, data: Array) -> void:
 		"pret":
 			_ready_peers[peer] = true
 		"coup":
-			if data.size() == 1 and data[0] is float and is_finite(data[0]):
-				_shoot(f, antre.on_screen(antre.fish_at), Color(Color.WHITE.lerp(Kin.SEATS[f.number], 0.5), 0.6))
-				_dent()
+			if data.size() == 1 and data[0] is int and data[0] in [0, 1, 2]:
+				_shoot(f, antre.on_screen(_jaws() if data[0] == 2 else antre.fish_at), Color(Color.WHITE.lerp(Kin.SEATS[f.number], 0.5), 0.6))
+				_dent(data[0])
 				if Net.leading():
-					_lose(clampf(data[0], 0.0, 60.0))
+					_count_hit(data[0])
+		"dents":
+			if head and data.size() == 1 and data[0] is int:
+				_set_bites(clampi(data[0], 0, MOUTHFULS * 4))
 		"vie":
 			if head and data.size() == 1 and data[0] is float and is_finite(data[0]):
 				hp = clampf(data[0], 0.0, hp)
@@ -723,18 +1096,21 @@ func _hear(peer: int, what: String, data: Array) -> void:
 			if data.size() == 2 and data[0] is int and data[1] is bool:
 				f.hearts = clampi(data[0], 0, HEARTS)
 				if data[1] and not f.down:
+					f.back = _now + BACK_AFTER
 					_say(f, "P%d à terre !" % (f.number + 1), Ink.RED)
 				f.down = data[1]
 				f.body.down = data[1]
 		"geste":
-			if head and data.size() == 5 and data[0] is int and data[1] in KINDS and data[2] is int and data[3] is PackedVector3Array and data[4] is int and data[3].size() in range(1, 13):
-				var spots := PackedVector3Array()
-				for spot: Vector3 in data[3]:
-					spots.append(_on_ledge(spot) if spot.is_finite() else Vector3(0, 0, 4))
-				# En retard (la pause), on saute directement à la dernière annoncée.
-				_next = {"n": data[0], "kind": data[1], "dice": data[2], "spots": spots, "rage": clampi(data[4], 0, 2)}
+			if head and data.size() == 5 and data[0] is int and data[1] in KINDS and data[2] is int and data[3] is int and data[4] is int:
+				var made := {"n": data[0], "kind": data[1], "dice": data[2], "who": data[3], "need": clampi(data[4], 1, MOUTHFULS * 4)}
+				# La mue coupe tout. Sinon, en retard (la pause), on saute directement à la dernière annoncée.
+				if made.kind == "mue":
+					_next = {}
+					_open(made)
+				else:
+					_next = made
 		"fin":
-			if head and data.size() == 1 and data[0] is bool and not _over:
+			if head and data.size() == 1 and data[0] is bool:
 				_over = true
 				settled.emit(data[0])
 
@@ -762,6 +1138,13 @@ func _build_ui() -> void:
 	_life.position.y += 8
 	# Les cœurs sont sous les portraits.
 	_life._heart.hide()
+	_rank = Ink.label(_root, "", 17, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	Ink.stroke(_rank, 7)
+	_rank.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_rank.offset_left = -150
+	_rank.offset_right = 150
+	_rank.offset_top = 122
+	_rank.offset_bottom = 146
 	_cross = Crosshair.new()
 	_root.add_child(_cross)
 	_mouse = Vector2(640, 260)
@@ -811,7 +1194,10 @@ func _deal_cards() -> void:
 
 
 func _refresh() -> void:
-	_life.show_state(FishDB.get_fish(FishDB.index_of(Antre.BOSS)).name, hp / full, [Color("e97d45"), Color("d75e40"), Color("a83131")][rage], true)
+	_life.show_state(FishDB.get_fish(FishDB.index_of(Antre.BOSS)).name, hp / full, Color("8fb0b4") if phase == 0 else Color("e97d45").lerp(Color("a83131"), 1.0 - hp / full), true)
+	var rank: Dictionary = BaitHunt.RANKS[RANK[phase]]
+	_rank.text = rank.name
+	_rank.add_theme_color_override("font_color", rank.color)
 	_cross.position = _mouse
 	_cross.visible = fighters.any(func(f): return f.mine and not f.down and f.body.seat == Party.piloted and not Party.padded(Party.piloted)) and not Pad.showing()
 	for i in _cards.size():
@@ -822,10 +1208,14 @@ func _refresh() -> void:
 
 ## Un mot au-dessus de son lapin.
 func _say(f: Dictionary, copy: String, tint: Color) -> void:
+	_shout(antre.on_screen(lair.to_local(f.body.global_position + Vector3.UP * 2.7)), copy, tint)
+
+
+func _shout(at: Vector2, copy: String, tint: Color) -> void:
 	var word := Ink.label(_root, copy, 26, tint, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.stroke(word, 10)
 	word.size = Vector2(260, 36)
-	word.position = antre.on_screen(lair.to_local(f.body.global_position + Vector3.UP * 2.7)) - Vector2(130, 30)
+	word.position = at - Vector2(130, 30)
 	Ink.pop(word)
 	var fly := word.create_tween()
 	fly.tween_property(word, "position:y", word.position.y - 34.0, 0.8).set_ease(Tween.EASE_OUT)
@@ -834,21 +1224,38 @@ func _say(f: Dictionary, copy: String, tint: Color) -> void:
 
 
 func _paint() -> void:
-	if _ring_open() and antre.fish.visible:
-		var at := antre.on_screen(antre.fish_at)
+	var font := _root.get_theme_default_font()
+	if _move.get("kind") == "morsure" and _move.time and _now - _move.t0 > _move.hit and _now - _move.t0 < _move.leave:
+		_weak_point()
+	if _ring_open():
+		var at := target()
 		var gone: float = _now - (_ring.at - _ring.beat)
 		if _ring.feint and gone > BaitHunt.BLUFF:
 			BaitHunt.crossed(_ink, at, _radius())
 		else:
-			BaitHunt.closing(_ink, at, _radius(), (_ring.at - _now) / _ring.beat, absf(_now - _ring.at) <= GOOD[rage])
-	# Un ami à terre : l'anneau se remplit tant qu'on reste près de lui.
+			BaitHunt.closing(_ink, at, _radius(), (_ring.at - _now) / _ring.beat, absf(_now - _ring.at) <= BaitHunt.RANKS[RANK[phase]].good)
+	# Un ami à terre : dans combien de temps il revient.
 	for f in fighters:
 		if f.down and fighters.size() > 1:
 			var at := antre.on_screen(lair.to_local(f.body.global_position + Vector3.UP * 1.5))
-			_ink.draw_circle(at, 24.0, Gauge.EDGE)
-			_ink.draw_arc(at, 16.0, 0.0, TAU, 24, Color("5b4a63"), 8.0)
-			if f.help > 0.0:
-				_ink.draw_arc(at, 16.0, -PI / 2.0, -PI / 2.0 + TAU * f.help, 24, Color("7df0dc"), 8.0)
+			var left := clampf(f.back - _now, 0.0, BACK_AFTER)
+			_ink.draw_circle(at, 26.0, Gauge.EDGE)
+			_ink.draw_arc(at, 19.0, 0.0, TAU, 28, Color("5b4a63"), 7.0)
+			_ink.draw_arc(at, 19.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - left / BACK_AFTER), 28, Kin.SEATS[f.number], 7.0)
+			_ink.draw_string(font, at + Vector2(-20, 7), str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, 40, 20, Ink.PAPER)
+
+
+## Sa gueule ouverte : une lueur qui bat, et un cran par tir reçu.
+func _weak_point() -> void:
+	var at := antre.on_screen(_jaws())
+	var beat := 0.5 + 0.5 * sin(_now * 14.0)
+	for k in 3:
+		_ink.draw_circle(at, 20.0 + 9.0 * k + 5.0 * beat, Color(1.0, 0.86, 0.45, 0.30 - 0.08 * k))
+	var many: int = _move.need
+	for i in many:
+		var spot := at + Vector2((i - (many - 1) / 2.0) * 23.0, 88.0)
+		_ink.draw_circle(spot, 11.0, Gauge.EDGE)
+		_ink.draw_circle(spot, 7.5, Ink.GOLD if i < _bites else Color("5b4a63"))
 
 
 ## Rend à chacun ses affaires.
@@ -871,9 +1278,4 @@ func _exit_tree() -> void:
 		var worn := body.model.find_child("Shotgun", true, false) as Node3D
 		if worn:
 			worn.visible = not Game.kits[body.seat].weapon.is_empty()
-	for one in _falls:
-		one.mark.queue_free()
-		if one.rock:
-			one.rock.queue_free()
-	for wave in _waves:
-		wave.node.queue_free()
+	_sweep()

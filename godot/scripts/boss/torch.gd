@@ -20,6 +20,8 @@ var _ember: MeshInstance3D
 var _light: OmniLight3D
 var _warm: OmniLight3D
 var _sound: AudioStreamPlayer3D
+## Le manche et le chiffon : la flamme est au-dessus d'eux, ils resteraient noirs. Allumés, ils ont leur propre clarté.
+var _stick: Array[Node] = []
 
 
 func _ready() -> void:
@@ -28,6 +30,9 @@ func _ready() -> void:
 	for i in 3:
 		var wrap := Props.part(self, "drum", Vector3(0, 0.27 + 0.075 * i, 0), Vector3(0.17 + 0.02 * (i % 2), 0.085, 0.17 + 0.02 * (i % 2)), Color("d9b18a") if i % 2 else Color("af5d5d"))
 		wrap.rotation = Vector3(0.12 * (i - 1), i * 1.3, 0.1)
+	_stick = get_children()
+	for bit: MeshInstance3D in _stick:
+		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ember = Props.part(self, "ball", Vector3(0, TIP + 0.02, 0), Vector3(0.17, 0.13, 0.17), Color("2a1721"))
 	_outer = _flame(1.0)
 	# Un cœur plus petit et plus vif, à contretemps du reste.
@@ -111,11 +116,21 @@ static func cooling() -> Gradient:
 	return ramp
 
 
+## Un coup de silex pour rien : trois étincelles, et un éclair qui montre un visage.
+func strike() -> void:
+	Music.play_file("res://assets/sfx/silex.ogg", -4.0, randf_range(0.9, 1.15))
+	burst(self, Vector3(0, TIP, 0), 7, 1.8, 0.04, -5.0, 0.35)
+	var blink := create_tween()
+	blink.tween_property(_warm, "light_energy", 0.0, 0.3).from(1.5)
+
+
 ## Elle prend d'un coup : une gerbe d'étincelles, une flamme trop haute, puis elle se calme.
 func ignite(quiet := false) -> void:
 	if not quiet:
 		Music.play_file("res://assets/sfx/torche.ogg", -3.0)
 	_ember.material_override = Props.material(Color("ffb14a"), true)
+	for i in _stick.size():
+		_stick[i].material_override = Props.material([Color("a86a48"), Color("c98a5c")][i % 2] if i < _stick.size() - 3 else [Color("c8605a"), Color("e8c49a")][i % 2], true)
 	_sparks.emitting = true
 	_smoke = Don.puffs(self, 5, Color(0.30, 0.26, 0.32, 0.34), {"period": 2.4, "rise": 1.5, "drift": 0.12, "sizes": Vector2(0.10, 0.42)})
 	_smoke.position.y = TIP + 0.6
@@ -137,7 +152,8 @@ func _process(_delta: float) -> void:
 		quad.center_offset = Vector3(0, quad.size.y / 2.0, 0)
 	_aura.set_shader_parameter("strength", 0.50 * power * reach)
 	_light.light_energy = power * reach * (5.0 + 0.7 * flicker)
-	_warm.light_energy = power * reach * (1.7 + 0.22 * flicker)
+	if power > 0.0:
+		_warm.light_energy = power * reach * (1.7 + 0.22 * flicker)
 	# La flamme bouge : les ombres sur les murs aussi.
 	_light.position.x = 0.05 * sin(t * 9.1)
 	_light.position.z = 0.05 * sin(t * 6.7)

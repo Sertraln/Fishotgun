@@ -1,7 +1,7 @@
 class_name Loading
 extends Control
 ## L'écran de chargement, sur le noir de l'iris : le logo à sa place de l'accueil, et un lapin qui avance en sautillant
-## sur ses propres traces, au fil de ce qui est prêt.
+## sur ses propres traces, au fil de ce qui est prêt. Les quatre se relaient, celui de la partie d'abord.
 
 const MARKS := 13
 const GAP := 34.0
@@ -10,10 +10,14 @@ const TEXEL := 4.0
 ## Durée d'un petit saut, et sa hauteur.
 const HOP := 0.34
 const HIGH := 22.0
+## Le suivant prend sa place tous les tant de sauts, au plus haut du saut.
+const RELAY := 3
+const TEAM := ["pruneau", "civet", "terrine", "moutarde"]
 
 var logo: TextureRect
 var _trail: Control
 var _rabbit: TextureRect
+var _heads: Array = []
 var _marks: Array[Control] = []
 ## Où en est le chargement, et le lapin derrière lui, de 0 à 1.
 var _goal := 0.0
@@ -58,11 +62,12 @@ func _init(hero: String) -> void:
 		_trail.add_child(mark)
 		_marks.append(mark)
 	_rabbit = TextureRect.new()
-	_rabbit.texture = load("res://assets/ui/minimap/tete_%s.png" % hero)
+	var first := maxi(0, TEAM.find(hero))
+	_heads = range(TEAM.size()).map(func(i): return load("res://assets/ui/minimap/tete_%s.png" % TEAM[(first + i) % TEAM.size()]))
+	_rabbit.texture = _heads[0]
 	_rabbit.texture_filter = TEXTURE_FILTER_NEAREST
 	_rabbit.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_rabbit.mouse_filter = MOUSE_FILTER_IGNORE
-	_rabbit.size = _rabbit.texture.get_size() * TEXEL
 	_trail.add_child(_rabbit)
 	_pose()
 
@@ -98,6 +103,8 @@ func _pose() -> void:
 	var from: float = _marks[0].position.x
 	var x := lerpf(from, -from, _at)
 	var up := absf(sin(_clock / HOP * PI)) if Game.motion else 0.0
+	_rabbit.texture = _heads[int((_clock / HOP + 0.5) / RELAY) % _heads.size()]
+	_rabbit.size = _rabbit.texture.get_size() * TEXEL
 	_rabbit.position = (Vector2(x - _rabbit.size.x / 2.0, -_rabbit.size.y - 4.0 - HIGH * up) / TEXEL).round() * TEXEL
 	for i in MARKS:
 		_marks[i].modulate.a = 1.0 if _marks[i].position.x <= x else 0.22

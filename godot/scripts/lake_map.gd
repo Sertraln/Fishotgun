@@ -203,15 +203,12 @@ func _pixelate(what: Control, over := false) -> void:
 	get_viewport().size_changed.connect(fit)
 	tree_exiting.connect(func(): get_viewport().size_changed.disconnect(fit))
 
-## Les nuages restent sur la grande carte tant qu'on ne les a pas vus partir ; la minimap les perd en y entrant.
+## Une région reste sous ses nuages tant que le FishoBus n'en a pas présenté l'arrêt (map_reveal.gd).
 func _recall() -> void:
 	for lake: int in FishDB.SHROUDS:
 		var region: StringName = FishDB.SHROUDS[lake]
-		var known: Variant = Game.discovered.get(lake)
-		if known == true:
+		if Game.discovered.has(lake):
 			set(region, 0.0)
-		elif known == false and mini and get(region) == 1.0:
-			lift(region)
 		_tint(region, get(region))
 	if Game.discovered.has(Quests.POND):
 		mist = 0.0
@@ -548,7 +545,7 @@ func _places() -> Array[Dictionary]:
 	for one: Array in [[&"veil", Vector2(118, 112)], [&"rime", Vector2(-10, -98)]]:
 		if parting == one[0] or get(one[0]) < 0.5 or mist > 0.5 and parting != &"mist":
 			continue
-		all.append({"at": one[1], "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y mettras les pattes", "go": Callable()})
+		all.append({"at": one[1], "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y trouveras un arrêt de FishoBus", "go": Callable()})
 	return all
 
 static func icon(what: String) -> ImageTexture:

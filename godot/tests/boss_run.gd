@@ -6,7 +6,6 @@ extends SceneTree
 const NOTE := "user://boss_run_code.txt"
 ## Chargés une fois le jeu prêt : ils se servent de Game et de Net.
 var FightScript
-var arms
 
 var game
 var net
@@ -68,7 +67,6 @@ func read(done: Callable, what: String, answer := 0) -> void:
 
 func home() -> void:
 	FightScript = load("res://scripts/boss/fight.gd")
-	arms = load("res://scripts/weapons.gd")
 	game = root.get_node("Game")
 	net = root.get_node("Net")
 	party = root.get_node("Party")
@@ -105,14 +103,6 @@ func local() -> void:
 	await current_scene.launch(game.slot())
 	w = current_scene.world
 	crater = w.get_node("Crater")
-	# Les dégâts : la lance du début ôte 10, une arme montée jamais plus de trois fois ça.
-	var weak: float = FightScript.force(arms.stats("lance", 1))
-	check(is_equal_approx(weak, 10.0), "la lance ôte %.1f" % weak)
-	for id in arms.LIST:
-		for level in range(1, arms.MAX_LEVEL + 1):
-			var arm: Dictionary = arms.stats(id, level)
-			var hit: float = FightScript.force(arm) * int(arm.get("shots", 1))
-			check(hit > 5.0 and hit < 45.0, "%s %d ôte %.1f" % [id, level, hit])
 	# À deux : l'un manque, puis pêche, puis est là.
 	party.mock(2)
 	await process_frame
@@ -136,20 +126,47 @@ func local() -> void:
 	Engine.time_scale = 1.0
 	var f := fight()
 	check(f.fighters.size() == 2 and f.full > FightScript.LIFE and w.players.all(func(one): return one.controls_enabled), "deux lapins, un poisson")
-	# Un à terre, l'autre le relève.
+	# Un à terre : il attend dix secondes, puis revient tout seul.
 	for i in 3:
 		f.fighters[1].safe = 0.0
 		f._wound(f.fighters[1])
 	check(f.fighters[1].down and not f._over, "P2 à terre")
-	w.players[0].global_position = w.players[1].global_position + Vector3(0.6, 0, 0)
-	await until(func(): return not f.fighters[1].down, 6.0, "P2 relevé")
-	# Un tir juste blesse, un tir trop tôt non.
-	await until(func(): return not f._ring.is_empty(), 15.0, "la première cible")
-	f._fire(f.fighters[0], lair.on_screen(lair.fish_at))
+	var fell: float = f._now
+	# Il vise la souris, même sans bouger.
+	f._mouse = Vector2(60, 330)
+	await create_timer(0.8).timeout
+	var front: Vector3 = -w.players[0].model.global_basis.z
+	var aim: Vector3 = (f._under(f._mouse) - w.players[0].global_position) * Vector3(1, 0, 1)
+	check(front.x < -0.4 and front.dot(aim.normalized()) > 0.97, "tourné vers la souris : %s, %s" % [front, aim])
+	# Un tir trop tôt ne fait rien ; un tir juste ôte autant avec toutes les armes.
+	await until(func(): return f._ring_open() and not f._ring.feint, 15.0, "la première cible")
+	f._fire(f.fighters[0], f.target())
 	check(f.hp == f.full, "trop tôt")
+	f.fighters[0].ring = -1
 	await until(func(): return f._now >= f._ring.at, 5.0, "l'instant juste")
-	f._fire(f.fighters[1], lair.on_screen(lair.fish_at))
-	check(f.hp < f.full, "touché")
+	f._fire(f.fighters[0], f.target())
+	check(f.hp < f.full and f.full - f.hp <= FightScript.WORTH[0][1], "touché : %.1f" % (f.full - f.hp))
+	f.fighters[0].safe = INF
+	await until(func(): return not f.fighters[1].down, 14.0, "P2 revient")
+	check(f._now - fell > 9.5 and f.fighters[1].hearts == 3, "au bout de dix secondes : %.1f" % (f._now - fell))
+	f.fighters[1].safe = INF
+	# La gueule : trois tirs par lapin, pas un de moins.
+	Engine.time_scale = 4.0
+	await until(func(): return f._move.get("kind") == "morsure" and f._move.need == 6 and f._now - f._move.t0 > f._move.hit, 30.0, "il mord")
+	Engine.time_scale = 1.0
+	var life: float = f.hp
+	for i in f._move.need - 1:
+		f._count_hit(2)
+	check(f.hp == life, "cinq tirs ne suffisent pas")
+	f._count_hit(2)
+	check(is_equal_approx(life - f.hp, f.full * FightScript.GULP[0]), "six, si")
+	# Plus de vie : son armure éclate, et il en a une toute neuve.
+	Engine.time_scale = 4.0
+	f._lose(9999.0)
+	check(f._move.kind == "mue" and not f._over, "la mue")
+	await until(func(): return f.phase == 1, 6.0, "l'armure éclate")
+	check(f.hp == f.full and f.fighters.all(func(one): return one.hearts == 3), "le deuxième temps")
+	await until(func(): return f._waves.size() > 0 and f._falls.size() > 0, 15.0, "vagues et météores ensemble")
 	# Tous à terre : on y retourne.
 	Engine.time_scale = 4.0
 	for one in f.fighters:
@@ -159,8 +176,10 @@ func local() -> void:
 	var old: int = f.get_instance_id()
 	await read(func(): return fight() != null and fight().get_instance_id() != old, "la revanche")
 	f = fight()
-	check(f.hp == f.full, "une vie toute neuve")
+	check(f.hp == f.full and f.phase == 0, "une vie toute neuve, son armure aussi")
 	check(game.bosses.get("croque_magma") == 1, "déjà vu")
+	f._lose(9999.0)
+	await until(func(): return f.phase == 1, 6.0, "encore la mue")
 	f._lose(9999.0)
 	await until(func(): return not lair.fighting, 5.0, "il tombe")
 	await create_timer(3.0).timeout
@@ -235,8 +254,8 @@ func online() -> void:
 	var mine: Dictionary = f.fighters.filter(func(one): return one.mine)[0]
 	if me == "P2":
 		# Son tir compte dans la vie que tient P1, et sa chute se voit là-bas.
-		await until(func(): return not f._ring.is_empty() and f._now >= f._ring.at, 12.0, "la cible")
-		f._fire(mine, lair.on_screen(lair.fish_at))
+		await until(func(): return f._ring_open() and not f._ring.feint and f._now >= f._ring.at, 12.0, "la cible")
+		f._fire(mine, f.target())
 		await until(func(): return f.hp < f.full, 5.0, "la vie baisse chez P2")
 		for i in 3:
 			mine.safe = 0.0
@@ -244,8 +263,13 @@ func online() -> void:
 	else:
 		await until(func(): return f.hp < f.full, 20.0, "le tir de P2")
 		await until(func(): return mate.down, 5.0, "P2 à terre")
-		w.player.global_position = mate.body.global_position + Vector3(0.5, 0.1, 0)
-	await until(func(): return not (mate.down if me == "P1" else mine.down), 12.0, "P2 relevé")
+		mine.safe = INF
+	await until(func(): return not (mate.down if me == "P1" else mine.down), 14.0, "P2 revient")
+	mine.safe = INF
+	if me == "P1":
+		await create_timer(0.5).timeout
+		f._lose(9999.0)
+	await until(func(): return f.phase == 1 and f.hp == f.full, 12.0, "son armure éclate chez les deux")
 	if me == "P1":
 		await create_timer(0.5).timeout
 		f._lose(9999.0)

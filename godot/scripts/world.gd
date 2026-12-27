@@ -50,7 +50,7 @@ const BUS_STOPS := [
 		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. Ce qui y nage a le cuir épais.", 1]]},
 	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 140), "tour": [
 		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17), "Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !"],
-		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant."]]},
+		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant.", 1]]},
 	{"id": "glacier", "name": "Banquise", "pos": Vector3(1, 0, -65), "tour": [
 		[Vector3(-10, 4, -94), Vector3(10, 22, 40), "Brrr ! Voilà le Grand Frisson. L'eau est si froide que les crabes y portent des moufles.", 6],
 		[Vector3(-4, 4, -96), Vector3(-7, 12, 15), "Et là, sous la glace… tu entends ? Ça ronfle. Moi, je ne réveille jamais ce qui ronfle aussi fort."]]},
@@ -403,7 +403,7 @@ func _spawn_shop() -> void:
 	Attention.give(keeper, self, 2.45, func(look: Vector3):
 		neck.pitch = look.x
 		neck.yaw = look.y
-		neck.roll = look.z, KeeperIdle.wear.bind(keeper))
+		neck.roll = look.z, KeeperIdle.wear.bind(keeper), "ShopkeeperTalk").ahead = 2.3
 
 	var talk := Interactable.new()
 	talk.name = "ShopkeeperTalk"
@@ -517,10 +517,6 @@ func _process(_delta: float) -> void:
 	_update_weather()
 	if not fishing and not Transition.busy and not Dialogue.active and not get_tree().paused:
 		_keep_on_the_way()
-	for lake: int in FishDB.SHROUDS:
-		if not Game.discovered.has(lake) and players.any(func(one): return (Volcano if lake == FishDB.CLOUDED else Glacier).high(one.global_position.x, one.global_position.z)):
-			Game.discover(lake)
-			_clouds_part()
 	prompts.clear()
 	for one in players if not get_tree().paused and not fishing and not Dialogue.active else []:
 		var target := _current_interactable(one) if not one.occupied() else null
@@ -1089,13 +1085,6 @@ func _call_bus(stop: BusStop) -> void:
 	hud.show()
 	player.set_controls_enabled(true)
 	travelling = false
-	if hud.fresh_map():
-		_clouds_part()
-
-
-func _clouds_part() -> void:
-	var where := "le volcan" if Game.discovered.get(FishDB.CLOUDED, true) == false else "la Banquise"
-	hud.toast("Les nuages se lèvent sur %s ! Regarde ta carte.   [%s]" % [where, Game.key_name("map")])
 
 
 func _spawn_casino() -> void:

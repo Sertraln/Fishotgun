@@ -97,7 +97,8 @@ func run() -> void:
 		menu.saves._join()
 	await until(func(): return net.team.size() == 2, 60.0, "la salle d'attente")
 	check(net.seat() == (0 if me == "P1" else 1) and net.team[0].name == "Hôte" and net.team[1].name == "Invité", "chacun à sa place")
-	check(menu.saves._sheet.has_node("Lancer") == (me == "P1"), "seul P1 lance")
+	# Sur une machine chargée, P2 apprend d'un coup qui est là et que P1 a lancé : son bouton est alors « Entrer ».
+	check(menu.saves._sheet.has_node("Lancer") == (me == "P1" or net.playing), "seul P1 lance")
 	check(net.team[0].hero != net.team[1].hero, "deux lapins différents au départ")
 	if me == "P1":
 		menu.saves._sheet.get_node("Lancer").pressed.emit()

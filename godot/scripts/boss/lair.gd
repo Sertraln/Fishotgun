@@ -20,6 +20,8 @@ var back: Node3D
 var lava_light: OmniLight3D
 ## De dos, les lapins sont sombres : plus fort au combat, pour bien les suivre.
 var fill: OmniLight3D
+## Ce qui entre du jour par le bout du couloir : la lueur, et ses deux lampes.
+var _day: Array = []
 var _dice := RandomNumberGenerator.new()
 
 
@@ -175,7 +177,7 @@ func _tunnel() -> void:
 		_rock(back, i, way(z, side * _dice.randf_range(2.2, 2.9)), Vector3(big, big * 0.8, big), ROCK[i % 3])
 	# Le jour, au bout : on n'en voit que l'éclat.
 	var day := Props.part(back, "box", way(END) + Vector3(0, 2.4, 5.5), Vector3(16, 12, 0.2), Color("fff1cf"), true)
-	day.name = "Jour"
+	_day.append(day)
 	for i in 13:
 		var a := PI * i / 12.0
 		_rock(back, i + 3, way(END - 0.2) + Vector3(cos(a) * 3.1, sin(a) * 3.9, 0), Vector3.ONE * (1.1 + 0.4 * (i % 3)), ROCK[2])
@@ -260,6 +262,7 @@ func _lights() -> void:
 	day.light_cull_mask &= ~Toon.CHARACTERS
 	var behind := Props.lamp(back, way(END) + Vector3(0, 3.4, 3.0), Color("ffe9c4"), 13.0, 1.5)
 	behind.light_cull_mask = Toon.CHARACTERS
+	_day += [day, behind]
 	# Des braises montent du lac.
 	var sparks := CPUParticles3D.new()
 	sparks.amount = 70
@@ -288,6 +291,13 @@ func _bounds() -> void:
 		Props._fit(walls, box, wall[0])
 
 
+## De 1, le plein jour au bout du couloir, à 0 : plus rien n'entre.
+func daylight(power: float) -> void:
+	_day[0].visible = power > 0.05
+	_day[1].light_energy = 3.6 * power
+	_day[2].light_energy = 1.5 * power
+
+
 # --- Ce qui tombe, ce qui jaillit -----------------------------------------------
 
 ## Une gerbe de lave : gouttes, vapeur, et le bruit.
@@ -305,6 +315,7 @@ func splash(at: Vector3, force := 1.0, quiet := false) -> void:
 ## Un boulet de pierre se détache de la voûte.
 func drop(at: Vector3, big := 1.0, high := 13.0) -> void:
 	var rock := _rock(self, randi() % 7, at + Vector3.UP * high, Vector3.ONE * big, ROCK[randi() % 2])
+	rock.add_to_group("eboulis")
 	var time := sqrt(2.0 * high / 16.0)
 	var fall := rock.create_tween()
 	fall.set_parallel()

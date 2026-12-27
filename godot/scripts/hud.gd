@@ -28,8 +28,6 @@ var pickaxe: Control
 ## Quêtes en cours, l'une sous l'autre, et ce qu'elles affichaient (pour ne les refaire que si ça change).
 var _quests: Control
 var _quests_shown := ""
-var _shine: ColorRect
-var _glow := 0.0
 var _glow_clock := 0.0
 var _ready_for_input := false
 var _overlay := true
@@ -48,13 +46,6 @@ func setup() -> void:
 	Ink.stroke(map_key, 5)
 	Ink.place(map_key, 0, 16, 174, 20)
 	legend.clip_contents = true
-	# Reflet qui balaie l'étiquette tant qu'un lac découvert attend sur la carte.
-	_shine = ColorRect.new()
-	_shine.color = Color(1, 1, 1, 0.55)
-	_shine.rotation = 0.35
-	_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	legend.add_child(_shine)
-	Ink.place(_shine, -40, -8, 18, 48)
 	bag_bar = BagBar.new()
 	add_child(bag_bar)
 	gear = GearPanel.new()
@@ -450,27 +441,6 @@ func present_catch() -> void:
 			toast("Dans le sac ! %d / %d" % [Game.bag.size(), Game.bag_slots] if not Game.bag_full() else "Dans le sac, et il est plein : passe voir le marchand."))
 
 
-## Les nuages d'une région se sont levés et la grande carte ne l'a pas encore montré.
-func fresh_map() -> bool:
-	return FishDB.SHROUDS.keys().any(func(lake): return Game.discovered.get(lake, true) == false)
-
-
-## L'étiquette « [M] Carte » pulse et brille jusqu'à l'ouverture de la carte.
-func _beckon(delta: float) -> void:
-	var on := fresh_map()
-	_shine.visible = on
-	var legend: Control = map_key.get_parent()
-	if not on:
-		legend.self_modulate = Color.WHITE
-		map_key.modulate = Color.WHITE
-		return
-	_glow += delta
-	var beat := 0.5 + 0.5 * sin(_glow * 5.0)
-	legend.self_modulate = Color.WHITE.lerp(Color(1.45, 1.3, 1.0), beat)
-	map_key.modulate = Color(1.0, lerpf(0.95, 0.8, beat), lerpf(0.8, 0.35, beat))
-	_shine.position.x = -40 + fmod(_glow, 1.5) * 193.0
-
-
 func set_overlay_visible(on: bool) -> void:
 	_overlay = on
 	# À plusieurs, chacun a sa fiche (coop_pane.gd) : le reste laisse la place à l'image.
@@ -526,7 +496,6 @@ func route(lake: int) -> void:
 func _process(delta: float) -> void:
 	if not _ready_for_input or not visible or get_tree().paused:
 		return
-	_beckon(delta)
 	_glow_clock += delta
 	if Game.motion:
 		_tome.rotation.y = 0.12 + 0.34 * sin(_glow_clock * 0.9)
