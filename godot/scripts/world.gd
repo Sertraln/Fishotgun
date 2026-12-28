@@ -123,23 +123,29 @@ func _ready() -> void:
 	Transition.step(0.5)
 	volcano.dress(self)
 	banquise.dress(self)
+	Transition.breathe()
 	burrow = Burrow.new()
 	burrow.plant(self)
 	Transition.step(0.6)
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	var decor := preload("res://scripts/decor.gd").new()
 	decor.plant(self)
+	Transition.breathe()
 	Plaza.new().plant(self, decor)
 	Transition.step(0.7)
 	preload("res://scripts/fireflies.gd").new().plant(self)
+	Transition.breathe()
 	preload("res://scripts/curios.gd").new().plant(self)
+	Transition.breathe()
 	preload("res://scripts/fences.gd").new().plant(self)
 	preload("res://scripts/bridge.gd").new().plant(self)
 	Transition.step(0.8)
 	Ford.new().plant(self)
 	Beetle.new().plant(self)
 	ScarabTown.new().plant(self)
+	Transition.breathe()
 	Phoenix.new().plant(self)
+	Transition.breathe()
 	Geyser.plant(self)
 	Coelacave.new().plant(self)
 	Crater.new().plant(self)
@@ -248,15 +254,7 @@ func _build_terrain() -> void:
 	# Appliquer l'échelle aux sommets, pour garder un corps physique sans déformation.
 	_terrain_body = StaticBody3D.new()
 	add_child(_terrain_body)
-	var faces := mesh.get_faces()
-	for i in faces.size():
-		faces[i] *= mi.scale
-	var collider := ConcavePolygonShape3D.new()
-	collider.backface_collision = true
-	collider.set_faces(faces)
-	var shape := CollisionShape3D.new()
-	shape.shape = collider
-	_terrain_body.add_child(shape)
+	Props.solid_ground(_terrain_body, Transform3D(Basis.from_scale(mi.scale)) * mesh.get_faces())
 	mi.extra_cull_margin = 60.0
 	_terrain_body.set_collision_layer_value(8,true)
 
@@ -289,6 +287,8 @@ func water_level(x: float, z: float) -> float:
 
 ## Hauteur du sol sous (x, z), ou null si rien n'est touché.
 func ground_height(x: float, z: float, from_y := 400.0, include_props := false) -> Variant:
+	# Tout ce qui se plante passe par ici, des milliers de fois : le bon endroit pour laisser courir le lapin.
+	Transition.breathe()
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from_y, z), Vector3(x, -100, z))
 	q.collision_mask = 1 if include_props else 128

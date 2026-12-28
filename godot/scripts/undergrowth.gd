@@ -24,6 +24,7 @@ func plant(world: Node3D) -> void:
 			_scatter(world,point.position.x+dir.x,point.position.z+dir.y, i%3)
 	_line_paths(world)
 	for kind in 4:
+		Transition.breathe()
 		var mesh := _cluster(kind)
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -83,6 +84,7 @@ func _line_paths(world: Node3D) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 64
 	for i in 210:
+		Transition.breathe()
 		for j in 210:
 			var x := (i - 104.5) * 1.55 + dice.randf_range(-0.7, 0.7)
 			var z := (j - 104.5) * 1.55 + dice.randf_range(-0.7, 0.7)

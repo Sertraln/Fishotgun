@@ -26,15 +26,10 @@ func build(world: Node3D) -> void:
 	ground.material_override = soil
 	ground.extra_cull_margin = 60.0
 	add_child(ground)
-	var collider := ConcavePolygonShape3D.new()
-	collider.backface_collision = true
-	collider.set_faces(ground.mesh.get_faces())
-	var form := CollisionShape3D.new()
-	form.shape = collider
 	var body := StaticBody3D.new()
 	body.set_collision_layer_value(8, true)
-	body.add_child(form)
 	add_child(body)
+	Props.solid_ground(body, ground.mesh.get_faces())
 	var pool := MeshInstance3D.new()
 	pool.name = "ColdLake"
 	pool.mesh = load(Glacier.POOL)

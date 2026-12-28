@@ -15,6 +15,7 @@ var _loading: Loading
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Props.breathe = breathe
 	_rect = ColorRect.new()
 	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,9 +51,12 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 		titled = home.scene_file_path == MENU and not home.active
 		_loading.reach(1.0)
 		await _loading.leave(not titled)
+		# La première image du village est longue à venir : elle se dessine maintenant, quand plus rien ne bouge.
+		get_tree().root.disable_3d = false
+		await get_tree().process_frame
+		await get_tree().process_frame
 	await get_tree().create_timer(BLACK_TIME, true).timeout
 	if titled:
-		_loading.set_process(false)
 		get_tree().current_scene.tie(_loading.logo)
 	tw = create_tween()
 	tw.tween_method(_set_radius, 0.0, 1.0, OPEN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -100,7 +104,14 @@ func _process(_delta: float) -> void:
 ## Une étape de la construction du village (world.gd).
 func step(share: float) -> void:
 	if _loading:
-		_loading.step(lerpf(0.55, 0.97, share))
+		_loading.reach(lerpf(0.55, 0.97, share))
+		_loading.breathe()
+
+
+## À glisser dans un long travail, pour que le lapin continue de courir pendant ce temps.
+func breathe() -> void:
+	if _loading:
+		_loading.breathe()
 
 
 ## Charge ces fichiers sans arrêter le lapin. Les garder en main évite de les relire.
@@ -117,7 +128,16 @@ func _fetch(paths: Array) -> Array:
 			var state := ResourceLoader.load_threaded_get_status(path, share)
 			done += (share[0] if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS else 1.0)
 		_loading.reach(done / paths.size() * 0.4)
-	return paths.map(func(path): return ResourceLoader.load_threaded_get(path))
+	var held := paths.map(func(path): return ResourceLoader.load_threaded_get(path))
+	# Les triangles des sols, longs à sortir : le maillage les garde pour « Props.solid_ground ».
+	var task := WorkerThreadPool.add_task(func():
+		for one: Resource in held:
+			if one is Mesh:
+				one.get_faces())
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return held
 
 
 ## Retour à l'écran d'accueil : l'iris reste fermé tant que son monde se construit.
@@ -147,6 +167,8 @@ func open_slot(slot: int) -> void:
 func _rebuild() -> void:
 	_loading = Loading.new(Game.hero)
 	add_child(_loading)
+	# Le village se dessine une fois fini, pas pendant qu'il se construit sous le noir.
+	get_tree().root.disable_3d = true
 	var held := await _fetch(HEAVY)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MENU)

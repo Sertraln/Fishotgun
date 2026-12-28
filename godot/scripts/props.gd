@@ -284,6 +284,18 @@ static func _fit(body: StaticBody3D, form: Shape3D, at := Vector3.ZERO) -> void:
 	shape.position = at
 	body.add_child(shape)
 
+## « Transition.breathe », qu'il pose lui-même : les outils et les tests lisent ce fichier avant que « Transition » existe.
+static var breathe := func(): pass
+
+## Un sol exact, triangle par triangle. En parts : d'un bloc, celui du village arrêtait tout pendant une seconde.
+static func solid_ground(body: StaticBody3D, faces: PackedVector3Array) -> void:
+	for from in range(0, faces.size(), 30000):
+		var part := ConcavePolygonShape3D.new()
+		part.backface_collision = true
+		part.set_faces(faces.slice(from, from + 30000))
+		_fit(body, part)
+		breathe.call()
+
 static func lamp(parent: Node3D, p: Vector3, color: Color, radius: float, energy: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = p

@@ -12,6 +12,8 @@ const HOP := 0.34
 const HIGH := 22.0
 ## Le suivant prend sa place tous les tant de sauts, au plus haut du saut.
 const RELAY := 3
+## Pendant un long travail, une image toutes les tant de millisecondes.
+const PACE := 25
 const TEAM := ["pruneau", "civet", "terrine", "moutarde"]
 
 var logo: TextureRect
@@ -23,6 +25,10 @@ var _marks: Array[Control] = []
 var _goal := 0.0
 var _at := 0.0
 var _clock := 0.0
+## Les sauts déjà commencés.
+var _hops := 0
+## La dernière image dessinée, en millisecondes.
+var _drawn := Time.get_ticks_msec()
 
 
 func _init(hero: String) -> void:
@@ -81,29 +87,43 @@ func reach(share: float) -> void:
 	_goal = maxf(_goal, share)
 
 
-func _process(delta: float) -> void:
-	_run(delta)
+func _process(_delta: float) -> void:
+	_run()
 
 
-func _run(delta: float) -> void:
+func _run() -> void:
+	var now := Time.get_ticks_msec()
+	# Au plus un dixième de seconde : après un arrêt, il reprend son saut au lieu d'en sauter plusieurs.
+	var delta := minf((now - _drawn) / 1000.0, 0.1)
+	_drawn = now
 	_clock += delta
+	# Un ressort à chaque appui, le premier dès le départ ; chaque lapin a sa note.
+	if _clock / HOP >= _hops:
+		_hops = int(_clock / HOP) + 1
+		Music.foley("boing", -9.0, [1.0, 0.89, 1.12, 1.26][_who()] * randf_range(0.97, 1.03))
 	# Il ne s'arrête jamais tout à fait : sans nouvelles, il avance à son pas, de plus en plus petit.
 	_at = minf(maxf(lerpf(_at, _goal, 1.0 - exp(-3.0 * delta)), _at + 0.11 * (0.62 - _at) * delta), 1.0)
 	_pose()
 
 
-## Une étape de plus est prête, et le jeu est trop occupé pour animer quoi que ce soit : on dessine cette image-là.
-func step(share: float) -> void:
-	reach(share)
-	_run(0.1)
+## Le jeu est trop occupé pour animer quoi que ce soit : on dessine l'image suivante d'ici, si la dernière a assez duré.
+func breathe() -> void:
+	if not is_processing() or Time.get_ticks_msec() - _drawn < PACE:
+		return
+	_run()
 	RenderingServer.force_draw()
+
+
+## Le lapin du moment : le relais se fait en l'air.
+func _who() -> int:
+	return int((_clock / HOP + 0.5) / RELAY) % _heads.size()
 
 
 func _pose() -> void:
 	var from: float = _marks[0].position.x
 	var x := lerpf(from, -from, _at)
 	var up := absf(sin(_clock / HOP * PI)) if Game.motion else 0.0
-	_rabbit.texture = _heads[int((_clock / HOP + 0.5) / RELAY) % _heads.size()]
+	_rabbit.texture = _heads[_who()]
 	_rabbit.size = _rabbit.texture.get_size() * TEXEL
 	_rabbit.position = (Vector2(x - _rabbit.size.x / 2.0, -_rabbit.size.y - 4.0 - HIGH * up) / TEXEL).round() * TEXEL
 	for i in MARKS:
@@ -116,3 +136,5 @@ func leave(with_logo: bool) -> void:
 	if with_logo:
 		out.tween_property(logo, "modulate:a", 0.0, 0.18)
 	await out.finished
+	# Il est parti : plus de sauts, ni leur bruit.
+	set_process(false)

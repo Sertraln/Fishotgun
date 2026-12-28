@@ -239,15 +239,10 @@ func build(world: Node3D) -> void:
 	ground.material_override = soil
 	ground.extra_cull_margin = 60.0
 	add_child(ground)
-	var collider := ConcavePolygonShape3D.new()
-	collider.backface_collision = true
-	collider.set_faces(ground.mesh.get_faces())
-	var shape := CollisionShape3D.new()
-	shape.shape = collider
 	var body := StaticBody3D.new()
 	body.set_collision_layer_value(8, true)
-	body.add_child(shape)
 	add_child(body)
+	Props.solid_ground(body, ground.mesh.get_faces())
 	_close_off(world)
 	_pour(world.get_node("Water"))
 
@@ -300,6 +295,7 @@ func _close_off(world: Node3D) -> void:
 static func _shut_lines() -> Array:
 	var lines := []
 	for x in range(int(PEAK.x) - 34, int(PEAK.x) + 34):
+		Props.breathe.call()
 		for z in range(int(PEAK.y) - 28, int(PEAK.y) + 30):
 			for corners: Array in [[Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1)], [Vector2(x, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)]]:
 				var cut := []

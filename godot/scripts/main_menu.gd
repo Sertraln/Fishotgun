@@ -6,6 +6,12 @@ extends Control
 const CENTER := Vector3(-24, 1.2, -6)
 const RADIUS := 17.0
 const HEIGHT := 3.2
+## Un temps du thème (106 à la minute), et l'instant du premier, mesurés sur le morceau. La basse tombe un temps sur deux.
+const BEAT := 60.0 / 106.0
+const FIRST_BEAT := 0.32
+## Ce que le logo prend sur un temps fort, et sur l'autre.
+const SWELL := 0.07
+const SOFT_SWELL := 0.03
 
 var world: Node3D
 var shot: Camera3D
@@ -15,6 +21,8 @@ var ready_to_play := false
 var options: Control
 var front: Control
 var logo: TextureRect
+## Le fantôme que le logo laisse à sa grande taille quand il se dégonfle.
+var ghost: TextureRect
 var press: Label
 var choices: VBoxContainer
 var play: Button
@@ -48,9 +56,9 @@ func _ready() -> void:
 ## Le logo de l'écran de chargement prend exactement la place du nôtre, le temps que l'iris s'ouvre.
 func tie(other: TextureRect) -> void:
 	time = 0.0
-	other.global_position = Vector2(logo.global_position.x, _logo_top())
-	logo.scale = Vector2.ONE
+	other.pivot_offset = logo.pivot_offset
 	_tied = other
+	_beat()
 
 
 func until_ready() -> void:
@@ -69,14 +77,32 @@ func _frame() -> void:
 func _process(delta: float) -> void:
 	time += delta
 	if logo:
-		logo.position.y = _logo_top() + sin(time * 1.3) * 6.0
-		if is_instance_valid(_tied):
-			_tied.global_position = logo.global_position
+		_beat()
 	if press and press.visible:
 		press.modulate.a = 0.75 + 0.25 * sin(time * 3.0)
 	if active or not ready_to_play:
 		return
 	_frame()
+
+## Le logo flotte, et gonfle sur chaque temps de la musique.
+func _beat() -> void:
+	logo.position.y = _logo_top() + sin(time * 1.3) * 6.0
+	var at := Music.theme_time() - FIRST_BEAT
+	ghost.visible = Game.motion and at >= 0.0
+	logo.scale = Vector2.ONE
+	if ghost.visible:
+		var count := int(at / BEAT)
+		var since := fmod(at, BEAT)
+		var full := SWELL if count % 2 else SOFT_SWELL
+		# Il commence à gonfler juste avant le temps, pour y être à sa plus grande taille.
+		var rise := maxf(0.0, 1.0 - (BEAT - since) / 0.06) * (SOFT_SWELL if count % 2 else SWELL)
+		logo.scale *= 1.0 + maxf(full * exp(-since * 9.0), rise)
+		ghost.position = logo.position
+		ghost.scale = Vector2.ONE * (1.0 + full * (1.0 + 0.5 * since / BEAT))
+		ghost.modulate.a = 0.55 * full / SWELL * (1.0 - since / BEAT)
+	if is_instance_valid(_tied):
+		_tied.position = logo.position
+		_tied.scale = logo.scale
 
 func _logo_top() -> float:
 	return size.y * 0.05
@@ -101,7 +127,10 @@ func _build_front() -> void:
 	logo.offset_right = art.x * 0.5
 	logo.size.y = art.y
 	logo.position.y = _logo_top()
-	Ink.pop(logo)
+	logo.pivot_offset = art * 0.5
+	ghost = logo.duplicate()
+	front.add_child(ghost)
+	front.move_child(ghost, 0)
 
 	press = Ink.label(front, "Appuie sur un bouton" if Pad.showing() else "Appuie sur une touche", 34, Ink.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	# Méthode et pas fonction anonyme : la connexion disparaît avec l'écran titre.

@@ -34,8 +34,11 @@ func plant(w: Node3D) -> void:
 	w.add_child(self)
 	global_position = SPOT
 	mound(self, Color("c65a3c"))
+	Transition.breathe()
 	_garden()
+	Transition.breathe()
 	Props.batch(self)
+	Transition.breathe()
 	# Le grand sapin dont les racines courent dans le terrier.
 	var pine := PineTree.new()
 	add_child(pine)

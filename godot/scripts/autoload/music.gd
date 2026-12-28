@@ -119,6 +119,13 @@ func play_menu() -> void:
 	_switch_to(MAIN_THEME, true)
 
 
+## Où l'oreille en est du thème de l'accueil, en secondes ; -1 s'il ne joue pas.
+func theme_time() -> float:
+	if _current != MAIN_THEME or not _music.playing:
+		return -1.0
+	return _music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+
+
 func play_game() -> void:
 	if mode == Mode.GAME:
 		return
@@ -431,7 +438,7 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 	return clip
 
 
-## Bruitages : griffes, plume, jeton, étoffe, souffle, et la soupe qui bout.
+## Bruitages : griffes, plume, jeton, étoffe, souffle, la soupe qui bout, et le ressort du lapin qui charge.
 func foley(id: String, db := 0.0, pitch := 1.0) -> void:
 	if _closing:
 		return
@@ -457,13 +464,14 @@ func hear(clip: AudioStream, db := 0.0, pitch := 1.0) -> void:
 
 func _foley_clip(id: String) -> AudioStreamWAV:
 	const RATE := 22050
-	var long: float = {"griffes": 0.55, "rentre": 0.22, "plume": 0.3, "jeton": 0.6, "etoffe": 0.28, "souffle": 0.7, "lunettes": 0.12, "bouillon": 3.2}[id]
+	var long: float = {"griffes": 0.55, "rentre": 0.22, "plume": 0.3, "jeton": 0.6, "etoffe": 0.28, "souffle": 0.7, "lunettes": 0.12, "bouillon": 3.2, "boing": 0.3}[id]
 	var made := PackedFloat32Array()
 	made.resize(int(RATE * long))
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(id)
 	var low := 0.0
 	var band := 0.0
+	var phase := 0.0
 	for i in made.size():
 		var s := float(i) / RATE
 		var t := s / long
@@ -497,6 +505,10 @@ func _foley_clip(id: String) -> AudioStreamWAV:
 					if b > 0.0 and b < 1.0:
 						v += 0.42 * sin(TAU * (150.0 + 85.0 * absf(sin(k * 1.9))) * 0.14 * (b + 0.6 * b * b)) * sin(PI * b)
 				v = (v + 0.10 * low) * minf(1.0, minf(t, 1.0 - t) * 6.0)
+			"boing":
+				# Un petit ressort : la note monte en tremblant, de moins en moins.
+				phase += TAU * (210.0 + 190.0 * t + 70.0 * sin(TAU * 19.0 * s) * exp(-s * 9.0)) / RATE
+				v = (sin(phase) + 0.35 * sin(phase * 2.0) + 0.15 * sin(phase * 3.0)) * exp(-s * 11.0) * minf(1.0, s * 250.0) * 0.6
 			"lunettes":
 				for tick: float in [0.0, 0.05]:
 					if s > tick:
