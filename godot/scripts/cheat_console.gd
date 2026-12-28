@@ -23,7 +23,7 @@ const COMMANDS := {
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "flame": [], "eggs": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "mue", "fin", "reset"],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "terminus", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "mue", "fin", "reset"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
 const LINES := 16

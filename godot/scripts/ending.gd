@@ -43,7 +43,7 @@ const CREDITS := [
 	["Merci d'avoir joué !", ""],
 ]
 
-## Où commencer : « » au début, « tree » à l'épave, « road » au GPS du Don, « town » à l'autre ville, « credits » au générique.
+## Où commencer : « » au début, « tree » à l'épave, « terminus » au restaurant, « road » au GPS du Don, « town » à l'autre ville, « credits » au générique.
 var from := ""
 var world: Node3D
 var bus: Node3D
@@ -60,6 +60,7 @@ var _done := false
 var _focus := Vector3.ZERO
 var _cam_base := Vector3.ZERO
 var epilogue: Node3D
+var inn: Node3D
 ## Départ du dernier plan : la caméra quitte peu à peu ce cadre-là (0 : elle y est encore).
 var _view := Transform3D()
 var _leaving := 1.0
@@ -321,7 +322,14 @@ func _crash() -> void:
 		await _shade(1.0, 1.1)
 		if _done:
 			return
-	if from in ["", "tree", "road"]:
+	if from in ["", "tree", "terminus"]:
+		inn = preload("res://scripts/terminus.gd").new()
+		add_child(inn)
+		await inn.serve(self)
+		inn.queue_free()
+		if _done:
+			return
+	if from in ["", "tree", "terminus", "road"]:
 		epilogue.set_the_road()
 		await get_tree().create_timer(0.6, false).timeout
 		if _done:

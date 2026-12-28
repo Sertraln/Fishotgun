@@ -221,7 +221,7 @@ var profile := "user://lake.cfg"
 const SLOTS := 3
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["flame","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","fresh","bosses","forms","tale","greeted","eggs","brood"]
+const PROGRESS := ["flame","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","pick_log","fresh","bosses","forms","tale","greeted","eggs","brood"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","catches","records","pending"]
@@ -249,6 +249,8 @@ var skin := "rabbit"
 var hero := "pruneau"
 ## Ceux de P2, P3 et P4 la dernière fois qu'ils ont joué (party.gd).
 var mates := []
+## Les gestes de chacun pendant le choix du lapin (hero_pick.gd), rejoués à la fin.
+var pick_log := []
 var pseudo := "Joueur 1"
 var totals := {}
 var picked_today := {}
@@ -818,6 +820,7 @@ func load_profile() -> void:
 	skin = str(cfg.get_value("village","skin","rabbit"))
 	hero = str(cfg.get_value("village","hero","pruneau"))
 	mates = (cfg.get_value("village","mates",[]) as Array).filter(func(id): return Kin.LIST.any(func(one): return one.id == id)).slice(0, 3)
+	pick_log = (cfg.get_value("village","pick_log",[]) as Array).filter(HeroPick.sound)
 	Party.settle.call_deferred()
 	pseudo = str(cfg.get_value("village","pseudo","Joueur 1")).left(14)
 	time_of_day = fposmod(float(cfg.get_value("village","time_of_day",9.0)),24.)

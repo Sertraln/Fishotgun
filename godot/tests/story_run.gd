@@ -126,6 +126,7 @@ func opening() -> void:
 	screen.call()._go.pressed.emit()
 	assert(not screen.call()._chosen)
 	screen.call()._take(1, 2)
+	await process_frame
 	screen.call()._go.pressed.emit()
 	assert(not screen.call()._chosen)
 	join.call(JOY_BUTTON_A)
@@ -137,6 +138,8 @@ func opening() -> void:
 	screen.call()._go.pressed.emit()
 	await chat([], func(): return w.get_node("Intro")._frame.visible, "l'album")
 	assert(game.hero == "civet")
+	# Chaque geste est noté, celui de P2 aussi, jusqu'au choix final.
+	assert(game.pick_log[-1][1] == [1] and game.pick_log.any(func(one): return one[1] == [1, 2]) and game.pick_log[-1][0] - game.pick_log[0][0] <= 12.0)
 	await until(func(): return talk.active, 10.0, "la première photo")
 	var intro = w.get_node("Intro")
 	key("pause")
@@ -389,6 +392,18 @@ func terminus() -> void:
 	var scene: Node = ending.call()
 	var id := scene.get_instance_id()
 	Engine.time_scale = 8.0
+	# Au Terminus, le choix du début se rejoue tout seul, et finit sur les lapins qu'on joue.
+	var redo := func() -> Node: return scene.ui.find_children("*", "HeroPick", true, false).pop_back()
+	await chat([], func(): return redo.call() != null, "la carte du Terminus")
+	var again_screen: Node = redo.call()
+	var seen := []
+	while is_instance_valid(again_screen) and not again_screen.is_queued_for_deletion():
+		seen.append(again_screen._picks.duplicate())
+		key("ui_right")
+		await process_frame
+	assert(seen[-1] == root.get_node("Party").cast() and seen.count(seen[-1]) < seen.size())
+	await chat([], func(): return talk.active, "le client")
+	assert(talk._text.text == load("res://scripts/kin.gd").LIST[root.get_node("Party").cast()[0]].word)
 	await chat([], func(): return scene.epilogue and scene.epilogue.has_node("Route/Voiture/GPS"), "le GPS du Don")
 	var gps: Node = scene.epilogue.get_node("Route/Voiture/GPS")
 	await chat([], func(): return gps.trip == 1.0, "la route tracée")

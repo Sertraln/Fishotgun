@@ -339,7 +339,7 @@ func _cradle() -> void:
 			"Toi, tu ne dormais pas. Tu regardais la porte.",
 			"Toi, tu dormais déjà. D'une seule oreille.",
 			"Toi, tu riais. Personne n'avait encore rien dit de drôle.",
-			"Toi, tu pleurais plus fort que les trois autres réunis."][i]])
+			"Toi, tu pleurais plus fort que les trois autres réunis."][i], Kin.LIST[i].word])
 		lift[i] = 0.0
 	_glide(_shot(den, Vector3(-1.8, 1.9, 5.6), Vector3(-2.45, 0.46, 0.6)), 2.4)
 	await _tell(Mamie.TITLE, [

@@ -4,6 +4,7 @@ extends Control
 ## l'autre (stick, croix, flèches, ou un clic). On peut être plusieurs sur le même le temps de se décider ; mais P1 ne
 ## lance la partie que lorsque chacun a le sien et que les autres ont dit « prêt ».
 ## En ligne, chacun est devant son écran : on voit les jetons des autres, et leur souris en transparence.
+## Tout ce qui y bouge est noté (Game.pick_log) : à la fin, le même écran se rejoue tout seul au Terminus (terminus.gd).
 
 ## À cette distance de son museau (en pixels), la souris survole un petit.
 const REACH := 120.0
@@ -18,6 +19,10 @@ const WAKES := [
 	# Moutarde : debout avant d'être réveillé, les yeux ensuite.
 	[[0.0, "shut", "big", Vector3(0.1, 0, 0)], [0.28, "wide", "big", Vector3(0.1, 0, 0)], [0.8, "happy", "big", Vector3.ZERO], [1.2, "open", "big", Vector3.ZERO]],
 ]
+## Ce qu'on garde du choix : ses dernières secondes, sans les longs silences. Et l'écart entre deux notes de la souris.
+const KEPT := 12.0
+const SILENCE := 1.5
+const MOUSE_BEAT := 0.08
 ## Leur bouche quand ils dorment.
 const SNORES := ["own", "o", "own", "talk"]
 
@@ -45,12 +50,46 @@ var _more_look := ""
 var _chosen := false
 var _ghosts: Control
 var _tick := 0.0
+## Les notes : [seconde, lapin de chacun, qui est prêt, lapin montré, souris de chacun (x et y entre 0 et 1)].
+var _log := []
+var _still := 0.0
+var _mice := {}
+## Vrai quand l'écran se rejoue : plus personne ne le touche.
+var _told := false
+## À quelle hauteur, au-dessus de ceux de derrière, s'écrit leur nom : les bébés ont une grosse tête.
+var _top := 3.45
 ## Où penche chaque stick, pour ne bouger qu'une fois par geste.
 var _lean := {}
 
 
 ## Une fois tout le monde servi, la partie se joue avec ces lapins-là (party.gd).
 func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
+	_set_up(cam, babies, lift)
+	if Pad.showing() and Input.get_connected_joypads() and _picks.size() == 1:
+		_pads[0] = Input.get_connected_joypads()[0]
+	if Net.on():
+		_haunt()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_name_them()
+	while not _chosen:
+		await get_tree().process_frame
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Music.sfx("catch")
+	for i in 4:
+		_lift[i] = 0.0
+	_still = maxf(_still, MOUSE_BEAT)
+	_note(0.0, true)
+	Game.pick_log = trimmed(_log)
+	queue_free()
+	if Net.on():
+		var own: Array[int] = [_picks[Net.seat()]]
+		Party.seat_all(own, [Party.pads[0]] as Array[int])
+		Net.tell({"hero": own[0], "chosen": true})
+	else:
+		Party.seat_all(_picks, _pads)
+
+
+func _set_up(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	_cam = cam
 	_babies = babies
 	_lift = lift
@@ -80,30 +119,106 @@ func pick(cam: Camera3D, babies: Array[Node3D], lift: Array) -> void:
 	_more.alignment = BoxContainer.ALIGNMENT_END
 	add_child(_more)
 	Ink.place(_more, 34, size.y - 150, 460, 124)
-	_go = Ink.button(self, "", _launch, Color("f5a33b"), 26)
+	_go = Ink.button(self, "", func(): if not _told: _launch(), Color("f5a33b"), 26)
 	Ink.place(_go, size.x / 2.0 - 190, size.y - 80, 380, 58)
 	_go.grab_focus()
-	if Pad.showing() and Input.get_connected_joypads() and _picks.size() == 1:
-		_pads[0] = Input.get_connected_joypads()[0]
-	if Net.on():
-		_haunt()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
+
+
+# --- Le même choix, des heures plus tard --------------------------------------------------
+
+## Rejoue ces notes à leur vitesse : les jetons, la fiche et les souris refont ce que les joueurs ont fait.
+func replay(cam: Camera3D, babies: Array[Node3D], lift: Array, told: Array) -> void:
+	_told = true
+	_top = 2.75
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	_picks.assign(told[0][1])
+	_ready_.assign(told[0][2])
+	_over = told[0][3]
+	_set_up(cam, babies, lift)
+	_go.mouse_filter = MOUSE_FILTER_IGNORE
 	_name_them()
-	while not _chosen:
-		await get_tree().process_frame
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	_ghosts = Control.new()
+	_ghosts.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_ghosts)
+	_ghosts.draw.connect(func():
+		for i: int in _mice:
+			_ghosts.draw_texture(PadHands.ARROW, Vector2(_mice[i][0], _mice[i][1]) * size))
+	await get_tree().create_timer(0.6, false).timeout
+	var clock: float = told[0][0]
+	for k in told.size():
+		var now: Array = told[k]
+		var before: Array = told[maxi(k - 1, 0)]
+		while clock < now[0]:
+			await get_tree().process_frame
+			clock += get_process_delta_time()
+			# Entre deux notes proches, la souris glisse ; après un arrêt, elle repart d'où elle était.
+			for i: int in now[4]:
+				var from: Array = before[4].get(i, now[4][i])
+				var way := clampf(1.0 - (now[0] - clock) / MOUSE_BEAT, 0.0, 1.0)
+				_mice[i] = [lerpf(from[0], now[4][i][0], way), lerpf(from[1], now[4][i][1], way)]
+		_mice = now[4].duplicate()
+		if now[1] != before[1]:
+			Music.sfx("knock")
+		elif now[2] != before[2]:
+			Music.sfx("catch")
+		_picks.assign(now[1])
+		_ready_.assign(now[2])
+		_over = now[3]
+		_name_them()
+	await get_tree().create_timer(0.7, false).timeout
+	# « C'est parti ! » s'enfonce tout seul.
+	_go.pivot_offset = _go.size / 2.0
+	var push := create_tween()
+	push.tween_property(_go, "scale", Vector2.ONE * 0.92, 0.07)
+	push.tween_property(_go, "scale", Vector2.ONE, 0.12)
 	Music.sfx("catch")
+	await get_tree().create_timer(0.35, false).timeout
 	for i in 4:
 		_lift[i] = 0.0
 	queue_free()
-	if Net.on():
-		var own: Array[int] = [_picks[Net.seat()]]
-		Party.seat_all(own, [Party.pads[0]] as Array[int])
-		Net.tell({"hero": own[0], "chosen": true})
-	else:
-		Party.seat_all(_picks, _pads)
+
+
+## Ce qui a changé à l'écran depuis la dernière note, s'il y a quelque chose.
+func _note(delta: float, last := false) -> void:
+	_still += delta
+	var now := [_picks.duplicate(), _ready_.duplicate(), _shown, _mice.duplicate()]
+	if _log:
+		var old: Array = _log[-1].slice(1)
+		if not last and (now == old or (now.slice(0, 3) == old.slice(0, 3) and _still < MOUSE_BEAT)):
+			return
+	_log.append([snappedf((_log[-1][0] if _log else 0.0) + minf(_still, SILENCE), 0.001)] + now)
+	_still = 0.0
+
+
+## Une note lue dans la sauvegarde est-elle entière ?
+static func sound(one: Variant) -> bool:
+	return one is Array and one.size() == 5 and one[0] is float and one[1] is Array and one[2] is Array and one[3] is int and one[4] is Dictionary \
+		and one[1].size() in range(1, 5) and one[2].size() == one[1].size() and one[1].all(func(i): return i in range(4)) and one[3] in range(4)
+
+
+## Seulement les dernières secondes.
+static func trimmed(told: Array) -> Array:
+	return told.filter(func(one): return one[0] >= told[-1][0] - KEPT)
+
+
+## Ce que le client du Terminus va faire. Il finit toujours sur ceux qu'on joue aujourd'hui ; sans notes (une partie
+## d'avant), il passe d'un lapin à l'autre.
+static func last_choice() -> Array:
+	var cast: Array = Party.cast()
+	var told: Array = Game.pick_log.duplicate()
+	if told.is_empty():
+		for k in range(3, -1, -1):
+			told.append([(3 - k) * 0.9, cast.map(func(i): return (i + k) % 4), cast.map(func(_i): return true), (cast[0] + k) % 4, {}])
+	var picked: Array = told[-1][1].duplicate()
+	var wanted := cast.duplicate()
+	picked.sort()
+	wanted.sort()
+	if picked != wanted:
+		told.append([told[-1][0] + 1.0, cast, cast.map(func(_i): return true), cast[0], {}])
+	return told
 
 
 # --- En ligne --------------------------------------------------------------------------------
@@ -256,7 +371,7 @@ func _process(delta: float) -> void:
 	_show(_over if _over >= 0 else _last)
 	for i in 4:
 		# Ceux de derrière au-dessus de leurs oreilles, ceux de devant sous leurs pattes : aucun museau n'est caché.
-		var foot := _spot(i, 3.45 if i < 2 else -0.35) + Vector2(26 if i % 2 else -26, 0)
+		var foot := _spot(i, _top if i < 2 else -0.35) + Vector2(26 if i % 2 else -26, 0)
 		_tags[i].position = (foot - Vector2(_tags[i].size.x / 2.0, _tags[i].size.y if i < 2 else 0.0)).round()
 		_tags[i].scale = _tags[i].scale.lerp(Vector2.ONE * (1.12 if i == _shown else 1.0), 1.0 - exp(-14.0 * delta))
 		# À plusieurs, chaque lapin qu'un joueur montre est réveillé (au-dessus de 0,5) ; tout seul, il n'y en a qu'un.
@@ -274,6 +389,14 @@ func _process(delta: float) -> void:
 				goal = Vector2(x + (1 if i % 2 else -1) * (wide + _tags[i].size.x + 16.0) / 2.0, _tags[i].position.y)
 			_tokens[p].position = goal if _tokens[p].position == Vector2.ZERO else _tokens[p].position.lerp(goal, 1.0 - exp(-18.0 * delta))
 			x += _tokens[p].size.x + 6.0
+	if _told:
+		_ghosts.queue_redraw()
+		return
+	if Net.on():
+		for i in Net.team.size():
+			if i != _mine and Net.cursors.has(Net.team[i].peer):
+				_mice[i] = [snappedf(Net.cursors[Net.team[i].peer].x, 0.001), snappedf(Net.cursors[Net.team[i].peer].y, 0.001)]
+	_note(delta)
 	if not Net.on():
 		_say_more()
 		return
@@ -306,6 +429,7 @@ func _say_more() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouse:
+		_mice[_mine] = [snappedf(event.position.x / size.x, 0.001), snappedf(event.position.y / size.y, 0.001)]
 		var near := range(4)
 		near.sort_custom(func(a, b): return _spot(a, 1.3).distance_to(event.position) < _spot(b, 1.3).distance_to(event.position))
 		_over = near[0] if _spot(near[0], 1.3).distance_to(event.position) < REACH else -1
@@ -345,6 +469,8 @@ func _input(event: InputEvent) -> void:
 		player = _mine
 	elif pad < 0:
 		player = mini(Party.piloted, _picks.size() - 1)
+	# Aux flèches ou à la manette, la souris oubliée dans un coin ne compte plus.
+	_mice.erase(_mine)
 	_take(player, _picks[player] ^ (1 if way.x else 2))
 	get_viewport().set_input_as_handled()
 
