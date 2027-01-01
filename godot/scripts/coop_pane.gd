@@ -118,9 +118,9 @@ func refresh() -> void:
 		return
 	var kit: Game.Kit = Game.kits[seat]
 	_face.texture = load("res://assets/ui/portraits/%s.png" % Kin.LIST[Party.hero(seat)].id)
-	_purse.text = str(kit.scales)
-	_sack.text = "%d/%d" % [kit.bag.size(), kit.bag_slots]
-	_sack.add_theme_color_override("font_color", Ink.INK if kit.bag.size() < kit.bag_slots else Color("b8321f"))
+	_purse.text = str(Game.scales)
+	_sack.text = "%d/%d" % [kit.bag.size(), Game.bag_slots]
+	_sack.add_theme_color_override("font_color", Ink.INK if kit.bag.size() < Game.bag_slots else Color("b8321f"))
 	_bait.texture = load(Baits.icon(kit.bait))
 	_baits.text = "" if kit.bait == Baits.FREE else "x%d" % int(kit.baits.get(kit.bait, 0))
 	if kit.held != _held:
@@ -133,8 +133,8 @@ func refresh() -> void:
 func _lay_bar() -> void:
 	var kit: Game.Kit = Game.kits[seat]
 	var padded := Party.padded(seat)
-	var side := minf(SLOT, (area.size.x - 130.0) / maxi(kit.bag_slots, kit.bag.size()) - 5.0)
-	var look := [kit.bag.duplicate(), kit.bag_slots, kit.held, padded, Pad.kind(Party.pads[seat]), side]
+	var side := minf(SLOT, (area.size.x - 130.0) / maxi(Game.bag_slots, kit.bag.size()) - 5.0)
+	var look := [kit.bag.duplicate(), Game.bag_slots, kit.held, padded, Pad.kind(Party.pads[seat]), side]
 	if look == _bar_look:
 		return
 	_bar_look = look
@@ -143,7 +143,7 @@ func _lay_bar() -> void:
 	var x := 0.0
 	if padded:
 		x = _cap(Game.pad_word("LB", look[4]), 0.0, side)
-	for i in maxi(kit.bag_slots, kit.bag.size()):
+	for i in maxi(Game.bag_slots, kit.bag.size()):
 		var full := i < kit.bag.size()
 		var on := i == kit.held
 		var box := Ink.panel(_bar, x, -7.0 if on else 0.0, side, side)

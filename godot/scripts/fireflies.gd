@@ -5,7 +5,7 @@ extends Node3D
 ## éclaire le lapin avec quelques lampes qui suivent les lucioles les plus proches de lui.
 
 ## Repères ramenés à la rive la plus proche, puis au sapin le plus proche.
-const BY_WATER := [Vector3(-40, 0, -4), Vector3(-10, 0, 14), Vector3(8, 0, 70), Vector3(40, 0, 20), Vector3(-90, 0, 30), Vector3(-130, 0, -10), Vector3(75, 0, -20)]
+const BY_WATER := [Vector3(-40, 0, -4), Vector3(-10, 0, 14), Vector3(8, 0, 70), Vector3(40, 0, 20), Vector3(-90, 0, 30), Vector3(-108, 0, -8), Vector3(75, 0, -20)]
 const BY_TREES := [Vector3(-60, 0, 60), Vector3(30, 0, -40), Vector3(-20, 0, 40)]
 const PER_SWARM := 9
 const SPREAD := 5.0

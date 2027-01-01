@@ -68,7 +68,7 @@ func waters() -> void:
 		assert(fish.hint.length() in range(5, 60) and ResourceLoader.exists(db.image_path(i)), fish.name)
 		for lake: int in seen:
 			if lake != db.COELACAVE:
-				assert(seen[lake].has(i) == (lake in db.ZONES[fish.zone][1] and i != coela and not db.is_boss(i)), "%s, lac %d" % [fish.name, lake])
+				assert(seen[lake].has(i) == (lake in db.ZONES[fish.zone][1] and fish.get("only", lake) == lake and not db.is_boss(i)), "%s, lac %d" % [fish.name, lake])
 			elif seen[lake].has(i):
 				assert(fish.zone == db.Zone.VOLCAN and fish.category in [db.Category.VOLCANIQUE, db.Category.LEGENDE], fish.name)
 	assert(seen[db.COELACAVE].has(coela))
@@ -76,8 +76,9 @@ func waters() -> void:
 		# L'Impossible du volcan ne quitte pas sa grotte.
 		for rank in 4 if lake != db.COELACAVE and lake in db.ZONES[db.Zone.VOLCAN][1] else 5:
 			assert(seen[lake].keys().any(func(i): return db.get_fish(i).rarity == rank), "lac %d, rareté %d" % [lake, rank])
+	# Le village en a deux : la Carpe Dorée, et le Don.
 	for zone in db.ZONES.size():
-		assert(range(db.count()).filter(func(i): return db.is_boss(i) and db.get_fish(i).zone == zone).size() == 1)
+		assert(range(db.count()).filter(func(i): return db.is_boss(i) and db.get_fish(i).zone == zone).size() == (2 if zone == db.Zone.VILLAGE else 1))
 	print("Eaux OK : ", seen.keys().map(func(lake): return "lac %d : %d" % [lake, seen[lake].size()]))
 
 
@@ -93,8 +94,12 @@ func crossing(leap: bool, back := false) -> float:
 
 ## Le vrai lapin, au clavier, d'une étape à la suivante ; il saute passé « brink » mètres. Rend la part du chemin faite.
 func hop(stops: Array, leap: bool, brink := 0.8) -> float:
-	var start: Vector3 = stops[0]
-	await put(start.x, start.z)
+	await put(stops[0].x, stops[0].z)
+	return await walk(stops, leap, brink)
+
+
+## Pareil, d'où il est.
+func walk(stops: Array, leap := false, brink := 0.8) -> float:
 	var next := 1
 	for frame in 1500:
 		var here: Vector3 = w.player.global_position
@@ -144,11 +149,14 @@ func enter() -> void:
 	game.profile = "user://test_quest_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
 	game.fishing_taught = true
+	# Les zones ont leur propre test (murs_run.gd).
+	game.zones = {"volcan": true, "glace": true, "ruche": true, "desert": true, "mine": true}
 	for id in ["boutique", "volcan"]:
 		game.stops[id] = true
 	game.give_lance()
 	game.catches = 1
 	game.shop_gift = true
+	game.items.disquette_1 = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 20.0, "menu")
 	await current_scene.launch(game.slot())
@@ -282,7 +290,7 @@ func run() -> void:
 			key("interact")
 		await create_timer(0.1).timeout
 	assert(foot.known() and w.player.camera.current)
-	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == 4)
+	assert(not w.bus_stops.any(func(s): return s.id == "sud") and w.bus_stops.size() == w.BUS_STOPS.size())
 	# La terrasse donne dans le volcan ; la suite est dans boss_run.gd.
 	var crater = w.get_node("Crater")
 	var sill: Vector3 = crater.to_global(Vector3(0, 0, 2.8))

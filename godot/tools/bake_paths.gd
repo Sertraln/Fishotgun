@@ -9,7 +9,7 @@ extends SceneTree
 ## Les chemins cherchent le trajet le plus facile (plat, sec, loin des troncs) et réutilisent
 ## ceux déjà tracés, comme de vrais sentiers. Aucun ne mène aux clins d'œil : ils restent cachés.
 
-const HALF := 170          # la carte va de -170 à +170 m
+const HALF := 340          # la carte va de -340 à +340 m
 const SIDE := HALF * 2 + 1 # une case de recherche par mètre
 const FINE := SIDE * 2     # pixels de l'image d'usure
 const GROVES := 17
@@ -31,6 +31,8 @@ var trees: Array[Vector2] = []
 var planted: Array[Vector3] = [] # x, z, taille
 var keep_clear: Array[Vector3] = [] # x, z, rayon
 var bus_line: Array[Vector2] = []
+## Les maisons de Scarabourg.
+var homes: Array[Vector2] = []
 
 
 func _initialize() -> void:
@@ -42,6 +44,8 @@ func run() -> void:
 	world.preview = true
 	root.add_child(world)
 	await world.built
+	var town: GDScript = load("res://scripts/scarab_town.gd")
+	homes.assign(town.HOUSES.map(func(one: Array) -> Vector2: return one[1]) + [town.SHACK, town.FORGE])
 	rng.seed = 2026
 	bends.seed = 7
 	bends.frequency = 0.045
@@ -74,8 +78,7 @@ func _survey() -> void:
 	heights.resize(SIDE * SIDE)
 	for z in SIDE:
 		for x in SIDE:
-			var h: Variant = world.ground_height(x - HALF, z - HALF)
-			heights[z * SIDE + x] = -99.0 if h == null else h
+			heights[z * SIDE + x] = Pays.height(x - HALF, z - HALF)
 	grid.region = Rect2i(-HALF, -HALF, SIDE, SIDE)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
@@ -89,19 +92,37 @@ func _survey() -> void:
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				climb = maxf(climb, absf(height(x + d.x, z + d.y) - here))
 				shore = shore or height(x + d.x * 3, z + d.y * 3) < low
-			if here < low or climb > 0.9 or maxi(absi(x), absi(z)) > 167:
+			if here < low or climb > 0.9 or world.water_level(x, z) == world.WATER_LEVEL and Pays.zone(x, z) in [Pays.MER, Pays.RUCHE, Pays.DESERT, Pays.MINE]:
 				grid.set_point_solid(id)
 				continue
 			var cost := 3.0 + climb * 14.0 + (6.0 if shore else 0.0)
 			# Un peu de relief invisible dans les coûts : les sentiers serpentent au lieu d'aller tout droit.
 			cost += 3.2 * absf(bends.get_noise_2d(x, z)) * 2.0
 			grid.set_point_weight_scale(id, cost)
+	# On n'entre au volcan et dans la Ruche que par leurs portes : une muraille se dresse partout ailleurs.
+	var wall: GDScript = load("res://scripts/muraille.gd")
+	for z in range(-HALF, HALF + 1):
+		for x in range(-HALF, HALF + 1):
+			if Pays.rampart(Vector2(x, z)) and not Pays.WALLED.any(func(zone: int) -> bool: return wall._gateway(Vector2(x, z), zone)):
+				grid.set_point_solid(Vector2i(x, z))
+	# Et l'on ne frôle pas les piliers de ses arches.
+	for i in Pays.GATES.size():
+		if int(Pays.GATES[i].z) - 1 != Pays.VOLCAN:
+			continue
+		var gate := Vector2(Pays.GATES[i].x, Pays.GATES[i].y)
+		var side := (gate - Pays.BEFORE[i]).normalized().orthogonal() * 3.6
+		_repel(gate + side, 1.6, 4.0)
+		_repel(gate - side, 1.6, 4.0)
 	for t in trees:
 		_repel(t, 1.7, 3.2)
 	# Boutique et casino : on arrive par la porte, jamais à travers les murs.
-	_block(Rect2(-33, -15, 10, 9))
+	_block(Rect2(-33, -20.5, 10, 9))
 	var casino := flat(world.casino.global_position)
 	_block(Rect2(casino.x - 6, casino.y - 6, 12, 6.5))
+	# À Scarabourg, on contourne le brasier et les maisons.
+	_repel(Volcano.TOWN_PLAZA, 2.2, 3.6)
+	for home: Vector2 in homes:
+		_repel(home, 3.4, 5.0)
 	for spot: Node3D in world.get_node("Decor").get_children():
 		_repel(flat(spot.global_position), 1.9, 3.0)
 
@@ -158,12 +179,12 @@ func _trace_all() -> void:
 	_trace(shop, PRAIRIE, true)
 	_trace(WEST, PRAIRIE, true)
 	# La montée du volcan.
-	_trace(fork, stops.volcan, true)
+	_trace(fork, Volcano.TOWN_PLAZA, true)
 	# Le tour par le pont : montée du nord, puis d'une berge à l'autre.
 	_trace(EAST, Bridge.NORTH, true)
-	_trace(Bridge.SOUTH, stops.volcan, true)
+	_trace(Bridge.SOUTH, Volcano.TOWN_PLAZA, true)
 	# Les deux bouts du gué, puis le chemin de la grotte.
-	_trace(stops.volcan, Volcano.FORD_FROM, true)
+	_trace(Volcano.TOWN_PLAZA, Volcano.FORD_FROM, true)
 	for i in Volcano.ASCENT.size() - 1:
 		for k in 8:
 			var p := Volcano.ASCENT[i].lerp(Volcano.ASCENT[i + 1], k / 8.0)
@@ -171,11 +192,12 @@ func _trace_all() -> void:
 	_stamp(Vector2(Volcano.ASCENT[-1].x, Volcano.ASCENT[-1].z), 3.4, 0.95)
 	_stamp(Volcano.QUAY, 3.4, 0.95)
 	_trace(fork, Volcano.CAVE_DOOR, true)
-	# Le pays du volcan : la place du village, le tour des deux lacs du nord, la descente vers la Banquise,
+	# Le pays du volcan : le seuil de chaque maison du village, le tour des deux lacs du nord, la descente vers la Banquise,
 	# et la rive du sud jusqu'au grand arbre.
-	_trace(stops.volcan, Volcano.TOWN, true)
-	_trace(Volcano.TOWN, Vector2(62, 107), true)
-	_trace(Vector2(62, 107), Volcano.CAVE_DOOR, true)
+	for home: Vector2 in homes:
+		_trace(Volcano.TOWN_PLAZA, home.move_toward(Volcano.TOWN_PLAZA, 5.0), false)
+	_trace(Volcano.TOWN_PLAZA, Vector2(63.5, 105), true)
+	_trace(Vector2(63.5, 105), Volcano.CAVE_DOOR, true)
 	var field := Vector2(96, -27)
 	var bath := Vector2(141, 42)
 	var gap := Vector2(157, 4)
@@ -190,13 +212,35 @@ func _trace_all() -> void:
 	_trace(Vector2(97, -56), teapot, true)
 	_trace(teapot, Vector2(157, -50), true)
 	_trace(Vector2(157, -50), Vector2(150, -30), true)
-	_trace(stops.glacier, Volcano.COLD_RAMP[0], true)
+	# De la porte du volcan à celle de la Banquise, par dehors.
+	_trace(Pays.BEFORE[2], Volcano.COLD_RAMP[0], true)
+	# BEFORE[3] est déjà dans la muraille du volcan : on s'arrête à quatre pas de l'arche de glace.
+	var ice := Vector2(Pays.GATES[3].x, Pays.GATES[3].y)
+	ice += (Pays.BEFORE[3] - ice).normalized() * 4.0
+	_trace(Pays.BEFORE[2], ice, true)
+	_trace(ice, stops.glacier, true)
 	# Trop raide pour la recherche de chemin, qui en ferait le tour.
 	for i in Volcano.COLD_RAMP.size() - 1:
 		for k in 10:
 			_stamp(Volcano.COLD_RAMP[i].lerp(Volcano.COLD_RAMP[i + 1], k / 10.0), 3.4, 0.9)
 	_trace(Volcano.COLD_RAMP[-1], field, true)
 	_trace(Volcano.CAVE_DOOR, Volcano.NEST + Vector2(0, -4), true)
+	# Ceux des nouvelles zones sont dessinés à la main (Pays.ROADS), avec leurs arches.
+	for road: Array in Pays.ROADS:
+		var line := Pays.soften(road[1])
+		for i in line.size() - 1:
+			for k in 3:
+				_stamp(line[i].lerp(line[i + 1], k / 3.0), 3.3 + 0.7 * bends.get_noise_2dv(line[i] * 5.0), 0.92)
+		# Le village s'y raccorde.
+	_trace(WEST, Pays.ROADS[0][1][0], true)
+	_trace(PRAIRIE, Pays.ROADS[6][1][0], true)
+	_trace(fork, Pays.ROADS[12][1][0], true)
+	for ramp: PackedVector2Array in [Volcano.FROST_RAMP, Volcano.DEEP_RAMP]:
+		for i in ramp.size() - 1:
+			for k in 10:
+				_stamp(ramp[i].lerp(ramp[i + 1], k / 10.0), 3.4, 0.9)
+	_trace(Volcano.FROST_RAMP[-1], Vector2(157, -50), true)
+	_trace(Volcano.DEEP_RAMP[-1], Volcano.NEST + Vector2(0, 4), true)
 	# Vers le nord, la Banquise et son lac.
 	_trace(stops.boutique, stops.glacier, true)
 	# Sentiers vers les berges, les tables et les feux de camp.
@@ -272,7 +316,7 @@ func _stamp(at: Vector2, radius: float, strength: float) -> void:
 	var reach := int(radius * 2.0) + 1
 	for z in range(maxi(0, int(c.y) - reach), mini(FINE, int(c.y) + reach + 2)):
 		for x in range(maxi(0, int(c.x) - reach), mini(FINE, int(c.x) + reach + 2)):
-			# Le centre du pixel (x, z) est à x + 0,5 dans l'image, donc à (x + 0,5) / 2 - 170,5 m.
+			# Le centre du pixel (x, z) est à x + 0,5 dans l'image, donc à (x + 0,5) / 2 - HALF - 0,5 m.
 			var d := Vector2(x - 0.5, z - 0.5).distance_to(c) / 2.0
 			var amount := strength * (1.0 - smoothstep(radius * 0.15, radius, d))
 			var i := z * FINE + x
@@ -346,7 +390,7 @@ func _list_clearings() -> void:
 
 
 func _fits(p: Vector2, gap: float) -> bool:
-	if maxf(absf(p.x), absf(p.y)) > 156.0 or worn(p, 1.0) > 0.12:
+	if maxf(absf(p.x), absf(p.y)) > 156.0 or worn(p, 1.0) > 0.12 or Pays.rampart(p, 2.4):
 		return false
 	for c in keep_clear:
 		if p.distance_to(Vector2(c.x, c.y)) < c.z:

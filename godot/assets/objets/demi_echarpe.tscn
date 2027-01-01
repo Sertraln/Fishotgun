@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/demi_echarpe.glb" id="1_h3l0a"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_hs8w4"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5dwk5"]
+render_priority = 0
+shader = ExtResource("2_hs8w4")
+shader_parameter/shape = 4
+
+[sub_resource type="QuadMesh" id="QuadMesh_rgwel"]
+material = SubResource("ShaderMaterial_5dwk5")
+size = Vector2(0.075, 0.075)
+
+[sub_resource type="Curve" id="Curve_kav6i"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_87sb7"]
+colors = PackedColorArray(1, 1, 1, 1, 0.83137256, 0.9411765, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5bijr"]
+render_priority = 0
+shader = ExtResource("2_hs8w4")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_deadv"]
+material = SubResource("ShaderMaterial_5bijr")
+size = Vector2(0.036, 0.036)
+
+[sub_resource type="Gradient" id="Gradient_1jkpb"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.8784314, 0.41568628, 0.32156864, 1, 0.78431374, 0.21568628, 0.18039216, 1, 0.78431374, 0.21568628, 0.18039216, 0)
+
+[node name="DemiEcharpe" type="Node3D" unique_id=1244558693]
+
+[node name="Modele" type="Node3D" parent="." unique_id=684781302 instance=ExtResource("1_h3l0a")]
+
+[node name="Neige" type="CPUParticles3D" parent="." unique_id=891363970 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.05, 0)
+cast_shadow = 0
+amount = 10
+lifetime = 2.4
+preprocess = 2.4
+local_coords = true
+mesh = SubResource("QuadMesh_rgwel")
+emission_shape = 3
+emission_box_extents = Vector3(0.95, 0.3, 0.18)
+direction = Vector3(-1, -0.25, 0)
+spread = 25.0
+gravity = Vector3(0, -0.05, 0)
+initial_velocity_min = 0.12
+initial_velocity_max = 0.28
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_kav6i")
+color_ramp = SubResource("Gradient_87sb7")
+
+[node name="Peluches" type="CPUParticles3D" parent="." unique_id=1365736094 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.05, 0)
+cast_shadow = 0
+amount = 4
+lifetime = 1.8
+preprocess = 1.8
+local_coords = true
+mesh = SubResource("QuadMesh_deadv")
+emission_shape = 3
+emission_box_extents = Vector3(0.03, 0.14, 0.04)
+direction = Vector3(-1, 0.3, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.1
+initial_velocity_max = 0.24
+scale_amount_min = 0.55
+color_ramp = SubResource("Gradient_1jkpb")

@@ -1,8 +1,8 @@
 class_name Glacier
 extends RefCounted
-## La Banquise : un champ de neige posé dans le creux des montagnes du nord, avec son lac gelé, le Grand Frisson.
+## La Banquise : un champ de neige posé dans le creux des montagnes du nord, avec son lac gelé, le Congélo.
 ## Ici, seulement les mesures : les outils de tools/ lisent ce fichier sans les autoloads. Le décor est dans banquise.gd.
-## Comme le plateau du volcan (volcano.gd), le relief est calculé une fois par tools/bake_volcano.gd à partir de
+## Comme le plateau du volcan (volcano.gd), le relief est calculé une fois par tools/bake_pays.gd à partir de
 ## shape() ; tout ce qui dessine la carte lit la même fonction. On y monte à pied de partout, sans falaise.
 
 const HEIGHT := 4.0
@@ -12,18 +12,15 @@ const SLOPE := 13.0
 ## Où la neige est à pleine hauteur (x, z).
 const EDGE: PackedVector2Array = [
 	Vector2(-78, -84), Vector2(-66, -70), Vector2(-50, -63), Vector2(-32, -60), Vector2(-12, -60), Vector2(8, -60), Vector2(26, -62),
-	Vector2(42, -64), Vector2(54, -72), Vector2(60, -90), Vector2(58, -110), Vector2(50, -126), Vector2(38, -134), Vector2(26, -142),
-	Vector2(16, -150), Vector2(10, -162), Vector2(6, -180), Vector2(-10, -196), Vector2(-40, -204), Vector2(-80, -204), Vector2(-110, -196),
-	Vector2(-124, -180), Vector2(-122, -164), Vector2(-108, -150), Vector2(-96, -140), Vector2(-90, -124), Vector2(-88, -104)]
+	Vector2(42, -64), Vector2(56, -65), Vector2(70, -62), Vector2(86, -62), Vector2(120, -60), Vector2(200, -40), Vector2(260, -60), Vector2(260, -270),
+	Vector2(-190, -270), Vector2(-164, -215), Vector2(-150, -180), Vector2(-136, -150), Vector2(-122, -132), Vector2(-106, -122), Vector2(-94, -114), Vector2(-88, -102)]
 const LAKE: PackedVector2Array = [
 	Vector2(-42, -92), Vector2(-38, -104), Vector2(-26, -112), Vector2(-10, -110), Vector2(4, -113), Vector2(18, -108),
 	Vector2(25, -96), Vector2(21, -83), Vector2(8, -76), Vector2(-8, -79), Vector2(-22, -73), Vector2(-36, -79)]
 ## Coins de la zone recalculée (x, z).
-const FROM := Vector2i(-146, -226)
-const TO := Vector2i(80, -40)
+const FROM := Vector2i(-200, -260)
+const TO := Vector2i(240, -40)
 
-const GROUND := "res://assets/models/banquise.res"
-const POOL := "res://assets/models/banquise_eau.res"
 
 ## La plaque où l'on entend ronfler, son rayon, et les autres : x, z, rayon. Celles du sud mènent à la grande.
 const HEART := Vector3(-4, -96, 7.6)
@@ -36,9 +33,14 @@ const TOP := 0.24
 static var _rough: FastNoiseLite
 
 
-## Vrai sur la neige à pleine hauteur : le Grand Frisson y donne le niveau de l'eau.
+## Vrai sur la neige à pleine hauteur : le Congélo y donne le niveau de l'eau.
 static func high(x: float, z: float) -> bool:
-	return z < -59.0 and x > -125.0 and x < 61.0 and Geometry2D.is_point_in_polygon(Vector2(x, z), EDGE)
+	return z < -59.0 and x > -191.0 and Geometry2D.is_point_in_polygon(Vector2(x, z), EDGE)
+
+
+## Autour du Congélo, là où c'est lui qui donne le niveau de l'eau.
+static func frozen(x: float, z: float) -> bool:
+	return x > -62.0 and x < 46.0 and z > -130.0 and z < -62.0 and high(x, z)
 
 
 static func _noise(p: Vector2) -> float:

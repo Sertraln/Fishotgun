@@ -1,0 +1,192 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/arc_max.glb" id="1_qk4et"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_chafa"]
+
+[sub_resource type="Animation" id="Animation_fokj1"]
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/CordeH:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(-0.5660502, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/CordeH:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1.1941311)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Modele/CordeB:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0.38372853, 0, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Modele/CordeB:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1.0730991)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Modele/Fleche:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0.50805384, -0.43), Vector3(0, 1.5080538, -0.43)]
+}
+
+[sub_resource type="Animation" id="Animation_eqnpg"]
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/CordeH:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(-0.5660502, 0, 0), Vector3(0.073586516, 0, 0), Vector3(-0.03396301, 0, 0), Vector3(0.016981505, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.5660502, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/CordeH:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1.1941311), Vector3(1, 1, 0.974763), Vector3(1, 1, 1.0116478), Vector3(1, 1, 0.9941761), Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 1.1941311)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Modele/CordeB:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0.38372853, 0, 0), Vector3(-0.049884707, 0, 0), Vector3(0.023023712, 0, 0), Vector3(-0.011511856, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.38372853, 0, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Modele/CordeB:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1.0730991), Vector3(1, 1, 0.9904971), Vector3(1, 1, 1.004386), Vector3(1, 1, 0.997807), Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 1.0730991)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Modele/Fleche:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.4, 0.58, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 1.5080538, -0.43), Vector3(0, -4.491946, -0.43), Vector3(0, 0.008053839, -0.43), Vector3(0, 0.50805384, -0.43), Vector3(0, 0.50805384, -0.43), Vector3(0, 1.5080538, -0.43)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Modele/Fleche:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.42),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7),
+"update": 0,
+"values": [true, false, true]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_m7ibm"]
+_data = {
+&"bande": SubResource("Animation_fokj1"),
+&"tir": SubResource("Animation_eqnpg")
+}
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_84ej6"]
+render_priority = 0
+shader = ExtResource("2_chafa")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_taw2o"]
+material = SubResource("ShaderMaterial_84ej6")
+size = Vector2(0.26, 0.26)
+
+[sub_resource type="Curve" id="Curve_ijf5q"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_c65gi"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.8784314, 1, 0.9411765, 1, 0.5411765, 1, 0.8156863, 1, 0.7882353, 0.627451, 1, 1)
+
+[node name="ArcMax" type="Node3D" unique_id=1933909340]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1898506253 instance=ExtResource("1_qk4et")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=320939488]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3, -0.43)
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1518952998]
+libraries/ = SubResource("AnimationLibrary_m7ibm")
+
+[node name="Etoiles" type="CPUParticles3D" parent="." unique_id=793267872 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
+cast_shadow = 0
+amount = 5
+lifetime = 2.0
+preprocess = 2.0
+local_coords = true
+mesh = SubResource("QuadMesh_taw2o")
+emission_shape = 3
+emission_box_extents = Vector3(0.35, 0.7, 2)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_ijf5q")
+color_ramp = SubResource("Gradient_c65gi")

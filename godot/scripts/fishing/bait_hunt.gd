@@ -19,31 +19,41 @@ signal finished
 ## et a plus de vie que le précédent. Un Insaisissable cède une fois sur dix à la lance neuve, une fois sur deux à la
 ## lance de niveau 7 ; un Impossible, une fois sur cinq au fusil neuf, trois fois sur cinq au fusil de niveau 7.
 const RANKS := [
-	{"name": "Abondant", "color": Color("fff4d8"), "one_in": 1, "hp": 24, "tell": 1.05, "good": 0.17, "perfect": 0.06, "hops": 1, "feint": 0.0, "run": 2.6, "reach": 3.0, "roam": false, "flip": 0.0, "wild": 0.05, "fov": 47.0, "back": 1.0},
-	{"name": "Discret", "color": Color("ffcb2e"), "one_in": 3, "hp": 100, "tell": 0.92, "good": 0.115, "perfect": 0.046, "hops": 2, "feint": 0.08, "run": 3.6, "reach": 4.2, "roam": false, "flip": 0.2, "wild": 0.1, "fov": 50.0, "back": 1.0},
-	{"name": "Insaisissable", "color": Color("c58bff"), "one_in": 15, "hp": 360, "tell": 0.81, "good": 0.098, "perfect": 0.039, "hops": 3, "feint": 0.18, "run": 5.0, "reach": 6.0, "roam": false, "flip": 0.3, "wild": 0.15, "fov": 55.0, "back": 1.0},
-	{"name": "Inespéré", "color": Color("ff9a3d"), "one_in": 80, "hp": 560, "tell": 0.71, "good": 0.094, "perfect": 0.036, "hops": 4, "feint": 0.24, "run": 11.0, "reach": 22.0, "roam": true, "flip": 0.4, "wild": 0.2, "fov": 60.0, "back": 1.8},
-	{"name": "Impossible", "color": Color("ff6fb5"), "one_in": 500, "hp": 1300, "tell": 0.62, "good": 0.082, "perfect": 0.032, "hops": 5, "feint": 0.3, "run": 18.0, "reach": 38.0, "roam": true, "flip": 0.48, "wild": 0.24, "fov": 64.0, "back": 3.0},
+	{"name": "Abondant", "color": Color("fff4d8"), "one_in": 1, "hp": 24, "tell": 1.05, "good": 0.17, "perfect": 0.06, "hops": 1, "feint": 0.0, "run": 2.6, "reach": 3.0, "roam": false, "flip": 0.0, "wild": 0.05, "fov": 47.0, "back": 1.0, "stick": 0.8},
+	{"name": "Discret", "color": Color("ffcb2e"), "one_in": 3, "hp": 100, "tell": 0.92, "good": 0.115, "perfect": 0.046, "hops": 2, "feint": 0.08, "run": 3.6, "reach": 4.2, "roam": false, "flip": 0.2, "wild": 0.1, "fov": 50.0, "back": 1.0, "stick": 0.8},
+	{"name": "Insaisissable", "color": Color("c58bff"), "one_in": 15, "hp": 360, "tell": 0.81, "good": 0.098, "perfect": 0.039, "hops": 3, "feint": 0.18, "run": 5.0, "reach": 6.0, "roam": false, "flip": 0.3, "wild": 0.15, "fov": 55.0, "back": 1.0, "stick": 0.9},
+	{"name": "Inespéré", "color": Color("ff9a3d"), "one_in": 80, "hp": 560, "tell": 0.71, "good": 0.094, "perfect": 0.036, "hops": 4, "feint": 0.24, "run": 11.0, "reach": 22.0, "roam": true, "flip": 0.4, "wild": 0.2, "fov": 60.0, "back": 1.8, "stick": 1.3},
+	{"name": "Impossible", "color": Color("ff6fb5"), "one_in": 500, "hp": 1300, "tell": 0.62, "good": 0.082, "perfect": 0.032, "hops": 5, "feint": 0.3, "run": 18.0, "reach": 38.0, "roam": true, "flip": 0.48, "wild": 0.24, "fov": 64.0, "back": 3.0, "stick": 1.6},
 ]
 ## Un seul raté pardonné ; il en profite pour reprendre cette part de sa vie.
 const TRIES := 1
 const HEAL := 0.1
+## Au volcan, tous sortent de l'eau dans une croûte de pierre : cette part de leur vie, en plus, à casser d'abord.
+const CRUST := 0.25
 ## Dans la Cœlacave, une touche sur tant est celle du cœlacanthe : on y vient pour lui.
 const DORMER := 8
 ## Une feinte commence comme un vrai cercle, et ne vire au rouge qu'après ce délai.
 const BLUFF := 0.25
 ## Il accélère à mesure que sa vie baisse : au bout du combat, tout va plus vite de cette part.
 const RUSH := 0.18
-## Écart entre deux perles d'une salve, en secondes.
-const SALVO := 0.035
+## La rafale de la mitrailleuse : l'écart entre deux perles, de combien la fenêtre s'élargit de chaque côté (en secondes),
+## et les parts de la rafale qu'il faut mettre au but pour que ce ne soit pas un raté, puis pour un tir parfait.
+const SALVO := 0.038
+const SPRAY := 0.15
+const FEW := 0.4
+const MOST := 0.75
+## Une perle tirée avant que l'anneau se ferme : elle pique, sans plus. Tenir trop tôt ne coûte rien.
+const EARLY := 0.25
+## Le temps de lâcher la gâchette quand la cible se barre.
+const LET_GO := 0.35
 ## Sans cœur, chaque plongée a cette chance de faire passer un cœur ailé, qui traverse l'écran en ANGEL_TIME secondes.
 const ANGEL_ODDS := 0.08
 const ANGEL_TIME := 3.8
 const ANGEL := preload("res://assets/ui/peche/coeur_aile.png")
 ## Côté d'un gros pixel de l'interface (comme Gauge et Crosshair).
 const TEXEL := 3
-## Prise de l'arme, depuis les pieds du lapin : à droite, en haut, devant.
-const GRIP := Vector3(0.36, 0.78, 0.4)
+## Prise de l'arme, depuis les pieds du lapin : assez à droite pour dépasser de la grosse tête, en haut, devant.
+const GRIP := Vector3(0.6, 0.8, 0.42)
 ## Distance à laquelle les ombres tournent autour de l'appât : au large, et dans l'étang de la Cœlacave.
 const ORBIT := 1.9
 const CAVE_ORBIT := 1.1
@@ -74,6 +84,8 @@ var arm: Dictionary
 var rank := 0
 var fish := {}
 var hp := 0.0
+## Ce qui lui reste de croûte.
+var crust := 0.0
 var tries := 0
 ## Multiple de la longueur de son espèce.
 var size_roll := 1.0
@@ -95,6 +107,14 @@ var _streak := 0
 ## Tirs restants dans ce bond, et bond ralenti par le harpon.
 var _left := 1
 var _tugged := false
+## La rafale du bond en cours : gâchette tenue, attente avant la prochaine perle, et chaque perle tirée (au but ou non).
+var _held := false
+var _next := 0.0
+var _pearls: Array[bool] = []
+var _why := ""
+var _spent := 0
+## Depuis le dernier tir (Weapons.kick).
+var _since := 9.0
 ## Hauteur du bond en cours, et fausse piste de l'ombre avant de bondir.
 var _high := 1.0
 var _decoy := Vector3.ZERO
@@ -111,6 +131,8 @@ var _far: Transform3D
 ## Les ombres qui tournent : {node, long, speed, turn, side, wait, seen}. La première mordra.
 var _shoal: Array[Dictionary] = []
 var _shadow: MeshInstance3D
+## Les plantes couchées parce qu'elles bouchaient la vue (Semis.part).
+var _parted := []
 var _body: MeshInstance3D
 var _bait: MeshInstance3D
 var _glints: Glints
@@ -146,6 +168,16 @@ var _angel_y := 0.0
 var _blessed := false
 var _card: CatchCard
 var _verdict: Label
+## La façon de pêcher du pays où l'on est : « desert », trois poissons sautent et deux sont des mirages, sans ombre ;
+## « glacier », il faut tirer un trou dans la glace avant de lancer ; « mine », on vise le reflet. Ailleurs, rien de plus.
+var manner := ""
+var _hinted := false
+var _mirages: Array[Dictionary] = []
+var _ice: ThinIce
+var _hole := Vector3.INF
+## La vapeur des lacs chauds, et le trou qu'un tir y laisse.
+var _steam: ColorRect
+var _blown := Vector3.ZERO
 
 
 func start(w: Node3D, at_lake: int, player: CharacterBody3D) -> void:
@@ -153,15 +185,20 @@ func start(w: Node3D, at_lake: int, player: CharacterBody3D) -> void:
 	who = player
 	lake = at_lake
 	shared = Party.several()
+	manner = FishDB.LAKES[lake][3] if FishDB.LAKES.has(lake) else ""
 	kit = Game.kits[who.seat]
-	arm = Weapons.stats(kit.weapon, maxi(1, int(kit.arms.get(kit.weapon, 0))))
+	arm = Weapons.stats(kit.weapon, maxi(1, Weapons.level(kit.weapon)))
 	_survey()
 	_build()
+	if manner == "glacier":
+		_ice = ThinIce.over(world, lake, level, who)
 	# La souris est tenue : le viseur bouge à sa place, sans jamais quitter l'eau ni la fenêtre.
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_mouse = _field().get_center()
 	Music.perfect(0, true)
 	_home = _view()
+	if world.has_node("Semis"):
+		_parted = world.get_node("Semis").part(_view(1.4).origin, who.global_position + ahead * 9.0)
 	await _glide(who.camera.global_transform, _home, who.camera.fov, 48.0)
 	if not Game.fishing_taught:
 		await FishLesson.open(self).tree_exited
@@ -203,9 +240,12 @@ func _build() -> void:
 	add_child(eye)
 	_gun = MeshInstance3D.new()
 	add_child(_gun)
-	Weapons.dress(_gun, kit.weapon, Weapons.skin(kit.weapon, int(kit.arms.get(kit.weapon, 0))))
+	Weapons.dress(_gun, kit.weapon, Weapons.skin(kit.weapon, maxi(1, Weapons.level(kit.weapon))))
+	CatGun.attach(_gun, Game.cat_gun)
+	Weapons.play(_gun, "bande")
 	Weapons.ignite(_gun, kit.flame > 0)
 	var worn := player.model.find_child("Shotgun", true, false) as MeshInstance3D
+	player.in_hand = true
 	if worn:
 		_gun_size = worn.global_basis.get_scale().x
 		worn.hide()
@@ -254,6 +294,13 @@ func _build_ui() -> void:
 	_ui.add_child(_root)
 	_frame = sheet(_root)
 	_pixels = _frame.get_child(0)
+	if _steamy():
+		_steam = ColorRect.new()
+		_steam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_steam.material = ShaderMaterial.new()
+		_steam.material.shader = preload("res://shaders/vapeur.gdshader")
+		_steam.material.set_shader_parameter("shown", 0.0)
+		_pixels.add_child(_steam)
 	# Sans animations, le rouge reste fixe.
 	_danger = _make_rim(26.0 if Game.motion else 0.0)
 	_aura = _make_rim(0.0)
@@ -340,6 +387,9 @@ func _fit(pane := get_viewport().get_visible_rect()) -> void:
 	_root.size = pane.size / by
 	# Un multiple exact de la grille, sinon les gros pixels n'ont pas tous la même taille.
 	_frame.size = (_root.size / TEXEL).ceil() * TEXEL
+	if _steam:
+		_steam.size = _root.size
+		_steam.material.set_shader_parameter("screen", _root.size)
 	for rim: ColorRect in [_danger, _aura]:
 		rim.size = _root.size
 		rim.material.set_shader_parameter("screen", _root.size)
@@ -377,7 +427,7 @@ func _show_tin() -> void:
 	_tin_name.text = Baits.LIST[id].name
 	_tin_count.text = "à volonté" if id == Baits.FREE else "x%d" % int(kit.baits.get(id, 0))
 	_tin_count.add_theme_font_size_override("font_size", 17 if id == Baits.FREE else 24)
-	_sack.text = "%d / %d" % [kit.bag.size(), kit.bag_slots]
+	_sack.text = "%d / %d" % [kit.bag.size(), Game.bag_slots]
 
 
 func _chosen() -> String:
@@ -478,17 +528,16 @@ func _landing(mouse: Vector2) -> Vector3:
 	return foot + ahead * 5.0
 
 
-## Où l'on vise. À la manette, le viseur suit tout seul : il ne reste que le bon moment.
-func _pointer() -> Vector2:
-	if not _padded():
-		return _mouse
-	return _screen(_body.global_position) if step == Step.LEAP and _body else _screen(bait) if step > Step.AIM else _field().get_center()
+## Ce qu'il faut toucher : le poisson, ou son reflet dans le Papier Alu.
+func _target() -> Vector3:
+	var at := _body.global_position
+	return Vector3(at.x, 2.0 * level - at.y, at.z) if manner == "mine" else at
 
 
 # --- Déroulé ---------------------------------------------------------------------------
 
 func _ready_to_cast() -> void:
-	if kit.bag.size() >= kit.bag_slots:
+	if kit.bag.size() >= Game.bag_slots:
 		# Plus de place : il range tout seul, il faut passer à la boutique.
 		step = Step.AIM
 		world.hud.toast("Ton sac est plein : va vendre tes prises au marchand !", who.seat)
@@ -497,6 +546,20 @@ func _ready_to_cast() -> void:
 	step = Step.AIM
 	kit.bait = _chosen()
 	_show_tin()
+	if _ice:
+		_ice.heal(who)
+		_hole = Vector3.INF
+	if not _hinted and manner in ["desert", "glacier", "mine"]:
+		_hinted = true
+		_judge(Textes.one("peche." + manner), Ink.PAPER, 3.2)
+
+
+## Le premier tir ouvre la glace, là où l'on vise ; l'appât ira dans ce trou.
+func _open_ice(at: Vector3) -> void:
+	_hole = at
+	_shoot(_screen(at))
+	_shake = 0.06
+	_ice.pierce(at, 1.0, who)
 
 
 ## Lance l'appât choisi. Le lapin le jette, il ne reste que lui dans l'eau.
@@ -526,8 +589,11 @@ func _call_fish() -> void:
 	rank = _present(forced) if forced >= 0 else _here(Game.as_player(who.seat, roll.bind(used)))
 	fish = _specimen(_species(rank))
 	hp = _full()
+	crust = _full() * CRUST if _hot() else 0.0
 	_life.value = 1.0
 	_life.trail = 1.0
+	_life.over = 1.0 if crust > 0.0 else 0.0
+	_life.over_trail = _life.over
 	tries = TRIES
 	_blessed = false
 	_leapt = false
@@ -577,6 +643,15 @@ func _present(at: int) -> int:
 	while not range(FishDB.count()).any(func(i): return FishDB.get_fish(i).rarity == at and FishDB.lives_in(i, lake)):
 		at -= 1
 	return at
+
+
+## Les eaux du volcan, sa grotte comprise ; et celles qui fument.
+func _hot() -> bool:
+	return lake == FishDB.COELACAVE or _steamy()
+
+
+func _steamy() -> bool:
+	return FishDB.LAKES.has(lake) and FishDB.LAKES[lake][3] == "volcan"
 
 
 ## Sa vie au complet. Le dormeur de la grotte est tout engourdi : il en a moitié moins que les autres Impossibles.
@@ -758,10 +833,13 @@ func _leap() -> void:
 	step = Step.LEAP
 	_shadow.hide()
 	_body = FishSprite.make(fish.id, _long, fish.mut)
+	_show_crust()
 	if shared:
 		FishSprite.haunt(_body, Kin.SEATS[who.seat], Split.OWN << who.seat, Split.GHOSTS << who.seat)
 	add_child(_body)
 	_face(_body, _from, Vector2.RIGHT, _long)
+	if manner == "desert":
+		_conjure()
 	Music.sfx("splash")
 	_hop(true)
 	if fish.mut and not _leapt:
@@ -778,86 +856,252 @@ func _hop(first := false) -> void:
 	_clock = 0.0
 	_fired = false
 	_left = arm.shots
+	_pearls.clear()
+	_why = ""
+	_spent = 0
+	_next = 0.0
+	# Il faut rappuyer à chaque bond.
+	_held = false
 	var of: Dictionary = RANKS[rank]
-	# Jamais deux feintes de suite, ni sur le premier bond : il y a toujours un vrai tir à faire.
-	feint = not first and not feint and randf() < of.feint
+	# Jamais deux feintes de suite, ni sur le premier bond : il y a toujours un vrai tir à faire. Les mirages en tiennent lieu.
+	feint = manner != "desert" and not first and not feint and randf() < of.feint
 	_beat = of.tell * randf_range(1.0 - of.wild, 1.0 + of.wild) * (1.0 if learnt else 1.4) * (1.0 if first else 0.85) * _pace()
 	if _tugged:
 		_beat *= 1.0 + 0.2 * arm.slow
 	_tugged = false
 	_high = randf_range(0.8, 1.0 + 1.5 * of.wild)
 	Splash.burst(self, _from, clampf(_long * 0.35, 0.6, 1.6))
+	_break_ice(_from)
+	_scatter_mirages()
+
+
+## Il crève la glace, où qu'il sorte ou retombe.
+func _break_ice(at: Vector3) -> void:
+	if _ice:
+		_ice.pierce(at, clampf(_long * 0.42, 0.7, 1.7), who)
+
+
+## Ses mirages : le même poisson, mais rien sous lui. Un seul pour les plus communs.
+func _conjure() -> void:
+	_shadow.material_override.set_shader_parameter("crisp", 1.0)
+	for i in 1 if rank == 0 else 2:
+		var node := FishSprite.make(fish.id, _long, fish.mut)
+		if shared:
+			FishSprite.haunt(node, Kin.SEATS[who.seat], Split.OWN << who.seat, Split.GHOSTS << who.seat)
+		add_child(node)
+		_mirages.append({"node": node, "off": Vector3.ZERO})
+
+
+## À chaque bond, ils changent de côté : le vrai est à gauche, au milieu ou à droite.
+func _scatter_mirages() -> void:
+	if _mirages.is_empty():
+		return
+	var right := (eye.global_basis.x * Vector3(1, 0, 1)).normalized() * (_long * 1.15 + 1.5)
+	var field := _field()
+	var places := [[-1, 1], [1, 2], [-2, -1]] if _mirages.size() > 1 else [[-1], [1]]
+	places.shuffle()
+	var fits := places.filter(func(p): return p.all(func(k): return field.has_point(_screen(_from.lerp(_to, 0.5) + right * k + Vector3.UP * 1.5))))
+	var chosen: Array = fits[0] if fits else places[0]
+	for i in _mirages.size():
+		_mirages[i].off = right * chosen[i]
+		_mirages[i].node.show()
+		_face(_mirages[i].node, _from + _mirages[i].off, Vector2.RIGHT, _long)
+		Splash.burst(self, _from + _mirages[i].off, clampf(_long * 0.35, 0.6, 1.6))
+
+
+## Celui que montre ce point de l'écran, s'il en montre un plutôt que le vrai.
+func _fooled(mouse: Vector2) -> Dictionary:
+	var near := mouse.distance_to(_screen(_body.global_position))
+	for one in _mirages:
+		var far := mouse.distance_to(_screen(one.node.global_position))
+		if one.node.visible and far < near and far <= _ring() * 0.85 + 14.0 + arm.wide:
+			return one
+	return {}
+
+
+func _drop_mirages() -> void:
+	for one in _mirages:
+		one.node.queue_free()
+	_mirages.clear()
 
 
 ## Tir pendant le bond : il faut être dessus, au bon moment.
 func _fire(mouse: Vector2) -> void:
 	if _fired:
 		return
-	_left -= 1
+	if arm.burst > 1:
+		_held = true
+		_spray(0.0)
+		return
+	var fooled := _fooled(mouse)
+	_left = 0 if fooled else _left - 1
 	_fired = _left <= 0 or feint
-	var here := _screen(_body.global_position)
+	var here := _screen(_target())
+	var off := _clock - _beat
+	var timed := absf(off) <= _slack()
+	var on := _on(mouse)
+	# La visée est aidée : si le tir porte, il va droit sur le poisson.
+	_shoot(here if on and timed and not feint else mouse)
+	if fooled:
+		# Il se défait comme l'air chaud.
+		fooled.node.hide()
+		Splash.burst(self, fooled.node.global_position, 0.8)
+		_miss("Un mirage !")
+	elif feint:
+		_miss("Une feinte !")
+	elif not on:
+		_miss(_beside(mouse))
+	elif not timed:
+		_miss("Trop tôt !" if off < 0.0 else "Trop tard !")
+	else:
+		_hit(absf(off) <= RANKS[rank].perfect * (1.0 + 1.5 * arm.grab))
+
+
+func _on(mouse: Vector2) -> bool:
+	return mouse.distance_to(_screen(_target())) <= _ring() * 0.85 + 14.0 + arm.wide
+
+
+func _beside(mouse: Vector2) -> String:
+	return "Vise son reflet !" if manner == "mine" and mouse.distance_to(_screen(_body.global_position)) <= _ring() else "À côté !"
+
+
+## Ce qu'on voit et ce qu'on entend d'un tir vers ce point de l'écran, ici et chez les voisins.
+func _shoot(to: Vector2) -> void:
 	Music.shot(kit.weapon)
 	_cross.fire()
+	_since = 0.0
+	_spent += 1
+	if _spent % arm.burst == 1 or arm.burst == 1:
+		Weapons.play(_gun, "tir")
 	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
 	fx.kind = kit.weapon
-	fx.from = _screen(_gun.global_position)
-	fx.to = mouse
+	fx.from = _screen(Weapons.mouth(_gun))
+	fx.to = to
+	fx.pearls = 1
 	fx.glow = Weapons.HOT if kit.flame else arm.tint
-	var off := _clock - _beat
-	var slack := _slack()
-	# Une salve : chaque perle arrive un peu avant ou un peu après, et se juge toute seule.
-	var hits := range(arm.burst).filter(func(i): return absf(off + (i - (arm.burst - 1) / 2.0) * SALVO) <= slack).size()
-	var on: bool = mouse.distance_to(here) <= _ring() * 0.85 + 14.0 + arm.wide
-	# La visée est aidée : si le tir porte, il va droit sur le poisson.
-	if on and hits and not feint:
-		fx.to = here
+	fx.hot = kit.flame > 0
+	fx.top = Weapons.level(kit.weapon) >= Weapons.MAX_LEVEL
 	_pixels.add_child(fx)
+	_blown = Vector3(to.x, to.y, 1.0)
+	if not _body:
+		return
 	# Où part le tir, à la distance du poisson : les autres le voient de chez eux.
-	var spot := eye.global_position + _ray(fx.to) * eye.global_position.distance_to(_body.global_position)
+	var spot := eye.global_position + _ray(to) * eye.global_position.distance_to(_body.global_position)
 	for other: BaitHunt in world.hunts.values():
 		if other != self:
 			other.echo(self, spot)
+
+
+## La mitrailleuse : tant qu'on tient, une perle toutes les SALVO secondes. Celles qui partent pendant que l'anneau se ferme
+## font la rafale ; elle se compte dès qu'elle est pleine, ou l'anneau passé.
+func _spray(delta: float) -> void:
+	_next -= delta
+	while _held and _next <= 0.0 and not _fired:
+		_next += SALVO
+		_pearl()
+	if not _held:
+		_next = maxf(_next, 0.0)
+	if not _fired and not _pearls.is_empty() and _clock - _beat > _slack():
+		_settle()
+
+
+func _pearl() -> void:
+	var mouse := _mouse
+	var fooled := _fooled(mouse)
+	var off := _clock - _beat
+	var on := _on(mouse) and not feint and not fooled
+	var good := absf(off) <= _slack() and on
+	_shoot((_screen(_target()) if on else mouse) + Vector2.from_angle(randf() * TAU) * randf() * 0.45 * _ring())
+	if fooled or feint and _clock > BLUFF + LET_GO:
+		# Sur un mirage, ou sur une cible barrée depuis un moment : la rafale est perdue.
+		_fired = true
+		if fooled:
+			fooled.node.hide()
+			Splash.burst(self, fooled.node.global_position, 0.8)
+		_miss("Un mirage !" if fooled else "Une feinte !")
+		return
 	if feint:
-		_miss("Une feinte !")
-	elif not on:
-		_miss("À côté !")
-	elif not hits:
-		_miss("Trop tôt !" if off < 0.0 else "Trop tard !")
-	elif arm.burst > 1:
-		_hit(hits == arm.burst, float(hits) / arm.burst)
+		return
+	if off < -_slack():
+		_why = "Trop tôt !"
+		var sting: float = arm.dmg / float(arm.burst) * _heat() * EARLY
+		# Le coup de grâce se donne au bon moment.
+		if on and hp + crust > sting:
+			_hurt = maxf(_hurt, 0.25)
+			_wound(sting)
+		return
+	_pearls.append(good)
+	if good:
+		_hurt = maxf(_hurt, 0.5)
+		if _wound(arm.dmg / float(arm.burst) * _heat()):
+			_judge("La croûte casse !", Ink.PAPER)
 	else:
-		_hit(absf(off) <= RANKS[rank].perfect * (1.0 + 1.5 * arm.grab))
+		_why = "Trop tard !" if off > _slack() else _beside(mouse)
+	if hp <= 0.0 or _pearls.size() >= arm.burst:
+		_settle()
+
+
+## Fin de la rafale : on compte les perles au but.
+func _settle() -> void:
+	var part := _pearls.count(true) / float(arm.burst)
+	_fired = true
+	_held = false
+	_left = 0
+	if part == 0.0:
+		_miss(_why)
+	elif part < FEW and hp > 0.0:
+		_miss("%d perle%s sur %d…" % [_pearls.count(true), "s" if _pearls.count(true) > 1 else "", arm.burst])
+	else:
+		_hit(part >= MOST, part, arm.dmg * part * _heat())
+
+
+func _heat() -> float:
+	return Game.FLAME_BOOST if kit.flame else 1.0
 
 
 ## Quelqu'un tire à côté : on voit passer son coup, léger et à sa couleur.
 func echo(from: BaitHunt, spot: Vector3) -> void:
 	if from.who.global_position.distance_to(who.global_position) > NEARBY or step == Step.PRIZE:
 		return
-	for p in [from._gun.global_position, spot]:
+	var start := Weapons.mouth(from._gun)
+	for p in [start, spot]:
 		if (eye.global_transform.affine_inverse() * p).z > -0.5:
 			return
 	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
 	fx.kind = from.kit.weapon
-	fx.from = _screen(from._gun.global_position)
+	fx.from = _screen(start)
+	fx.pearls = 1
 	fx.to = _screen(spot)
 	fx.glow = Weapons.HOT if from.kit.flame else from.arm.tint
+	fx.hot = from.kit.flame > 0
+	fx.top = Weapons.level(from.kit.weapon) >= Weapons.MAX_LEVEL
 	fx.modulate = Color(Color.WHITE.lerp(Kin.SEATS[from.who.seat], 0.5), 0.5)
 	_pixels.add_child(fx)
 
 
-## Écart permis. Une arme à large gerbe pardonne davantage.
+## Écart permis. Une arme à large gerbe pardonne davantage, une rafale plus encore.
 func _slack() -> float:
-	return RANKS[rank].good * (1.0 + arm.wide * 0.004)
+	return RANKS[rank].good * (1.0 + arm.wide * 0.004) + (SPRAY if arm.burst > 1 else 0.0)
 
 
-## « part » : ce qui a touché d'une salve de perles.
-func _hit(perfect: bool, part := 1.0) -> void:
+## Il encaisse : la croûte d'abord, puis lui. Vrai si la croûte vient de casser.
+func _wound(force: float) -> bool:
+	var stone := crust
+	crust = maxf(0.0, crust - force)
+	hp = maxf(0.0, hp - maxf(0.0, force - stone))
+	if stone > 0.0:
+		_chip(stone)
+	return stone > 0.0 and crust <= 0.0
+
+
+## « part » : ce qui a touché d'une rafale de perles ; « dealt » : ce qu'elles ont déjà ôté.
+func _hit(perfect: bool, part := 1.0, dealt := 0.0) -> void:
 	_fired = true
-	var force: float = arm.dmg * part * (arm.crit if perfect else 1.0) * (Game.FLAME_BOOST if kit.flame else 1.0)
-	hp = maxf(0.0, hp - force)
+	var force: float = arm.dmg * part * (arm.crit if perfect else 1.0) * _heat()
+	var broke := _wound(force - dealt)
 	_streak = _streak + 1 if perfect else 0
 	_tugged = arm.slow > 0.0
-	_judge("%s   -%d" % ["PARFAIT !" if perfect else "Touché !", roundi(force)], Ink.GOLD if perfect else Ink.PAPER)
+	_judge("%s   -%d" % ["La croûte casse !" if broke else "PARFAIT !" if perfect else "%d perles !" % roundi(part * arm.burst) if arm.burst > 1 else "Touché !", roundi(force)], Ink.GOLD if perfect else Ink.PAPER)
 	if perfect:
 		Music.perfect(mini(_streak, 3))
 	else:
@@ -895,6 +1139,31 @@ func _miss(why: String) -> void:
 		_life.beat()
 
 
+## La pierre qu'il a encore sur le dos : elle part par plaques.
+func _show_crust() -> void:
+	if _body:
+		_body.material_override.set_shader_parameter("crust", crust / (_full() * CRUST))
+		# Et celui que voient les autres pêcheurs.
+		var ghost := _body.get_node_or_null("Ghost") as GeometryInstance3D
+		if ghost and ghost.material_override:
+			ghost.material_override.set_shader_parameter("crust", crust / (_full() * CRUST))
+
+
+## Des éclats sautent ; au dernier coup, toute la croûte vole d'un bloc.
+func _chip(before: float) -> void:
+	var off := crust <= 0.0
+	_show_crust()
+	if _body:
+		var here := _screen(_body.global_position)
+		_blown = Vector3(here.x, here.y, 1.0)
+		Shards.burst(self, _body.global_position, _long, 1.0 if off else 0.35 * (before - crust) / (_full() * CRUST))
+	Music.sfx("stone" if off else "knock")
+	if off:
+		Music.sfx("crit")
+		_freeze = 0.2
+		_shake = 0.2
+
+
 ## Un cœur ailé traverse l'écran : le premier clic dessus rend le cœur perdu.
 func _send_angel() -> void:
 	_blessed = true
@@ -923,9 +1192,14 @@ func _catch_angel() -> void:
 func _fall() -> void:
 	if feint and not _fired:
 		_judge("Bien vu !", Ink.MINT)
+	elif not _fired and (_why or _pearls):
+		_settle()
 	elif not _fired:
 		_left = 0
 		_miss("Trop tard !")
+	if step != Step.LEAP:
+		# La rafale vient de l'achever.
+		return
 	if tries >= 0 and hops > 0:
 		var way := _to - _from
 		_from = _to
@@ -934,6 +1208,8 @@ func _fall() -> void:
 		_hop()
 		return
 	Splash.burst(self, _to, clampf(_long * 0.4, 0.6, 1.8))
+	_break_ice(_to)
+	_drop_mirages()
 	Music.sfx("water")
 	_body.queue_free()
 	_body = null
@@ -943,6 +1219,7 @@ func _fall() -> void:
 		_dive()
 		return
 	step = Step.HAUL
+	_shadow.hide()
 	_drop_glints()
 	Music.cue(340, 0.38)
 	_judge("Adieu, %s…" % FishDB.get_fish(FishDB.index_of(fish.id)).name if _met() else "Il t'a échappé…", Ink.RED, 1.8)
@@ -959,6 +1236,9 @@ func _caught() -> void:
 	Game.as_player(who.seat, Game.cool_down)
 	Weapons.ignite(_gun, kit.flame > 0)
 	_drop_glints()
+	_drop_mirages()
+	if manner == "desert":
+		_shadow.hide()
 	Music.sfx("splash")
 	# Réservée tout de suite : quitter le jeu maintenant ne la fait pas perdre.
 	if shared:
@@ -1020,8 +1300,12 @@ func stop() -> void:
 
 ## L'arme revient dans le dos, même si le monde est quitté en pleine partie.
 func _exit_tree() -> void:
+	Semis.restore(_parted)
+	if is_instance_valid(_ice):
+		_ice.part(who)
 	var player: CharacterBody3D = who
 	var gun := player.model.find_child("Shotgun", true, false) as Node3D
+	player.in_hand = false
 	if gun:
 		gun.show()
 	if player._arms:
@@ -1032,12 +1316,28 @@ func _exit_tree() -> void:
 # --- Boucle --------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and who.seat == Party.piloted:
+	if event is InputEventMouseMotion and event.device != PadHands.HAND and who.seat == Party.piloted:
 		_mouse += event.relative * (Game.mouse_sensitivity / 0.15)
 		_mouse = _mouse.clamp(_field().position, _field().end)
 
 
+## Le viseur au stick droit : précis quand on le penche à peine, vif à fond, et plus vif quand la bête est rare
+## (« stick » : largeurs d'écran par seconde).
+func _steer(delta: float) -> void:
+	var push := Input.get_vector(Party.act(who.seat, "look_left"), Party.act(who.seat, "look_right"), Party.act(who.seat, "look_up"), Party.act(who.seat, "look_down"))
+	var fast: float = RANKS[rank if step in [Step.BITE, Step.DIVE, Step.LEAP] else 0].stick
+	_mouse = (_mouse + push * push.length() * fast * _root.size.x * delta).clamp(_field().position, _field().end)
+
+
+## En pause, on ne voit pas la gâchette se relâcher.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_DISABLED:
+		_held = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _held and (event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT or event is InputEventJoypadButton and not event.pressed and event.button_index == JOY_BUTTON_A and (not shared or Party.seat_of(event) == who.seat)):
+		_held = false
 	if step == Step.INTRO or get_tree().paused or shared and Party.seat_of(event) != who.seat:
 		return
 	if event.is_action_pressed("pause"):
@@ -1050,20 +1350,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif step == Step.AIM and event.is_action_pressed("quests"):
 		FishLesson.open(self)
 	elif (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or Pad.face_button(event) == JOY_BUTTON_A:
-		if _angel >= 0.0 and not _padded() and _mouse.distance_to(_angel_at()) < 52.0:
+		if _angel >= 0.0 and _mouse.distance_to(_angel_at()) < 52.0:
 			_catch_angel()
 		elif step == Step.AIM:
-			_cast(_landing(_pointer()))
+			if _ice and not _hole.is_finite():
+				_open_ice(_landing(_mouse))
+			else:
+				_cast(_hole if _ice else _landing(_mouse))
 		elif step == Step.LEAP:
-			_fire(_pointer())
+			_fire(_mouse)
 		elif step == Step.PRIZE:
 			_card.press()
 	elif shared and step == Step.PRIZE and event.is_action_pressed("ui_accept"):
 		_card.press()
-	elif _angel >= 0.0 and Pad.face_button(event) == JOY_BUTTON_Y:
-		# À la manette le viseur suit le poisson : Y attrape le cœur, tant qu'il est au milieu.
-		if absf(_angel - 0.5) < 0.2:
-			_catch_angel()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -1075,8 +1374,10 @@ func _hand() -> Vector3:
 
 func _process(delta: float) -> void:
 	_shake = move_toward(_shake, 0.0, delta * 0.5)
+	_since += delta
 	eye.h_offset = randf_range(-_shake, _shake) if Game.motion else 0.0
-	_cross.position = _pointer()
+	_steer(delta)
+	_cross.position = _mouse
 	_ink.queue_redraw()
 	if is_instance_valid(_sign):
 		_sign.position = _screen(bait)
@@ -1131,17 +1432,40 @@ func _process(delta: float) -> void:
 			var t := _clock / (_beat * 2.0)
 			_hurt = move_toward(_hurt, 0.0, delta * 2.0)
 			_face(_body, _arc(t), _screen(_arc(t + 0.04)) - _screen(_arc(t)), _long * (1.0 + 0.18 * _hurt), sin(_hurt * 14.0) * 0.4 * _hurt)
-			if t >= 1.0:
+			for one in _mirages:
+				# Ils se défont dès que le vrai est touché.
+				one.node.visible = one.node.visible and not _fired
+				_face(one.node, _arc(t) + one.off, _screen(_arc(t + 0.04) + one.off) - _screen(_arc(t) + one.off), _long)
+			if _mirages:
+				# Lui seul a une ombre : c'est là qu'il faut regarder.
+				_shadow.show()
+				_shadow.position = Vector3(_body.global_position.x, _shadow.position.y, _body.global_position.z)
+				(_shadow.mesh as PlaneMesh).size = Vector2.ONE * _long * 1.35
+			if arm.burst > 1:
+				_spray(delta)
+			if t >= 1.0 and step == Step.LEAP:
 				_fall()
 	if step in [Step.BITE, Step.DIVE, Step.LEAP]:
 		_scatter(delta)
 	if _glints:
 		_glints.visible = step == Step.LEAP and _body != null
 		if _glints.visible:
-			_glints.position = _screen(_body.global_position)
+			_glints.position = _screen(_target())
 			_glints.spread = Vector2(1.25, 0.8) * _ring()
+	_breathe(delta)
 	_hold()
 	_refresh()
+
+
+## La vapeur se referme dès qu'on lance, épaisse pendant le combat, et s'écarte devant la prise.
+func _breathe(delta: float) -> void:
+	if not _steam:
+		return
+	var paint: ShaderMaterial = _steam.material
+	var want := 0.0 if step in [Step.INTRO, Step.PRIZE] else 0.45 if step == Step.AIM else 1.0
+	paint.set_shader_parameter("shown", move_toward(paint.get_shader_parameter("shown"), want, delta * 0.8))
+	_blown.z = move_toward(_blown.z, 0.0, delta * 0.75)
+	paint.set_shader_parameter("hole", _blown)
 
 
 ## L'appât s'enfonce en se balançant.
@@ -1186,7 +1510,7 @@ static func face(from: Camera3D, body: Node3D, at: Vector3, way: Vector2, long: 
 ## L'arme tenue à deux pattes contre le flanc droit, à la hauteur des pattes et non de la tête.
 func _hold() -> void:
 	var player: CharacterBody3D = who
-	var aim := bait if step in [Step.CAST, Step.WAIT, Step.COME, Step.BITE, Step.DIVE] else _body.global_position if step == Step.LEAP and _body else _water_under(_pointer())
+	var aim := bait if step in [Step.CAST, Step.WAIT, Step.COME, Step.BITE, Step.DIVE] else _body.global_position if step == Step.LEAP and _body else _water_under(_mouse)
 	var flat := ((eye.global_position if step == Step.PRIZE else aim) - player.global_position) * Vector3(1, 0, 1)
 	if flat.length() < 0.2:
 		return
@@ -1197,9 +1521,7 @@ func _hold() -> void:
 	# Le canon suit la cible sans jamais se dresser devant la tête.
 	var tilt := clampf(asin(clampf((aim - at).normalized().y, -1.0, 1.0)), -0.3, 0.3)
 	var way := front * cos(tilt) + Vector3.UP * sin(tilt)
-	# Canon le long de -Y, dessus vers -Z (voir Weapons).
-	var side := way.cross(Vector3.UP).normalized()
-	_gun.global_transform = Transform3D(Basis(side, -way, -side.cross(way)).orthonormalized().scaled(Vector3.ONE * _gun_size), at)
+	Weapons.point(_gun, kit.weapon, at, way, _gun_size, _since)
 
 
 # --- Affichage -------------------------------------------------------------------------------------
@@ -1230,7 +1552,7 @@ func _refresh() -> void:
 	if not _life.visible:
 		return
 	var title: String = FishDB.get_fish(FishDB.index_of(fish.id)).name if _leapt and _met() else "???"
-	_life.show_state(title, hp / _full(), Color("d9705f") if _raging else RANKS[rank].color.darkened(0.08), tries > 0)
+	_life.show_state(title, hp / _full(), Color("d9705f") if _raging else RANKS[rank].color.darkened(0.08), tries > 0, crust / (_full() * CRUST))
 
 
 ## Déjà dans le Fishodex ? Sinon, son nom reste un mystère tant qu'on ne l'a pas attrapé.
@@ -1247,14 +1569,9 @@ func _paint() -> void:
 		var art := Vector2(45, 30) * TEXEL
 		var flap: int = [0, 1, 2, 1][int(_angel * ANGEL_TIME * 9.0) % 4]
 		_ink.draw_texture_rect_region(ANGEL, Rect2((_angel_at() - art / 2.0).snappedf(TEXEL), art), Rect2(flap * 45, 0, 45, 30))
-		if _padded():
-			# Le bouton Y de la manette, au-dessus de lui.
-			var at := _angel_at() - Vector2(0, 62)
-			_ink.draw_circle(at, 21.0, Gauge.EDGE)
-			_ink.draw_circle(at, 15.0, Ink.PAD_COLORS[JOY_BUTTON_Y] if Pad.kind() == Pad.Kind.XBOX else Color("3b3d4c"))
 	if step == Step.AIM:
 		# Une cible au crayon, posée à plat sur l'eau.
-		var at := _screen(_landing(_pointer()))
+		var at := _screen(_hole if _hole.is_finite() else _landing(_mouse))
 		_ink.draw_set_transform(at, 0.0, Vector2(1.0, 0.55))
 		sketch(_ink, Vector2.ZERO, 45.0 + 3.0 * sin(Time.get_ticks_msec() * 0.006), Ink.PAPER, 6.0)
 		for i in 4:
@@ -1263,12 +1580,26 @@ func _paint() -> void:
 			_ink.draw_line(way * 13.0, way * 23.0, Ink.PAPER, 6.0)
 		_ink.draw_set_transform(Vector2.ZERO)
 	elif step == Step.LEAP and _body and not _fired:
-		var at := _screen(_body.global_position)
+		# À la mine, on vise le reflet : la cible est sur lui.
+		var at := _screen(_target())
 		var goal := _ring()
 		if feint and _clock > BLUFF:
 			crossed(_ink, at, goal)
 		else:
-			closing(_ink, at, goal, (_beat - _clock) / _beat, absf(_clock - _beat) <= _slack())
+			for one: Vector2 in [at] + _mirages.filter(func(m): return m.node.visible).map(func(m): return _screen(m.node.global_position)):
+				# Trois cibles à la fois : elles partent de moins loin, pour laisser voir l'ombre.
+				closing(_ink, one, goal, (_beat - _clock) / _beat * (0.45 if _mirages else 1.0), absf(_clock - _beat) <= _slack())
+			if arm.burst > 1:
+				_draw_burst(_mouse)
+
+
+## Sous le viseur, les perles de la rafale : blanches tant qu'elles restent, dorées au but, éteintes à côté.
+func _draw_burst(at: Vector2) -> void:
+	for i: int in arm.burst:
+		var a := lerpf(PI * 0.94, PI * 0.06, i / (arm.burst - 1.0))
+		var p := at + Vector2.from_angle(a) * 74.0
+		_ink.draw_circle(p, 9.0, Gauge.EDGE)
+		_ink.draw_circle(p, 6.0, Ink.PAPER if i >= _pearls.size() else Ink.GOLD if _pearls[i] else Color("6a5560"))
 
 
 ## La cible barrée d'une feinte. Rouge et barrée : la forme le dit aussi à qui distingue mal les couleurs.

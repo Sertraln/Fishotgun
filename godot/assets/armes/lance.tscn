@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/lance.glb" id="1_deig5"]
+
+[node name="Lance" type="Node3D" unique_id=1965060588]
+
+[node name="Modele" type="Node3D" parent="." unique_id=967173440 instance=ExtResource("1_deig5")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=690734633]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.6, 0)

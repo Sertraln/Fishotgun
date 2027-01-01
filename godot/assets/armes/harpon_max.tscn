@@ -1,0 +1,135 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/harpon_max.glb" id="1_7657y"]
+[ext_resource type="Shader" path="res://shaders/flamme.gdshader" id="2_3maeg"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="3_ygb1i"]
+
+[sub_resource type="Animation" id="Animation_ry20g"]
+length = 0.85
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/Harpon:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.03, 0.55, 0.78, 0.85),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0.27), Vector3(0, -1.2, 0.27), Vector3(0, -1.6, 0.27), Vector3(0, 0.12, 0.27), Vector3(0, 0, 0.27)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/Harpon:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.03, 0.55),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7),
+"update": 0,
+"values": [true, false, true]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_asb5i"]
+_data = {
+&"tir": SubResource("Animation_ry20g")
+}
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hx8xa"]
+render_priority = 0
+shader = ExtResource("2_3maeg")
+shader_parameter/grain = 13.0
+shader_parameter/phase = -1.0
+shader_parameter/lunge = null
+shader_parameter/leap = null
+shader_parameter/eyes = 0.0
+shader_parameter/look = null
+shader_parameter/ahead = null
+shader_parameter/aside = null
+shader_parameter/cold = Color(0.12156863, 0.41568628, 0.47843137, 1)
+shader_parameter/warm = Color(0.21960784, 0.72156864, 0.65882355, 1)
+shader_parameter/bright = Color(0.5411765, 1, 0.84705883, 1)
+shader_parameter/heart = Color(0.9411765, 1, 0.98039216, 1)
+
+[sub_resource type="QuadMesh" id="QuadMesh_v17hs"]
+size = Vector2(0.5, 0.75)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_88oi2"]
+render_priority = 0
+shader = ExtResource("2_3maeg")
+shader_parameter/grain = 13.0
+shader_parameter/phase = 1.0
+shader_parameter/lunge = null
+shader_parameter/leap = null
+shader_parameter/eyes = 0.0
+shader_parameter/look = null
+shader_parameter/ahead = null
+shader_parameter/aside = null
+shader_parameter/cold = Color(0.12156863, 0.41568628, 0.47843137, 1)
+shader_parameter/warm = Color(0.21960784, 0.72156864, 0.65882355, 1)
+shader_parameter/bright = Color(0.5411765, 1, 0.84705883, 1)
+shader_parameter/heart = Color(0.9411765, 1, 0.98039216, 1)
+
+[sub_resource type="QuadMesh" id="QuadMesh_kksf8"]
+size = Vector2(0.5, 0.75)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_tld2c"]
+render_priority = 0
+shader = ExtResource("3_ygb1i")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_0wx0y"]
+material = SubResource("ShaderMaterial_tld2c")
+size = Vector2(0.12, 0.12)
+
+[sub_resource type="Curve" id="Curve_pnmyl"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_tck3x"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.8784314, 1, 0.9490196, 1, 0.5411765, 1, 0.84705883, 1, 0.22745098, 0.72156864, 0.627451, 0)
+
+[node name="HarponMax" type="Node3D" unique_id=756609180]
+
+[node name="Modele" type="Node3D" parent="." unique_id=984377572 instance=ExtResource("1_7657y")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=145348074]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.3, 0.27)
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=152310664]
+libraries/ = SubResource("AnimationLibrary_asb5i")
+
+[node name="FeuG" type="MeshInstance3D" parent="." unique_id=1365151995 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, 0.75, -0.35)
+material_override = SubResource("ShaderMaterial_hx8xa")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_v17hs")
+
+[node name="FeuD" type="MeshInstance3D" parent="." unique_id=921092134 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0.75, -0.35)
+material_override = SubResource("ShaderMaterial_88oi2")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_kksf8")
+
+[node name="Ames" type="CPUParticles3D" parent="." unique_id=890153600 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -0.9)
+cast_shadow = 0
+amount = 5
+lifetime = 2.4
+preprocess = 2.4
+local_coords = true
+mesh = SubResource("QuadMesh_0wx0y")
+emission_shape = 3
+emission_box_extents = Vector3(0.5, 0.9, 0.1)
+direction = Vector3(0, 0.3, -1)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.15
+initial_velocity_max = 0.35
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_pnmyl")
+color_ramp = SubResource("Gradient_tck3x")

@@ -4,9 +4,9 @@ extends Node3D
 ## Tables, toilettes et feux sont des modèles Blender passés au matériau du jeu (Toon).
 
 ## Emplacements choisis à la main, recalés ensuite sur la terre ferme.
-const TABLES := [Vector3(-19, 0, -14), Vector3(-38, 0, 6), Vector3(14, 0, 92), Vector3(60, 0, 8), Vector3(-112, 0, 44)]
-const FIRES := [Vector3(-29, 0, 14), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
-const TOILETS := [Vector3(-33, 0, -18), Vector3(26, 0, 104)]
+const TABLES := [Vector3(-8.5, 0, -9), Vector3(-38, 0, 6), Vector3(14, 0, 92), Vector3(60, 0, 8), Vector3(-112, 0, 44)]
+const FIRES := [Vector3(-10, 0, 25), Vector3(-116, 0, -18), Vector3(64, 0, -8)]
+const TOILETS := [Vector3(-34, 0, -24), Vector3(5.5, 0, 101)]
 
 var world: Node3D
 var _tables: Array[Vector3] = []
@@ -37,7 +37,7 @@ func _spot(p: Vector3) -> Vector3:
 
 
 ## Endroit dégagé le plus proche pour une table, ou un feu et ses souches : sol plat et sec
-## tout autour, sans arbre, buisson, rocher, table, arrêt de bus, barrière ni sol pavé des bâtiments.
+## tout autour, sans arbre, table, arrêt de bus, barrière ni sol pavé des bâtiments.
 func _clear_spot(p: Vector3) -> Vector3:
 	var taken: Array[Vector3] = []
 	for t: Node3D in world.get_node("Trees").get_children():
@@ -45,10 +45,6 @@ func _clear_spot(p: Vector3) -> Vector3:
 	for stop: Node3D in world.bus_stops:
 		taken.append(stop.global_position)
 	taken.append_array(_tables)
-	for lot in ["Buissons", "Galets"]:
-		var batch: MultiMesh = (world.get_node(lot) as MultiMeshInstance3D).multimesh
-		for i in batch.instance_count:
-			taken.append(batch.get_instance_transform(i).origin)
 	for r in range(0, 30, 2):
 		var steps: int = maxi(1, r * 3)
 		for i in steps:
@@ -204,7 +200,7 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 			var amp := 0.03 * _knocks
 			shake.tween_property(cabin, "position", home + Vector3(randf_range(-amp, amp), 0, randf_range(-amp, amp)), 0.05)
 		shake.tween_property(cabin, "position", home, 0.05)
-		world.hud.toast("Elles semblent occupées pour le moment." if _knocks == 1 else "Le grognement se fait plus menaçant...")
+		world.hud.toast(Textes.one("marais.toilettes", {}, _knocks - 1))
 		await shake.finished
 		_knocking = false
 		return
@@ -219,7 +215,7 @@ func _knock(cabin: Node3D, hinge: Node3D) -> void:
 		_gaze(cabin, step)
 		await get_tree().create_timer(0.12).timeout
 	_voice(cabin, 0.7, 5.0)
-	world.hud.toast("QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!")
+	world.hud.toast(Textes.one("marais.toilettes", {}, 2))
 	await get_tree().create_timer(2.4).timeout
 	var slam := create_tween()
 	slam.tween_property(hinge, "rotation:y", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

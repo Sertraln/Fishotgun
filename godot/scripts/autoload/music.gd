@@ -35,6 +35,13 @@ const BIRDS_TO := 20.5
 const CASINO_TRACK := "res://assets/music/casino_magouilles.mp3"
 const BIRDS := "res://assets/sfx/birds.ogg"
 
+## L'air de Papa, sous trois formes (tools/musiques.js) : la nuit où il a disparu, l'enfance, et ses disquettes.
+const NIGHT := "res://assets/music/nuit_noire.ogg"
+const CHILDHOOD := "res://assets/music/petites_pattes.ogg"
+const FATHER := "res://assets/music/air_de_papa.ogg"
+## Où ces enregistrements bouclent, en secondes : de la fin d'une mesure au début d'une autre, sans le blanc des bords.
+const LOOPS := {MAIN_THEME: [0.0, 76.98], FIRST_TRACK: [2.19, 56.55], CASINO_TRACK: [0.0, 48.0]}
+
 const FADE_TIME := 1.5
 const MUSIC_DB := -8.0
 const AMBIENCE_DB := -16.0
@@ -49,6 +56,8 @@ var _current := ""
 var _fade: Tween
 var _slot := ""
 var _closing := false
+## Hauteur de la musique du jeu : un ton de plus à Scarabourg quand le volcan va mieux (cendres.gd).
+var lift := 1.0
 
 
 func _ready() -> void:
@@ -188,9 +197,10 @@ func birds_time() -> bool:
 	return Game.time_of_day >= BIRDS_FROM and Game.time_of_day < BIRDS_TO
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if mode != Mode.GAME:
 		return
+	_music.pitch_scale = move_toward(_music.pitch_scale, lift, delta * 0.04)
 	# Changement de tranche horaire : on passe à la musique de la nouvelle tranche.
 	var slot := current_slot()
 	if slot.name != _slot:
@@ -219,20 +229,28 @@ func _switch_to(path: String, loop: bool, sharp := false) -> void:
 	if stream is AudioStreamMP3 or stream is AudioStreamOggVorbis:
 		stream = stream.duplicate()
 		stream.loop = loop
+	var from := 0.0
+	if loop and LOOPS.has(path):
+		# Le moteur coupe un MP3 après tant de temps : cent temps, de la bonne longueur.
+		from = LOOPS[path][0]
+		stream.loop_offset = from
+		stream.beat_count = 100
+		stream.bpm = 6000.0 / LOOPS[path][1]
 	if _fade:
 		_fade.kill()
 	if _music.playing and not sharp:
 		_fade = create_tween()
 		_fade.tween_property(_music, "volume_db", -40.0, FADE_TIME * 0.5)
-		_fade.tween_callback(func(): _start(stream))
+		_fade.tween_callback(func(): _start(stream, false, from))
 	else:
-		_start(stream, sharp)
+		_start(stream, sharp, from)
 
 
-func _start(stream: AudioStream, sharp := false) -> void:
+func _start(stream: AudioStream, sharp := false, from := 0.0) -> void:
 	_music.stream = stream
 	_music.volume_db = MUSIC_DB if sharp else -40.0
-	_music.play()
+	_music.pitch_scale = lift if mode == Mode.GAME else 1.0
+	_music.play(from)
 	_fade = create_tween()
 	_fade.tween_property(_music, "volume_db", MUSIC_DB, FADE_TIME)
 
@@ -371,7 +389,7 @@ func shot(weapon: String) -> void:
 	var voice := AudioStreamPlayer.new()
 	voice.stream = tones[id]
 	voice.bus = "Effects"
-	voice.pitch_scale = randf_range(0.95, 1.05)
+	voice.pitch_scale = randf_range(0.95, 1.05) if weapon != "huitre" else randf_range(0.88, 1.16)
 	add_child(voice)
 	voice.finished.connect(voice.queue_free)
 	voice.play()
@@ -386,7 +404,7 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()
 	clip.mix_rate = RATE
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	var long: float = {"harpon": 0.5, "lance": 0.26, "pistolet": 0.24, "arc": 0.45, "huitre": 0.26}[weapon]
+	var long: float = {"harpon": 0.5, "lance": 0.26, "pistolet": 0.24, "arc": 0.45, "huitre": 0.14}[weapon]
 	var count := int(RATE * long)
 	var bytes := PackedByteArray()
 	bytes.resize(count * 2)
@@ -420,12 +438,9 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 				v = (sin(phase) + 0.5 * sin(phase * 2.01) + 0.25 * sin(phase * 3.02)) * exp(-s * 13.0) * 0.6
 				v += band * sin(PI * minf(1.0, s / 0.16)) * 0.7
 			"huitre":
-				# Trois clacs de coquille, à l'écart des perles (BaitHunt.SALVO), et un tintement de nacre.
-				for k in 3:
-					var t := s - k * 0.035
-					if t > 0.0:
-						v += band * exp(-t * 90.0) * 1.3 + sin(TAU * (150.0 + 1200.0 * exp(-t * 120.0)) * t) * exp(-t * 45.0) * 0.7
-						v += sin(TAU * [1660.0, 1976.0, 2489.0][k] * t) * exp(-t * 28.0) * 0.16
+				# Un petit clac de coquille et un tintement de nacre : la rafale en joue douze (BaitHunt.SALVO).
+				v = band * exp(-s * 90.0) * 0.8 + sin(TAU * (150.0 + 1200.0 * exp(-s * 120.0)) * s) * exp(-s * 45.0) * 0.45
+				v += sin(TAU * 1976.0 * s) * exp(-s * 32.0) * 0.10
 			"pistolet":
 				# Trois bulles : de petites notes rondes qui montent.
 				for bubble: Array in [[0.0, 380.0], [0.06, 520.0], [0.115, 450.0]]:
@@ -438,7 +453,7 @@ func _shot_clip(weapon: String) -> AudioStreamWAV:
 	return clip
 
 
-## Bruitages : griffes, plume, jeton, étoffe, souffle, la soupe qui bout, et le ressort du lapin qui charge.
+## Bruitages : griffes, plume, jeton, étoffe, souffle, la soupe qui bout, les dents qui claquent, et le ressort du lapin qui charge.
 func foley(id: String, db := 0.0, pitch := 1.0) -> void:
 	if _closing:
 		return
@@ -464,6 +479,8 @@ func hear(clip: AudioStream, db := 0.0, pitch := 1.0) -> void:
 
 func _foley_clip(id: String) -> AudioStreamWAV:
 	const RATE := 22050
+	if id == "dents":
+		return _clac_clip(RATE)
 	var long: float = {"griffes": 0.55, "rentre": 0.22, "plume": 0.3, "jeton": 0.6, "etoffe": 0.28, "souffle": 0.7, "lunettes": 0.12, "bouillon": 3.2, "boing": 0.3}[id]
 	var made := PackedFloat32Array()
 	made.resize(int(RATE * long))
@@ -516,6 +533,33 @@ func _foley_clip(id: String) -> AudioStreamWAV:
 			_:
 				v = band * 0.9 * pow(sin(PI * t), 1.5)
 		made[i] = tanh(v * 1.4) * minf(1.0, (1.0 - t) * 20.0)
+	return Voice.wav(made)
+
+
+## Deux grandes incisives, comme des castagnettes : « ta-clac », puis le son qui file dans la roche.
+func _clac_clip(rate: int) -> AudioStreamWAV:
+	var made := PackedFloat32Array()
+	made.resize(int(rate * 0.62))
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	for knock: Array in [[0.0, 0.55, 1.12], [0.075, 1.0, 1.0]]:
+		var near := PackedFloat32Array()
+		var far := PackedFloat32Array()
+		for i in int(rate * 0.09):
+			var at := float(i) / rate
+			var deep := 0.50 * sin(TAU * 310.0 * knock[2] * at) * exp(-at * 48.0) + 0.62 * sin(TAU * 1130.0 * knock[2] * at) * exp(-at * 62.0) + 0.44 * sin(TAU * 1870.0 * knock[2] * at) * exp(-at * 85.0)
+			far.append(deep)
+			near.append(deep + 0.30 * sin(TAU * 2960.0 * knock[2] * at) * exp(-at * 120.0) + 0.16 * sin(TAU * 4380.0 * knock[2] * at) * exp(-at * 190.0) + 0.55 * dice.randf_range(-1.0, 1.0) * exp(-at * 900.0))
+		# Le coup, puis ses premiers retours, de plus en plus faibles et sourds.
+		for tap: Array in [[0.0, 1.0], [0.029, 0.30], [0.047, 0.22], [0.083, 0.15], [0.127, 0.09]]:
+			var from := int(rate * (knock[0] + tap[0]))
+			for i in near.size():
+				made[from + i] += (near[i] if tap[0] == 0.0 else far[i]) * knock[1] * tap[1]
+	for i in made.size():
+		# L'onde elle-même : une note de sonar, à peine là.
+		var s := float(i) / rate - 0.075
+		var ping := 0.075 * sin(TAU * (1500.0 - 160.0 * s) * s) * minf(1.0, s * 60.0) * exp(-s * 6.5) if s > 0.0 else 0.0
+		made[i] = tanh((made[i] + ping) * 1.4) * minf(1.0, float(made.size() - i) / made.size() * 20.0)
 	return Voice.wav(made)
 
 

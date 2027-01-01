@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://shaders/curve.gdshaderinc"
+#include "res://shaders/tones.gdshaderinc"
 
 uniform sampler2D mosaic : filter_nearest, repeat_enable;
 // Gros pixels par mètre.
@@ -54,4 +55,5 @@ void fragment() {
 		vec3 live = hot > 0.72 ? vec3(1.0, 0.93, 0.62) : vec3(1.0, 0.74, 0.26);
 		ALBEDO = hot > 0.97 ? vec3(1.0, 0.97, 0.80) : joint < 1.0 + 2.4 * hot ? live : plate;
 	}
+	ALBEDO = dye(ALBEDO);
 }

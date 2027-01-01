@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/objets/statuette_rouge.tscn" id="1_vsh1r"]
+[ext_resource type="PackedScene" path="res://assets/objets/statuette_bleue.tscn" id="2_fsr3x"]
+[ext_resource type="PackedScene" path="res://assets/objets/statuette_jaune.tscn" id="3_8q7to"]
+
+[node name="Statuettes" type="Node3D" unique_id=1808994947]
+
+[node name="StatuetteRouge" type="Node3D" parent="." unique_id=471533497 instance=ExtResource("1_vsh1r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, -0.5, 0)
+
+[node name="StatuetteBleue" type="Node3D" parent="." unique_id=1715699192 instance=ExtResource("2_fsr3x")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0.18)
+
+[node name="StatuetteJaune" type="Node3D" parent="." unique_id=267061247 instance=ExtResource("3_8q7to")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, -0.5, 0)

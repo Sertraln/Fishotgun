@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/pistolet_max.glb" id="1_66ot5"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_mdg30"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="3_4ru0u"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2042k"]
+render_priority = 0
+shader = ExtResource("2_mdg30")
+shader_parameter/shape = 1
+
+[sub_resource type="QuadMesh" id="QuadMesh_ovb6w"]
+material = SubResource("ShaderMaterial_2042k")
+size = Vector2(0.2, 0.2)
+
+[sub_resource type="Curve" id="Curve_vo2vy"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_tjhsa"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.84705883, 1, 0.47843137, 1, 0.7254902, 0.9490196, 0.23529412, 1, 0.47843137, 0.8156863, 0.16470589, 0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uvp1w"]
+render_priority = 0
+shader = ExtResource("3_4ru0u")
+shader_parameter/tint = Color(0.60784316, 0.8784314, 0.16470589, 1)
+shader_parameter/strength = 0.35
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.595
+
+[sub_resource type="QuadMesh" id="QuadMesh_5ew8y"]
+size = Vector2(1.7, 1.7)
+
+[node name="PistoletMax" type="Node3D" unique_id=223131877]
+
+[node name="Modele" type="Node3D" parent="." unique_id=823165467 instance=ExtResource("1_66ot5")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=1591492395]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.95, -0.05)
+
+[node name="Bulles" type="CPUParticles3D" parent="." unique_id=1295737694 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -1.32)
+cast_shadow = 0
+amount = 5
+lifetime = 2.4
+preprocess = 2.4
+local_coords = true
+mesh = SubResource("QuadMesh_ovb6w")
+emission_shape = 3
+emission_box_extents = Vector3(0.1, 0.4, 0.05)
+direction = Vector3(0, 0.2, -1)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.18
+initial_velocity_max = 0.34
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_vo2vy")
+color_ramp = SubResource("Gradient_tjhsa")
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=2142727369 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, -1.05)
+material_override = SubResource("ShaderMaterial_uvp1w")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_5ew8y")

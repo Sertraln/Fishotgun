@@ -369,6 +369,8 @@ static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := 
 	var bounds := AABB()
 	var first := true
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.is_in_group("effet"):
+			continue
 		var b: AABB = (mi as MeshInstance3D).get_transform() * (mi as MeshInstance3D).get_aabb()
 		var p: Node = mi.get_parent()
 		while p != model and p is Node3D:
@@ -381,11 +383,15 @@ static func model_view(build: Callable, side := Vector2i(100, 100), view_dir := 
 	var center := bounds.get_center()
 	var radius := maxf(bounds.size.length() * 0.5, 0.3)
 	var cam := Camera3D.new()
+	# Une vue de l'interface, en pixels fins : shaders/line.gdshader la reconnaît à ce calque qui lui manque.
+	cam.cull_mask &= ~(1 << 19)
 	view.add_child(cam)
 	cam.fov = 35
 	# Une vignette large se cadre au plus juste, en largeur ou en hauteur.
 	if side.x > side.y:
 		radius = maxf(bounds.size.y, bounds.size.x * side.y / side.x) * 0.58
+	# « marge » : l'air laissé autour d'un modèle qui bouge.
+	radius *= model.get_meta("marge", 1.0)
 	cam.look_at_from_position(center + view_dir.normalized() * radius / tan(deg_to_rad(17.0)) * 1.05, center, Vector3.UP)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, 35, 0)

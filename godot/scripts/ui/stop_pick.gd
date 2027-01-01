@@ -9,6 +9,8 @@ signal chosen(what: Variant)
 const TERMINUS := "terminus"
 const WIDE := 330.0
 const ROW := 38.0
+## Un quart d'écran, quand on joue à quatre.
+const TALL := 330.0
 
 var world: Node3D
 var who: CharacterBody3D
@@ -36,14 +38,15 @@ func _ready() -> void:
 	# Le HUD continue pendant la pause, pas ce choix.
 	process_mode = PROCESS_MODE_PAUSABLE
 	mouse_filter = MOUSE_FILTER_IGNORE
-	_sheet = Ink.scrap(self, 0, 0, WIDE, 62.0 + rows.size() * (ROW + 4.0))
+	var row := minf(ROW, (TALL - 62.0) / rows.size() - 4.0)
+	_sheet = Ink.scrap(self, 0, 0, WIDE, 62.0 + rows.size() * (row + 4.0))
 	_title = Ink.label(_sheet, "On va où ?", 24, Ink.RUST, HORIZONTAL_ALIGNMENT_CENTER)
 	Ink.place(_title, 0, 10, WIDE, 34)
 	for i in rows.size():
-		var back := Ink.panel(_sheet, 16, 50 + i * (ROW + 4.0), WIDE - 32, ROW, Ink.GOLD)
+		var back := Ink.panel(_sheet, 16, 50 + i * (row + 4.0), WIDE - 32, row, Ink.GOLD)
 		_backs.append(back)
 		var line := Ink.label(_sheet, "", 22, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER)
-		Ink.place(line, 16, back.position.y, WIDE - 32, ROW)
+		Ink.place(line, 16, back.position.y, WIDE - 32, row)
 		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_lines.append(line)
 	_aim(0)

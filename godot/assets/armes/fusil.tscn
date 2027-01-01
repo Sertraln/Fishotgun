@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/fusil.glb" id="1_li8xc"]
+
+[node name="Fusil" type="Node3D" unique_id=986104991]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1391653084 instance=ExtResource("1_li8xc")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=1630513270]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.88, -0.14)

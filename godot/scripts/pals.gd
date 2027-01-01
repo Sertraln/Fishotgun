@@ -21,13 +21,25 @@ func _ready() -> void:
 	# Même en pause, on reste visible chez les autres.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Net.changed.connect(_crew)
+	Game.changed.connect(_crew)
 	Net.caught.connect(func(who: int, fish: int):
 		world.hud.toast("%s a pêché : %s !" % [_name(who), FishDB.get_fish(fish).name]))
-	Net.failed.connect(func(why): world.hud.toast(why))
+	Net.failed.connect(_stranded)
 	Game.fish_caught.connect(func(fish: int):
 		if Net.on():
 			Net.boast.rpc(fish))
 	_crew()
+
+
+## P1 est parti : sa partie s'arrête là pour nous, on revient à la nôtre.
+func _stranded(why: String) -> void:
+	world.hud.toast(why)
+	if not Game.guest:
+		return
+	await get_tree().create_timer(3.0, true).timeout
+	while Transition.busy or Dialogue.active or world.travelling:
+		await get_tree().process_frame
+	Transition.to_menu()
 
 
 static func _name(who: int) -> String:

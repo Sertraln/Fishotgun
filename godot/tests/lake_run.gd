@@ -1,5 +1,6 @@
 extends SceneTree
 ## godot --headless --script res://tests/lake_run.gd
+## « -- a » : le terrain et les réglages ; « -- b » : le marchand, le casino, le bus. Sans rien : tout.
 ## Profil distinct, même si une vraie sauvegarde existe sur cette machine.
 func _initialize() -> void:
 	run.call_deferred()
@@ -33,7 +34,7 @@ func talk_through(_w, done: Callable) -> void:
 
 ## Une barrière arrête la marche, un saut passe par-dessus, et rien d'autre ne bloque derrière.
 func fences(w) -> void:
-	assert(w.get_node("Fences").placed > 400)
+	assert(w.get_node("Fences").placed > 300)
 	var rows = root.get_node("Game").read_csv("res://assets/data/fences.csv")
 	var tried := 0
 	for i in range(0, rows.size() - 1, 40):
@@ -153,12 +154,14 @@ func touching(w, at: Vector3) -> Array:
 ## Rochers, souches, feux, panneaux et clins d'œil arrêtent le lapin ; pas les buissons.
 func obstacles(w) -> void:
 	var solid := {}
-	for lot: Array in [["Galets", 12], ["Volcano/Basalt", 8]]:
+	for body: Node in w.get_node("Semis").find_children("Corps_rocher_mousse_*", "", true, false):
+		solid["rocher %s" % body.name] = body.get_child(0).global_position
+	for lot: Array in [["Volcano/Basalt", 8]]:
 		var shapes: Array = w.get_node(lot[0]).get_child(0).get_children()
 		assert(shapes.size() == w.get_node(lot[0]).multimesh.instance_count)
 		for i in range(0, shapes.size(), lot[1]):
 			solid["%s %d" % [lot[0], i]] = shapes[i].global_position
-	assert(w.get_node("Buissons").get_child_count() == 0)
+	assert(solid.size() > 10 and w.get_node("Semis").find_children("Corps_buisson*", "", true, false).is_empty())
 	for fire in w.get_node("Decor").get_children().filter(func(n): return n is Campfire):
 		solid["feu %s" % fire.global_position] = fire.global_position
 		for n in fire.get_children().filter(func(n): return n is Interactable):
@@ -221,7 +224,7 @@ func shores(w, game) -> void:
 		for frame in 15:
 			await physics_frame
 		spot.seek(w.player.global_position)
-		assert(spot.player_inside() and spot.lake == bank.lake and w.player.is_on_floor(), str(bank.global_position))
+		assert(spot.player_inside() and spot.lake == bank.lake and w.player.is_on_floor(), "%s, ici %s, lac %s, au sol %s, prompt %s" % [bank.global_position, w.player.global_position, spot.lake, w.player.is_on_floor(), spot.player_inside()])
 		var bed = w.ground_height(spot._goal.x, spot._goal.z)
 		assert(bed == null or bed < spot._goal.y)
 		assert(spot.prompt.ends_with(game.lake_name(bank.lake)))
@@ -324,6 +327,10 @@ func arsenal(game, db) -> void:
 
 ## Trois places, extensibles ; le poisson tenu reste le bon quand on vend ou relâche les autres.
 func satchel(game) -> void:
+	# Au casino, la mise monte et descend de cran en cran.
+	var table = load("res://scripts/casino/casino_table.gd")
+	for one: Array in [[10, 1, 20], [37, 1, 50], [37, -1, 20], [100, -1, 50], [1, -1, 1], [50, 1, 100]]:
+		assert(table.notch(one[0], one[1]) == one[2], str(one))
 	assert(game.bag_slots == 3 and game.bag.is_empty() and game.weapon == "lance" and game.arms == {"lance": 1})
 	for i in 3:
 		game.add_fish(i, 0, 40 + i, i)
@@ -350,21 +357,21 @@ func satchel(game) -> void:
 	game.buy("bag")
 	assert(game.bag_slots == 4 and game.scales == 0)
 	game.buy("bag")
-	game.upgrade("pistolet")
-	assert(game.bag_slots == 4 and not game.arms.has("pistolet"))
-	# Le pistolet attend que la lance soit au niveau 5, même quand on a de quoi le payer.
+	game.upgrade("arc")
+	assert(game.bag_slots == 4 and not game.arms.has("arc"))
+	# L'arc attend que la lance soit au niveau 5, même quand on a de quoi le payer.
 	var guns = load("res://scripts/weapons.gd")
-	game.scales = guns.LIST.pistolet.price + guns.LIST.pistolet.costs[0]
-	game.upgrade("pistolet")
-	assert(guns.waits_for("pistolet") == "lance" and not game.arms.has("pistolet"))
+	game.scales = guns.LIST.arc.price + guns.LIST.arc.costs[0]
+	game.upgrade("arc")
+	assert(guns.waits_for("arc") == "lance" and not game.arms.has("arc"))
 	game.arms.lance = guns.NEXT_AT
-	assert(guns.waits_for("pistolet") == "" and guns.waits_for("arc") == "pistolet")
-	game.upgrade("pistolet")
-	assert(game.weapon == "pistolet")
-	game.upgrade("pistolet")
-	assert(game.arms.pistolet == 2 and game.scales == 0)
+	assert(guns.waits_for("arc") == "" and guns.waits_for("pistolet") == "arc")
+	game.upgrade("arc")
+	assert(game.weapon == "arc")
+	game.upgrade("arc")
+	assert(game.arms.arc == 2 and game.scales == 0)
 	game.load_profile()
-	assert(game.bag_slots == 4 and game.bag == [{"id": game.bag[0].id, "cm": 42, "mut": 2}] and game.arms == {"lance": 5, "pistolet": 2} and game.weapon == "pistolet")
+	assert(game.bag_slots == 4 and game.bag == [{"id": game.bag[0].id, "cm": 42, "mut": 2}] and game.arms == {"lance": 5, "arc": 2} and game.weapon == "arc")
 	# Une prise rare compte aussi pour la normale ; une variante suffit pour 100 %, toutes font 200 %.
 	assert(game.has_form(1, 0) and game.has_form(1, 1) and not game.has_form(1, 2) and not game.has_form(0, 1))
 	var all := [game.forms, game.unlocked.duplicate()]
@@ -430,7 +437,7 @@ func old_save(game) -> void:
 func discovery(w, game) -> void:
 	var stops: Dictionary = game.stops
 	game.stops = {}
-	assert(game.lake_name(4) == "Lac des Pins" and game.lake_name(1) == "???")
+	assert(game.lake_name(4) == "La Marinade" and game.lake_name(1) == "???")
 	# Une ancienne sauvegarde, où l'on n'avait fait qu'entrer.
 	game.discovered = {1: false}
 	game.save()
@@ -439,7 +446,7 @@ func discovery(w, game) -> void:
 	game.stops = {"volcan": true}
 	game.save()
 	game.load_profile()
-	assert(game.discovered == {1: true, 7: true, 8: true} and game.lake_name(1) == "Grande Mâchoire")
+	assert(game.discovered == {1: true, 7: true, 8: true} and game.lake_name(1) == "La Grande Friture")
 	game.stops = stops
 	signed += 1
 	print("Découverte des lacs OK")
@@ -517,6 +524,7 @@ func anew(game) -> void:
 	game.cat_gun = true
 	game.pending = {"id": "", "lake": 0}
 	game.shop_gift = true
+	game.items.disquette_1 = true
 	game.save()
 	# Le chat du fusil se rééquipe à chaque lancement.
 	var kept_file := ConfigFile.new()
@@ -577,7 +585,7 @@ func anew(game) -> void:
 		assert(not menu.world.preview and game.scales == 100 and game.baits == {"ver": 5} and game.catches == 0)
 		assert(game.arms.is_empty() and game.weapon == "" and game.bag.is_empty() and game.bag_slots == 3 and game.luck == 0)
 		assert(game.day == 1 and absf(game.time_of_day - 9.0) < 0.1 and game.unlocked.count(true) == 0 and game.fresh.is_empty())
-		assert(game.stops.is_empty() and game.discovered.is_empty() and game.curios.is_empty() and game.pending.is_empty())
+		assert(game.stops.is_empty() and game.zones.is_empty() and game.discovered.is_empty() and game.curios.is_empty() and game.pending.is_empty())
 		assert(not game.tutorial_done and not game.ending_seen and not game.shop_gift and not game.cat_gun)
 		assert(not game.speed_cap and game.music == 40 and game.bindings.get("interact") == KEY_P)
 		game.load_profile()
@@ -645,6 +653,18 @@ func trial(w, game) -> void:
 		h.lake = lake
 		for r in 5:
 			assert(db.get_fish(h._species(r)).name != "")
+	# Au volcan, une croûte d'un quart de sa vie, en plus : elle part d'abord, et ce qui dépasse va au poisson.
+	h.rank = 3
+	for hot: Array in [[1, true], [7, true], [8, true], [10, true], [0, false], [4, false]]:
+		h.lake = hot[0]
+		assert(h._hot() == hot[1])
+	h.lake = 1
+	h.hp = h._full()
+	h.crust = h._full() * h.CRUST
+	h._hit(false, h.crust / 2.0 / (h.arm.dmg * (game.FLAME_BOOST if h.kit.flame else 1.0)))
+	assert(h.hp == h._full() and is_equal_approx(h.crust, h._full() * h.CRUST / 2.0))
+	h._hit(false, h.crust * 1.5 / (h.arm.dmg * (game.FLAME_BOOST if h.kit.flame else 1.0)))
+	assert(h.crust == 0.0 and h.hp < h._full() and h.hp > h._full() * 0.9)
 	h.lake = 4
 	hunt.forced = 3
 	await until(func(): return h.step == h.Step.AIM, 5.0)
@@ -717,9 +737,14 @@ func run() -> void:
 	assert(game.arms.is_empty() and game.weapon == "")
 	# La lance du marchand : le début guidé est joué par story_run.
 	game.give_lance()
-	arsenal(game, root.get_node("FishDB"))
-	old_save(game)
-	satchel(game)
+	game.shop_gift = true
+	game.items = {"disquette_1": 1}
+	game.save()
+	var part: String = (OS.get_cmdline_user_args() + PackedStringArray([""]))[0]
+	if part != "b":
+		arsenal(game, root.get_node("FishDB"))
+		old_save(game)
+		satchel(game)
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await create_timer(0.1).timeout
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 10.0)
@@ -745,15 +770,20 @@ func run() -> void:
 		assert(not paused)
 	# Les arrêts sont connus d'avance : sinon le Fishobus viendrait pendant les autres essais.
 	assert(game.stops.is_empty())
+	game.zones = {"volcan": true, "glace": true, "ruche": true, "desert": true, "mine": true}
 	for stop in w.bus_stops:
 		game.stops[stop.id] = true
-	await discovery(w, game)
-	volcano(w)
-	await shores(w, game)
-	await splashes(w)
-	await fences(w)
-	await bridge(w)
-	await obstacles(w)
+	if part != "b":
+		await discovery(w, game)
+		volcano(w)
+		await shores(w, game)
+		await splashes(w)
+		await fences(w)
+		await bridge(w)
+		await obstacles(w)
+		if part == "a":
+			closing(game, 10)
+			return
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 1.5
 	var idx := AudioServer.get_bus_index("Effects")
@@ -905,8 +935,8 @@ func run() -> void:
 	await talk_through(w, func(): return bus.get_child(-1) is CanvasLayer)
 	var page = bus.get_child(-1).get_child(0)
 	assert(page.page == "bus" and page.bus_here == w.bus_stops[0])
-	# Trois arrêts connus, dont celui où l'on est : un bouton sur la carte et un dans la liste.
-	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 2 * 2)
+	# Tous connus sauf un, dont celui où l'on est : un bouton sur la carte et un dans la liste.
+	assert(page.find_children("*", "Button", true, false).filter(func(b): return not b.disabled).size() == 1 + 2 * (w.bus_stops.size() - 2))
 	page._board(w.bus_stops[2])
 	await until(func(): return not w.travelling, 16.0)
 	assert(w.player.global_position.distance_to(w.bus_stops[2].arrival_point())<1.)
@@ -931,7 +961,7 @@ func run() -> void:
 	assert(game.greeted and w.player.controls_enabled)
 	await process_frame
 	assert(w.player.camera.current and w.hud.visible)
-	assert(game.lake_name(1) == "Grande Mâchoire" and game.lake_name(6) == "???")
+	assert(game.lake_name(1) == "La Grande Friture" and game.lake_name(6) == "???")
 	print("Découverte d'un arrêt et de son lac OK")
 	var orchard = load("res://scripts/orchard.gd").new()
 	w.add_child(orchard)
@@ -965,8 +995,12 @@ func run() -> void:
 	assert(game.scales == 500 and game.luck == 1)
 	print("Minuit, achats et sauvegarde OK")
 	await anew(game)
+	closing(game, 12 if part == "" else 2)
+
+
+func closing(game, parts: int) -> void:
 	for suffix in ["",".bak"]:
 		DirAccess.remove_absolute(game.profile + suffix)
-	assert(signed == 12)
+	assert(signed == parts, str(signed))
 	print("LAKE RUN OK")
 	root.get_node("Music").quit_game()

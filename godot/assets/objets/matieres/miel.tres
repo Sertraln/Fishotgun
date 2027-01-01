@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/miel.gdshader" id="1"]
+[ext_resource type="Shader" path="res://shaders/line.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="trait"]
+render_priority = 0
+shader = ExtResource("2")
+shader_parameter/width = 3.0
+shader_parameter/ink = Vector3(0.36, 0.15, 0.03)
+shader_parameter/sink = 0.12
+
+[resource]
+render_priority = 0
+next_pass = SubResource("trait")
+shader = ExtResource("1")
+

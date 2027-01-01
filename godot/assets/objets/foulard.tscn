@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/foulard.glb" id="1_p7glx"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_w5y8c"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uhwmw"]
+render_priority = 0
+shader = ExtResource("2_w5y8c")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_mbw73"]
+material = SubResource("ShaderMaterial_uhwmw")
+size = Vector2(0.04, 0.04)
+
+[sub_resource type="Curve" id="Curve_n0qk0"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.15, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_hvf5y"]
+offsets = PackedFloat32Array(0, 0.33333334, 0.6666667, 1)
+colors = PackedColorArray(1, 0.8784314, 0.5411765, 1, 0.9411765, 0.627451, 0.1882353, 1, 0.8509804, 0.28235295, 0.18039216, 1, 0.54901963, 0.14117648, 0.19607843, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_u5ky1"]
+render_priority = 0
+shader = ExtResource("2_w5y8c")
+shader_parameter/shape = 6
+
+[sub_resource type="QuadMesh" id="QuadMesh_clnp8"]
+material = SubResource("ShaderMaterial_u5ky1")
+size = Vector2(0.17, 0.17)
+
+[sub_resource type="Curve" id="Curve_ci3e4"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_sodep"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.96862745, 0.7607843, 0.2901961, 0.75, 0.8862745, 0.4392157, 0.22745098, 0.45, 0.8509804, 0.28235295, 0.18039216, 0)
+
+[node name="Foulard" type="Node3D" unique_id=726805725]
+
+[node name="Modele" type="Node3D" parent="." unique_id=41385645 instance=ExtResource("1_p7glx")]
+
+[node name="Epice" type="CPUParticles3D" parent="." unique_id=2134765074 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+cast_shadow = 0
+amount = 20
+lifetime = 1.9
+preprocess = 1.9
+local_coords = true
+mesh = SubResource("QuadMesh_mbw73")
+emission_shape = 3
+emission_box_extents = Vector3(0.42, 0.3, 0.16)
+direction = Vector3(-1, 0.35, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.12
+initial_velocity_max = 0.36
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_n0qk0")
+color_ramp = SubResource("Gradient_hvf5y")
+
+[node name="Bouffees" type="CPUParticles3D" parent="." unique_id=527654340 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
+cast_shadow = 0
+amount = 4
+lifetime = 1.8
+preprocess = 1.8
+local_coords = true
+mesh = SubResource("QuadMesh_clnp8")
+emission_shape = 3
+emission_box_extents = Vector3(0.35, 0.22, 0.1)
+direction = Vector3(-1, 0.5, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.1
+initial_velocity_max = 0.22
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_ci3e4")
+color_ramp = SubResource("Gradient_sodep")

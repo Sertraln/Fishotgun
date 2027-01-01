@@ -12,11 +12,11 @@ extends SceneTree
 ## Le courant entre par un bout de chaque plan d'eau et sort par l'autre : il longe
 ## les rives et contourne les îles, sans jamais les traverser.
 
-const HALF := 170.5
-const FINE := 682
+const HALF := 340.5
+const FINE := 1362
 const STEP := 0.5
 const FAR := 12.0
-const COARSE := 171 # une case de courant tous les 2 m
+const COARSE := 341 # une case de courant tous les 2 m
 const NEAR := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 var world: Node3D
@@ -40,8 +40,7 @@ func run() -> void:
 	heights.resize(FINE * FINE)
 	for z in FINE:
 		for x in FINE:
-			var h: Variant = world.ground_height((x + 0.5) * STEP - HALF, (z + 0.5) * STEP - HALF)
-			heights[z * FINE + x] = -99.0 if h == null else h
+			heights[z * FINE + x] = Pays.height((x + 0.5) * STEP - HALF, (z + 0.5) * STEP - HALF)
 	_measure_slope()
 	# La suite compte à partir de l'eau de chaque lac : celui du volcan est plus haut que les autres.
 	for i in heights.size():
@@ -156,12 +155,13 @@ func _solve_flow() -> void:
 			var from_here := _reach(id)
 			for c in from_here:
 				done[c] = true
-			if from_here.size() < 12:
+			# Une flaque n'a pas de courant, et la mer n'a pas de bout.
+			if from_here.size() < 12 or from_here.size() > 20000:
 				continue
 			# Les deux bouts du plan d'eau : la case la plus lointaine, puis la plus lointaine de celle-ci.
 			var line := _reach(from_here[-1])
 			_solve_pool(line)
-			print("Plan d'eau de %d m2, courant de %s vers %s" % [line.size() * 4, line[0] * 2 - Vector2i(170, 170), line[-1] * 2 - Vector2i(170, 170)])
+			print("Plan d'eau de %d m2, courant de %s vers %s" % [line.size() * 4, line[0] * 2 - Vector2i(340, 340), line[-1] * 2 - Vector2i(340, 340)])
 	# Le courant déborde un peu sur la terre pour que la lecture lissée reste juste au bord.
 	var known := wet.duplicate()
 	for turn in 3:

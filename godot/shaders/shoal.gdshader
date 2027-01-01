@@ -11,6 +11,8 @@ uniform sampler2D shape : filter_linear_mipmap,repeat_disable;
 uniform float phase = 0.0;
 // 0 = plongé, 1 = en surface.
 uniform float shown = 1.0;
+// 1 = une ombre portée, noire et nette (celle qui trahit le vrai parmi les mirages).
+uniform float crisp = 0.0;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Les poissons suivent la houle.
@@ -50,4 +52,6 @@ void fragment() {
 	vec2 flow = (texture(shore_map, p / shore_span + .5).gb - .502) * 2.;
 	float under = glints(p, flow) > 0. ? 0. : 1.;
 	ALPHA=max(max(body,halo*.42),foam)*under*shown;
+	ALBEDO=mix(ALBEDO,vec3(.03,.02,.06),crisp);
+	ALPHA=mix(ALPHA,max(step(.4,a)*.92,halo*.3)*shown,crisp);
 }

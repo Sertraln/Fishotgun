@@ -134,7 +134,7 @@ func _dry_line(a: Vector3, b: Vector3) -> bool:
 		if h == null or h < world.water_level(p.x, p.z) + 0.2:
 			return false
 		# Le bus ne traverse ni les maisons ni la place.
-		for far: Array in [[world.SHOP_POS, 9.0], [world.CASINO_POS, 11.0], [Burrow.SPOT, 11.0], [Plaza.SPOT, Plaza.RADIUS + 2.0]]:
+		for far: Array in [[world.SHOP_POS, 9.0], [world.CASINO_POS, 11.0], [Burrow.SPOT, 11.0], [Plaza.SPOT, Plaza.RADIUS + 2.0]] + Hameau.HOMES.values().map(func(one): return [Vector3(one[0].x, 0, one[0].y), 9.0]):
 			if i > 2 and Vector2(p.x - far[0].x, p.z - far[0].z).length() < far[1]:
 				return false
 	return true

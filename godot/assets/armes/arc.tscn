@@ -1,0 +1,157 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/arc.glb" id="1_7lw3g"]
+
+[sub_resource type="Animation" id="Animation_7flos"]
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/CordeH:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(-0.60070044, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/CordeH:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1.2231503)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Modele/CordeB:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0.40122786, 0, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Modele/CordeB:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1.080286)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Modele/Fleche:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(-1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0.5077295, -0.43), Vector3(0, 1.5077295, -0.43)]
+}
+
+[sub_resource type="Animation" id="Animation_rvasv"]
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/CordeH:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(-0.60070044, 0, 0), Vector3(0.078091055, 0, 0), Vector3(-0.036042027, 0, 0), Vector3(0.018021014, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.60070044, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/CordeH:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1.2231503), Vector3(1, 1, 0.9709905), Vector3(1, 1, 1.013389), Vector3(1, 1, 0.9933055), Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 1.2231503)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Modele/CordeB:rotation")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0.40122786, 0, 0), Vector3(-0.05215962, 0, 0), Vector3(0.024073672, 0, 0), Vector3(-0.012036836, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.40122786, 0, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Modele/CordeB:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.09, 0.14, 0.2, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1.080286), Vector3(1, 1, 0.9895628), Vector3(1, 1, 1.0048171), Vector3(1, 1, 0.99759144), Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 1.080286)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Modele/Fleche:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.4, 0.58, 0.62, 0.95),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 1.5077295, -0.43), Vector3(0, -4.4922705, -0.43), Vector3(0, 0.0077294707, -0.43), Vector3(0, 0.5077295, -0.43), Vector3(0, 0.5077295, -0.43), Vector3(0, 1.5077295, -0.43)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Modele/Fleche:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.42),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7),
+"update": 0,
+"values": [true, false, true]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_ao181"]
+_data = {
+&"bande": SubResource("Animation_7flos"),
+&"tir": SubResource("Animation_rvasv")
+}
+
+[node name="Arc" type="Node3D" unique_id=334148763]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1772590510 instance=ExtResource("1_7lw3g")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=1981601320]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3, -0.43)
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1688135538]
+libraries/ = SubResource("AnimationLibrary_ao181")

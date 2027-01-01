@@ -1,24 +1,31 @@
 class_name ScarabTown
 extends Node3D
-## Scarabourg, le village des scarabées, à l'arrivée sur le plateau du volcan : trois maisons en carapace, la coquille
-## d'œuf du vieux Scarabosse, la forge de Scarabraise, l'arche et les lampadaires. Modèles : tools/scarabourg.py.
+## Scarabourg, le village des scarabées, à l'arrivée sur le plateau du volcan : une place ronde autour du brasier, trois
+## maisons en carapace, la ruine du vieux Scarabosse, la forge de Scarabraise, l'arche et les lanternes. Tout regarde la
+## place, et les chemins en partent en étoile (tools/bake_paths.gd). Modèles : tools/scarabourg.py.
 ## Les habitants sont posés dans le monde, à côté : le guidage et le journal des quêtes les y cherchent par leur nom.
 
 const NAME := "Scarabourg"
-const HOUSES := [[preload("res://assets/models/maison_scarabee_a.glb"), Vector2(58.6, 71.6), Vector2(65, 76)],
-	[preload("res://assets/models/maison_scarabee_b.glb"), Vector2(80.0, 72.6), Vector2(75, 79)],
-	[preload("res://assets/models/maison_scarabee_c.glb"), Vector2(81.2, 86.0), Vector2(73.5, 85.5)]]
-const SHACK := Vector2(57.6, 102.8)
-## La forge ouvre sur la place, à l'ouest.
-const FORGE := Vector2(78.2, 95.2)
+const PLAZA := Volcano.TOWN_PLAZA
+const HOUSES := [[preload("res://assets/models/maison_scarabee_a.glb"), Vector2(58.8, 74.2)],
+	[preload("res://assets/models/maison_scarabee_b.glb"), Vector2(78.0, 74.0)],
+	[preload("res://assets/models/maison_scarabee_c.glb"), Vector2(82.4, 88.6)]]
+const SHACK := Vector2(56.6, 98.4)
+const FORGE := Vector2(76.6, 99.4)
 const FORGE_SIZE := 1.3
-const ARCH := Vector2(57.4, 82.4)
-const LAMPS := [Vector2(62.4, 78.6), Vector2(70.6, 80.6), Vector2(66.2, 91.6), Vector2(72.4, 99.6)]
-## Hauteur des cheminées, dans le repère de chaque modèle.
-const FLUES := [Vector3(1.17, 4.1, 1.05), Vector3(1.17, 4.1, 1.05), Vector3(1.17, 4.1, 1.05)]
+const SMITHY := preload("res://assets/models/forge.glb")
+## L'enclume, dans le repère du modèle.
+const ANVIL := Vector3(0.42, 0, -0.66)
+const ARCH := Vector2(56.0, 83)
+const LAMPS := [Vector2(64.6, 78.2), Vector2(71.6, 77.9), Vector2(77.4, 91.6), Vector2(69.6, 96.6), Vector2(59.9, 90.6)]
+## Le haut des cheminées, dans le repère de chaque modèle.
+const FLUE := Vector3(1.05, 4.3, 1.15)
 
 var world: Node3D
 var _fire: OmniLight3D
+## Les lampes que la lave nourrit, et leur force.
+var _lamps := {}
+var _pools := {}
 var _clock := 0.0
 
 
@@ -27,21 +34,25 @@ func plant(w: Node3D) -> void:
 	world = w
 	w.add_child(self)
 	var flues: Array[Vector3] = []
-	for i in HOUSES.size():
-		var home := stand(self, HOUSES[i][0], HOUSES[i][1], toward(HOUSES[i][1], HOUSES[i][2]))
-		Props.pillar(home, Vector3.ZERO, 2.35, 5.0)
+	for one: Array in HOUSES:
+		var home := stand(self, one[0], one[1], Props.toward(one[1], PLAZA), 1.0, true)
 		home.add_child(_shade(6.4))
-		flues.append(home.to_global(FLUES[i]))
-	var shack := stand(self, preload("res://assets/models/cabane_scarabosse.glb"), SHACK, toward(SHACK, Vector2(63, 97)))
-	Props.pillar(shack, Vector3.ZERO, 2.2, 5.0)
+		flues.append(home.to_global(FLUE))
+	var shack := stand(self, preload("res://assets/models/cabane_scarabosse.glb"), SHACK, Props.toward(SHACK, PLAZA), 1.0, true)
 	shack.add_child(_shade(6.0))
-	flues.append(shack.to_global(Vector3(1.55, 3.9, 2.2)))
+	flues.append(shack.to_global(Vector3(-1.13, 4.2, 1.15)))
 	_smithy(flues)
 	_arch()
+	var hearth := stand(self, preload("res://assets/models/brasier.glb"), PLAZA, 0.0, 1.0, true)
+	_lamps[Props.lamp(hearth, Vector3(0, 1.6, 0), Color("ff9a45"), 9.0, 1.6)] = 1.6
+	hearth.add_child(_warmth(9.0, 0.7))
 	for at: Vector2 in LAMPS:
-		var post := stand(self, preload("res://assets/models/lampe_scarabee.glb"), at, toward(at, Volcano.TOWN))
-		Props.pillar(post, Vector3.ZERO, 0.25, 2.8)
-		Props.lamp(post, Vector3(0, 2.1, -0.85), Color("ffb45e"), 7.0, 1.3)
+		var post := stand(self, preload("res://assets/models/lampe_scarabee.glb"), at, Props.toward(at, PLAZA))
+		Props.pillar(post, Vector3.ZERO, 0.3, 2.8)
+		_lamps[Props.lamp(post, Vector3(0, 2.1, -1.02), Color("ffb45e"), 7.0, 1.3)] = 1.3
+		var pool := _warmth(4.6, 0.5)
+		pool.position.z = -1.02
+		post.add_child(pool)
 	w.volcano._puffs("Chimneys", 40, {"period": 4.6, "rise": 4.2, "drift": 0.5, "wind": Vector2(-1.8, -0.7), "sizes": Vector2(0.35, 1.7),
 		"young": Color(0.93, 0.90, 0.92, 0.8), "old": Color(0.80, 0.77, 0.82, 0.3)},
 		func(dice: RandomNumberGenerator) -> Vector3: return flues[dice.randi() % flues.size()])
@@ -49,8 +60,8 @@ func plant(w: Node3D) -> void:
 	Scarabosse.new().plant(w)
 
 
-## Un modèle du village, posé au sol et cerné comme le reste du décor.
-static func stand(parent: Node3D, look: PackedScene, at: Vector2, facing: float, size := 1.0) -> Node3D:
+## Un modèle du village, posé au sol et cerné comme le reste du décor. « solid » : on bute sur sa forme exacte.
+static func stand(parent: Node3D, look: PackedScene, at: Vector2, facing: float, size := 1.0, solid := false) -> Node3D:
 	var world_: Node3D = parent.get_tree().get_first_node_in_group("world")
 	var made := Node3D.new()
 	parent.add_child(made)
@@ -60,13 +71,13 @@ static func stand(parent: Node3D, look: PackedScene, at: Vector2, facing: float,
 	model.scale = Vector3.ONE * size
 	made.add_child(model)
 	Toon.apply(model)
+	# Toute la lueur du village vient de la lave ; la forge garde sa braise.
+	Toon.glow(model, look != SMITHY)
+	Toon.melt(model)
 	Toon.outline(model)
+	if solid:
+		Props.cast(made, model)
 	return made
-
-
-## Le tour à donner à ce qui regarde vers son -Z, pour qu'il regarde « at ».
-static func toward(from: Vector2, at: Vector2) -> float:
-	return atan2(from.x - at.x, from.y - at.y)
 
 
 static func _shade(wide: float) -> MeshInstance3D:
@@ -75,45 +86,43 @@ static func _shade(wide: float) -> MeshInstance3D:
 	return blob
 
 
+## Le rond de lumière chaude au sol, qui baisse avec la lave.
+func _warmth(wide: float, strength: float) -> MeshInstance3D:
+	var disc := Props.glow(wide, strength)
+	_pools[disc.material_override] = strength
+	return disc
+
+
 func _smithy(flues: Array[Vector3]) -> void:
-	var facing := toward(FORGE, Vector2(70.0, 91.0))
-	var forge := stand(self, preload("res://assets/models/forge.glb"), FORGE, facing, FORGE_SIZE)
+	var facing := Props.toward(FORGE, PLAZA)
+	var forge := stand(self, SMITHY, FORGE, facing, FORGE_SIZE, true)
 	forge.name = "Forge"
 	forge.add_child(_shade(10.0))
-	var solid := func(x: float, z: float, r: float, tall: float): Props.pillar(forge, Vector3(x, 0, z) * FORGE_SIZE, r * FORGE_SIZE, tall)
-	for x: float in [-2.55, 2.55]:
-		for z: float in [-2.0, 2.0]:
-			solid.call(x, z, 0.45, 4.0)
-	# Le four, l'enclume, le tonneau, le soufflet, le lit de charbon et le râtelier.
-	solid.call(0.0, 1.45, 1.05, 4.0)
-	solid.call(0.0, -0.62, 0.42, 1.2)
-	solid.call(-2.05, -0.45, 0.48, 1.1)
-	solid.call(-1.75, 1.5, 0.5, 1.4)
-	solid.call(1.72, 1.35, 0.62, 0.7)
-	for z: float in [-0.2, -0.8, -1.4]:
-		solid.call(2.35, z, 0.22, 2.0)
 	_fire = Props.lamp(forge, Vector3(0, 1.5, -0.4) * FORGE_SIZE, Color("ff9a45"), 9.0, 2.4)
-	flues.append(forge.to_global(Vector3(0, 5.5, 1.45) * FORGE_SIZE))
+	flues.append(forge.to_global(Vector3(0, 5.6, 1.55) * FORGE_SIZE))
 	flues.append(flues[-1])
-	var smith := forge.to_global(Vector3(-0.12, 0, 0.16) * FORGE_SIZE)
+	# Son marteau, à bout de bras, retombe au milieu de l'enclume.
+	var smith := forge.to_global(ANVIL * FORGE_SIZE - Scarabraise.REACH)
 	Scarabraise.new().plant(world, Vector2(smith.x, smith.z), facing)
 	# Ses pieds sont sur les dalles.
 	world.get_node("Scarabraise").position.y = forge.position.y + 0.07 * FORGE_SIZE
 
 
-## L'arche, en haut de la montée : deux mandibules, et le nom du village entre les deux.
+## L'arche, en haut de la montée : deux grandes cornes, et le nom du village entre les deux.
 func _arch() -> void:
-	var gate := stand(self, preload("res://assets/models/arche_scarabourg.glb"), ARCH, toward(ARCH, Vector2(47, 84.4)))
-	for x: float in [-3.1, 3.1]:
-		Props.pillar(gate, Vector3(x, 0, 0), 0.6, 3.0)
+	var gate := stand(self, preload("res://assets/models/arche_scarabourg.glb"), ARCH, Props.toward(ARCH, Vector2(47, 84.4)), 1.0, true)
 	for side: float in [-1.0, 1.0]:
-		var sign := Props.label(gate, NAME, Vector3(0, 3.33, -0.13 * side), 0.44, Color("fff4d8"))
+		var sign := Props.label(gate, NAME, Vector3(0, 3.32, -0.10 * side), 0.54, Color("fff4d8"))
 		sign.rotation.y = PI if side > 0.0 else 0.0
 		sign.double_sided = false
 
 
-## Le feu de la forge vacille.
+## Le feu de la forge vacille ; les lampes suivent la lave.
 func _process(delta: float) -> void:
 	_clock += delta
+	for one: OmniLight3D in _lamps if world.cendres else {}:
+		one.light_energy = _lamps[one] * (1.0 - 0.65 * world.cendres.foul)
+	for one: ShaderMaterial in _pools if world.cendres else {}:
+		one.set_shader_parameter("strength", _pools[one] * (1.0 - 0.65 * world.cendres.foul))
 	if _fire and Game.motion:
 		_fire.light_energy = 2.4 + 0.3 * sin(_clock * 9.0) + 0.22 * sin(_clock * 14.3)

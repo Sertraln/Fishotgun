@@ -113,6 +113,8 @@ static func cooling() -> Gradient:
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.25, 0.65, 1.0])
 	ramp.colors = PackedColorArray([Color("fff3c0"), Color("ffd45d"), Color("e97d45"), Color("a8313100")])
+	if Surge.tones:
+		ramp.colors = PackedColorArray([Color.WHITE, Surge.tones[2], Surge.tones[1], Color(Surge.tones[1], 0.0)])
 	return ramp
 
 

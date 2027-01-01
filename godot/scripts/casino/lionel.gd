@@ -12,13 +12,8 @@ const UPPER := 0.42 * K
 const FORE := 0.50 * K
 ## Des griffes rentrées aux griffes sorties.
 const CLAWS := -0.105 * K
-
-const HELLO := "Salut, petit. Je peux t'aider ?"
-const QUESTIONS: PackedStringArray = [
-	"C'est quoi, cet endroit, au juste ?",
-	"Entre nous… c'est truqué, non ?",
-	"Comment on entre dans le Bureau ?",
-	"Rien, merci."]
+## Où perle sa goutte de sueur, dans le repère de la tête.
+const SWEAT := Vector3(0.24, 0.99, -0.63)
 
 var world: Node3D
 ## Appelée quand il doit décrocher le cordon ; attendue.
@@ -265,7 +260,7 @@ func eject(casino: Node3D, who: CharacterBody3D, first := true, last := true) ->
 		cam.create_tween().tween_property(cam, "fov", 40.0, 0.6).set_trans(Tween.TRANS_SINE)
 	await get_tree().create_timer(0.55 * pace).timeout
 	if first:
-		await Dialogue.say(TITLE, ["Désolé mec, le boulot m'y oblige." if last else "Désolé les gars, le boulot m'y oblige."])
+		await Dialogue.say(TITLE, [Textes.one("lionel.dehors", {}, 0 if last else 1)])
 	# Il prend son élan, puis lance.
 	await gesture("DG", "elan", 0.24).finished
 	Music.foley("etoffe")
@@ -329,24 +324,32 @@ func talk_to() -> void:
 	player.set_controls_enabled(false)
 	player.stop_momentum()
 	_actor.converse()
+	var news := Soir.word("lionel")
+	if news:
+		await _say(news)
 	while true:
-		var asked: int = await Dialogue.ask(TITLE, HELLO, QUESTIONS)
+		var answers := Textes.answers("lionel.questions")
+		# Le billet de Gibelotte, tant qu'on ne le lui a pas montré.
+		var ticket := Village.now() == Village.CASINO
+		if ticket:
+			answers.insert(0, Textes.one("lionel.billet_question"))
+		var asked: int = await Dialogue.ask(TITLE, Textes.question("lionel.questions"), answers)
+		if ticket and asked >= 0:
+			asked -= 1
+			if asked < 0:
+				await _about_ticket()
+				continue
 		if asked == 0:
-			await _say([
-				"Le Casino Magouilles. Des lumières, de la moquette et des poissons qui courent. Le patron appelle ça « un service rendu aux lapins ».",
-				"Les gens y entrent les poches pleines, et ressortent plus légers. C'est bon pour le dos, il paraît."])
+			await _say(Textes.lines("lionel.casino"))
 		elif asked == 1:
 			await _glasses(true)
-			await _say([
-				"Bon. Je te le dis sans les lunettes : la machine rend un peu moins que ce qu'elle avale. Toujours.",
-				"Le patron ne triche pas, il compte. Il compte tout : les écailles, les poissons… les oreilles aussi.",
-				"T'as rien entendu, d'accord ?"])
+			await _say(Textes.lines("lionel.truque"))
 			await _glasses(false)
 		elif asked == 2:
 			if await _about_office():
 				break
 		else:
-			await _say(["Bonne soirée, petit. Garde une écaille au fond de ta poche, ça m'évitera du travail."])
+			await _say(Textes.lines("lionel.au_revoir"))
 			break
 	_actor.release()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -358,22 +361,45 @@ func _say(lines: PackedStringArray) -> void:
 	await Dialogue.say(TITLE, lines)
 
 
+## Le billet de voyage : un faux, dit-il. Une goutte de sueur dit le contraire.
+func _about_ticket() -> void:
+	await _say(Textes.lines("lionel.billet"))
+	var drop := _sweat()
+	await _say(Textes.lines("lionel.billet_sueur"))
+	drop.queue_free()
+	(world.get_node("Conte_village") as Village).reach(Village.MARCHAND)
+
+
+## Elle perle sur son front, glisse jusqu'aux lunettes, et recommence.
+func _sweat() -> Node3D:
+	var drop := Node3D.new()
+	drop.name = "Sueur"
+	_bits.Tete.add_child(drop)
+	var water := Color("9fe0ff")
+	Props.part(drop, "ball", Vector3.ZERO, Vector3(0.13, 0.14, 0.09), water, true)
+	Props.part(drop, "ball", Vector3(0, 0.08, 0), Vector3(0.06, 0.15, 0.05), water, true)
+	Props.part(drop, "ball", Vector3(-0.022, 0.012, -0.036), Vector3(0.03, 0.035, 0.02), Color.WHITE, true)
+	var top := SWEAT
+	drop.position = top
+	drop.scale = Vector3.ONE * 0.01
+	var run := drop.create_tween().set_loops()
+	run.tween_property(drop, "scale", Vector3.ONE, 0.5).from(Vector3.ONE * 0.01).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	run.tween_interval(0.5)
+	run.tween_property(drop, "position", top + Vector3(0.03, -0.14, -0.05), 1.3).from(top).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	run.tween_property(drop, "scale", Vector3.ONE * 0.01, 0.2)
+	return drop
+
+
 ## Vrai s'il ouvre le passage.
 func _about_office() -> bool:
 	if Game.office_open:
-		await _say(["C'est ouvert, derrière moi. Ne touche pas à la cloche en argent. Crois-moi."])
+		await _say(Textes.lines("lionel.bureau_ouvert"))
 		return false
-	if not Game.dex_complete():
+	if not Quests.office_ready():
 		_claws()
-		await _say([
-			"Le Bureau ? Personne n'y entre. Sauf ceux qui ont un Fishodex complet, le patron est très clair là-dessus.",
-			"Il dit que c'est pour les féliciter. Moi, ceux qu'il a félicités, je ne les ai jamais revus à la pêche.",
-			"Alors prends ton temps, petit. Vraiment. Prends tout ton temps."])
+		await _say(Textes.lines("lionel.bureau_ferme"))
 		return false
-	await _say([
-		"Fais voir… Toutes les pages. Tu l'as vraiment rempli.",
-		"J'espérais que tu t'arrêterais avant la fin. Enfin. La règle, c'est la règle.",
-		"Le patron est sorti. Le Bureau est à toi, le temps que je regarde ailleurs. Fouille bien."])
+	await _say(Textes.lines("lionel.bureau_ouvre"))
 	_actor.release()
 	await unhook.call()
 	return true

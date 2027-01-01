@@ -19,6 +19,13 @@ const REST_SPOT := Vector3(-1.6, 0, -2.8)
 const EYE := Vector3(0, 8.6, 17.2)
 const EYE_ON := Vector3(0, 0.9, -5.0)
 
+## Le même film pour les autres boss (duel.gd), chacun avec ses dessins.
+var boss := BOSS
+var armor := ARMOR
+var dead := DEAD
+var theme := THEME
+## Où est sa gueule sur son dessin, en parts de sa longueur.
+var jaws := Vector3(0.23, -0.07, 0)
 var door: Crater
 var lair: Lair
 var fish: MeshInstance3D
@@ -92,7 +99,7 @@ func play(at: Crater, brief := false, from := "") -> void:
 		won = await _battle(from == "mue")
 		if won:
 			break
-		var again := await Dialogue.ask(Kin.title(_cast_[0].i), "Il nous a eus… On y retourne ?", ["Encore une fois !", "On ressort."])
+		var again := await Dialogue.ask(Kin.title(_cast_[0].i), Textes.question("boss.perdu"), Textes.answers("boss.perdu"))
 		if again != 0:
 			await _leave()
 			return
@@ -106,7 +113,7 @@ func play(at: Crater, brief := false, from := "") -> void:
 # --- Décor -----------------------------------------------------------------------
 
 func _build() -> void:
-	lair = Lair.new()
+	lair = _place()
 	# Placé avant d'être posé : un sol qu'on déplace catapulte ceux qui sont dessus.
 	lair.position = Vector3(Volcano.PEAK.x, Cavern.UP, Volcano.PEAK.y)
 	add_child(lair)
@@ -121,7 +128,7 @@ func _build() -> void:
 	add_child(cam)
 	cam.make_current()
 	_inside(true)
-	fish = FishSprite.make(ARMOR, LONG)
+	fish = FishSprite.make(armor, LONG)
 	paint = fish.material_override
 	paint.set_shader_parameter("shine", 0.62)
 	add_child(fish)
@@ -130,7 +137,8 @@ func _build() -> void:
 	_shade.mesh = PlaneMesh.new()
 	var dark := ShaderMaterial.new()
 	dark.shader = preload("res://shaders/lava_shadow.gdshader")
-	dark.set_shader_parameter("shape", FishSprite._art(BOSS))
+	Surge.dye(dark)
+	dark.set_shader_parameter("shape", FishSprite._art(boss))
 	dark.render_priority = 1
 	_shade.material_override = dark
 	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -148,7 +156,7 @@ func _build() -> void:
 	_halo.material_override = beams
 	_halo.extra_cull_margin = 8.0
 	add_child(_halo)
-	dress(ARMOR)
+	dress(armor)
 	_bubbling = Music.play_file(SFX + "lave.ogg", -60.0, 1.0, true)
 	_ui = CanvasLayer.new()
 	_ui.layer = 6
@@ -164,6 +172,14 @@ func _build() -> void:
 	_halt.skip = _hurry
 	add_child(_halt)
 	Music.play_cutscene(CAVE)
+
+
+func _place() -> Lair:
+	return Lair.new()
+
+
+func _rival() -> MagmaFight:
+	return MagmaFight.new()
 
 
 ## Change son dessin, et son ombre avec.
@@ -223,6 +239,7 @@ func _cast_crew() -> void:
 			gun.visible = arm != ""
 			if arm:
 				Weapons.dress(gun, arm)
+		Tresors.wear(who)
 		var shadow := Toon.blob_shadow(0.9)
 		who.add_child(shadow)
 		shadow.position.y = 0.05
@@ -470,7 +487,12 @@ func _wake() -> void:
 			if not _skip:
 				lair.drop(Vector3(-11.0 + 5.5 * (i % 5), Lair.LAVA, -20.0 + 4.0 * (i % 4)), 1.0 + 0.35 * (i % 4)))
 	await _wait(3.4)
-	# Une ombre monte du fond, et tourne sous la surface.
+	await _circle()
+	await _leap()
+
+
+## Une ombre monte du fond, et tourne sous la surface.
+func _circle() -> void:
 	var began := _clock
 	_loops = func(t: float):
 		var u := (t - began) / 3.6
@@ -487,7 +509,10 @@ func _wake() -> void:
 	Music.cut()
 	_bubbling.volume_db = -60.0
 	create_tween().tween_property(self, "shade_near", 0.0, 0.5)
-	# 6. Derrière les lapins, tout petits devant le lac. Il jaillit.
+
+
+## 6. Derrière les lapins, tout petits devant le lac. Il jaillit.
+func _leap() -> void:
 	_row(4.6)
 	for one in _cast_:
 		one.alive.stare = lair.to_global(Vector3(0, 6.0, -12))
@@ -495,7 +520,7 @@ func _wake() -> void:
 		_torch.reach = 0.6
 	_cut(_shot(lair, Vector3(0.5, 1.5, 11.0), Vector3(0.2, 4.4, -12)), 56.0)
 	await _wait(1.0)
-	Music.play_cutscene(THEME, true)
+	Music.play_cutscene(theme, true)
 	lair.splash(Vector3(0, 0, -12), 2.6, _skip)
 	fish.show()
 	shake = 0.4
@@ -538,7 +563,7 @@ func _wake() -> void:
 
 ## Son nom, en grand, comme une affiche.
 func _title() -> void:
-	var card := Ink.label(_ui, FishDB.get_fish(FishDB.index_of(BOSS)).name.to_upper(), 62, Ink.GOLD)
+	var card := Ink.label(_ui, FishDB.get_fish(FishDB.index_of(boss)).name.to_upper(), 62, Ink.GOLD)
 	Ink.stroke(card, 20)
 	card.position = Vector2(-700, 540)
 	var slide := card.create_tween()
@@ -561,13 +586,13 @@ func _battle(bare := false) -> bool:
 	fish_twist = 0.0
 	shade_near = 0.0
 	_halt.skip = Callable()
-	if Music.current_track() != THEME or Music.mode != Music.Mode.NONE:
-		Music.play_cutscene(THEME, true)
+	if Music.current_track() != theme or Music.mode != Music.Mode.NONE:
+		Music.play_cutscene(theme, true)
 	_bubbling.volume_db = -20.0
 	_cut(_shot(lair, EYE, EYE_ON), 50.0)
 	fighting = true
 	world.player.show()
-	var fight := MagmaFight.new()
+	var fight := _rival()
 	add_child(fight)
 	fight.begin(self)
 	if bare:
@@ -586,6 +611,7 @@ func _battle(bare := false) -> bool:
 		shake = 0.5
 	await _wait(0.9 if won else 0.6)
 	await _shut(1.0, 0.35)
+	fight._sweep()
 	fight.queue_free()
 	world.player.hide()
 	lair.back.show()
@@ -704,7 +730,7 @@ func _fall() -> void:
 	_cut(_shot(lair, face + Vector3(0.45, 1.2, -2.3), face + Vector3(0, 1.3, 0)), 38.0)
 	lines(0.8, true, 0.9)
 	if not _skip:
-		await Dialogue.say(Kin.title(brave.i), ["VITE ! IL FAUT FUIR !"], 1.15)
+		await Dialogue.say(Kin.title(brave.i), Textes.lines("boss.fuite"), 1.15)
 	await _run_away()
 	await _erupt()
 
@@ -927,7 +953,7 @@ func _erupt() -> void:
 	_mood("wide", "o")
 	Music.cut()
 	# La montagne entière gonfle et se tasse, au-dessus d'eux.
-	var rock: ShaderMaterial = world.volcano.get_node("Ground").material_override
+	var rock: ShaderMaterial = world.get_node("Terrain").material_override
 	rock.set_shader_parameter("throb_at", Volcano.PEAK)
 	var began := _clock
 	_loops = func(t: float):
@@ -1056,10 +1082,14 @@ func _receive(middle: Vector3, ahead: Vector3, side: Vector3) -> void:
 	fish.hide()
 	Music.play_cutscene(Music.MAIN_THEME, true)
 	var info := FishDB.get_fish(FishDB.index_of(BOSS))
-	await Obtained.present(self, cam, middle, info.name, "Le boss du volcan entre dans ton Fishodex !", func(root: Node3D):
+	await Obtained.present(self, cam, middle, [info.name, "Le boss du volcan entre dans ton Fishodex !"], func(root: Node3D):
 		var body := FishSprite.make(DEAD, 1.0)
 		body.material_override.set_shader_parameter("shine", 0.35)
-		root.add_child(body), 1.5)
+		root.add_child(body), {}, 1.5)
+	# Ce qui brûlait en lui ouvre la porte de glace.
+	if not Game.items.has("braise"):
+		Game.gain("braise")
+		await Obtained.present(self, cam, middle, "objet.braise", Tresors.build("braise"), {}, 1.5)
 
 
 ## Rend la main à cet endroit, face à la montagne, comme si de rien n'était (ou presque).

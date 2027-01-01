@@ -41,6 +41,8 @@ func _setup_input_map() -> void:
 	InputMap.action_add_event("map", letter)
 	_add_keys("map", [KEY_C])
 	_add_keys("curios", [KEY_G])
+	# A sur un clavier AZERTY, Q sur un QWERTY.
+	_add_keys("clac", [KEY_Q])
 	_add_keys("skip_hour", [KEY_N])
 	_add_keys("bag", [KEY_I, KEY_TAB])
 	_add_keys("bait", [KEY_X])
@@ -84,6 +86,7 @@ const PAD := {
 	"look_down": [[], [[JOY_AXIS_RIGHT_Y, 1.0]]],
 	"jump": [[JOY_BUTTON_A], []],
 	"interact": [[JOY_BUTTON_X], []],
+	"clac": [[], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
 	"sprint": [[], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
 	"fishodex": [[JOY_BUTTON_DPAD_UP, JOY_BUTTON_Y], []],
 	"map": [[JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_BACK], []],
@@ -213,6 +216,8 @@ func is_raining() -> bool:
 # --- Progression -----------------------------------------------------------
 
 signal fish_caught(index: int)
+## La même prise, avec le lac où elle s'est faite (-1 : aucun).
+signal fish_landed(id: String, lake: int)
 signal changed
 signal save_failed
 
@@ -221,7 +226,7 @@ var profile := "user://lake.cfg"
 const SLOTS := 3
 ## Valeurs de la section « village » de la sauvegarde. Une nouvelle partie remet PROGRESS à zéro ;
 ## les réglages et les triches (SETTINGS) restent.
-const PROGRESS := ["flame","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","pick_log","fresh","bosses","forms","tale","greeted","eggs","brood"]
+const PROGRESS := ["flame","shells","luck","bag","bag_slots","arms","weapon","best","totals","picked_today","shaken_today","day","weather","rain_from","rain_hours","time_of_day","tutorial_done","ending_seen","curios","shop_gift","discovered","stops","quest","given","cave_open","office_open","gps","baits","bait","fishing_taught","hero","mates","pick_log","fresh","bosses","forms","tale","greeted","eggs","brood","zones","shut","items","computer","story"]
 const SETTINGS := ["quests_folded","ambience","fullscreen","bindings","ds_size","outlines","speed_cap","skin","pseudo"]
 ## Le reste de la progression, rangé ailleurs dans le fichier.
 const PROGRESS_GAME := ["scales","catches","records","pending"]
@@ -262,6 +267,18 @@ var fishing_taught := false
 var discovered := {}
 ## Arrêts du Fishobus trouvés à pied, par identifiant.
 var stops := {}
+## Zones ouvertes, par nom (Pays.NAMES) ; toutes fermées au début, sauf le centre. Chacune a ses grandes portes
+## (scripts/portes.gd), qui s'ouvrent avec un objet.
+var zones := {}
+## Les portes du volcan restées fermées depuis que la zone est ouverte, par numéro (Pays.GATES) : chacune veut son tour de clé.
+var shut := {}
+## Les objets de l'histoire qu'on a, par identifiant : les [objet.…] de quetes.txt.
+var items := {}
+## L'histoire de chaque zone (scripts/conte.gd) : « glace » → son étape, « glace.ter » → ce qu'on y a déjà fait.
+var story := {}
+## L'ordinateur de Papa, au terrier (scripts/pc_papa.gd). SEEN : on a regardé la neige à l'écran ; WATCHED : la disquette 1.
+enum { SHEET, BARE, LIT, SEEN, WATCHED }
+var computer := SHEET
 ## La scène de fin se lance d'elle-même la première fois que le Fishodex est complet.
 var ending_seen := false
 ## Clin d'œil Postal 2 : chat au bout du fusil (miaule à chaque tir). Pas enregistré :
@@ -295,6 +312,16 @@ var bindings := {}
 var _elapsed := 0.0
 var _save_planned := false
 
+## Un objet de l'histoire entre dans la partie (quetes.txt).
+func gain(item: String) -> void:
+	items[item] = true
+	save()
+
+
+func zone_open(which: int) -> bool:
+	return which in [Pays.CENTRE, Pays.MER] or zones.has(Pays.NAMES[which])
+
+
 func _process(delta: float) -> void:
 	if not loaded or Music.mode == Music.Mode.MENU:
 		return
@@ -307,28 +334,40 @@ func _notification(what: int) -> void:
 		save()
 
 
-## Les affaires d'un joueur. À plusieurs sur le même écran, chacun a les siennes ; l'histoire et le Fishodex sont communs.
+## À tous les joueurs, sur le même écran comme en ligne : la bourse, les armes et ce qu'on améliore.
+## Écailles (la monnaie du jeu).
+var scales := 100
+## Armes possédées et leur niveau (voir scripts/weapons.gd). Au début, rien : c'est le marchand qui offre la lance (hud.gd).
+var arms := {}
+var luck := 0
+var bag_slots := 3
+## Ce que vaut une trouvaille de plage.
+const SHELL := 25
+## Ce que vaut une prise, et ce que coûtent les appâts et la trempe, de 1 à 4 joueurs. À quatre, la bourse commune se
+## remplirait quatre fois plus vite : les armes gardent leur prix, et l'équipe avance à peine plus vite qu'un joueur seul
+## (x1,2 à deux, x1,35 à trois, x1,4 à quatre), parce que tout le monde ne pêche pas tout le temps.
+const SHARES := [1.0, 0.6, 0.45, 0.35]
+
+
+func share() -> float:
+	return SHARES[clampi(maxi(Party.size(), Net.team.size()), 1, SHARES.size()) - 1]
+
+
+## Les affaires d'un joueur : son sac, ses appâts, et l'arme qu'il a choisi de tenir. Le reste est commun.
 class Kit:
-	## Armes possédées et leur niveau (voir scripts/weapons.gd), puis celle qui est en main.
-	## Au début, rien : c'est le marchand qui offre la lance (hud.gd).
-	var arms := {}
 	var weapon := ""
-	## Écailles (la monnaie du jeu).
-	var scales := 100
 	## Le sac : une prise par case, {"id", "cm", "mut"}.
 	var bag: Array = []
-	var bag_slots := 3
 	## Case du poisson que le lapin porte à bout de bras, ou -1.
 	var held := -1
 	var shells := 0
-	var luck := 0
 	## Appâts en boîte (scripts/baits.gd), par identifiant, et celui qu'on lancera.
 	var baits := {"ver": 5}
 	var bait := "ver"
 	## Prises que l'arme, trempée dans la lave par Scarabraise, fera encore brûlante.
 	var flame := 0
 
-const KIT := ["shells","luck","bag","bag_slots","arms","weapon","baits","bait","scales","flame"]
+const KIT := ["shells","bag","weapon","baits","bait","flame"]
 ## Une trempe : combien de prises, combien de fois plus de dégâts, et son prix.
 const FLAME_USES := 5
 const FLAME_BOOST := 1.5
@@ -338,30 +377,18 @@ const BAG_COSTS := [200, 500, 1000, 2000, 3500, 6000]
 ## Les affaires de P1 à P4, et de qui l'on parle : world.player, celui qui agit, ou le temps d'un appel (as_player).
 var kits: Array[Kit] = [Kit.new(), Kit.new(), Kit.new(), Kit.new()]
 var whose := 0
-var arms: Dictionary:
-	get: return kits[whose].arms
-	set(v): kits[whose].arms = v
 var weapon: String:
 	get: return kits[whose].weapon
 	set(v): kits[whose].weapon = v
-var scales: int:
-	get: return kits[whose].scales
-	set(v): kits[whose].scales = v
 var bag: Array:
 	get: return kits[whose].bag
 	set(v): kits[whose].bag = v
-var bag_slots: int:
-	get: return kits[whose].bag_slots
-	set(v): kits[whose].bag_slots = v
 var held: int:
 	get: return kits[whose].held
 	set(v): kits[whose].held = v
 var shells: int:
 	get: return kits[whose].shells
 	set(v): kits[whose].shells = v
-var luck: int:
-	get: return kits[whose].luck
-	set(v): kits[whose].luck = v
 var baits: Dictionary:
 	get: return kits[whose].baits
 	set(v): kits[whose].baits = v
@@ -386,12 +413,62 @@ func as_player(seat: int, what: Callable) -> Variant:
 	return said
 
 
-## L'équipe grandit : celui qui arrive a déjà la lance, si le marchand l'a donnée.
+## Les armes sont à tous : qui n'en a pas en main prend la lance, si le marchand l'a donnée.
 func equip_all() -> void:
 	for kit in kits:
-		if not kits[0].arms.is_empty() and kit.arms.is_empty():
-			kit.arms = {"lance": 1}
-			kit.weapon = "lance"
+		if not arms.has(kit.weapon):
+			kit.weapon = "lance" if arms.has("lance") else ""
+
+
+# --- En ligne, la partie de P1 ----------------------------------------------------
+
+## Toute l'avancée de P1, que suivent ceux qui le rejoignent (net.gd, scripts/common.gd). Le reste est à chacun.
+const COMMON := ["scales","arms","luck","bag_slots","catches","best","totals","forms","records","unlocked","curios","shop_gift","tutorial_done","discovered","stops","quest","given","cave_open","office_open","gps","bosses","greeted","eggs","brood","zones","shut","items","computer","story","ending_seen","picked_today","shaken_today"]
+## On joue dans la partie d'un ami : la progression en mémoire est la sienne, et n'entre jamais dans ma sauvegarde.
+## Seul load_profile() en revient, en relisant la mienne.
+var guest := false
+## Mes affaires quand je joue chez un ami, à part de celles de ma partie.
+var satchel := Kit.new()
+
+
+## L'avancée en ce moment, à part : la changer ne change rien au jeu.
+func common() -> Dictionary:
+	var all := {}
+	for key: String in COMMON:
+		all[key] = get(key)
+	# Par identifiant, comme dans la sauvegarde.
+	all.unlocked = {}
+	for i in unlocked.size():
+		if unlocked[i]:
+			all.unlocked[FishDB.get_fish(i).id] = true
+	return all.duplicate(true)
+
+
+func follow_common(all: Dictionary) -> void:
+	for key: String in COMMON:
+		if key != "unlocked":
+			set(key, all[key].duplicate() if all[key] is Dictionary else all[key])
+	for i in unlocked.size():
+		var id: String = FishDB.get_fish(i).id
+		if all.unlocked.has(id) and not unlocked[i] and not id in fresh:
+			fresh.append(id)
+		unlocked[i] = all.unlocked.has(id)
+	equip_all()
+	changed.emit()
+
+
+## J'entre dans la partie de P1, avec mes affaires à moi.
+func visit(all: Dictionary, today: int) -> void:
+	guest = true
+	whose = 0
+	kits = [satchel, Kit.new(), Kit.new(), Kit.new()]
+	pending = {}
+	pick_log = []
+	day = today
+	follow_common(all)
+	# Ce qu'on savait déjà là-bas n'est pas nouveau.
+	fresh = []
+	changed.emit()
 
 
 func reserve(index: int, lake: int, size := 1.0, mut := 0) -> void:
@@ -415,7 +492,7 @@ func collect() -> void:
 	add_fish(index, int(fish.lake), int(fish.cm), int(fish.mut))
 
 
-## shortcut: les boss ne comptent pas encore, deux combats sur trois manquent ; retirer is_boss quand on pourra les battre.
+## Les boss ne comptent pas : l'histoire les donne tous, ce qui reste à compléter, c'est la pêche.
 func dex_complete() -> bool:
 	_ensure_dex()
 	return range(unlocked.size()).all(func(i): return unlocked[i] or FishDB.is_boss(i))
@@ -427,7 +504,7 @@ func has_form(index: int, mut: int) -> bool:
 
 
 ## Le Fishodex en pour cent : 100 quand chaque espèce y est, sous n'importe quelle variante, puis jusqu'à 200 avec toutes
-## les variantes. Les boss n'en ont pas, et ne comptent pas encore (dex_complete).
+## les variantes. Les boss n'en ont pas, et ne comptent pas (dex_complete).
 func dex_percent() -> int:
 	_ensure_dex()
 	var all := range(unlocked.size()).filter(func(i): return not FishDB.is_boss(i))
@@ -468,6 +545,7 @@ func record_fish(index: int, lake: int, cm: int, mut := 0) -> void:
 		records[str(lake)] = lake_count(lake) + 1
 	save()
 	fish_caught.emit(index)
+	fish_landed.emit(id_fish, lake)
 
 
 func lake_count(lake: int) -> int:
@@ -500,10 +578,10 @@ func _ensure_dex() -> void:
 func price(fish: Dictionary) -> int:
 	var i := FishDB.index_of(fish.id)
 	var size := float(fish.cm) / float(FishDB.get_fish(i).cm)
-	return maxi(1, roundi(FishDB.stats(i).price * pow(size, 1.5) * FishDB.MUTATIONS[fish.mut].value))
+	return maxi(1, roundi(FishDB.stats(i).price * pow(size, 1.5) * FishDB.MUTATIONS[fish.mut].value * share()))
 
 func total_value() -> int:
-	var total := 25 * shells
+	var total := roundi(SHELL * share()) * shells
 	for fish in bag:
 		total += price(fish)
 	return total
@@ -538,18 +616,24 @@ func _drop(slot: int) -> void:
 
 ## Ce que demande Scarabert à chaque étape : de quoi faire la pioche, un morceau à la fois, puis (AT_FORGE) d'aller la
 ## forger chez Scarabraise, puis le cœlacanthe. À QUEST_DONE, le gué est sorti de l'eau.
-const QUESTS := [{}, {"poisson_pierre": 2}, {"koi_magma": 1}, {"murene_merguez": 1}, {}, {"coelacanthe_obsidienne": 1}]
+## Les poissons et leur nombre se changent dans quetes.txt.
+const STEPS := ["debut", "fer", "feu", "manche", "forge", "dormeur", "fini"]
 const AT_FORGE := 4
 const QUEST_DONE := 6
+
+## Ce qu'il demande à cette étape : identifiant → nombre.
+func wanted(step := quest) -> Dictionary:
+	return Textes.fish("scarabert." + STEPS[step])
+
 
 ## Ce qu'il attend encore : identifiant → nombre.
 func quest_left() -> Dictionary:
 	var left := {}
-	if quest < QUESTS.size():
-		for id: String in QUESTS[quest]:
-			var n: int = QUESTS[quest][id] - int(given.get(id, 0))
-			if n > 0:
-				left[id] = n
+	var all := wanted()
+	for id: String in all:
+		var n: int = all[id] - int(given.get(id, 0))
+		if n > 0:
+			left[id] = n
 	return left
 
 ## Cases du sac qu'on peut lui donner, les prises les moins chères d'abord.
@@ -572,7 +656,7 @@ func hand_over() -> bool:
 	for i in slots:
 		given[bag[i].id] = int(given.get(bag[i].id, 0)) + 1
 		_drop(i)
-	var complete: bool = quest in range(1, QUESTS.size()) and quest_left().is_empty()
+	var complete: bool = quest in range(1, QUEST_DONE) and quest_left().is_empty()
 	if complete:
 		quest += 1
 		given = {}
@@ -603,9 +687,9 @@ func hold(slot: int) -> void:
 func cost(what: String) -> int:
 	match what:
 		"luck": return (luck+1)*500 if luck < 5 else -1
-		"flame": return FLAME_PRICE if flame < FLAME_USES else -1
+		"flame": return roundi(FLAME_PRICE * share()) if flame < FLAME_USES else -1
 		"bag": return BAG_COSTS[bag_slots-3] if bag_slots-3 < BAG_COSTS.size() else -1
-	return Baits.LIST[what].price if Baits.LIST.has(what) and what != Baits.FREE else -1
+	return roundi(Baits.LIST[what].price * share()) if Baits.LIST.has(what) and what != Baits.FREE else -1
 
 func buy(what: String) -> void:
 	var due := cost(what)
@@ -672,7 +756,7 @@ func slot() -> int:
 ## Ce qu'il y a dans cette partie, sans l'ouvrir ; vide si elle attend encore son histoire.
 func peek(i: int) -> Dictionary:
 	var blank: Node = get_script().new()
-	var seen := {"hero": hero, "mates": mates, "day": day, "scales": kits[0].scales, "species": unlocked.count(true)}
+	var seen := {"hero": hero, "mates": mates, "day": day, "scales": scales, "species": unlocked.count(true)}
 	var found := started()
 	if i != slot():
 		var cfg := _read(slot_file(i))
@@ -690,7 +774,9 @@ func peek(i: int) -> Dictionary:
 
 ## Change de partie. Les réglages sont ceux du joueur, pas de la partie : ils le suivent.
 func open_slot(i: int) -> void:
-	if i != slot():
+	if i == slot() and guest:
+		load_profile()
+	elif i != slot():
 		save()
 		var cfg := _read(slot_file(i))
 		_put_settings(cfg)
@@ -735,6 +821,7 @@ func new_game() -> void:
 		if not key in KIT:
 			set(key, blank.get(key))
 	kits = blank.kits
+	satchel = blank.satchel
 	blank.free()
 	unlocked.fill(false)
 	save()
@@ -751,6 +838,7 @@ func _read(file: String) -> ConfigFile:
 func load_profile() -> void:
 	_ensure_dex()
 	whose = 0
+	guest = false
 	var cfg := _read(profile)
 	for i in FishDB.count():
 		var id: String = FishDB.get_fish(i).id
@@ -768,7 +856,7 @@ func load_profile() -> void:
 	effects = clampi(int(cfg.get_value("audio", "effects", 85)), 0, 100)
 	mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse", 0.15)), 0.04, 0.4)
 	motion = cfg.get_value("input", "motion", true) == true
-	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses","forms","eggs"]:
+	for key in ["best","totals","picked_today","shaken_today","bindings","curios","discovered","stops","given","bosses","forms","eggs","zones","shut","items","story"]:
 		var value: Variant = cfg.get_value("village",key,{})
 		set(key,value if value is Dictionary else {})
 	# Avant, il suffisait d'entrer dans une région pour en chasser les nuages : ses lacs étaient notés « false ».
@@ -784,9 +872,23 @@ func load_profile() -> void:
 		quest = [0, 1 if stones < 2 else 3 if given.has("koi_magma") else 2, AT_FORGE + 1, QUEST_DONE][mini(quest,3)]
 		given = {"poisson_pierre": stones} if quest == 1 and stones else {}
 	brood = clampi(int(cfg.get_value("village","brood",0)),0,2)
-	kits = [Kit.new(), Kit.new(), Kit.new(), Kit.new()]
+	computer = clampi(int(cfg.get_value("village","computer",0)),SHEET,WATCHED)
+	# Battu avant que les portes existent : sa braise est à nous quand même.
+	if int(bosses.get("croque_magma",0)) == 2:
+		items.braise = true
+	# La lanterne de venin est devenue la lampe du casque.
+	if items.erase("lanterne"):
+		items.casque = true
+	scales = maxi(0, int(cfg.get_value("game", "scales", 100)))
+	luck = 0
+	bag_slots = 3
+	arms = {}
+	satchel = Kit.new()
+	kits = [satchel, Kit.new(), Kit.new(), Kit.new()]
+	_load_kit(cfg, "away")
+	kits[0] = Kit.new()
 	for i in kits.size():
-		as_player(i, _load_kit.bind(cfg, "village" if i == 0 else "p%d" % (i + 1), "game" if i == 0 else "p%d" % (i + 1)))
+		as_player(i, _load_kit.bind(cfg, "village" if i == 0 else "p%d" % (i + 1)))
 	if cfg.has_section_key("game","level") and not cfg.has_section_key("village","arms"):
 		_convert(cfg)
 	for i in FishDB.count():
@@ -842,11 +944,13 @@ func load_profile() -> void:
 	changed.emit()
 
 
-## Les affaires d'un joueur : celles de P1 sont restées là où elles étaient avant la coop.
-func _load_kit(cfg: ConfigFile, part: String, purse: String) -> void:
-	scales = maxi(0, int(cfg.get_value(purse, "scales", 100)))
+## Les affaires d'un joueur : celles de P1 sont restées là où elles étaient avant la coop. Avant, chacun avait aussi sa
+## bourse et ses armes : elles rejoignent celles de tous, sans que rien ne se perde.
+func _load_kit(cfg: ConfigFile, part: String) -> void:
+	scales += maxi(0, int(cfg.get_value(part, "scales", 100)) - 100)
+	luck = maxi(luck, clampi(int(cfg.get_value(part,"luck",0)),0,5))
+	bag_slots = maxi(bag_slots, clampi(int(cfg.get_value(part,"bag_slots",3)),3,3+BAG_COSTS.size()))
 	shells = maxi(0,int(cfg.get_value(part,"shells",0)))
-	luck = clampi(int(cfg.get_value(part,"luck",0)),0,5)
 	flame = clampi(int(cfg.get_value(part,"flame",0)),0,FLAME_USES)
 	var box: Variant = cfg.get_value(part,"baits",{"ver": 5})
 	baits = {}
@@ -856,17 +960,14 @@ func _load_kit(cfg: ConfigFile, part: String, purse: String) -> void:
 	bait = str(cfg.get_value(part,"bait","ver"))
 	if not Baits.LIST.has(bait) or not Baits.owned(bait):
 		bait = Baits.FREE
-	bag_slots = clampi(int(cfg.get_value(part,"bag_slots",3)),3,3+BAG_COSTS.size())
 	for fish in cfg.get_value(part,"bag",[]):
 		if fish is Dictionary and FishDB.index_of(str(fish.get("id",""))) >= 0:
 			bag.append({"id": str(fish.id), "cm": maxi(1,int(fish.get("cm",1))), "mut": clampi(int(fish.get("mut",0)),0,3)})
 	var owned: Variant = cfg.get_value(part,"arms",{})
 	for id in Weapons.LIST:
 		if owned is Dictionary and int(owned.get(id,0)) > 0:
-			arms[id] = mini(int(owned[id]), Weapons.MAX_LEVEL)
+			arms[id] = clampi(int(owned[id]), int(arms.get(id,0)), Weapons.MAX_LEVEL)
 	weapon = str(cfg.get_value(part,"weapon",""))
-	if not arms.has(weapon):
-		weapon = arms.keys()[0] if arms else ""
 
 
 ## Anciennes sauvegardes : longueurs notées en pour cent.
@@ -910,6 +1011,9 @@ func save_soon() -> void:
 func save() -> void:
 	if not loaded:
 		return
+	if guest:
+		_save_guest()
+		return
 	var cfg := ConfigFile.new()
 	for i in FishDB.count():
 		cfg.set_value("dex", FishDB.get_fish(i).id, unlocked[i])
@@ -917,15 +1021,30 @@ func save() -> void:
 	for key in PROGRESS:
 		cfg.set_value("village",key,kits[0].get(key) if key in KIT else get(key))
 	for i in range(1, kits.size()):
-		for key in KIT:
-			cfg.set_value("p%d" % (i + 1), key, kits[i].get(key))
+		_put_kit(cfg, "p%d" % (i + 1), kits[i])
+	_put_kit(cfg, "away", satchel)
 	_put_settings(cfg)
-	cfg.set_value("game", "scales", kits[0].scales)
+	cfg.set_value("game", "scales", scales)
 	cfg.set_value("game", "catches", catches)
 	cfg.set_value("game", "lakes", records)
 	cfg.set_value("game", "pending", pending)
 	changed.emit()
 	_write(cfg)
+
+
+## Chez un ami, la partie en mémoire est la sienne : dans ma sauvegarde, seules mes affaires de voyage et mes réglages changent.
+func _save_guest() -> void:
+	_elapsed = 0
+	changed.emit()
+	var cfg := _read(profile)
+	_put_kit(cfg, "away", satchel)
+	_put_settings(cfg)
+	_write(cfg)
+
+
+func _put_kit(cfg: ConfigFile, part: String, kit: Kit) -> void:
+	for key in KIT:
+		cfg.set_value(part, key, kit.get(key))
 
 
 func _put_settings(cfg: ConfigFile) -> void:
@@ -965,7 +1084,7 @@ func rebind(action: String, key: int) -> void:
 const PAD_NAMES := {
 	"move_forward": "Stick G", "move_back": "Stick G", "move_left": "Stick G", "move_right": "Stick G",
 	"jump": "A", "interact": "X", "fishodex": "↑", "map": "←", "curios": "→", "pause": "Menu",
-	"sprint": "RT", "back": "B", "shoot": "A", "skip_hour": "",
+	"sprint": "RT", "clac": "LT", "back": "B", "shoot": "A", "skip_hour": "",
 	"bait": "↓", "bag": "L3", "hold_prev": "LB", "hold_next": "RB", "quests": "R3",
 }
 ## Ce qui s'écrit autrement sur les manettes PlayStation et Switch, dans l'ordre de Pad.Kind.

@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/harpon.glb" id="1_xkryo"]
+
+[sub_resource type="Animation" id="Animation_3s81a"]
+length = 0.85
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/Harpon:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.03, 0.55, 0.78, 0.85),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0.27), Vector3(0, -1.2, 0.27), Vector3(0, -1.6, 0.27), Vector3(0, 0.12, 0.27), Vector3(0, 0, 0.27)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/Harpon:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.03, 0.55),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7),
+"update": 0,
+"values": [true, false, true]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_imcik"]
+_data = {
+&"tir": SubResource("Animation_3s81a")
+}
+
+[node name="Harpon" type="Node3D" unique_id=1246422466]
+
+[node name="Modele" type="Node3D" parent="." unique_id=681200997 instance=ExtResource("1_xkryo")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=1236073714]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.3, 0.27)
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=915356999]
+libraries/ = SubResource("AnimationLibrary_imcik")

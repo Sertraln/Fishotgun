@@ -15,6 +15,8 @@ const MOUTH := 10.5
 const END := 47.0
 const ROCK: Array[Color] = [Color("6d5a5c"), Color("5a4650"), Color("3c2f3b")]
 
+## Ses pierres : les autres arènes ont les leurs (arenes.gd).
+var stones: Array = ROCK
 ## Tout ce qui est derrière la corniche : caché pendant le combat, la caméra est à sa place.
 var back: Node3D
 var lava_light: OmniLight3D
@@ -314,7 +316,7 @@ func splash(at: Vector3, force := 1.0, quiet := false) -> void:
 
 ## Un boulet de pierre se détache de la voûte.
 func drop(at: Vector3, big := 1.0, high := 13.0) -> void:
-	var rock := _rock(self, randi() % 7, at + Vector3.UP * high, Vector3.ONE * big, ROCK[randi() % 2])
+	var rock := _rock(self, randi() % 7, at + Vector3.UP * high, Vector3.ONE * big, stones[randi() % 2])
 	rock.add_to_group("eboulis")
 	var time := sqrt(2.0 * high / 16.0)
 	var fall := rock.create_tween()

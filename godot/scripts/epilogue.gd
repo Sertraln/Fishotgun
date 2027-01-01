@@ -94,7 +94,7 @@ func behind_the_tree(focus: Vector3) -> void:
 	var turn := create_tween()
 	turn.tween_method(circle, 0.0, 1.0, 5.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await turn.finished
-	await don.speak("Et une famille de plus…")
+	await don.speak(Textes.one("don.une_de_plus"))
 	await _strike(tree)
 	await _gloat()
 
@@ -225,7 +225,7 @@ func _gloat() -> void:
 	don.gaze = Vector3(0.10, 0, 0.07)
 	don.squint = 0.4
 	await _pause(0.7)
-	await don.speak("Le paradis vous attend au Terminus…")
+	await don.speak(Textes.one("don.paradis"))
 	_glint()
 	await _pause(0.95)
 	don.steady = false
@@ -340,7 +340,7 @@ func take_the_road() -> void:
 	Music.sfx("knock")
 	gps.write("C'est parti !")
 	await _pause(0.55)
-	Music.sfx("bus")
+	Music.play_file(START, -9.0)
 	Music.play_cutscene("res://assets/music/flying_away_bossa.mp3")
 	for id in ["Corps", "Tete", "Queue"]:
 		don.bits[id].show()
@@ -372,18 +372,13 @@ func _beside(car: Node3D) -> void:
 	near.call(seen.call(Vector3(5.5, 2.1, -2.8), Vector3(0, 1.55, 0.05)), 4.0)
 	await _pause(0.7)
 	don.gaze = Vector3(0, -0.12, 0)
-	await Dialogue.say("Autoradio", ["…un Fishobus a percuté un sapin. À bord, les quatre petits de la famille Clapier.",
-		"Pruneau, Civet, Terrine et Moutarde fêtaient leurs dix-huit ans. Ils partaient voir le Terminus.",
-		"Tout le village est sous le choc. « Ils n'avaient jamais été aussi heureux », nous dit le marchand.",
-		"Au terrier, leur grand-mère a laissé la lumière allumée, et quatre bols de soupe sur la table.",
-		"« Un simple accident », conclut la gendarmerie. C'est le onzième de ce mois-ci.",
-		"Et comme d'habitude, les lapins à bord ont disparu. Curieux phénomène. Enfin, voilà. La météo des lacs."], 1.5)
+	await Dialogue.say("Autoradio", Textes.lines("fin.autoradio"), 1.5)
 	_road.waiting = false
 	near.call(seen.call(Vector3(3.0, 2.05, -1.25), Vector3(0, 1.86, -0.1)), 3.6)
 	don.gaze = Vector3(-0.05, -0.55, 0.05)
 	don.squint = 0.45
 	await _pause(0.4)
-	await don.speak("Quel dommage…")
+	await don.speak(Textes.one("don.dommage"))
 	await don.laugh(5)
 	# On ne quitte pas la voiture avant d'avoir vu la neige.
 	while car.position.x < Voyage.WHITE + 22.0:
@@ -432,7 +427,7 @@ func drop_the_gift(home: Node3D) -> void:
 	_cut(_shot(home, Vector3(-3.4, 1.5, 11.4), Vector3(1.0, 1.3, 4.6)), 46.0)
 	_glide(_shot(home, Vector3(-2.8, 1.45, 10.8), Vector3(0.6, 1.25, 4.7)), 5.0)
 	await _pause(0.5)
-	await don.speak("Bonne pêche, petit lapin.")
+	await don.speak(Textes.one("don.bonne_peche"))
 	# Il ouvre simplement la main.
 	don.held.erase(gift)
 	don.gesture("G", "ballant", 0.7)
@@ -457,7 +452,7 @@ func drop_the_gift(home: Node3D) -> void:
 	await don.stroll([home.to_global(Vector3(3.3, 0, 6.9)), car.to_global(Vector3(2.35, 0, 0.35))] as Array[Vector3])
 	await _climb_in(car)
 	await _pause(0.45)
-	Music.sfx("bus")
+	Music.play_file(LEAVE, -5.0)
 	_roll(car, 30.0, 3.0, Tween.TRANS_QUAD, Tween.EASE_IN, true).finished.connect(car.hide)
 	await _pause(1.5)
 	_glide(_shot(home, Vector3(-2.5, 1.5, 11.0), Vector3(0.7, 1.2, 4.6)), 1.8)
@@ -513,7 +508,7 @@ func _open_the_trunk(home: Node3D, car: Node3D) -> void:
 		gift.global_position.y += 0.35 * sin(t * PI)
 		arm.now = holds.call(gift.global_transform), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).finished
 	don.grip(gift, "D")
-	await don.speak("Au suivant !")
+	await don.speak(Textes.one("don.au_suivant"))
 
 
 ## Il est devant la porte, le livre tenu par la tranche, la couverture vers nous. Rend le livre.

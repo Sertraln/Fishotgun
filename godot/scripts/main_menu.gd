@@ -296,7 +296,7 @@ func _settings() -> void:
 func launch(slot: int) -> void:
 	if not ready_to_play or Transition.busy or active:
 		return
-	if slot == _built:
+	if slot == _built and (not Net.on() or Net.hosting()):
 		Game.open_slot(slot)
 		await Transition.play(begin)
 	else:
@@ -305,7 +305,7 @@ func launch(slot: int) -> void:
 
 ## La partie chargée commence, ou reprend. À appeler pendant un fondu.
 func begin() -> void:
-	var first_day := not Game.started()
+	var first_day: bool = not Net.team[0].chosen if Net.on() else not Game.started()
 	# En ligne, ceux qui commencent leur histoire la commencent ensemble.
 	if first_day and Net.on():
 		Transition.wait_for(Net.missing)

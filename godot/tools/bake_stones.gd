@@ -11,7 +11,7 @@ extends SceneTree
 ##   2 à 4 = six côtés, deux par pixel : pied de la perpendiculaire abaissée du centre.
 ## stone_cells : pour chaque mètre carré vu de dessus, jusqu'à quatre numéros de pierre (0 = aucune).
 
-const SPAN := 600 # mètres couverts, centrés sur l'origine (les montagnes du lointain restent unies)
+const SPAN := 680 # mètres couverts, centrés sur l'origine (les montagnes du lointain restent unies)
 const ROW := 128 # pierres par ligne de la liste
 const SIDES := 6
 const TRIES := 200000
@@ -59,13 +59,12 @@ func _steep(p: Vector3, facet: float) -> float:
 
 
 func _scatter() -> void:
-	var terrain: MeshInstance3D = world.get_node("Terrain")
-	var faces := terrain.mesh.get_faces()
+	var faces := PackedVector3Array()
+	for square: MeshInstance3D in world.get_node("Terrain/Land").get_children():
+		faces.append_array(square.global_transform * square.mesh.get_faces())
 	var spots := PackedInt32Array()
 	var upto := PackedFloat32Array()
 	var total := 0.0
-	for i in faces.size():
-		faces[i] = terrain.global_transform * faces[i]
 	for i in range(0, faces.size(), 3):
 		var out := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
 		if out.length() < 1e-6:
@@ -73,6 +72,9 @@ func _scatter() -> void:
 		var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
 		var facet := 1.0 - absf(out.normalized().y)
 		if maxf(absf(middle.x), absf(middle.z)) > SPAN / 2 - 4:
+			continue
+		# Le shader ne montre ces pierres que dans le village et sur ses pentes.
+		if Pays.zone(middle.x, middle.z) != Pays.CENTRE and Pays.border(middle.x, middle.z) > 8.0:
 			continue
 		if maxf(_steep(middle, facet), facet) > 0.13 and middle.y > world.WATER_LEVEL - 1.5:
 			total += out.length() * 0.5
@@ -125,8 +127,8 @@ func _try_stone(p: Vector3, n: Vector3, size: float) -> void:
 			return
 		var at := p + u * c.x + v * c.y
 		corners.append(at)
-		var h: Variant = world.ground_height(at.x, at.z)
-		if h == null or absf((h - at.y) * n.y) > 0.30 * size + 0.05:
+		var h := Pays.height(at.x, at.z)
+		if absf((h - at.y) * n.y) > 0.30 * size + 0.05:
 			refused["pli"] += 1
 			return
 	# De la place autour ? On compare à plat avec les pierres des cases voisines.

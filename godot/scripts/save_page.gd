@@ -161,29 +161,29 @@ func _door() -> void:
 	var make := Ink.scrap(_sheet, 40, 160, 440, 356)
 	var enter := Ink.scrap(_sheet, 500, 160, 480, 356)
 	for one: Array in [[make, "Créer la partie", "Tu es P1. Tu reçois un code à donner à tes amis : ils te rejoignent, et tu lances la partie."],
-			[enter, "Rejoindre un ami", "Tape le code qu'il t'a donné."]]:
+			[enter, "Rejoindre un ami", "Tape son code. Tu joues dans sa partie, la tienne ne bouge pas."]]:
 		Ink.label(one[0], one[1], 28, Ink.RUST).position = Vector2(26, 18)
 		var told := Ink.label(one[0], "", 19, Ink.INK)
 		told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		Ink.place(told, 26, 62, one[0].size.x - 52, 90)
+		Ink.place(told, 26, 56, one[0].size.x - 52, 90)
 		told.text = one[2]
 	var go := Ink.button(_sheet, "Créer", func():
 		_said.text = "Je prépare ton code…"
 		Net.host(), Ink.GOLD, 26)
 	go.name = "Creer"
 	Ink.place(go, 66, 430, 388, 60)
-	_typed = _field(526, 252, 268, "", 13)
+	_typed = _field(526, 264, 268, "", 13)
 	_typed.name = "Code"
 	_typed.placeholder_text = "ABCD-1234-XYZ"
 	_typed.add_theme_font_size_override("font_size", 23)
-	_typed.size.y = 58
+	_typed.size.y = 50
 	_typed.text_changed.connect(func(copy: String):
 		_typed.text = Net.tidy(copy)
 		_typed.caret_column = _typed.text.length())
 	_typed.text_submitted.connect(func(_copy): _join())
 	var paste := Ink.button(_sheet, "Coller", func():
 		_typed.text = Net.tidy(DisplayServer.clipboard_get()), Color("e6d3a4"), 19)
-	Ink.place(paste, 806, 256, 148, 50)
+	Ink.place(paste, 806, 264, 148, 48)
 	_tiles.clear()
 	# Sans clavier, on compose le code signe par signe.
 	for k in Net.LETTERS.length() + 1 if Pad.showing() else 0:
@@ -272,7 +272,7 @@ func _lobby() -> void:
 	told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	told.add_theme_constant_override("line_spacing", -2)
 	Ink.place(told, 566, 18, 352, 96)
-	told.text = "Chacun joue sa propre partie, dans le même village. Personne n'abîme la sauvegarde des autres." if not Net.hosting() \
+	told.text = "Tu joues dans la partie de P1 : zones, écailles, armes et améliorations sont à tout le monde. Ton sac et tes appâts sont à toi." if not Net.hosting() \
 		else {"internet": "Il marche partout. Il contient ton adresse internet : ne le donne qu'à tes amis.",
 			"retour": "Il contient ton adresse internet : ne le donne qu'à tes amis. Si l'un d'eux reste bloqué dehors, son jeu lui affiche un code de retour, à taper en bas à droite.",
 			"maison": "Il marche pour ceux qui sont sur le même réseau que toi."}[Net.reach]
@@ -296,11 +296,11 @@ func _lobby() -> void:
 			Ink.place(Ink.label(card, "?", 58, Ink.FADED, HORIZONTAL_ALIGNMENT_CENTER), 78, 54, 70, 76)
 		Ink.place(Ink.label(card, one.name if one.name else "Joueur %d" % (i + 1), 21, Ink.INK, HORIZONTAL_ALIGNMENT_CENTER), 0, 142, 226, 30)
 		var twin: bool = one.chosen and Net.team.any(func(other): return other != one and other.chosen and other.hero == one.hero)
-		if i == mine and twin:
-			var swap := Ink.button(card, "Autre lapin", func():
-				Party.give(0, range(4).filter(func(h): return not Net.team.any(func(other): return other.chosen and other.hero == h))[0])
-				Game.save()
-				Net.tell({"hero": Kin.hero()}), Ink.RED, 17)
+		if i == mine and one.chosen and not Net.hosting():
+			# L'histoire de P1 est commencée : pas de panier, on choisit ici, parmi les lapins libres.
+			var swap := Ink.button(card, Kin.title(one.hero) + "  >", func():
+				var next := range(1, 5).map(func(k): return (one.hero + k) % 4)
+				Net.tell({"hero": next.filter(func(h): return not Net.team.any(func(other): return other != one and other.hero == h))[0]}), Ink.RED if twin else Ink.MINT, 17)
 			swap.name = "Autre"
 			Ink.place(swap, 38, 180, 150, 38)
 		else:

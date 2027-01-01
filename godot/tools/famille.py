@@ -647,7 +647,98 @@ def cannelle():
           inner="f2b49a", gun=False, size=0.85, stuff=stuff)
 
 
-FAMILY = {"pruneau": pruneau, "civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman, "cannelle": cannelle}
+def papy():
+    """Papy Râble, le voisin : poil de noisette fané, longue barbe et gros sourcils blancs, chapeau de paille, salopette de jardinier."""
+    denim, seam, snow = "56749a", "e8c67a", "f7f2ea"
+    fur = coat("b39b80", snow, muzzle=snow, tips="8a745e")
+    def dressed(part, p):
+        out = fur(part, p)
+        x, y, z = p[:, 0], p[:, 1], p[:, 2]
+        if part == "body":
+            bib = (z < 0.70) | ((y > 0) & (np.abs(x) < 0.17) & (z < 0.92))
+            out[bib] = rgb(denim)
+            out[bib & (z > 0.665) & (z < 0.70)] = rgb(seam)
+            out[(y > 0.1) & (np.abs(x) < 0.09) & (z > 0.74) & (z < 0.85)] = rgb("46618a")
+        return out
+    def stuff():
+        straw, band = "e6c46e", "b5524a"
+        at, tilt = Vector((0, 0.0, 1.95)), turn_x(0.10)
+        # Le bord passe devant les oreilles, qui pendent dessous.
+        brim = [patch(lambda u, v: at + tilt @ Vector(((0.30 + 0.34 * v) * math.cos(math.tau * u), (0.28 + 0.32 * v) * math.sin(math.tau * u), 0.035 * math.sin(math.tau * u * 5) * v - 0.05 * v)), straw, 60, 5)]
+        brim.append(ball(at + Vector((0, 0, 0.05)), (0.33, 0.31, 0.24), straw, u=26, v=14))
+        brim.append(tube([at + tilt @ Vector((0.337 * math.cos(a), 0.317 * math.sin(a), 0.055)) for a in [math.tau * i / 28 for i in range(29)]], 0.034, band, sides=8))
+        for r, z in ((0.44, -0.012), (0.55, -0.030), (0.635, -0.048)):
+            brim.append(tube([at + tilt @ Vector((r * math.cos(a), r * 0.945 * math.sin(a), z + 0.035 * math.sin(a * 5) * (r - 0.30) / 0.34)) for a in [math.tau * i / 60 for i in range(61)]], 0.011, "c99f49", sides=5))
+        # La barbe : des mèches qui partent des joues et se rejoignent en pointe sur le ventre.
+        beard = []
+        for x, long, thick in ((-0.27, 0.20, 0.07), (-0.18, 0.33, 0.085), (-0.07, 0.43, 0.09), (0.07, 0.45, 0.09), (0.18, 0.34, 0.085), (0.27, 0.21, 0.07)):
+            top = HEAD.front(x, 1.225 + 0.25 * abs(x), 0.0)
+            tip = Vector((x * 0.45, top.y + 0.02, top.z - long))
+            beard.append(lock((top, Vector((x * 0.95, top.y + 0.09, top.z - long * 0.45)), tip), [thick * 0.7, thick, thick * 0.95, thick * 0.6, 0.008], snow))
+        for s in (-1, 1):
+            beard.append(tube([HEAD.front(x * s, z, 0.035) for x, z in ((0.008, 1.335), (0.085, 1.345), (0.175, 1.310), (0.255, 1.255))], [0.030, 0.052, 0.042, 0.006], snow, sides=9))
+        brows = []
+        for s in (-1, 1):
+            brows.append(tube([HEAD.front(x * s, z, 0.030) for x, z in ((0.075, 1.655), (0.155, 1.690), (0.245, 1.675), (0.310, 1.615))], [0.020, 0.042, 0.038, 0.006], snow, sides=9))
+        straps = []
+        for s in (-1, 1):
+            straps.append(tube([clear(Vector((0.13 * s, y, z)), 0.016, "body", snug=True) for y, z in ((0.33, 0.90), (0.28, 0.98), (0.12, 1.05), (-0.12, 1.05), (-0.28, 0.92), (-0.33, 0.70))], 0.026, denim, sides=7))
+            straps.append(ball(clear(Vector((0.13 * s, 0.33, 0.89)), 0.030, "body", snug=True), (0.030, 0.018, 0.030), seam, u=10, v=6))
+        bpy.data.objects.remove(bpy.data.objects["ears"])
+        def sway(p):
+            k = 0.35 * max(0.0, min(1.0, (abs(p.x) - 0.36) / 0.2))
+            return {"Os": 1 - k, "Os.001." + ("L" if p.x > 0 else "R"): k}
+        ears = [e for s in (-1, 1) for e in lop(s, "b39b80", "8a745e", "ddb7a4")]
+        return {"ears": (sway, ears), "Tete_3chapeau": ("Os", brim), "Tete_1barbe": ("Os", beard), "Tete_2sourcils": ("Os", brows), "Bretelles": ("Os.007", straps)}
+    dress("papy", dressed, {"mouth": "hidden"}, inner="ddb7a4", gun=False, size=0.95, plump=1.06, stuff=stuff)
+
+
+def romarin():
+    """Romarin, le jeune voyageur du désert : poil de sable, bob sur la tête, un brin de romarin dedans, et l'appareil photo au cou."""
+    def stuff():
+        cloth, band, strap = "e9dcc0", "5f8f6a", "7a4a2e"
+        at, tilt = Vector((0, 0.02, 1.93)), turn_x(0.06)
+        # Le bob passe entre les oreilles, bord baissé.
+        hat = [ball(at + Vector((0, 0, 0.03)), (0.335, 0.325, 0.205), cloth, u=26, v=14)]
+        hat.append(patch(lambda u, v: at + tilt @ Vector(((0.325 + 0.15 * v) * math.cos(math.tau * u), (0.315 + 0.15 * v) * math.sin(math.tau * u), 0.0 - 0.085 * v)), cloth, 40, 4))
+        hat.append(tube([at + tilt @ Vector((0.342 * math.cos(a), 0.332 * math.sin(a), 0.022)) for a in [math.tau * i / 28 for i in range(29)]], 0.034, band, sides=8))
+        hat.append(tube([at + tilt @ Vector((0.475 * math.cos(a), 0.465 * math.sin(a), -0.086)) for a in [math.tau * i / 36 for i in range(37)]], 0.016, "cdbd98", sides=6))
+        # Le brin de romarin, planté dans le ruban.
+        stem = curve((0.24, 0.26, 1.95), (0.30, 0.30, 2.12), (0.40, 0.27, 2.26), 7)
+        hat.append(tube(stem, 0.012, "5a6a3e", sides=6))
+        for i, p in enumerate(stem[1:]):
+            for s in (-1, 1):
+                hat.append(ball(p + Vector((0.045 * s, 0.01, 0.025)), (0.045, 0.013, 0.016), "6f9a5c", turn=turn_y(-0.7 * s), u=8, v=6))
+        hat.append(ball(stem[-1], (0.024, 0.024, 0.024), "a9a3e0", u=8, v=6))
+        # Son appareil photo.
+        box = clear(Vector((0, 0.40, 0.86)), 0.075, "body", snug=True)
+        kit = [neck(strap, 0.022, 1.04, 0.262, 7)]
+        for s in (-1, 1):
+            kit.append(tube([clear(Vector((0.13 * s, 0.24, 1.035)), 0.02, "body"), clear(Vector((0.12 * s, 0.32, 0.96)), 0.03, "body"), box + Vector((0.10 * s, 0, 0.05))], 0.015, strap, sides=6))
+        kit.append(ball(box, (0.135, 0.060, 0.090), "3b3f4a", u=18, v=10))
+        kit.append(ball(box + Vector((0, 0.045, 0)), (0.062, 0.050, 0.062), "c9ced8", u=16, v=10))
+        kit.append(ball(box + Vector((0, 0.083, 0)), (0.038, 0.022, 0.038), "4a8fc0", u=14, v=8))
+        kit.append(ball(box + Vector((0.075, 0.02, 0.080)), (0.028, 0.022, 0.018), "e5534b", u=10, v=6))
+        return {"Tete_bob": ("Os", hat), "Appareil": ("Os.007", kit)}
+    dress("romarin", coat("d8bd8c", "fff6e0", socks=0.14, mitts=0.58, muzzle="fff6e0", tips="8a6a42"), {"mouth": "grin", "blush": "f0b49a"},
+          inner="f0b8a0", gun=False, size=0.88, stuff=stuff)
+
+
+def gibelotte():
+    """Gibelotte, l'amie de Papa et Maman, qu'on ne voit qu'en photo : gris-bleu, une marguerite à l'oreille, et son écharpe rouge."""
+    def stuff():
+        wool, cream = "c8372e", "f6ecd8"
+        scarf = [neck(wool, 0.092)]
+        line = curve((0.12, 0.235, 1.03), (0.20, 0.42, 0.88), (0.19, 0.37, 0.58), 11)
+        scarf.append(tube(line, [0.05, 0.068] + [0.076] * 9, wool, sides=10, squash=0.42))
+        for i in (3, 5, 7, 9):
+            scarf.append(tube([line[i], line[i] + (line[i + 1] - line[i]) * 0.62], 0.0795, cream, sides=10, squash=0.45))
+        return {"Tete_fleur": ("Os", daisy((-0.27, 0.27, 1.90), (-0.35, 0.9, 0.45), "fffdf6", "ffc640", 0.135)), "Echarpe": ("Os.007", scarf)}
+    dress("gibelotte", coat("93a0b6", "f1f3f7", socks=0.15, mitts=0.57, muzzle="f1f3f7", tips="66738c"), {"lashes": True, "mouth": "grin", "blush": "f0a0ae"},
+          inner="f0a0ae", gun=False, size=0.96, stuff=stuff)
+
+
+FAMILY = {"gibelotte": gibelotte, "romarin": romarin, "papy": papy, "pruneau": pruneau, "civet": civet, "terrine": terrine, "moutarde": moutarde, "mamie": mamie, "papa": papa, "maman": maman, "cannelle": cannelle}
 if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for who in asked or FAMILY:

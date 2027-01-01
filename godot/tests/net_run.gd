@@ -2,7 +2,9 @@ extends SceneTree
 ## Le multi en ligne, à deux jeux sur la même machine : le premier lance le second, qui le rejoint avec son code.
 ## godot --headless --path . --script tests/net_run.gd
 
-const NOTE := "user://net_run_code.txt"
+## Avec « -- reprise », P1 a déjà une belle avance et P2 une place vide ; sinon, l'histoire commence.
+var reprise := "reprise" in OS.get_cmdline_user_args()
+var NOTE := "user://net_run_code%s.txt" % ("_reprise" if reprise else "")
 
 var net
 var game
@@ -61,6 +63,109 @@ func codes() -> void:
 	check(net._clean({"name": 3, "hero": 99, "ready": "oui", "peer": 5}) == {"hero": 3}, "ce qui vient d'ailleurs est trié")
 
 
+## Avant de se connecter : ce que chacun a dans sa propre partie.
+func prepare() -> void:
+	if me == "P2" and not reprise:
+		game.scales = 777
+		game.arms = {"lance": 1, "fusil": 2}
+		game.weapon = "fusil"
+		game.zones = {"glace": true}
+		game.hero = "civet"
+		game.tutorial_done = true
+		game.catches = 3
+		game.add_fish(5, 0, 40)
+	elif me == "P1" and reprise:
+		game.scales = 5000
+		game.arms = {"lance": 5, "pistolet": 2}
+		game.weapon = "pistolet"
+		game.zones = {"volcan": true}
+		game.stops = {"boutique": true, "volcan": true}
+		game.tutorial_done = true
+		game.fishing_taught = true
+		game.shop_gift = true
+		game.catches = 12
+		game.luck = 2
+		game.unlocked[0] = true
+	game.save()
+
+
+## Ce que l'un gagne, vend ou améliore est à l'autre ; les sacs restent à chacun.
+func share_all() -> void:
+	var fishes = root.get_node("FishDB")
+	if me == "P1":
+		game.zones["volcan"] = true
+		game.scales = 1000
+		game.add_fish(1, 0, 30)
+		await until(func(): return game.unlocked[2], 10.0, "la prise de P2 au Fishodex")
+		check(game.bag.size() == 1 and game.fresh.has(fishes.get_fish(2).id), "les sacs restent à chacun")
+		await until(func(): return game.arms.lance == 2, 10.0, "l'amélioration de P2")
+		check(game.scales == 1000 + int(FileAccess.get_file_as_string(NOTE + ".p2")), "la même bourse")
+		game.bag.clear()
+		net.tell({"ready": false})
+	else:
+		await until(func(): return game.zone_open(1) and game.scales == 1000 and game.unlocked[1], 10.0, "l'avancée de P1")
+		check(game.bag.is_empty(), "le poisson de P1 est à P1")
+		game.add_fish(2, 0, 30)
+		game.add_fish(2, 0, 30)
+		var worth: int = game.price(game.bag[0])
+		game.sell(0)
+		var due: int = load("res://scripts/weapons.gd").cost("lance")
+		game.upgrade("lance")
+		FileAccess.open(NOTE + ".p2", FileAccess.WRITE).store_string(str(worth - due))
+		check(game.scales == 1000 + worth - due and is_equal_approx(game.share(), 0.6), "la vente de P2")
+
+
+## P2 n'a jamais joué, P1 est loin : pas d'histoire à revivre, il arrive avec un lapin libre dans le village de P1.
+func resume(menu, guest: int) -> void:
+	check(net.team.all(func(one): return one.chosen), "pas de panier")
+	if me == "P2":
+		var was: int = net.team[1].hero
+		menu.saves._sheet.get_node_or_null("Lancer")
+		menu.saves.find_child("Autre", true, false).pressed.emit()
+		await until(func(): return net.team[1].hero != was and net.team[1].hero != net.team[0].hero, 10.0, "un autre lapin")
+		net.tell({"ready": true})
+	else:
+		await until(func(): return net.team[1].ready, 20.0, "P2 a choisi")
+		menu.saves._sheet.get_node("Lancer").pressed.emit()
+	await until(func(): return current_scene and current_scene.get("active") and not root.get_node("Transition").busy, 45.0, "la partie reprend")
+	var w = current_scene.world
+	check(not w.has_node("Intro") and not w.interior, "droit au village")
+	check(game.zone_open(1) and not game.zone_open(2) and game.arms == {"lance": 5, "pistolet": 2} and game.scales >= 5000 and game.luck == 2 and game.unlocked.count(true) == 1, "l'avancée de P1")
+	check(game.weapon == ("pistolet" if me == "P1" else "lance") and game.bag.is_empty(), "chacun ses affaires")
+	await until(func(): return w.pals.all.size() == 1 and w.pals.all[0].visible, 30.0, "on se voit")
+	# Les deux dépensent et gagnent au même instant : les comptes tombent juste chez tous.
+	net.tell({"ready": false} if me == "P2" else {"name": "Hôte"})
+	for i in 40:
+		game.scales += 7 if me == "P1" else -3
+		await process_frame
+	var late := Time.get_ticks_msec() + 10000
+	while game.scales != 5160 and Time.get_ticks_msec() < late:
+		await process_frame
+	check(game.scales == 5160, "le même compte : %d" % game.scales)
+	# Un message de travers ne casse rien.
+	var before: Dictionary = game.common()
+	load("res://scripts/common.gd").merge(before, {"scales": "beaucoup", "arms": {"bazooka": 3, "lance": 99}, "luck": 50, "profile": "x", "unlocked": {"licorne": true}, "stops": [1]})
+	check(before.scales == game.scales and before.arms == {"lance": 7, "pistolet": 2} and before.luck == 5 and not before.has("profile") and before.unlocked.size() == 1 and before.stops is Dictionary, "un message de travers")
+	if me == "P1":
+		await create_timer(1.0).timeout
+		await root.get_node("Transition").to_menu()
+		check(game.scales == 5160 and not net.on(), "P1 garde tout")
+		await until(func(): return not OS.is_process_running(guest), 60.0, "P2 fermé")
+		check(FileAccess.get_file_as_string(NOTE) == "P2 OK", "P2 est allé au bout : " + FileAccess.get_file_as_string(NOTE))
+		DirAccess.remove_absolute(NOTE)
+	else:
+		# P1 s'en va : on est ramené chez soi, où l'histoire n'a toujours pas commencé.
+		await until(func(): return not net.on(), 20.0, "le départ de P1")
+		check(game.guest, "pas encore rentré")
+		await until(func(): return not game.guest and current_scene and not current_scene.get("active") and not root.get_node("Transition").busy, 45.0, "le retour chez soi")
+		check(not game.started() and game.peek(0).is_empty() and game.scales == 100 and game.zones.is_empty(), "sa place est toujours libre")
+		FileAccess.open(NOTE, FileAccess.WRITE).store_string("P2 OK")
+	for end in ["", ".bak"]:
+		DirAccess.remove_absolute(game.profile + end)
+	print(me, " NET RUN OK")
+	quit()
+
+
 func run() -> void:
 	net = root.get_node("Net")
 	game = root.get_node("Game")
@@ -69,7 +174,8 @@ func run() -> void:
 	game.profile = "user://net_run_%s_%d.cfg" % [me, Time.get_ticks_usec()]
 	game.load_profile()
 	game.pseudo = "Hôte" if me == "P1" else "Invité"
-	# Une histoire toute neuve pour les deux : ils se retrouvent devant le panier.
+	prepare()
+	# Sans « reprise », P1 commence son histoire : tous deux se retrouvent devant le panier, même P2 qui a déjà joué chez lui.
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 60.0, "l'accueil")
 	var menu = current_scene
@@ -86,7 +192,7 @@ func run() -> void:
 		var note := FileAccess.open(NOTE, FileAccess.WRITE)
 		note.store_string(net.code)
 		note.close()
-		guest = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "tests/net_run.gd", "--", "invite"])
+		guest = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "tests/net_run.gd", "--", "invite"] + (["reprise"] if reprise else []))
 	else:
 		# Un mauvais code le dit, et on peut recommencer.
 		menu.saves._typed.text = "ABCD-1234-ABC"
@@ -100,10 +206,15 @@ func run() -> void:
 	# Sur une machine chargée, P2 apprend d'un coup qui est là et que P1 a lancé : son bouton est alors « Entrer ».
 	check(menu.saves._sheet.has_node("Lancer") == (me == "P1" or net.playing), "seul P1 lance")
 	check(net.team[0].hero != net.team[1].hero, "deux lapins différents au départ")
+	if reprise:
+		await resume(menu, guest)
+		return
 	if me == "P1":
 		menu.saves._sheet.get_node("Lancer").pressed.emit()
-	await until(func(): return menu.active and not root.get_node("Transition").busy, 20.0, "la partie commence")
-	var w = menu.world
+	# Chez P2, le village se reconstruit tel qu'il est chez P1.
+	await until(func(): return current_scene and current_scene.get("active") and current_scene.world.has_node("Intro") and not root.get_node("Transition").busy, 45.0, "la partie commence")
+	var w = current_scene.world
+	check(game.guest == (me == "P2") and game.scales == 100 and game.arms.is_empty() and not game.zone_open(1), "la partie de P1, pas la sienne")
 	check(w.has_node("Intro") and w.pals.all.size() == 1, "l'histoire commence, et l'autre est connu")
 	check(net.scene == "intro" and net.watchers().size() == 2 and net.leading() == (me == "P1"), "la même histoire, menée par P1")
 	# P2 a beau appuyer, sa page ne tourne qu'avec celle de P1.
@@ -162,7 +273,7 @@ func run() -> void:
 	await until(func(): return w.pals.all[0].visible, 15.0, "l'autre dehors")
 	# L'heure de P1 est celle de tous.
 	await until(func(): return absf(game.time_of_day - 14.0) < 0.5, 8.0, "la même heure")
-	# P1 parle au marchand : la scène s'ouvre aussi chez P2, qui voit sa réponse et reçoit sa propre lance.
+	# P1 parle au marchand : la scène s'ouvre aussi chez P2, qui voit sa réponse ; la lance est à tous les deux.
 	talk.past.clear()
 	if me == "P1":
 		await create_timer(1.0).timeout
@@ -176,7 +287,7 @@ func run() -> void:
 		elif talk.active:
 			press(talk)
 		await process_frame
-	check(game.arms.has("lance") and not w.hud._chatting and net.scene == "", "chacun sa lance")
+	check(game.arms == {"lance": 1} and game.weapon == "lance" and not w.hud._chatting and net.scene == "", "une lance en main chacun")
 	check(talk.past.any(func(one): return one[2] == "Ils étaient comment ?"), "la réponse de P1 est dans le journal")
 	# P1 découvre un arrêt pendant que P2 pêche : la scène attend, puis se joue chez les deux, sans déplacer P2.
 	var stop: Node3D = w.bus_stops[0]
@@ -199,6 +310,7 @@ func run() -> void:
 		await process_frame
 	check(stop.known() and not w.travelling and net.scene == "", "l'arrêt est connu des deux")
 	check(me == "P1" or Vector2(from.x - w.players[0].global_position.x, from.z - w.players[0].global_position.z).length() < 1.0, "P2 n'a pas bougé")
+	await share_all()
 	if me == "P1":
 		w.players[0].global_position += Vector3(3, 0.2, 0)
 		var goal: Vector3 = w.players[0].global_position
@@ -215,9 +327,10 @@ func run() -> void:
 	else:
 		await until(func(): return pal._carried != null, 10.0, "le poisson de P1")
 		await until(func(): return net.moves[1].at.distance_to(pal.global_position) < 1.0, 5.0, "il est là où il est")
-		net.leave()
-		await process_frame
-		check(not net.on() and w.pals.all.is_empty() and w.player.controls_enabled, "seul, la partie continue")
+		await root.get_node("Transition").to_menu()
+		check(not net.on() and not game.guest, "P2 rentre chez lui")
+		check(game.scales == 777 and game.arms == {"lance": 1, "fusil": 2} and game.zones == {"glace": true} and game.hero == "civet" and game.bag.size() == 1, "sa partie n'a pas bougé")
+		check(game.satchel.bag.size() == 1 and game.satchel.bag[0].id == root.get_node("FishDB").get_fish(2).id, "son sac de voyage l'attend")
 		FileAccess.open(NOTE, FileAccess.WRITE).store_string("P2 OK")
 	for end in ["", ".bak"]:
 		DirAccess.remove_absolute(game.profile + end)

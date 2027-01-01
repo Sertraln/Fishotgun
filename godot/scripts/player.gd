@@ -26,10 +26,14 @@ var _skin := "rabbit"
 var _hero := "pruneau"
 ## P1 à P4, de 0 à 3 (party.gd).
 var seat := 0
+## Ce qui colle aux pattes : 1 rien, 0,5 deux fois moins vite.
+var mire := 1.0
 var seated := false
 var _seat_return := Vector3.ZERO
 ## Le geyser qui le porte (geyser.gd). Ensuite il plane, les pattes en l'air, jusqu'à toucher le sol ou l'eau.
 var spout: Geyser
+## Celui qu'il vient de quitter : il ne le reprend pas avant d'avoir touché le sol.
+var left_spout: Geyser
 var gliding := false
 ## Sur le nuage ou juste au-dessous (cloud_isle.gd) : aucun point de retour ne s'y note.
 var aloft := false
@@ -121,6 +125,14 @@ var _stride := 0.0
 var _step := 0.0
 var _chain := 0
 var _last_ground := 0.0
+## Sous terre, entre des parois qui ne sont pas pleines (galeries.gd).
+var walled := false
+## Il claque des dents, puis elles vibrent encore tant de secondes : sinon le noir n'existerait plus (echo.gd).
+const CLAC := 3.0
+var _clac := 0.0
+var _wince := 0.0
+## Le jeu n'explique ses dents qu'une fois.
+static var _told := false
 
 
 func _ready() -> void:
@@ -188,6 +200,12 @@ func _push() -> Vector2:
 	return Input.get_vector(_on("move_left"), _on("move_right"), _on("move_forward"), _on("move_back"))
 
 
+## Il tient son arme (pêche, boss) : rien dans le dos, même quand son équipement change.
+var in_hand := false:
+	set(now):
+		in_hand = now
+		if _arms:
+			_arms.lean = 0.7 if now else 0.0
 ## Arme dans le dos et poisson dans les bras, selon ce qui est choisi.
 var _gun_look := ""
 var _load: Node3D
@@ -207,12 +225,13 @@ func _refresh_hands() -> void:
 		_hero = id
 		set_skin(SKINS[_skin])
 		return
+	Tresors.wear(model)
 	var gun := model.find_child("Shotgun", true, false) as MeshInstance3D
 	var kit: Game.Kit = Game.kits[seat]
-	var peel := Weapons.skin(kit.weapon, kit.arms[kit.weapon]) if kit.weapon else 0
+	var peel := Weapons.skin(kit.weapon, Weapons.level(kit.weapon)) if kit.weapon else 0
 	var look := "%s%d" % [kit.weapon, peel]
 	if gun:
-		gun.visible = not kit.weapon.is_empty()
+		gun.visible = not kit.weapon.is_empty() and not in_hand
 	if gun and kit.weapon and look != _gun_look:
 		_gun_look = look
 		Weapons.dress(gun, kit.weapon, peel)
@@ -230,11 +249,9 @@ func _refresh_hands() -> void:
 		_arms.wanted = 0.0 if fish.is_empty() else 1.0
 	if fish.is_empty():
 		return
-	# Serré contre le ventre, à sa vraie taille : devant le museau, et jamais dans le sol.
 	_load = FishModel.build(fish)
 	model.add_child(_load)
-	var bulk := FishModel.bulk(fish)
-	_load.position = Vector3(0.0, maxf(0.85, bulk.y * 0.5 + 0.12), -0.75)
+	_load.position = FishModel.hold(fish, _size)
 	_load.scale = Vector3.ONE * 0.05
 	_load.create_tween().tween_property(_load, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -257,6 +274,45 @@ func _flail(on: bool) -> void:
 	if _arms:
 		_arms.skyward = on
 		_arms.wanted = 1.0 if on or is_instance_valid(_load) else 0.0
+
+
+## Deux coups de dents, « ta-clac ». Dans le noir, le son lui montre le décor.
+func clac() -> void:
+	_clac = CLAC
+	Music.foley("dents")
+	get_tree().call_group("echo", "ping", pivot.global_position)
+	if Net.on():
+		Net.clap.rpc(pivot.global_position)
+	var alive := model.get_node_or_null("Alive") as Alive
+	var bite := create_tween()
+	for i in 2:
+		if alive:
+			bite.tween_callback(alive.gape.bind(0.045))
+		bite.tween_property(_neck, "pitch", 0.09, 0.025)
+		bite.tween_property(_neck, "pitch", 0.0, 0.05)
+	_shiver(bite, 9, 0.05)
+
+
+## Ses dents vibrent encore : un bruit sourd, la tête qui tremble, et rien ne se montre.
+func _too_soon() -> void:
+	_wince = 0.4
+	Music.foley("dents", -9.0, 0.5)
+	_shiver(create_tween(), 6, 0.09)
+	if not _told:
+		_told = true
+		get_parent().hud.toast(Textes.one("clac.trop_tot"), seat)
+
+
+## La tête tremble, de moins en moins.
+func _shiver(on: Tween, times: int, wide: float) -> void:
+	for i in times:
+		on.tween_property(_neck, "roll", wide * (1.0 - float(i) / times) * (1.0 if i % 2 else -1.0), 0.035)
+	on.tween_property(_neck, "roll", 0.0, 0.035)
+
+
+## De 0, dès qu'il a claqué, à 1 : il peut recommencer.
+func breath() -> float:
+	return clampf(1.0 - _clac / CLAC, 0.0, 1.0)
 
 
 ## Un geyser l'emporte.
@@ -300,6 +356,7 @@ func _ride(delta: float) -> void:
 
 ## Lâché en l'air : il plane jusqu'en bas.
 func _let_go() -> void:
+	left_spout = spout
 	spout = null
 	gliding = true
 	velocity = Vector3.ZERO
@@ -308,6 +365,7 @@ func _let_go() -> void:
 ## Le sol, l'eau ou un voyage : fini de planer.
 func _touch_down() -> void:
 	if gliding or spout:
+		left_spout = null
 		spout = null
 		gliding = false
 		_flail(false)
@@ -317,6 +375,8 @@ func _touch_down() -> void:
 class ArmsOut extends SkeletonModifier3D:
 	var wanted := 0.0
 	var skyward := false
+	## Les deux bras vers la droite, où est l’arme : la patte gauche passe devant lui.
+	var lean := 0.0
 	var _up := 0.0
 
 	func _process_modification_with_delta(delta: float) -> void:
@@ -331,7 +391,7 @@ class ArmsOut extends SkeletonModifier3D:
 			var now := skel.get_bone_pose_rotation(b)
 			var pose := skel.get_bone_global_pose(b).basis.orthonormalized()
 			# Levé, le bras part d'abord sur le côté : la grosse tête descend jusqu'aux épaules, il la traverserait.
-			var aim := Vector3(1.0 * side[1], 0.18, -0.42) if skyward else Vector3(-0.42 * side[1], -0.12, -1.0)
+			var aim := Vector3(1.0 * side[1], 0.18, -0.42) if skyward else Vector3(-0.42 * side[1] + lean, -0.12, -1.0)
 			var turn := Quaternion(pose.y, aim.normalized())
 			var above := skel.get_bone_global_pose(skel.get_bone_parent(b)).basis.get_rotation_quaternion()
 			var ahead := above.inverse() * turn * pose.get_rotation_quaternion()
@@ -492,6 +552,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if water_level_at.is_valid():
 		water_level = water_level_at.call(global_position.x, global_position.z)
+	_clac -= delta
+	_wince -= delta
+	if controls_enabled and Input.is_action_just_pressed(_on("clac")):
+		if _clac <= 0.0:
+			clac()
+		elif _wince <= 0.0:
+			_too_soon()
 	if seated:
 		# Assis : un pas ou un saut suffit pour se relever.
 		var push := _push() if controls_enabled else Vector2.ZERO
@@ -544,7 +611,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, yaw) + led
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var speed := walk_speed * (sprint_multiplier if controls_enabled and Input.is_action_pressed(_on("sprint")) else 1.0)
+	var speed := walk_speed * mire * (sprint_multiplier if controls_enabled and Input.is_action_pressed(_on("sprint")) else 1.0)
 	var planar := Vector2(velocity.x,velocity.z)
 	var wish := Vector2(dir.x,dir.z)
 	if is_on_floor() and velocity.y <= 0.0:
@@ -637,6 +704,12 @@ func _keep_above_water() -> void:
 	var drop := -pivot.global_basis.z.y
 	if drop > 0.0:
 		arm.spring_length = minf(_zoom * room, (pivot.global_position.y - lowest) / drop)
+	if walled:
+		# La roche n'est qu'une peau : le bras, qui cherche sa place à tâtons, la traverserait. Un rayon le borne d'abord.
+		var ray := PhysicsRayQueryParameters3D.create(pivot.global_position, pivot.global_position + pivot.global_basis.z * arm.spring_length, arm.collision_mask, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit:
+			arm.spring_length = maxf(0.1, pivot.global_position.distance_to(hit.position) - 0.35)
 
 
 ## Oriente la caméra d'un coup (degrés).

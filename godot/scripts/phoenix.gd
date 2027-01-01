@@ -8,14 +8,22 @@ const CHICK := preload("res://assets/models/phenix.glb")
 const NEST := preload("res://assets/models/nid.glb")
 ## Dans cet ordre, du plus proche au plus lointain. Le dernier est posé par le nuage (cloud_isle.gd).
 const LIST := [
-	{"id": "forge", "hint": "Il y en a un qui dort dans un lit de braises. Un lit que quelqu'un attise tous les jours, sans jamais, jamais regarder dedans."},
-	{"id": "arbre", "hint": "Un autre est resté chez lui, tout en haut du plus grand arbre brûlé. C'est au sud, passé la grotte noire, dans la forêt de cendre. Les champignons font de bonnes marches."},
-	{"id": "ilot", "hint": "Celui-là prend un bain ! Sur un rocher, au milieu du Bain-Marie. Des pierres y mènent, pas à pas. Il se cache derrière la plus haute."},
-	{"id": "geyser", "hint": "Tout au nord-est, un geyser s'est tu. Un geyser ne se tait jamais sans raison : c'est qu'il couve. Il faut descendre dedans. Moi, je n'y vais pas."},
-	{"id": "nuage", "hint": "Le dernier n'est pas sur terre. La mère l'a pondu en vol, et quelque chose l'a rattrapé. Demande à la Théière, tout au nord. Moi, j'ai le vertige."}]
+	{"id": "forge"},
+	{"id": "arbre"},
+	{"id": "ilot"},
+	{"id": "geyser"},
+	{"id": "nuage"}]
 ## Hauteur du nid de l'arbre, et des champignons qui y montent.
 const CROWN := 8.4
 const SHELVES := 7
+const BATH := preload("res://assets/models/bain_marie.glb")
+## Les vasques du Bain-Marie, autour de Volcano.ISLET : x, z, rayon, hauteur du bord (BASINS de tools/scarabourg.py).
+const BASINS: Array[Vector4] = [
+	Vector4(0.0, 1.2, 4.3, 0.55), Vector4(1.7, -0.7, 2.9, 1.35), Vector4(-1.0, -1.7, 2.35, 2.15), Vector4(0.7, -2.9, 1.75, 2.95),
+	Vector4(-5.2, -0.2, 1.7, 0.45), Vector4(5.2, 2.8, 1.45, 0.42), Vector4(4.3, -3.3, 1.75, 0.80), Vector4(-3.5, -3.9, 1.65, 1.15),
+	Vector4(0.4, 10.1, 1.15, 0.42), Vector4(-1.1, 7.0, 1.2, 0.42)]
+## Là où elles débordent : la vasque, l'angle, la largeur de la nappe.
+const SPILLS := [[3, 1.75, 0.9], [3, -0.35, 0.7], [3, -2.0, 0.8], [2, 2.9, 1.0], [2, 1.75, 0.8], [1, 0.75, 1.2], [1, -0.15, 0.7], [0, 2.35, 1.3], [0, 0.95, 1.1], [7, -2.4, 0.8], [6, 0.2, 0.8], [4, 2.8, 0.7], [5, 0.9, 0.7]]
 
 var world: Node3D
 
@@ -27,7 +35,7 @@ func plant(w: Node3D) -> void:
 	Game.changed.connect(_tidy)
 	var forge: Node3D = w.get_node("ScarabTown/Forge")
 	# Dans le creux du lit de charbon, à demi enfoui.
-	hide_egg("forge", forge.to_global(Vector3(1.72, 0.60, 1.30) * ScarabTown.FORGE_SIZE), 2.3)
+	hide_egg("forge", forge.to_global(Vector3(1.95, 0.60, 1.05) * ScarabTown.FORGE_SIZE), 2.3)
 	_tree()
 	_islet()
 	var pit := Volcano.DEAD
@@ -42,6 +50,7 @@ func _put(look: PackedScene, at: Vector3, size: float) -> Node3D:
 	made.global_position = at
 	made.scale = Vector3.ONE * size
 	Toon.apply(made)
+	Toon.melt(made)
 	Toon.outline(made, 3.0)
 	return made
 
@@ -50,6 +59,7 @@ static func egg(parent: Node3D) -> Node3D:
 	var made: Node3D = EGG.instantiate()
 	parent.add_child(made)
 	Toon.apply(made)
+	Toon.melt(made)
 	Toon.outline(made, 3.0)
 	return made
 
@@ -58,20 +68,9 @@ static func chick(parent: Node3D) -> Node3D:
 	var made: Node3D = CHICK.instantiate()
 	parent.add_child(made)
 	Toon.apply(made)
+	Toon.melt(made)
 	Toon.outline(made, 3.0)
 	return made
-
-
-## La plume que laisse l'aîné, dans les bras du lapin.
-static func plume(root: Node3D) -> void:
-	for i in 9:
-		var t := i / 8.0
-		var tint: Color = [Color("c9312a"), Color("e2542a"), Color("ffa62e"), Color("ffd257")][mini(3, int(t * 4.0))]
-		for side: float in [-1.0, 1.0]:
-			var barb := Props.part(root, "ball", Vector3(0.13 * side * sin(0.35 + t * 2.5), 0.22 + t * 0.95, 0), Vector3(0.40 * sin(0.35 + t * 2.5) + 0.05, 0.20, 0.05), tint)
-			barb.rotation.z = 0.75 * side
-	Props.root(root, [Vector3(0, -0.12, 0), Vector3(0, 0.4, 0.03), Vector3(0.02, 1.15, 0.03)], 0.045, 0.02, Color("fff4d8"))
-	Toon.outline(root)
 
 
 ## Un œuf à prendre, s'il n'a pas déjà été trouvé.
@@ -110,9 +109,8 @@ func _take(id: String, spot: Interactable) -> void:
 	Game.save()
 	spot.hide()
 	var found := Game.eggs.size()
-	var note := "Il est tiède, et il gigote. Quelqu'un doit bien le chercher…" if Game.brood == 0 else \
-		"Le compte y est ! Rapporte-les à Scarabosse." if found == LIST.size() else "%d sur %d. Scarabosse va pleurer de joie." % [found, LIST.size()]
-	await Obtained.show_off(world, "Œuf de phénix", note, func(root: Node3D): egg(root))
+	var note := "texte" if Game.brood == 0 else "texte_dernier" if found == LIST.size() else "texte_quete"
+	await Obtained.show_off(world, "objet.oeuf", func(root: Node3D): egg(root), {"trouves": found, "total": LIST.size()}, note)
 
 
 # --- Les cachettes ---------------------------------------------------------------------
@@ -168,27 +166,99 @@ func _tree() -> void:
 	hide_egg("arbre", tree.to_global(Vector3(0, CROWN + 0.45, 0)), 1.7)
 
 
-## L'îlot du Bain-Marie : un rocher à orgues, et trois pierres pour y sauter.
+## Le contour d'une vasque, à cet angle : le même que lobes() de tools/scarabourg.py, vu d'en face.
+static func _lobes(k: int, a: float) -> float:
+	return 1.0 + 0.070 * sin(-3.0 * a + k * 1.7) + 0.045 * sin(-5.0 * a - k * 2.3) + 0.018 * sin(-13.0 * a + k)
+
+
+static func _lip(k: int, a: float, size := 1.0) -> Vector2:
+	return Vector2(BASINS[k].x, BASINS[k].y) + Vector2.from_angle(a) * BASINS[k].z * _lobes(k, a) * size
+
+
+## Au milieu du Bain-Marie, un bain dans le bain : des vasques de calcaire pleines à ras bord, qui se versent l'une dans
+## l'autre. On y monte de l'une à l'autre, et l'œuf flotte dans la plus haute.
 func _islet() -> void:
-	var at := Volcano.ISLET
-	var top := Volcano.LEVEL + 0.95
-	var body := Props.obstacle(self)
-	for step: Array in [[Vector2(at.x, at.y), 1.75, 5], [Vector2(136.4, 34.6), 0.78, 21], [Vector2(134.9, 31.5), 0.78, 22], [Vector2(136.7, 28.6), 0.78, 23]]:
-		var stone := MeshInstance3D.new()
-		stone.mesh = Ford._mesa(step[2])
-		stone.scale = Vector3(step[1], 0.9, step[1])
-		add_child(stone)
-		stone.position = Vector3(step[0].x, top, step[0].y)
-		var flat := CylinderShape3D.new()
-		flat.radius = Ford.FLAT * step[1]
-		flat.height = 2.4
-		Props._fit(body, flat, stone.position - Vector3.UP * 1.2)
-	# La rangée d'orgues : l'œuf est derrière, du côté qu'on ne voit pas depuis la rive.
-	for i in 5:
-		var x := at.x - 1.2 + 0.6 * i
-		var tall: float = [1.3, 2.1, 2.7, 2.0, 1.1][i]
-		var post := Props.turned(self, [Vector2(0.44, -0.3), Vector2(0.42, tall - 0.08), Vector2(0.34, tall), Vector2(0, tall)], Vector3(x, top, at.y - 0.35 + 0.16 * absf(i - 2.0)), Color("5a505b") if i % 2 else Color("4b434c"), 6)
-		post.rotation.y = i * 0.7
-		Props.pillar(self, post.position, 0.4, tall)
-	var bed := _put(NEST, Vector3(at.x + 0.1, top - 0.03, at.y - 1.55), 0.7)
-	hide_egg("ilot", bed.global_position + Vector3.UP * 0.36, 1.5)
+	var bath := Node3D.new()
+	bath.name = "Bath"
+	add_child(bath)
+	bath.global_position = Vector3(Volcano.ISLET.x, Volcano.LEVEL, Volcano.ISLET.y)
+	var look: Node3D = BATH.instantiate()
+	bath.add_child(look)
+	Toon.apply(look)
+	Toon.melt(look)
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://shaders/bain.gdshader")
+	water.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
+	(look.find_child("Eau") as MeshInstance3D).material_override = water
+	# On marche dans l'eau, juste sous le bord.
+	var body := Props.obstacle(bath)
+	for k in BASINS.size():
+		var rim := PackedVector3Array()
+		for i in 24:
+			for y: float in [-2.6, BASINS[k].w - 0.10]:
+				var p := _lip(k, TAU * i / 24.0)
+				rim.append(Vector3(p.x, y, p.y))
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = rim
+		Props._fit(body, hull)
+	_spill(bath)
+	world.volcano._puffs("BathSteam", 20, {"period": 5.2, "rise": 4.2, "drift": 1.0, "wind": Vector2(-1.8, -0.7), "sizes": Vector2(0.7, 2.6), "young": Color(1, 1, 1, 0.42), "old": Color(1, 1, 1, 0.12)},
+		func(dice: RandomNumberGenerator) -> Vector3:
+			var one := BASINS[dice.randi() % 8]
+			return bath.global_position + Vector3(one.x, one.w, one.y) + Vector3(dice.randf_range(-0.6, 0.6), 0, dice.randf_range(-0.6, 0.6)) * one.z)
+	var top := BASINS[3]
+	var bed := _put(NEST, bath.global_position + Vector3(top.x, top.w - 0.14, top.y), 0.72)
+	hide_egg("ilot", bed.global_position + Vector3.UP * 0.36, 1.6)
+	if Game.motion:
+		# Le nid flotte : il monte, descend et tourne, son œuf avec lui.
+		var low := bed.position.y
+		bed.create_tween().set_loops().tween_method(func(t: float):
+			bed.position.y = low + 0.045 * sin(t * TAU * 2.0)
+			bed.rotation = Vector3(0.05 * sin(t * TAU * 3.0), t * TAU, 0.05 * cos(t * TAU * 2.0))
+			var spot := get_node_or_null("Oeuf_ilot") as Node3D
+			if spot:
+				spot.position.y = bed.position.y + 0.36, 0.0, 1.0, 14.0)
+
+
+## Les nappes qui tombent d'une vasque dans celle d'en dessous, ou dans le lac, et l'embrun au pied de chacune.
+func _spill(bath: Node3D) -> void:
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var feet: Array[Vector3] = []
+	for one: Array in SPILLS:
+		var k: int = one[0]
+		var from := BASINS[k]
+		var foot := _lip(k, one[1], 1.0 + 0.42 / from.z)
+		var low := 0.0
+		for j in BASINS.size():
+			if j != k and BASINS[j].w < from.w and foot.distance_to(Vector2(BASINS[j].x, BASINS[j].y)) < BASINS[j].z * 0.97:
+				low = maxf(low, BASINS[j].w - 0.05)
+		feet.append(Vector3(foot.x, low, foot.y))
+		const ROWS := 7
+		const COLS := 6
+		var strip := []
+		for r in ROWS + 1:
+			var t := float(r) / ROWS
+			for c in COLS + 1:
+				var u := float(c) / COLS - 0.5
+				var p := _lip(k, one[1] + u * one[2] * (1.0 - 0.18 * t) / from.z, 1.0 + (-0.16 + 0.60 * sqrt(t)) / from.z)
+				strip.append([Vector3(p.x, lerpf(from.w + 0.03, low, t * t), p.y), Vector2((u + 0.5) * one[2] + k, t)])
+		for r in ROWS:
+			for c in COLS:
+				var i := r * (COLS + 1) + c
+				for v: int in [i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1]:
+					made.set_uv(strip[v][1])
+					made.add_vertex(strip[v][0])
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = made.commit()
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.extra_cull_margin = 8.0
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/waterfall.gdshader")
+	paint.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
+	paint.set_shader_parameter("top_col", Vector3(0.62, 0.93, 0.92))
+	paint.set_shader_parameter("low_col", Vector3(0.40, 0.82, 0.86))
+	sheet.material_override = paint
+	bath.add_child(sheet)
+	world.volcano._puffs("BathSpray", feet.size() * 5, {"period": 1.3, "rise": 0.5, "drift": 0.55, "sizes": Vector2(0.22, 0.75), "young": Color(1, 1, 1, 0.85), "old": Color(0.92, 0.99, 1.0, 0.2)},
+		func(dice: RandomNumberGenerator) -> Vector3: return bath.global_position + feet[dice.randi() % feet.size()] + Vector3.UP * 0.05)

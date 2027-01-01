@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/huitre.glb" id="1_gmpj0"]
+
+[sub_resource type="Animation" id="Animation_twfjy"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/Canons:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.48, 1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 12.566371, 0), Vector3(0, 16.755161, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_13kel"]
+_data = {
+&"tir": SubResource("Animation_twfjy")
+}
+
+[node name="Huitre" type="Node3D" unique_id=1445837459]
+
+[node name="Modele" type="Node3D" parent="." unique_id=742302587 instance=ExtResource("1_gmpj0")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=1686008084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.2, -0.12)
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1489592447]
+libraries/ = SubResource("AnimationLibrary_13kel")

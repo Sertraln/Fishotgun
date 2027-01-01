@@ -38,7 +38,8 @@ static func stone(color: Color, depth := 1.0) -> Material:
 static func _dyed(paint: ShaderMaterial) -> Material:
 	var key: Variant = palette.find_key(paint)
 	var color: Variant = paint.get_shader_parameter("albedo_col") if key != null else null
-	if color == null or color.a < 1.0 or paint.get_shader_parameter("wood"):
+	# Déjà fondu : ses couleurs sont dans le maillage, le refondre le blanchirait.
+	if color == null or color.a < 1.0 or paint.get_shader_parameter("wood") or paint.get_shader_parameter("use_vertex_color"):
 		return null
 	var dyed: String = "dyed" + String(key).trim_prefix(color.to_html())
 	if not palette.has(dyed):
@@ -47,6 +48,17 @@ static func _dyed(paint: ShaderMaterial) -> Material:
 		m.set_shader_parameter("use_vertex_color", true)
 		palette[dyed] = m
 	return palette[dyed]
+
+## La matière des modèles fondus ensemble, qui disparaît quand elle passe entre la caméra et le lapin ; ou, avec
+## « near », quand la caméra est à moins de tant de mètres.
+static func shy(near := 0.0) -> Material:
+	var key := "shy%.1f" % near
+	if not palette.has(key):
+		var m := (_dyed(material(Color.BLACK)) as ShaderMaterial).duplicate() as ShaderMaterial
+		m.set_shader_parameter("shy", true)
+		m.set_shader_parameter("shy_near", near)
+		palette[key] = m
+	return palette[key]
 
 ## Même couleur, veinée comme une planche ou un rondin.
 static func wood(color: Color) -> Material:
@@ -84,24 +96,27 @@ static func turned(parent: Node3D, profile: Array, p: Vector3, color: Color, sid
 	return node
 
 static func part(parent: Node3D, kind: String, p: Vector3, size: Vector3, color: Color, neon := false) -> MeshInstance3D:
-	if not forms.has(kind):
+	# Un raisin n'a pas besoin des facettes d'un ballon : il y en a des centaines, fondus ensemble dans le décor.
+	var small := maxf(size.x, size.z) < 0.4
+	var key := kind + "_petit" if small else kind
+	if not forms.has(key):
 		var mesh: PrimitiveMesh
 		match kind:
 			"ball":
 				var s := SphereMesh.new()
-				s.radial_segments = 16
-				s.rings = 9
+				s.radial_segments = 10 if small else 16
+				s.rings = 5 if small else 9
 				mesh = s
 			"drum":
 				var c := CylinderMesh.new()
 				c.height = 1
-				c.radial_segments = 20
+				c.radial_segments = 10 if small else 20
 				c.rings = 1
 				mesh = c
 			_: mesh = BoxMesh.new()
-		forms[kind] = mesh
+		forms[key] = mesh
 	var node := MeshInstance3D.new()
-	node.mesh = forms[kind]
+	node.mesh = forms[key]
 	node.scale = size
 	node.position = p
 	node.material_override = material(color,neon)
@@ -140,6 +155,28 @@ static func label(parent: Node3D, copy: String, p: Vector3, height: float, color
 
 ## Plusieurs pièces en un seul maillage, chacune garde sa teinte : [forme, pose, couleur].
 static func fused(pieces: Array, paint: Material, shadow: int) -> MeshInstance3D:
+	var made := light([melted(pieces)])
+	var view := MeshInstance3D.new()
+	view.mesh = made
+	view.material_override = paint
+	view.cast_shadow = shadow
+	view.extra_cull_margin = 4.0
+	return view
+
+## Le maillage de ces tableaux, avec des versions allégées que Godot prend de loin.
+static func light(surfaces: Array) -> ArrayMesh:
+	var maker := ImporterMesh.new()
+	var heavy := 0
+	for one: Array in surfaces:
+		maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, one)
+		heavy += (one[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	# Pour trois caisses, les versions allégées ne gagneraient rien.
+	if heavy > 500:
+		maker.generate_lods(60.0, -1.0, [])
+	return maker.get_mesh()
+
+## Les tableaux de ce maillage unique ; une quatrième valeur dit quelle surface de la forme prendre.
+static func melted(pieces: Array) -> Array:
 	var all := []
 	all.resize(Mesh.ARRAY_MAX)
 	var points := PackedVector3Array()
@@ -147,7 +184,7 @@ static func fused(pieces: Array, paint: Material, shadow: int) -> MeshInstance3D
 	var tints := PackedColorArray()
 	var order := PackedInt32Array()
 	for one: Array in pieces:
-		var raw: Array = (one[0] as Mesh).surface_get_arrays(0)
+		var raw: Array = (one[0] as Mesh).surface_get_arrays(one[3] if one.size() > 3 else 0)
 		var pose: Transform3D = one[1]
 		var from := points.size()
 		points.append_array(pose * (raw[Mesh.ARRAY_VERTEX] as PackedVector3Array))
@@ -165,14 +202,23 @@ static func fused(pieces: Array, paint: Material, shadow: int) -> MeshInstance3D
 	all[Mesh.ARRAY_NORMAL] = normals
 	all[Mesh.ARRAY_COLOR] = tints
 	all[Mesh.ARRAY_INDEX] = order
-	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
-	var view := MeshInstance3D.new()
-	view.mesh = made
-	view.material_override = paint
-	view.cast_shadow = shadow
-	view.extra_cull_margin = 4.0
-	return view
+	return all
+
+## Un objet en pièces immobiles, fondu puis cerné : deux passes d'affichage en tout, au lieu de deux par pièce.
+static func inked(root: Node3D, keep: Array[String] = []) -> void:
+	batch(root, keep)
+	var white := _dyed(material(Color.BLACK))
+	for view in root.get_children():
+		if view is MeshInstance3D and view.material_override == white:
+			view.material_override = lined()
+
+## La matière blanche des modèles fondus, cernée d'encre.
+static func lined() -> ShaderMaterial:
+	if not palette.has("lined"):
+		var m := _dyed(material(Color.BLACK)).duplicate() as ShaderMaterial
+		m.next_pass = Toon.line()
+		palette["lined"] = m
+	return palette["lined"]
 
 ## Regroupe les pièces immobiles d'un décor : une seule passe d'affichage par matière, quelles que soient les couleurs.
 ## Ce qui bouge reste à part : tout ce qui est sous un nœud de « keep ».
@@ -180,7 +226,7 @@ static func batch(root: Node3D, keep: Array[String] = ["Battant"]) -> void:
 	var lots := {}
 	var walk := func(node: Node, pose: Transform3D, again: Callable) -> void:
 		for one in node.get_children():
-			if not one is Node3D or one.name in keep:
+			if not one is Node3D or one.name in keep or one.is_queued_for_deletion():
 				continue
 			var at: Transform3D = pose * one.transform
 			if one is MeshInstance3D and one.material_override and one.get_child_count() == 0:
@@ -265,6 +311,14 @@ static func hull(parent: Node3D, model: Node3D) -> void:
 		var pose := parent.global_transform.affine_inverse() * view.global_transform
 		_fit(body, _moulded(view.mesh.create_convex_shape(), pose))
 
+## La forme exacte du modèle, creux compris : on entre sous l'auvent, on longe les murs. Pour ce qui ne bouge pas.
+static func cast(parent: Node3D, model: Node3D) -> void:
+	var body := obstacle(parent)
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var form := ConcavePolygonShape3D.new()
+		form.set_faces(parent.global_transform.affine_inverse() * view.global_transform * view.mesh.get_faces())
+		_fit(body, form)
+
 ## Même chose pour un lot d'instances (rochers) : un seul corps, une forme par instance.
 static func hull_batch(parent: Node3D, mesh: Mesh, poses: Array) -> void:
 	var body := obstacle(parent)
@@ -284,17 +338,12 @@ static func _fit(body: StaticBody3D, form: Shape3D, at := Vector3.ZERO) -> void:
 	shape.position = at
 	body.add_child(shape)
 
+## Le tour à donner à ce qui regarde vers son -Z, pour qu'il regarde « at ».
+static func toward(from: Vector2, at: Vector2) -> float:
+	return atan2(from.x - at.x, from.y - at.y)
+
 ## « Transition.breathe », qu'il pose lui-même : les outils et les tests lisent ce fichier avant que « Transition » existe.
 static var breathe := func(): pass
-
-## Un sol exact, triangle par triangle. En parts : d'un bloc, celui du village arrêtait tout pendant une seconde.
-static func solid_ground(body: StaticBody3D, faces: PackedVector3Array) -> void:
-	for from in range(0, faces.size(), 30000):
-		var part := ConcavePolygonShape3D.new()
-		part.backface_collision = true
-		part.set_faces(faces.slice(from, from + 30000))
-		_fit(body, part)
-		breathe.call()
 
 static func lamp(parent: Node3D, p: Vector3, color: Color, radius: float, energy: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -304,3 +353,20 @@ static func lamp(parent: Node3D, p: Vector3, color: Color, radius: float, energy
 	l.omni_range = radius
 	parent.add_child(l)
 	return l
+
+
+## Un rond de lumière au sol, plus fort la nuit : le terrain ne reçoit pas les lampes. « by_day » : ce qu'il en reste le jour.
+static func glow(wide: float, strength: float, color := Color(1.0, 0.5, 0.18), by_day := 0.35) -> MeshInstance3D:
+	var disc := MeshInstance3D.new()
+	disc.mesh = QuadMesh.new()
+	disc.mesh.size = Vector2.ONE * wide
+	disc.mesh.orientation = PlaneMesh.FACE_Y
+	disc.position.y = 0.09
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/campfire_glow.gdshader")
+	paint.set_shader_parameter("strength", strength)
+	paint.set_shader_parameter("tint", color)
+	paint.set_shader_parameter("day_part", by_day)
+	disc.material_override = paint
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return disc

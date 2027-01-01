@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/ecailles_roc.glb" id="1_2rjyd"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_3q8ke"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rvhkx"]
+render_priority = 0
+shader = ExtResource("2_3q8ke")
+shader_parameter/shape = 6
+
+[sub_resource type="QuadMesh" id="QuadMesh_1kfyc"]
+material = SubResource("ShaderMaterial_rvhkx")
+size = Vector2(0.1, 0.1)
+
+[sub_resource type="Curve" id="Curve_4oee8"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_3aa1j"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.62352943, 0.7058824, 0.7058824, 0.8, 0.5176471, 0.6039216, 0.6117647, 0.5, 0.5176471, 0.6039216, 0.6117647, 0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_k7ont"]
+render_priority = 0
+shader = ExtResource("2_3q8ke")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_dcplp"]
+material = SubResource("ShaderMaterial_k7ont")
+size = Vector2(0.13, 0.13)
+
+[sub_resource type="Curve" id="Curve_prsyi"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_lq6ig"]
+colors = PackedColorArray(0.8745098, 0.95686275, 0.95686275, 1, 1, 0.83137256, 0.3647059, 1)
+
+[node name="EcaillesRoc" type="Node3D" unique_id=829831139]
+
+[node name="Modele" type="Node3D" parent="." unique_id=698953914 instance=ExtResource("1_2rjyd")]
+
+[node name="Poussiere" type="CPUParticles3D" parent="." unique_id=271724108 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+cast_shadow = 0
+amount = 6
+lifetime = 1.9
+preprocess = 1.9
+local_coords = true
+mesh = SubResource("QuadMesh_1kfyc")
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.05
+emission_ring_radius = 0.55
+emission_ring_inner_radius = 0.4
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.04
+initial_velocity_max = 0.12
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_4oee8")
+color_ramp = SubResource("Gradient_3aa1j")
+
+[node name="Eclats" type="CPUParticles3D" parent="." unique_id=386292696 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+cast_shadow = 0
+amount = 5
+lifetime = 1.2
+preprocess = 1.2
+local_coords = true
+mesh = SubResource("QuadMesh_dcplp")
+emission_shape = 2
+emission_sphere_radius = 0.46
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_prsyi")
+color_ramp = SubResource("Gradient_lq6ig")

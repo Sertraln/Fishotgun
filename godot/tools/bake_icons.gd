@@ -19,6 +19,13 @@ const CORAL: Array[Color] = [Color("b8452f"), Color("e8693f"), Color("ff9468"), 
 const GOLD: Array[Color] = [Color("a8651a"), Color("e09a24"), Color("ffd14a"), Color("fff6b0")]
 const SKY: Array[Color] = [Color("2f6fb0"), Color("4fb0e6"), Color("9fe4ff"), Color("ffffff")]
 
+const IRON: Array[Color] = [Color("241a22"), Color("41343c"), Color("65535c"), Color("9a868e")]
+const FIRE: Array[Color] = [Color("c23a18"), Color("ff6a26"), Color("ffa834"), Color("fff0a0")]
+const ICE: Array[Color] = [Color("6fb3d0"), Color("a5dcf0"), Color("d3f3fb"), Color("ffffff")]
+const WAX: Array[Color] = [Color("a8701a"), Color("e09f2c"), Color("f8c94a"), Color("fff0a8")]
+const VIOLET: Array[Color] = [Color("3b2363"), Color("5e3a9c"), Color("8a5fc8"), Color("c7a6f2")]
+const VENOM: Array[Color] = [Color("3f8a2a"), Color("74cf3c"), Color("aef560"), Color("f0ffc0")]
+
 var img: Image
 
 
@@ -28,6 +35,9 @@ func _initialize() -> void:
 	_icon("bag", 32, _bag)
 	for id: String in ["miettes", "ver", "luisant", "maki", "disco", "carotte", "etoile"]:
 		_icon("appat_" + id, 32, Callable(self, "_" + id))
+	# Ce que laisse chaque boss, sur sa page du Fishodex (logbook.gd). Leur modèle 3D : assets/objets.
+	for id: String in ["braise", "souffle", "bottes_cire", "casque", "piece", "disquette_6"]:
+		_icon("objet_" + id, 32, Callable(self, "_" + id))
 	quit()
 
 
@@ -258,3 +268,133 @@ func _etoile() -> void:
 		var edge := lerpf(10.8, 4.6, pow(absf(a) / (PI / 5.0), 0.7))
 		return -1.0 if q.length() > edge else clampf(0.72 - q.dot(Vector2(0.035, 0.045)), 0.0, 0.99))
 	_face(Vector2(20.5, 19.0))
+
+
+# --- Ce que laissent les boss ------------------------------------------------------
+
+func _slab(from: Vector2, to: Vector2, ramp: Array[Color], light := 0.6) -> void:
+	_fill(ramp, func(p: Vector2) -> float:
+		return -1.0 if p.x < from.x or p.y < from.y or p.x > to.x or p.y > to.y else clampf(light - (p.x - from.x) / (to.x - from.x) * 0.35, 0.0, 0.99))
+
+
+## La braise dans sa cage de fer.
+func _braise() -> void:
+	# La flamme, ses deux yeux, puis la cage.
+	_fill(FIRE, func(p: Vector2) -> float:
+		var y := (25.0 - p.y) / 16.0
+		if y < 0.0 or y > 1.0:
+			return -1.0
+		var edge := 7.6 * sqrt(minf(1.0, y * 5.0)) * pow(1.0 - y, 0.75) - absf(p.x - 16.0 - 2.2 * sin(y * 4.0) * y)
+		return -1.0 if edge < 0.0 else clampf(edge / 5.2, 0.1, 0.95))
+	for x: int in [13, 18]:
+		for y: int in [18, 19, 20]:
+			img.set_pixel(x, y, INK)
+	for k: float in [-1.0, -0.42, 0.42, 1.0]:
+		_fill(IRON, func(p: Vector2) -> float:
+			var y := (p.y - 17.0) / 11.0
+			if absf(y) > 0.86:
+				return -1.0
+			return -1.0 if absf(p.x - 16.0 - k * 10.5 * sqrt(1.0 - y * y)) > 0.7 else 0.7 if k < 0.0 else 0.4)
+	_slab(Vector2(9, 7), Vector2(23, 10), IRON, 0.6)
+	_slab(Vector2(12, 5), Vector2(20, 7), IRON, 0.35)
+	_slab(Vector2(8, 25), Vector2(24, 28), IRON, 0.6)
+	for x: float in [8.0, 22.0]:
+		_slab(Vector2(x, 28), Vector2(x + 2, 30), IRON, 0.3)
+	_fill(IRON, func(p: Vector2) -> float:
+		var d := (p - Vector2(16.0, 3.4)).length()
+		return -1.0 if d < 1.3 or d > 2.7 else 0.7)
+	_slab(Vector2(15, 24), Vector2(18, 27), GOLD, 0.7)
+
+
+## Un ronflement dans un bocal.
+func _souffle() -> void:
+	_fill(ICE, func(p: Vector2) -> float:
+		var q := (p - Vector2(16.0, 19.5)) / Vector2(10.0, 10.0)
+		if pow(absf(q.x), 4.0) + pow(absf(q.y), 4.0) > 1.0:
+			return -1.0
+		return 0.95 if q.x < -0.55 and q.x > -0.78 and absf(q.y) < 0.6 else clampf(0.34 - q.x * 0.22, 0.0, 0.6))
+	# Le souffle tourne sur lui-même.
+	for k in 26:
+		var a := k * 0.42
+		var at := Vector2(16.0, 21.0) + Vector2(cos(a), sin(a) * 0.62) * (1.2 + k * 0.24)
+		img.set_pixelv(Vector2i(at), RICE[3])
+		if k > 8:
+			img.set_pixelv(Vector2i(at) + Vector2i(0, 1), ICE[0])
+	# Zzz : il dort encore.
+	_line(Vector2(18, 12), Vector2(21, 12), SKY[0])
+	_line(Vector2(21, 12), Vector2(18, 15), SKY[0])
+	_line(Vector2(18, 15), Vector2(21, 15), SKY[0])
+	_slab(Vector2(6, 27), Vector2(26, 30), RICE, 0.8)
+	# Le bonnet de laine et sa ficelle.
+	var cloth: Array[Color] = [Color("1d2f6b"), Color("2f4f9a"), Color("4a72c4"), Color("86a8ee")]
+	_oval(Vector2(16, 6.5), Vector2(9.0, 5.2), cloth)
+	_slab(Vector2(5, 8), Vector2(27, 11), cloth, 0.45)
+	_line(Vector2(7, 8), Vector2(24, 8), Color("e9d2a0"))
+	_slab(Vector2(18, 7), Vector2(22, 10), [Color("b8935a"), Color("d8b880"), Color("e9d2a0"), Color("fff0c8")], 0.7)
+
+
+## Une paire de bottes, l'une devant l'autre.
+func _bottes_cire() -> void:
+	for at: Vector2 in [Vector2(19, 2), Vector2(8, 5)]:
+		_fill(WAX, func(p: Vector2) -> float:
+			var q := p - at
+			var leg := q.x > 0.0 and q.x < 9.0 and q.y > 1.0 and q.y < 19.0
+			var foot := ((q - Vector2(1.5, 18.5)) / Vector2(7.6, 4.8)).length() < 1.0 or q.x > 1.5 and q.x < 9.0 and q.y >= 15.0 and q.y < 23.5
+			if not (leg or foot) or q.y > 24.0:
+				return -1.0
+			# De la cire claire : le bord s'illumine, le milieu reste ambré.
+			return 0.95 if q.x < 1.6 and q.y < 13.0 or q.y < 3.0 else 0.72 if q.x > 7.4 or q.y > 21.6 else 0.42)
+		# Les coulures du revers.
+		for drip: Vector2 in [Vector2(1, 8), Vector2(4, 11), Vector2(7, 7)]:
+			_slab(at + Vector2(drip.x, 3), at + Vector2(drip.x + 1.5, drip.y), WAX, 0.8)
+			_oval(at + Vector2(drip.x + 0.8, drip.y), Vector2(1.4, 1.7), [WAX[2], WAX[2], WAX[3], WAX[3]])
+		img.set_pixelv(Vector2i(at + Vector2(-2, 17)), Color.WHITE)
+		img.set_pixelv(Vector2i(at + Vector2(-1, 16)), Color.WHITE)
+		_outline()
+
+
+## Le casque de mineur : deux trous bagués, la lampe pleine de venin.
+func _casque() -> void:
+	const HULL: Array[Color] = [Color("8f5c1c"), Color("c98a22"), Color("f2b632"), Color("ffe08a")]
+	_fill(HULL, func(p: Vector2) -> float:
+		var q := (p - Vector2(16, 21)) / Vector2(12.0, 14.0)
+		return -1.0 if q.length() > 1.0 or p.y > 21.0 else 0.92 - 0.55 * (q - Vector2(-0.4, -0.7)).length())
+	_slab(Vector2(2, 21), Vector2(30, 25), HULL, 0.55)
+	_line(Vector2(4, 21), Vector2(27, 21), HULL[3])
+	for x: float in [9.0, 23.0]:
+		_oval(Vector2(x, 11.0), Vector2(3.6, 2.6), GOLD)
+		_oval(Vector2(x, 11.0), Vector2(2.2, 1.3), [Color("3a2418"), Color("3a2418"), Color("3a2418"), Color("3a2418")])
+	_oval(Vector2(16, 18), Vector2(4.8, 4.8), VIOLET)
+	_oval(Vector2(16, 18), Vector2(3.4, 3.4), VENOM)
+	img.set_pixelv(Vector2i(15, 16), Color.WHITE)
+
+
+## La pièce à la carpe.
+func _piece() -> void:
+	_oval(Vector2(16, 16), Vector2(13.0, 13.0), GOLD)
+	_oval(Vector2(16, 16), Vector2(10.2, 10.2), [GOLD[0], GOLD[0], GOLD[1], GOLD[1]])
+	_oval(Vector2(14.5, 16), Vector2(5.8, 3.4), [GOLD[2], GOLD[2], GOLD[3], GOLD[3]])
+	_fill([GOLD[2], GOLD[2], GOLD[3], GOLD[3]], func(p: Vector2) -> float:
+		var q := p - Vector2(19.0, 16.0)
+		return -1.0 if q.x < 0.0 or q.x > 4.5 or absf(q.y) > q.x * 0.95 else 0.6)
+	img.set_pixel(11, 15, INK)
+	_twinkle(Vector2(25, 7), 4.5, RICE)
+
+
+## Le disque violet du Don.
+func _disquette_6() -> void:
+	_fill(VIOLET, func(p: Vector2) -> float:
+		if p.x < 3.0 or p.y < 3.0 or p.x > 29.0 or p.y > 29.0:
+			return -1.0
+		return 0.8 if p.x < 4.5 or p.y < 4.5 else 0.05 if p.y > 27.5 else 0.4)
+	_slab(Vector2(9, 3), Vector2(22, 12), RICE, 0.45)
+	_slab(Vector2(17, 5), Vector2(20, 10), [VIOLET[0], VIOLET[0], VIOLET[0], VIOLET[0]])
+	_line(Vector2(11, 4), Vector2(11, 11), RICE[3])
+	_slab(Vector2(6, 14), Vector2(26, 27), RICE, 0.75)
+	_slab(Vector2(6, 14), Vector2(26, 16), IRON, 0.1)
+	# Le mot imprimé, le code-barres, et le cachet rouge.
+	for x: int in [9, 10, 11, 13, 14, 16, 18, 19, 21, 22]:
+		_line(Vector2(x, 18), Vector2(x, 20), IRON[0])
+	for x: int in [8, 10, 11, 13, 15, 16]:
+		_line(Vector2(x, 23), Vector2(x, 25), IRON[1])
+	_oval(Vector2(22, 23.5), Vector2(2.8, 2.8), CORAL)

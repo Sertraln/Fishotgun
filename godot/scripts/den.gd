@@ -33,11 +33,6 @@ const BEDS := [0.4, -2.0, 2.75, 4.85]
 const TRUNK := Vector2(0.40, EDGE + 0.22)
 const GAP := 0.77
 const NOTCH := 0.66
-const TRIFLES := [
-	"Juste sous la lucarne. La couverture a gardé la forme d'une paire d'oreilles.",
-	"Il y a des miettes. Beaucoup de miettes.",
-	"Au carré, avec les chaussettes rangées par couleur.",
-	"Une truite en peluche dort sur l'oreiller."]
 
 var _fire: OmniLight3D
 var _stew: Stew
@@ -48,6 +43,8 @@ var posy: Node3D
 var notches: Array[Node3D] = []
 ## Le Fishodex sur sa souche.
 var book: Node3D
+## L'ordinateur de Papa, sous son drap.
+var pc: PcPapa
 var _clock := 0.0
 
 
@@ -68,8 +65,10 @@ func open(w: Node3D) -> void:
 	_entry()
 	_cosy()
 	_store()
-	_grain()
 	_name_things()
+	pc = PcPapa.new(self)
+	add_child(pc)
+	_grain()
 	_hint_line()
 	_spot(Vector3(0, 0, 4.7), 1.6, "Sortir", _leave)
 	world.player.arrive(global_position + Vector3(0, 0.3, 2.9), global_position + Vector3.FORWARD * 5.0)
@@ -112,7 +111,7 @@ func _shell() -> void:
 		tuft.rotation.z = 0.35 * sin(i * 1.9)
 
 
-## Les racines du grand sapin d'au-dessus, qui percent le plafond et courent sur les murs.
+## De vieilles racines, qui percent le plafond et courent sur les murs.
 func _roots() -> void:
 	var bark := Color("7a5136")
 	for one: Array in [
@@ -220,11 +219,10 @@ func _bed(i: int) -> void:
 	var views := [[head + Vector3(0.7, 2.1, 3.4), head, 42.0]]
 	if i == 0:
 		# Debout sur l'oreiller, on regarde dehors.
-		lines.append_array(["Par la vitre, le pré, juste à hauteur de moustaches. Au loin, l'enseigne du casino clignote.",
-			"Certains soirs, une longue voiture noire s'arrête au bord du chemin. Puis repart."])
+		lines.append_array(Textes.lines("terrier.lucarne"))
 		views.append_array([[SKYLIGHT + Vector3(0.5, 0.3, 4.2), SKYLIGHT + Vector3(0, -0.25, 0), 40.0], [SKYLIGHT + Vector3(0, 0, 2.6), SKYLIGHT + Vector3(0, -0.2, 0), 40.0]])
 	_spot(at + Vector3(0, 0, 1.6), 1.05, "Examiner le lit", func():
-		lines[0] = "%s. %s" % [bed_name(i), TRIFLES[i]]
+		lines[0] = "%s. %s" % [bed_name(i), Textes.one("terrier.lits", {}, i)]
 		examine(KIDS[i][0], lines, views))
 
 
@@ -335,9 +333,7 @@ func _hearth() -> void:
 	_portrait(HEARTH + Vector3(0, 3.32, 0.94), 1.2, "famille", Vector2(1.6, 1.4), "Papa et Maman")
 	Props.lamp(self, HEARTH + Vector3(0, 4.4, 2.0), Color("ffe0b0"), 3.6, 1.2)
 	var face := HEARTH + Vector3(0, 3.4, 0.92)
-	_spot(HEARTH + Vector3(0, 0, 2.0), 1.7, "Examiner le portrait", func(): examine("Papa et Maman", [
-		"Papa et Maman, l'année où ils ont creusé le terrier.",
-		"« Partis en voyage », dit Mamie. Quand on demande où, elle tricote plus vite."],
+	_spot(HEARTH + Vector3(0, 0, 2.0), 1.7, "Examiner le portrait", func(): examine("Papa et Maman", Textes.lines("terrier.portrait"),
 		[[face + Vector3(0.4, -0.3, 4.4), face + Vector3(0, -0.45, 0), 40.0], [face + Vector3(0, 0, 2.9), face + Vector3(0, -0.3, 0), 38.0]]))
 	# Le panier de bûches.
 	Props.part(self, "drum", HEARTH + Vector3(-2.2, 0.3, 1.0), Vector3(1.0, 0.6, 1.0), Color("a8713f"))
@@ -460,9 +456,7 @@ func _kitchen() -> void:
 	var pot := _stew.position + Vector3.UP * Stew.LEVEL
 	_spot(stove + Vector3(1.5, 0, 0.3), 1.5, "Goûter la soupe", func():
 		_stew.stir()
-		examine("La marmite", [
-			"Soupe de carottes, bouillante. Mamie la surveille du coin de l'oreille.",
-			"Dans les assiettes, elle a refroidi. Pas le temps de manger : le Fishodex doit être rempli au plus vite !"],
+		examine("La marmite", Textes.lines("terrier.marmite"),
 			[[pot + Vector3(1.25, 1.75, 0.75), pot + Vector3(0, 0.0, 0.12), 40.0], [TABLE + Vector3(0.5, 2.5, 2.2), TABLE + Vector3(0, 0.72, 0.42), 42.0]]))
 
 
@@ -491,8 +485,7 @@ func _table() -> void:
 		stem.rotation.z = 0.25 * (2 - i)
 	Props.part(posy, "drum", TABLE + Vector3(0.28, 0.98, 0.06), Vector3(0.12, 0.24, 0.12), CREAM)
 	Props.part(posy, "ball", TABLE + Vector3(0.28, 1.17, 0.06), Vector3(0.09, 0.18, 0.09), Color("ffd35e"), true)
-	_spot(TABLE + Vector3(0, 0, 1.75), 0.95, "Regarder la table", func(): examine("La table", [
-		"Cinq assiettes. Il y en a toujours eu cinq, jamais sept."],
+	_spot(TABLE + Vector3(0, 0, 1.75), 0.95, "Regarder la table", func(): examine("La table", Textes.lines("terrier.table"),
 		[[TABLE + Vector3(0.3, 3.0, 3.0), TABLE + Vector3(0, 0.6, 0.4), 44.0]]))
 
 
@@ -777,6 +770,11 @@ func _grain() -> void:
 # --- Vie de la maison ------------------------------------------------------------------
 
 func _leave() -> void:
+	# Le premier matin, l'ordinateur de Papa passe avant la porte.
+	if Game.arms.is_empty() and Game.computer < Game.SEEN:
+		var shot := PcPapa.wide()
+		examine(Mamie.TITLE, Textes.lines("ordinateur.pas_encore"), [shot], 0.4)
+		return
 	busy = true
 	world.player.set_process_unhandled_input(true)
 	world.leave_room(Burrow.SPOT)

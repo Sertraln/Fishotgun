@@ -66,6 +66,7 @@ func dress(who: Dictionary, place: int, carried: Dictionary) -> void:
 			_anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 		_badge.position.y = 2.75 * Kin.LIST[hero].size
 	_badge.modulate = Kin.SEATS[seat]
+	Tresors.wear(_model)
 	var look := str(carried)
 	if look == _look:
 		return
@@ -81,7 +82,7 @@ func dress(who: Dictionary, place: int, carried: Dictionary) -> void:
 	if carried.get("fish"):
 		_carried = FishModel.build(carried.fish)
 		_model.add_child(_carried)
-		_carried.position = Vector3(0.0, maxf(0.85, FishModel.bulk(carried.fish).y * 0.5 + 0.12), -0.75)
+		_carried.position = FishModel.hold(carried.fish)
 
 
 ## Où il en est ; « here » est l'endroit où nous sommes.

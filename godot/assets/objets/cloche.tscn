@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/cloche.glb" id="1_vyqxo"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_tei80"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="3_pl6oa"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nins5"]
+render_priority = 0
+shader = ExtResource("2_tei80")
+shader_parameter/tint = Color(0.7490196, 0.8784314, 1, 1)
+shader_parameter/strength = 0.22
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.735
+
+[sub_resource type="QuadMesh" id="QuadMesh_j6n8g"]
+size = Vector2(2.1, 2.1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hnsk4"]
+render_priority = 0
+shader = ExtResource("3_pl6oa")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_wx60p"]
+material = SubResource("ShaderMaterial_hnsk4")
+size = Vector2(0.17, 0.17)
+
+[sub_resource type="Curve" id="Curve_p4u0h"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_3jerg"]
+colors = PackedColorArray(1, 1, 1, 1, 0.7490196, 0.8784314, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lpkex"]
+render_priority = 0
+shader = ExtResource("3_pl6oa")
+shader_parameter/shape = 2
+
+[sub_resource type="QuadMesh" id="QuadMesh_x2utg"]
+material = SubResource("ShaderMaterial_lpkex")
+size = Vector2(0.075, 0.075)
+
+[sub_resource type="Curve" id="Curve_cm1sm"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.35, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_6uudw"]
+colors = PackedColorArray(0.78431374, 0.9254902, 1, 1, 0.49803922, 0.76862746, 0.9254902, 1)
+
+[sub_resource type="Animation" id="Animation_xsbqa"]
+length = 3.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4, 1, 1.55, 2.05, 2.5, 3.6),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0.13), Vector3(0, 0, -0.12), Vector3(0, 0, 0.08), Vector3(0, 0, -0.04), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_trhbc"]
+_data = {
+&"balance": SubResource("Animation_xsbqa")
+}
+
+[node name="Cloche" type="Node3D" unique_id=363030762]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1509330630 instance=ExtResource("1_vyqxo")]
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=743506793 groups=["effet"]]
+material_override = SubResource("ShaderMaterial_nins5")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_j6n8g")
+
+[node name="Eclats" type="CPUParticles3D" parent="." unique_id=1497831048 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+cast_shadow = 0
+amount = 4
+lifetime = 1.2
+preprocess = 1.2
+local_coords = true
+mesh = SubResource("QuadMesh_wx60p")
+emission_shape = 3
+emission_box_extents = Vector3(0.44, 0.66, 0.44)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_p4u0h")
+color_ramp = SubResource("Gradient_3jerg")
+
+[node name="Gouttes" type="CPUParticles3D" parent="." unique_id=885176847 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.8, 0)
+cast_shadow = 0
+amount = 7
+preprocess = 1.0
+local_coords = true
+mesh = SubResource("QuadMesh_x2utg")
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.02
+emission_ring_radius = 0.5
+emission_ring_inner_radius = 0.46
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, -1, 0)
+spread = 4.0
+gravity = Vector3(0, -1.1, 0)
+initial_velocity_max = 0.05
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_cm1sm")
+color_ramp = SubResource("Gradient_6uudw")
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=300985620]
+libraries/ = SubResource("AnimationLibrary_trhbc")
+autoplay = &"balance"

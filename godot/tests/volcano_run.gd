@@ -18,7 +18,11 @@ func take(id: String) -> void:
 	var egg = w.get_node("Phoenix/Oeuf_" + id)
 	assert(w._current_interactable() == egg, "%s : lapin en %s, œuf en %s" % [id, w.player.global_position, egg.global_position])
 	key("interact")
-	await until(func(): return game.eggs.has(id) and w.player.controls_enabled and not w.travelling, 12.0, "œuf " + id)
+	await until(func():
+		# « Tu obtiens… » attend le joueur.
+		if root.get_node("Dialogue").active:
+			key("interact")
+		return game.eggs.has(id) and w.player.controls_enabled and not w.travelling, 12.0, "œuf " + id)
 
 
 ## Les anciennes étapes : 0 rien, 1 deux pierres et une koï, 2 pioche en main, 3 fini.
@@ -81,6 +85,14 @@ func springs() -> void:
 		assert(top > spring.HIGH - 1.0 and w.player.gliding, "%.1f m" % top)
 		await still("retombée du geyser %d" % i)
 		await until(func(): return not w.player.gliding and w.player.controls_enabled, 1.0, "patounes au sol")
+	# Entré quand le jet retombe déjà, il monte quand même jusqu'en haut.
+	var late = w.get_node("Geyser0")
+	await put(late.global_position.x + 6.0, late.global_position.z)
+	late.offset += late.CYCLE - 0.4 - late._phase
+	await physics_frame
+	w.player.global_position = late.global_position + Vector3.UP * 0.3
+	await until(func(): return w.player.global_position.y > late.global_position.y + 6.0, 4.0, "entrée tardive")
+	await still("retombée de l'entrée tardive")
 	print("Geysers OK")
 
 
@@ -98,9 +110,9 @@ func eggs() -> void:
 	stops.append(tree.global_position)
 	assert(await hop(stops, true, 0.5) == 1.0 and w.player.global_position.y > tree.global_position.y + w.get_node("Phoenix").CROWN - 0.2, "arbre : %s" % (w.player.global_position - tree.global_position))
 	await take("arbre")
-	# L'îlot du Bain-Marie : trois pierres, puis derrière les orgues.
-	assert(await hop([Vector3(136.6, 0, 38.6), Vector3(136.4, 0, 34.6), Vector3(134.9, 0, 31.5), Vector3(136.7, 0, 28.6), Vector3(136, 0, 25.6),
-		Vector3(137.2, 0, 25.4), Vector3(138.1, 0, 24.8), Vector3(138.1, 0, 23.8), Vector3(137.2, 0, 23.0)], true) == 1.0, "îlot")
+	# Le Bain-Marie : les pierres, puis de bassin en bassin jusqu'à celui où l'œuf flotte.
+	assert(await hop([Vector3(136.6, 0, 38.6), Vector3(136.4, 0, 34.6), Vector3(134.9, 0, 31.5), Vector3(136, 0, 28.1), Vector3(138.6, 0, 24.9),
+		Vector3(133.7, 0, 23.3), Vector3(136.9, 0, 21.6)], true) == 1.0, "bain : %s" % w.player.global_position)
 	await take("ilot")
 	# Le geyser qui couve : on descend dedans, et sitôt l'œuf pris il se rattrape.
 	var pit := Volcano.DEAD

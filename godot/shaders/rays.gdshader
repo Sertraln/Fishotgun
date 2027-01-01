@@ -11,6 +11,8 @@ uniform sampler2D depth : hint_depth_texture, filter_nearest;
 uniform float reach = 1.15;
 
 void vertex() {
+	// Toujours face à la caméra, mais à la taille de son nœud.
+	VERTEX.xy *= length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
 

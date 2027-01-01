@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/disquette_6.glb" id="1_doheq"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_cbogr"]
+
+[sub_resource type="Animation" id="Animation_jlktn"]
+length = 3.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/Volet:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.5, 1.62, 2.75, 2.84, 2.9, 3.2),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.112, 0, 0), Vector3(-0.112, 0, 0), Vector3(0.006, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1.58, 1.68, 1.82, 2.8, 2.88, 3.05, 3.2),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0.035), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, -0.045), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_omghy"]
+_data = {
+&"volet": SubResource("Animation_jlktn")
+}
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0ksx0"]
+render_priority = 0
+shader = ExtResource("2_cbogr")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_7ndsg"]
+material = SubResource("ShaderMaterial_0ksx0")
+size = Vector2(0.05, 0.05)
+
+[sub_resource type="Curve" id="Curve_td45g"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.15, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_6dflc"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.8156863, 0.5411765, 1, 1, 0.5529412, 0.22745098, 0.76862746, 0)
+
+[node name="Disquette6" type="Node3D" unique_id=2093014705]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1635470090 instance=ExtResource("1_doheq")]
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1571614601]
+libraries/ = SubResource("AnimationLibrary_omghy")
+autoplay = &"volet"
+
+[node name="Souvenirs" type="CPUParticles3D" parent="." unique_id=1519004723 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+cast_shadow = 0
+amount = 9
+lifetime = 1.8
+preprocess = 1.8
+local_coords = true
+mesh = SubResource("QuadMesh_7ndsg")
+emission_shape = 3
+emission_box_extents = Vector3(0.18, 0.03, 0.05)
+direction = Vector3(0, 1, 0)
+spread = 18.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.12
+initial_velocity_max = 0.3
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_td45g")
+color_ramp = SubResource("Gradient_6dflc")

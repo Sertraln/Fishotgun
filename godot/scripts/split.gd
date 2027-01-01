@@ -71,6 +71,7 @@ func _ready() -> void:
 		port.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		port.msaa_3d = get_viewport().msaa_3d
 		add_child(port)
+		DSScreen.thrift(port)
 		var eye := Camera3D.new()
 		port.add_child(eye)
 		var image := TextureRect.new()
@@ -182,10 +183,20 @@ func _decide(delta: float) -> void:
 			far = maxf(far, one.global_position.distance_to(other.global_position))
 	_near = _near + delta if far < CLOSE and not busy else 0.0
 	# À peine retrouvés, on ne se quitte pas pour deux pas de trop.
-	if not apart and (busy or far > (APART if _since > REST else APART * 1.4)) or apart and _near > SETTLED and _since > REST:
+	# Sous terre, une paroi entre deux lapins : aucune vue ne les montrerait tous les deux.
+	var walled: bool = world.player.walled and _hidden()
+	if walled:
+		_near = 0.0
+	if not apart and (busy or walled or far > (APART if _since > REST else APART * 1.4)) or apart and _near > SETTLED and _since > REST:
 		apart = not apart
 		_since = 0.0
 		_near = 0.0
+
+
+func _hidden() -> bool:
+	var space := world.get_world_3d().direct_space_state
+	var first: Vector3 = world.player.pivot.global_position
+	return world.players.any(func(one): return one != world.player and not space.intersect_ray(PhysicsRayQueryParameters3D.create(first, one.pivot.global_position, one.arm.collision_mask, world.players.map(func(two): return two.get_rid()))).is_empty())
 
 
 ## Chaque pêche dessine dans la vue de son joueur ; elle attend quand une scène prend tout l'écran.
@@ -296,7 +307,7 @@ func _shared_shot(delta: float) -> Array:
 	var ray := PhysicsRayQueryParameters3D.create(middle, middle + basis.z * goal, lead.arm.collision_mask, all.map(func(one): return one.get_rid()))
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit:
-		goal = maxf(3.0, middle.distance_to(hit.position) - 0.3)
+		goal = maxf(0.5 if lead.walled else 3.0, middle.distance_to(hit.position) - 0.3)
 	_back = goal if _back < 0.0 else lerpf(_back, goal, 1.0 - exp(-7.0 * delta))
 	var at: Vector3 = middle + basis.z * _back
 	at.y = maxf(at.y, lead.water_level + lead.water_clearance)

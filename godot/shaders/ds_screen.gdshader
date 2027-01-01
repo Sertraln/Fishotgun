@@ -11,6 +11,12 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform sampler2D palette : filter_nearest, repeat_disable;
 // Côté d'un gros pixel en pixels d'écran : toujours entier, sinon ils n'ont pas tous la même taille.
 uniform int block = 2;
+// L'air de la zone (scripts/airs.gd) : force des couleurs, teinte, et la chaleur qui fait trembler le lointain.
+uniform float vivid = 1.0;
+uniform vec3 tint = vec3(1.0);
+uniform float heat = 0.0;
+// Hauteur de l'horizon à l'écran, de 0 (en haut) à 1.
+uniform float horizon = 0.4;
 
 // En dessous de cette part de la seconde couleur, l'aplat reste uni : pas de points isolés.
 const float PLAIN = 0.12;
@@ -26,7 +32,13 @@ void fragment() {
 	// pixels d'écran, et la carte graphique renverrait leur moyenne.
 	ivec2 big = ivec2(FRAGCOORD.xy) / block;
 	ivec2 at = big * block + block / 2;
-	vec3 c = texelFetch(screen_tex, min(at, textureSize(screen_tex, 0) - 1), 0).rgb;
+	if (heat > 0.01) {
+		float row = float(big.y);
+		float far = heat * (1.0 - smoothstep(0.02, 0.10, abs(SCREEN_UV.y - horizon - 0.02)));
+		at.x += int(floor((sin(row * 0.55 - TIME * 5.0) + 0.6 * sin(row * 0.23 + TIME * 3.1)) * 1.1 * far + 0.5)) * block;
+	}
+	vec3 c = texelFetch(screen_tex, clamp(at, ivec2(0), textureSize(screen_tex, 0) - 1), 0).rgb;
+	c = clamp(mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, vivid) * tint, 0.0, 1.0);
 	vec3 first = nearest(c);
 	// Seconde couleur : celle de l'autre côté de la vraie teinte. Sa part dans le motif dépend
 	// de l'écart entre la vraie teinte et la première couleur.

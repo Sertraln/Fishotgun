@@ -2,7 +2,7 @@ class_name Dream
 extends Control
 ## Ce que Mamie imagine du Terminus, dans un nuage au-dessus d'elle : un coin de rive comme ceux d'ici, le FishoBus
 ## garé, le panneau de l'arrêt, et les deux parents dans leurs transats. Tout est posé dans le vrai monde, au bord
-## du Lac des Pins, et filmé de là-bas à travers le même filtre pixel que le jeu.
+## de la Marinade, et filmé de là-bas à travers le même filtre pixel que le jeu.
 
 const SIDE := Vector2(800, 400)
 const PLAGE := preload("res://assets/models/plage.glb")

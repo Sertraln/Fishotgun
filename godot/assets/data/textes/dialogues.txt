@@ -1,0 +1,1901 @@
+# LES DIALOGUES DE FISHOTGUN
+#
+# Comment les changer :
+#   1. Écris ce que tu veux à la place d'une phrase.
+#   2. Enregistre. Si le jeu tourne depuis Godot, c'est déjà changé dedans.
+#
+# Comment lire ce fichier :
+#   [qui.quand]     Le nom de la scène. N'y touche pas : le jeu s'en sert pour trouver le texte.
+#   une ligne       Une bulle. Ajoute une ligne : une bulle de plus. Enlève-la : une de moins.
+#   ? une phrase    Une question posée au joueur.
+#   - une phrase    Une réponse au choix. Garde leur nombre et leur ordre : le jeu suit l'ordre.
+#   # une phrase    Une note pour toi. Elle n'est jamais dans le jeu.
+#
+# Les accolades :
+#   {ton|votre}     Le mot de gauche quand on joue seul, celui de droite à plusieurs.
+#   {ecailles}      Dessine la pièce du jeu.
+#   {poissons}, {nom}…   Le jeu met le bon mot à la place. Garde-les tels quels, ou enlève-les.
+#
+# Les quêtes et les objets sont dans quetes.txt, juste à côté.
+
+
+# ==== LE DÉBUT : la nuit de la voiture noire ====
+
+[debut.titre]
+# Sur l'écran noir.
+Il y a dix-huit années de lapin…
+
+[debut.nuit]
+# Mamie raconte.
+C'était une nuit froide. Vous veniez de naître, et vous étiez déjà affamés.
+Une voiture noire s'est arrêtée devant la maison. Je ne l'avais jamais vue.
+
+[debut.trop_tard]
+Le temps que je sorte, elle était déjà au bout du chemin.
+
+[debut.par_terre]
+Et par terre, il y avait ça.
+
+[debut.livre]
+« Fishodex »… Un livre de poissons ? Qui jette ça, en pleine nuit ?
+
+[debut.disparus]
+Je n'ai plus jamais revu vos parents.
+
+[debut.cris]
+# Dans le terrier, on pleure.
+Ouiiin ! Ouiiiiin !
+
+[debut.panier]
+Je vous ai installés au chaud tous les quatre, dans mon panier à laine.
+Et je vous ai regardés, l'un après l'autre.
+
+[debut.toi]
+# Une ligne par lapin, dans cet ordre : Pruneau, Civet, Terrine, Moutarde.
+Pruneau, tu ne dormais pas, tu préférais regarder la porte.
+Civet, tu dormais déjà mais d'une seule oreille.
+Terrine, tu riais alors que personne n'avait encore rien dit de drôle.
+Moutarde, tu pleurais plus fort que les trois autres réunis.
+
+[lapins.mot]
+# Ce que Mamie dit de chacun… et ce qu'un client du Terminus redit, à la fin, au mot près.
+# Une ligne par lapin : Pruneau, Civet, Terrine, Moutarde.
+Tendre comme tout, on n'en ferait qu'une bouchée !
+???
+Un peu froide au début, mais à l'intérieur il n'y a que du bon !
+Ah, Moutarde ! Il en faut très peu pour que ça monte au nez.
+
+[debut.en_voyage]
+Plus tard, quand vous avez demandé où étaient vos parents, j'ai dit : « en voyage ».
+C'était plus facile à dire, la vérité est que je n'en savais rien.
+
+
+# ==== LE DÉBUT : l'album et l'anniversaire ====
+
+[album.photos]
+# La légende des trois photos.
+Première année
+Neuf années suivantes
+Neuvième année
+
+[album.course]
+Vous avez couru avant de savoir marcher. Surtout Moutarde qui avait un poil trop d'énergie pour une vieille lapine comme moi.
+
+[album.toise]
+Chaque année, je vous alignais contre le même tronc.
+
+[album.moutarde]
+Et les oreilles, alors ? Les oreilles, ça compte !
+
+[album.gagnant]
+Civet poussait trop vite, Terrine ne rattrapait jamais les garçons...
+Et cette année-là, c'est Moutarde qui a gagné.
+
+[album.peche]
+Il y a eu votre première pêche, Moutarde était dans l'eau avant son hameçon.
+
+[album.glou]
+Gulp… Tout va bien ! Glou glou…
+
+[album.flotteur]
+# La première si quelqu'un joue Pruneau, la deuxième sinon.
+Et toi Pruneau, tu as eu le flotteur de ton papa, tu ne l'as plus jamais quitté.
+Pruneau a eu le flotteur de votre papa, et ne l'a plus jamais quitté.
+
+[anniversaire.joyeux]
+Joyeux dix-huit ans !!!
+
+[anniversaire.course]
+Dernier dehors, dernier à pêcher !
+
+[cadeau.pas_si_vite]
+# Une ligne selon le nombre de joueurs : un, deux, trois, puis quatre.
+Pas si vite, {dernier}. Laisse courir les trois autres, j'ai gardé quelque chose pour toi.
+Pas si vite, {autres} et {dernier}. Laissez courir les deux autres, j'ai gardé quelque chose pour vous.
+Pas si vite, {autres} et {dernier}. Laissez {parti} courir, j'ai gardé quelque chose pour vous.
+Pas si vite, vous quatre. J'ai gardé quelque chose pour vous.
+
+[cadeau.coffret]
+Il dort là-dedans depuis dix-huit ans.
+
+[cadeau.fishodex]
+# Le livre sort du coffret.
+Ce Fishodex, je l'ai ramassé la nuit où {tes|vos} parents ont disparu.
+J'attends ce jour depuis longtemps, celui où {tu aurais|vous auriez} l'âge d'aller les chercher.
+{Ton père|Votre père} était un grand pêcheur ! Je suis certaine que tout ça a un lien...
+
+[cadeau.mission]
+# Elle le donne.
+C'est ma seule piste. {Remplis|Remplissez}-le, {pose|posez} des questions partout, et {ramène|ramenez}-les à la maison.
+
+
+# ==== L'ORDINATEUR DE PAPA, au terrier ====
+
+[ordinateur.drap]
+# Juste après le Fishodex. La caméra va vers le drap.
+Et ce n'est pas tout. {Tu vois|Vous voyez} ce drap, là-bas ?
+Dessous, il y a l'ordinateur de {ton|votre} père. Il m'avait dit : « Pour leurs dix-huit ans. Pas avant ! »
+Dix-huit ans que je fais la poussière autour, {Vas-y, enlève|Allez-y, enlevez} le drap !
+
+[ordinateur.pas_encore]
+# Si on veut sortir du terrier sans l'avoir regardé.
+Et l'ordinateur ? {Regarde|Regardez}-le au moins une fois, j'ai attendu dix-huit ans, moi.
+
+[ordinateur.neige]
+# La première fois que l'écran grésille, sans disquette.
+Il me semble avoir vu {ton|votre} père mettre des disquettes pour afficher des vidéos à l'écran.
+
+[ordinateur.marchand]
+# Quand on quitte l'écran, cette première fois.
+Des disquettes, je n'en ai pas. {Va|Allez} voir le marchand, sur la place, c'était le meilleur ami de {ton|votre} père.
+
+[disquette1.video]
+# Papa, à l'écran. Sa première disquette.
+La la laaa… Un, deux… Ça tourne ? Le voyant est rouge j'espère que ça tourne !
+Bonjour mes petits. Vous naissez dans quelques jours, d'après Maman. Elle dit que vous êtes trois. Moi, je dis quatre.
+Si vous voyez ça, vous avez dix-huit ans. Joyeux anniversaire ! J'espère que Mamie a fait mon carrot cake favori !
+Bref, il y a un truc qui cloche par ici... Notre amie Gibelotte gagne un voyage au casino, et pouf ! Plus personne ne la voit.
+J'enregistre la nuit, pour que personne d'autre n'entende.
+Et la nuit, justement, un camion violet descend du volcan, plein à ras bord de charbon. Et mes amis scarabées baissent les yeux quand je leur en parle.
+Demain, j'irai voir ça de près. Si je ne suis pas là pour vous le raconter… c'est que j'avais raison.
+J'enregistrerai d'autres disquettes en route. Je les cacherai dans le plus gros poisson de chaque région : personne ne regarde jamais dans un poisson.
+Et avec chacune, un cadeau pour vos dix-huit ans. Un cadeau, et la région d'après s'ouvre ! Maman dit que c'est dangereux. Moi, je dis que c'est éducatif.
+Le premier est dans le coffre, juste à côté. Il coince, il faut taper dessus, il a mon caractère comme dirait votre mère haha !
+Dedans, il y a une clé. Les scarabées me l'ont donnée pour me remercier d'un gros poisson, le Cœlacanthe d'Obsidienne. Ils en parlent encore vous verrez quand vous y passerez.
+La clé ouvre les portes du volcan. Soyez prudents, et couvrez-vous les oreilles !
+
+[disquette1.mamie]
+# Juste après la vidéo.
+Cette voix… Dix-huit ans. Il avait déjà du retard pour tout, sauf pour vous.
+Le coffre, il est là, à côté. {Tape|Tapez} dessus un bon coup !
+
+[coffre.coince]
+# Tant qu'on n'a pas vu la vidéo.
+Un vieux coffre, il est coincé. À l'intérieur, quelque chose fait « cling ».
+
+[coffre.vide]
+# Une fois la clé prise.
+Vide. Il reste une écaille noire, et l'odeur du charbon.
+
+
+# ==== MAMIE, au terrier ====
+
+[mamie.bonjour]
+# Ce qu'elle dit en levant le nez de son tricot, au début du jeu.
+Déjà de retour ? Viens te réchauffer cinq minutes.
+
+[mamie.livre_en_cours]
+# {combien} : « 3 poissons ».
+{combien} dans le Fishodex ! Ton père serait très fier de toi.
+
+[mamie.disquette]
+# Quand on rapporte une disquette pas encore regardée.
+Encore une disquette ? L'ordinateur est là. Je m'assieds à côté.
+
+[mamie.livre_complet]
+Complet, tu dis ? J'étais sûre que je pouvais compter sur {toi|vous}.
+
+[mamie.route_trouvee]
+# Quand on a le GPS du Don.
+Tu as trouvé la route ? Pour de bon ? … Attends, je pose mes aiguilles.
+
+[mamie.apres_la_fin]
+J'ai rêvé d'un bus dans un sapin… Reste un peu près du feu, tu veux ?
+
+# ==== LE CENTRE, à chaque retour ====
+#
+# Le chiffre : combien de boss sont battus, volcan compris. Chacun ne le dit qu'une fois. « voeu » : on a dit non au bus,
+# ou l'on en est revenu, et l'on n'a pas encore jeté la pièce.
+
+[centre.mamie_1]
+Et cette voix, dans l'ordinateur… Il chante toujours aussi faux.
+
+[centre.mamie_2]
+Gibelotte rentre mardi, dit Papy Râble. Il dit ça depuis dix-huit ans. … Ça fait combien de mardis ?
+
+[centre.mamie_3]
+Une carte dorée, et je n'en ai rien su. … Je vais refaire du café.
+
+[centre.mamie_4]
+{Rentre|Rentrez} plus tôt, ce soir. {Tu veux bien|Vous voulez bien} ?
+
+[centre.mamie_5]
+Il fait nuit, et il y a un bus qui klaxonne. Ça me rappelle quelque chose.
+
+[centre.mamie_voeu]
+Cette statue me regarde. Elle attend quelque chose, ou quoi ?
+
+[centre.lionel_1]
+{Tu as|Vous avez} l'air d'aller quelque part, petit.
+
+[centre.lionel_2]
+Le patron a reçu des caisses d'eau froide. Je n'ai rien demandé.
+Et il demande si {tu manges|vous mangez} bien. … C'est gentil, non ? Non. Ce n'est pas gentil.
+
+[centre.lionel_3]
+Ne regarde pas derrière le comptoir. Ce sont des cartons dorés. Il y en a beaucoup.
+
+[centre.lionel_4]
+Je {te|vous} paie un verre. … {Rentre|Rentrez} {chez toi|chez vous}, un peu. Vraiment.
+
+[centre.lionel_voeu]
+Neuf mille neuf cent quatre-vingt-dix-neuf. Ça m'énerve. Pas toi ?
+
+[centre.marchand_2]
+Un pingouin garde mon étal. Je ne lui ai rien demandé. Il ne regarde même pas ce qu'il y a dedans.
+
+[centre.marchand_3]
+Mon gros client est repassé. Il prend tout, il paie bien, et il ne dit jamais merci.
+
+[centre.marchand_4]
+Tout est parti, une fois de plus. Il a toujours aussi faim.
+
+[centre.marchand_5]
+{Ton|Votre} père est passé me dire au revoir, ce soir-là. En courant.
+
+[centre.marchand_voeu]
+{Ton|Votre} père jetait une pièce chaque fois qu'il passait devant la fontaine. Sauf la dernière fois. Il était pressé.
+
+[centre.scarabarre]
+Scarabarre | Je viens acheter un manteau. Par habitude.
+Scarabarre | La cendre ne tombe plus. Je n'ai plus personne à arrêter. Alors je visite.
+
+[centre.pingouaille]
+Un pingouin | Je garde. Quoi ? Je ne sais pas. On ne me l'a pas demandé.
+Un pingouin | Le Terminus ? Connais pas.
+Un pingouin | … Pourquoi, on vous a dit quelque chose ?
+
+[centre.ouvriere]
+Une ouvrière qui dort | Zzz… La fontaine fait « glou »… Zzz… Personne ne me demande rien…
+
+# Le dernier soir, à l'arrêt : ceux qu'on a aidés. Ils sont fiers. Romarin est le seul qui ne sourit pas.
+[centre.adieu]
+Scarabraise | Hmpf.
+Pingouverneur | On vous garde votre place.
+Une ouvrière | Nous vous souhaitons un très bon voyage. Avec nos respects.
+Une taupe | Bon voyage ! C'est par ici !
+Romarin | Ne le prenez pas.
+
+[centre.scarabraise_adieu]
+Scarabraise | Hmpf.
+
+[centre.pingouverneur_adieu]
+Pingouverneur | On vous garde votre place. Des deux côtés du trait.
+
+[centre.ouvriere_adieu]
+Une ouvrière | Vous avez l'air fatigués. Il faudrait dormir. C'est un conseil de professionnelle.
+
+[centre.taupe_adieu]
+Une taupe | C'est par ici ! … Non ? Alors par là. Enfin, bon voyage !
+
+[centre.romarin_adieu]
+Romarin | Moi, je ne suis pas monté. Grâce à {toi|vous}.
+Romarin | Ne le prenez pas.
+
+# La fontaine : la pièce de la mine est le dix millième vœu.
+[centre.paie]
+Enfin quelqu'un qui paie.
+
+[centre.compte]
+Dix mille. Le compte est bon.
+
+[centre.merci]
+Dix-huit ans que je porte ça. C'est lourd, l'or.
+Il m'avait confié un disque. Il a dit : « Personne n'ira voir là. » {Prends-le|Prenez-le}.
+
+[centre.apres]
+La carpe | Écoute{|z} ce disque. Après, {tu sauras|vous saurez}.
+La carpe | Moi, je suis libre. Je {t'attends|vous attends} au bord de l'eau.
+
+[mamie.questions]
+? Qu'est-ce qui te trotte entre les oreilles ?
+- Parle-moi de Papa et Maman.
+- D'où il vient, ce Fishodex ?
+- Raconte quand on était petits !
+- Rien. À tout à l'heure, Mamie.
+
+[mamie.fishodex]
+# Réponse à « D'où il vient, ce Fishodex ? »
+Il est tombé d'une voiture noire, la nuit où ils ont disparu. Elle roulait déjà quand je suis sortie.
+Je ne l'ai jamais ouvert, mais je l'ai gardé au sec. C'est tout ce qui me reste de cette nuit-là.
+
+[mamie.parents]
+# Réponse à « Parle-moi de Papa et Maman. »
+Ton père chantait faux, et ta mère chantait plus fort pour le couvrir. On les entendait depuis l'étang.
+Ils ne seraient jamais partis sans vous, j'en suis sûre. Le reste, je me le demande encore.
+
+[mamie.coussin]
+Un coin de vieille photo en dépasse : Papa et Maman, devant le casino.
+
+[mamie.parents_route]
+# La même question, quand on a le GPS du Don.
+Cet appareil montre le Terminus ? Alors ne traîne pas. Va les chercher.
+Et dis-leur que je garde la soupe au chaud. Depuis dix-huit ans.
+
+[mamie.tricot]
+Onze mailles viennent de tomber.
+
+[mamie.au_revoir]
+File, va. Et mange ta soupe avant qu'elle ne devienne un gâteau.
+
+
+# ==== LE TERRIER : ce qu'on regarde ====
+
+[terrier.lits]
+# Un lit par ligne : Pruneau, Civet, Terrine, Moutarde.
+Juste sous la lucarne. La couverture a gardé la forme d'une paire d'oreilles.
+Il y a des miettes. Beaucoup de miettes.
+Au carré, avec les chaussettes rangées par couleur.
+Une truite en peluche dort sur l'oreiller.
+
+[terrier.lucarne]
+Par la vitre, le pré, juste à hauteur de moustaches. Au loin, l'enseigne du casino clignote.
+Certains soirs, une longue voiture noire s'arrête au bord du chemin. Puis repart.
+
+[terrier.portrait]
+Papa et Maman, l'année où ils ont creusé le terrier.
+« Partis en voyage », dit Mamie. Quand on demande où, elle tricote plus vite.
+
+[terrier.marmite]
+Soupe de carottes, bouillante. Mamie la surveille du coin de l'oreille.
+Dans les assiettes, elle a refroidi. Pas le temps de manger : le Fishodex doit être rempli au plus vite !
+
+[terrier.table]
+Cinq assiettes. Il y en a toujours eu cinq, jamais sept.
+
+
+# ==== LES VOISINS, autour du terrier ====
+
+[papy.bonjour]
+# Papy Râble arrose ses carottes. Il nous oublie à chaque fois. Une seule, au hasard.
+Oh ! Bonjour ! On se connaît ?
+Ah, {te|vous} voilà ! … C'est qui, {toi|vous} ?
+Chut. J'arrose. … J'ai déjà arrosé ? Bon. J'arrose.
+{Tu es venu hier|Vous êtes venus hier}. Ou {tu viendras|vous viendrez} demain. Je confonds.
+
+[papy.fuite]
+# Le marchand nous a envoyés, mais on n'a pas encore la moule.
+J'arrose mes carottes. … Et mes pieds. Il fuit, cet arrosoir. Ou alors il pleut.
+Le marchand devait m'apporter une moule, pour le trou. Il y a… Il y a longtemps, je crois.
+
+[papy.moule]
+# On lui apporte la moule.
+Oh ! Une moule ! C'est pour manger ? … Non ? … Ah oui ! Le trou !
+Ne bouge{|z} plus. Ça s'accroche tout seul, ces petites bêtes-là. Il faut juste viser.
+
+[papy.merci]
+# L'arrosoir ne coule plus. Il nous remercie, et parle de Gibelotte.
+Ça ne coule plus ! … Mes pieds sont secs. Ça fait drôle.
+{Tu es|Vous êtes} bien {le petit|les petits} de {ton|votre} père. Lui aussi, il réparait tout, avec n'importe quoi. Et Gibelotte lui tenait la lampe.
+Gibelotte, oui ! Sa grande amie. Inséparables, ces trois-là, avec {ta|votre} mère. Elle habite là, au fond, le terrier bleu.
+Elle a gagné un voyage. Elle rentre mardi. … Ça fait beaucoup de mardis, maintenant que j'y pense.
+{Va|Allez} donc voir si elle est rentrée. Moi, j'ai mes carottes.
+
+[papy.questions]
+? Qu'est-ce que je disais, déjà ?
+- Vous connaissez Mamie ?
+- Un conseil de sage ?
+- Qui habite là-bas ?
+- Bon arrosage !
+
+[papy.mamie]
+La petite Clapier ? Je l'ai connue haute comme ça. Elle mordait.
+Elle me tricote un bonnet chaque hiver. J'en ai quarante. Je les oublie tous chez elle.
+Elle a élevé quatre petits toute seule. Ça, je ne l'oublie pas.
+
+[papy.conseil]
+# Une seule, au hasard. Ajoutes-en autant que tu veux.
+Un vrai sage ne donne qu'un seul conseil. … Je l'ai oublié.
+La patience, c'est comme une carotte : ça pousse par en dessous.
+Quand on {t'|vous }offre un cadeau, il faut regarder qui tient la ficelle.
+Si ça mord, {tire|tirez}. Si ça ne mord pas, c'est peut-être une carotte.
+
+[papy.gibelotte]
+# Réponse à « Qui habite là-bas ? »
+Au fond ? C'est chez Gibelotte, la grande amie de {ton|votre} père. Elle est en voyage. Elle rentre mardi.
+Elle l'avait gagné, son voyage ! Au… au machin, là. Avec les lumières.
+Quel mardi ? Ah, ça. Elle ne l'a pas dit.
+Le gros lot, elle disait ! … Ou c'était elle, le lot. Je confonds.
+
+[papy.au_revoir]
+Allez, file{|z}. J'ai mes carottes à arroser. Je ne l'ai pas encore fait aujourd'hui.
+
+[voisins.gibelotte]
+# Devant chez Gibelotte, l'amie disparue, tant que Papy n'a rien dit.
+C'est fermé. Un dessin est punaisé sur la porte : un lapin, une valise, un soleil.
+Derrière la vitre, la table est mise pour le petit déjeuner. Le bol est plein de poussière.
+
+[village.ferme]
+# Ce que le lapin se dit, dans un nuage. Devant la porte, la première fois que Papy nous y envoie.
+Fermé. Et le courrier déborde… Personne n'est rentré ici depuis des années.
+Cette serrure est minuscule. Il faudrait quelque chose de fin. Et de têtu. Avec des pinces.
+… Un crabe !
+Et puis de nuit, tant qu'à faire. Si Papy me voit entrer, il va le raconter à tout le monde. Ou l'oublier. Je préfère ne pas parier.
+
+[village.pas_de_crabe]
+Sans crabe, je ne passerai pas cette serrure. Il y en a au Lac Carotte.
+
+[village.trop_tot]
+# On a le crabe, mais il fait jour.
+? J'ai le crabe. Mais en plein jour, tout le village me verrait…
+- Attendre la nuit ici
+- Revenir plus tard
+
+[village.ouvert]
+Clic ! … Bravo, le crabe.
+
+[gibelotte.table]
+# Chez Gibelotte, la nuit. Ce qu'on regarde.
+Un bol, une cuillère, une serviette pliée. Le petit déjeuner est prêt depuis dix-huit ans.
+Qui met la table avant de partir en voyage ?
+
+[gibelotte.calendrier]
+Un mardi est entouré en rouge, avec un petit soleil.
+Après lui, plus un seul jour n'est barré.
+
+[gibelotte.crabe]
+Il garde la porte. De travers, mais il la garde.
+
+[gibelotte.photo_avant]
+Un cadre, posé face contre le bois. Comme si quelqu'un n'avait plus voulu le voir.
+
+[gibelotte.photo]
+# La photo, en grand. Ce que le lapin en pense.
+Papa ! Et Maman ! Ils sont si jeunes…
+Et celle du milieu, avec l'écharpe rouge, c'est Gibelotte.
+Au dos, quelqu'un a écrit : « On va te retrouver. Promis. » … C'est l'écriture de Papa.
+
+[gibelotte.photo_vue]
+Tous les trois, au bord de l'eau. Je le repose, mais à l'endroit.
+
+[gibelotte.billet_avant]
+Il reste un biscuit. Lui aussi, il a dix-huit ans.
+Et dessous, il y a un papier plié en quatre.
+
+[gibelotte.billet]
+« Bon pour un voyage ». Avec le cachet du casino !
+C'est donc ça, le voyage qu'elle a gagné.
+« Aller simple »… Papy attend qu'elle rentre depuis dix-huit ans. Personne ne lui a parlé du retour.
+
+[gibelotte.boite_vide]
+Je laisse le biscuit. On ne sait jamais.
+
+[gibelotte.echarpe_avant]
+De la laine rouge, au fond du tiroir…
+
+[gibelotte.echarpe]
+C'est l'écharpe de la photo ! Enfin, une moitié. Coupée net, aux ciseaux.
+On ne coupe pas une écharpe en deux par accident. L'autre bout est forcément quelque part.
+
+[gibelotte.commode_vide]
+Des chaussettes, bien rangées. Le reste est dans mon sac.
+
+[gibelotte.fini]
+# On a tout trouvé.
+Une photo, un billet, une moitié d'écharpe.
+Le billet vient du casino. Quelqu'un, là-bas, doit bien se souvenir d'elle.
+
+[voisins.lardon]
+# On toque. On répond sans ouvrir.
+Chut ! Ils dorment enfin.
+Tous les douze.
+
+[voisins.echalote]
+Je n'achète rien !
+Ah, c'est {toi|vous}. Je n'achète rien quand même.
+
+
+# ==== LE MARCHAND ====
+
+[marchand.bonjour]
+# La toute première phrase. La deuxième ligne est pour Pruneau.
+Bonjour, bonj… Oh. Ces oreilles.
+Bonjour, bonj… Oh. Ces oreilles. Ce flotteur autour du cou !
+
+[marchand.ami]
+Tu es de la portée du terrier d'à côté. Ton père et moi, on a usé la même berge pendant des années. Mon meilleur ami.
+
+[marchand.dix_huit_ans]
+? Dix-huit ans que je ne les ai pas revus, tes parents. C'est long, dix-huit ans.
+- Que s'est-il passé, cette nuit-là ?
+- Ils étaient comment ?
+
+[marchand.ils_etaient]
+# Réponse à « Ils étaient comment ? »
+Ton père ratait tous ses nœuds. Ta mère les refaisait derrière lui, sans rien dire. Ils rentraient toujours les derniers.
+
+[marchand.cette_nuit]
+Cette nuit-là, je fermais la boutique. Une voiture noire a démarré devant votre terrier. Longue, élégante. Personne n'a ce genre de voiture, par ici.
+Elle est passée sous mon nez, vitres fermées. Elle n'est jamais revenue. Et eux non plus.
+
+[marchand.grand_mere]
+? Et ta grand-mère, qu'est-ce qu'elle en dit ?
+- Qu'elle n'en sait rien.
+- Que c'est à moi d'aller les chercher.
+
+[marchand.la_lance]
+# Juste avant de donner la lance.
+Alors tu pars les chercher. Avec tes deux pattes et ton courage.
+Ton père aurait fait pareil pour moi. Attends. Il m'avait laissé quelque chose à réparer, juste avant… C'est réparé.
+
+[marchand.lance_donnee]
+# Juste après.
+Elle te va bien. À lui aussi, elle allait bien. Ramène-les, et ramène-la.
+
+[marchand.va_a_l_arret]
+File voir l'arrêt Boutique, au bord de la place. Le FishoBus connaît tout le coin, il te montrera où pêcher.
+
+[marchand.va_pecher]
+# Si on connaît déjà l'arrêt.
+Allez, file au bord de l'eau. Le premier poisson, c'est le plus beau.
+
+[marchand.prise_0]
+# On revient avec sa première prise : une réaction par rareté, d'Abondant (0) à Impossible (4). Puis [marchand.premiere_prise].
+Wow, ta première prise ! … C'est un Abondant. Il y en a autant que de cailloux. Mais celui-là, c'est TON caillou !
+
+[marchand.prise_1]
+Wow, ta première prise ! Et un Discret, en plus ! Moi, mon premier, c'était une botte.
+
+[marchand.prise_2]
+Wow, ta première pr… Attends. Attends ! Un Insaisissable ? Du premier coup ?! Laisse-moi m'asseoir.
+
+[marchand.prise_3]
+Wow, ta… … … Un Inespéré. J'en ai vu deux dans ma vie, et le premier, c'était sur un dessin.
+
+[marchand.prise_4]
+… … …
+Un Impossible. Un vrai. Tu te rends compte que je n'ai plus rien à t'apprendre ? Bon. Je vais quand même essayer.
+
+[marchand.premiere_prise]
+Ton père aussi était venu me montrer le sien. Trempé jusqu'aux oreilles.
+Chez moi, la première prise, ça se fête. Tiens, je la gardais pour l'occasion.
+
+[marchand.carotte]
+# {touche} : la touche des appâts.
+C'est un appât, pas un goûter ! Choisis-la avec [{touche}] avant de lancer ta ligne, et des poissons très rares viendront mordre.
+Une carotte, un lancer. Garde-la pour un beau coin d'eau.
+
+[marchand.visite]
+# Avant la visite guidée de la boutique.
+Et maintenant que tu as quelque chose à vendre, viens, je te fais visiter !
+
+[marchand.attends]
+# On quitte la boutique pour la première fois.
+Attends ! J'allais oublier. J'ai promis une moule à Papy Râble.
+Son arrosoir est percé, et une moule, ça bouche tout. Ça fait trois semaines que je dis « demain ».
+Tu veux bien t'en occuper ? Il y en a plein au Lac Carotte. Papy habite juste à côté de chez toi, sous le gros chêne.
+Pour le reste, tu sais pêcher, tu sais vendre… Je n'ai plus rien à t'expliquer. Va où tu veux !
+
+[marchand.enquete]
+# On revient du casino, avec le billet de Gibelotte.
+Un faux ? Lionel t'a dit ça ? … Il a transpiré, au moins ?
+Bon. Baisse un peu les oreilles, qu'on ne nous entende pas.
+Ton père avait trouvé ce billet avant toi. Gibelotte gagne un voyage au casino, elle part, et plus une lettre. Rien. Il n'a jamais cru aux vacances.
+Alors il a enquêté. La nuit, avec ta mère. Et un soir, il est venu me voir avec un paquet : « Si jamais il m'arrive quelque chose, c'est pour les petits. »
+Le lendemain, la voiture noire est passée.
+
+[marchand.discrets]
+# Juste après. Il veut d'abord être sûr qu'on est prêt.
+Ce paquet, je l'ai toujours. Mais j'ai promis de ne le donner que le jour où vous seriez prêts.
+Alors montre-moi. Pêche-moi trois Discrets. Ils se cachent bien, ils ne font pas de bruit, et on ne les attrape qu'avec de la patience.
+Là où tu vas mettre les pattes, il t'en faudra beaucoup.
+
+[marchand.disquette]
+# On a pêché les trois discrets. Il donne la disquette de Papa.
+Trois Discrets. Et pas une carpe réveillée.
+Ton père disait toujours : « Celui qui sait attendre un Discret sait garder un secret. » Tiens. C'est à toi.
+
+[marchand.disquette_donnee]
+C'est une disquette. Moi, je n'ai que ma caisse enregistreuse, et elle l'a recrachée.
+Mais ton père avait une machine pour ça, chez vous. Un gros ordinateur. Demande à ta grand-mère.
+
+[marchand.cle]
+# On a ouvert le coffre de Papa : on lui montre la clé des scarabées.
+Montre-moi ça… Un scarabée, et ça sent le charbon. Oh, celle-là, je la connais !
+Ton père l'avait autour du cou, les derniers temps. Elle ouvre une porte. Regarde.
+
+[marchand.porte]
+# La caméra montre la porte du volcan.
+Voilà. Au bout du chemin, tout au sud. Derrière, c'est le pays des scarabées, et leur volcan.
+C'est de là que descend ce fameux camion violet, la nuit. Il passe devant ma boutique sans jamais s'arrêter.
+
+[marchand.cle_fin]
+Je te le montre sur ta boussole. Et prends un bon appât : là-bas, même l'eau est méchante.
+
+[marchand.affaires]
+# La boutique vient ensuite.
+Et maintenant, parlons affaires.
+
+[marchand.comptoir]
+- Voir la boutique
+- Au revoir
+
+[marchand.rappel_arret]
+# Ce qu'il dit quand on lui reparle.
+L'arrêt Boutique est là-bas, au bord de la place. Suis la flèche, et dis bonjour au FishoBus !
+
+[marchand.rappel_peche]
+Lance un appât, attends que ça morde, et tire quand les cercles se touchent !
+
+[marchand.sac_plein]
+# {prix} : ce que vaut le sac.
+Ça sent la marée ! Ton sac vaut {prix} {ecailles}. On fait affaire ?
+
+[marchand.de_quoi_acheter]
+Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?
+
+[marchand.bavardage]
+# Une seule, au hasard. Ajoutes-en autant que tu veux.
+Il y en a qui brillent, une fois hors de l'eau. Blanc, doré, mauve… Ceux-là, ne les rate pas.
+Les bestioles magiques ? Essaie la Marinade, surtout la nuit.
+Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes.
+
+
+# ==== LE FISHOBUS ====
+
+[bus.ou]
+# La première au début ; la deuxième quand trois boss sont battus ; la troisième, ensuite.
+Bloup ! On va où, grandes oreilles ?
+Bloup. On va où ?
+Bloup.
+
+[bus.surs]
+# Avant le Terminus. Rien ne doit dire qu'une réponse est meilleure que l'autre.
+? {Tu es sûr|Vous êtes sûrs} ?
+- On monte.
+- Pas ce soir.
+
+[bus.refus]
+… Bien.
+Je leur dirai que j'ai crevé.
+
+[bus.encore]
+# Quand on est déjà revenu du Terminus une fois.
+Encore ?
+
+[bus.aucun_arret]
+Bloup ! Tu ne connais aucun autre arrêt pour l'instant.
+Trouve-les à pied, et je t'y emmènerai quand tu veux !
+
+[bus.terminus]
+Le Terminus ? Bloup… Personne ne me le demande jamais deux fois.
+Allez, monte. C'est toi le client.
+
+[bus.decouverte]
+Wow ! Tu as découvert l'arrêt « {arret} » !
+
+[bus.carte]
+Et voilà, c'est noté sur ta carte. Fini, les nuages ! Bloup !
+
+[bus.appelle_moi]
+Appelle-moi à n'importe quel arrêt, et je te ramène ici.
+
+[bus.premiere_peche]
+# La première fois, juste après la lance.
+Et cette belle lance, elle est encore toute sèche ! File au petit étang, juste à côté, et sors-moi ton premier poisson.
+
+[bus.visite.boutique]
+# Boutique : une ligne par endroit montré du ciel. Garde leur nombre.
+Ta place du village : le marchand, et le casino juste derrière. Entre riche, sors pauvre !
+Un petit étang tranquille, pour se faire la main.
+Un lac tout rond. La nuit, on y voit de drôles de lueurs.
+Et le grand : des pinces, des dents, et une cascade d'eau chaude au bout.
+
+[bus.visite.volcan]
+# Volcan : une ligne par endroit montré du ciel. Garde leur nombre.
+Voilà le volcan ! Il fume, il grogne, mais il n'a mangé personne. Cette semaine.
+Son lac bout à petites bulles. Ce qui y nage a le cuir épais.
+Derrière la colline, il y en a un petit, dans son creux. On y cuit doucement.
+Et tout au nord, un troisième, au milieu des geysers. Ne te mets pas dessus. Enfin… si, une fois.
+Et ici, c'est Scarabourg ! Les scarabées sont charmants. Un peu cuits, mais charmants.
+
+[bus.visite.pied]
+# Pied du volcan : une ligne par endroit montré du ciel. Garde leur nombre.
+Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !
+La prochaine fois, garde tes pattes au sec : je me gare ici maintenant.
+
+[bus.visite.glacier]
+# Banquise : une ligne par endroit montré du ciel. Garde leur nombre.
+Brrr ! Voilà le Congélo. L'eau est si froide que les crabes y portent des moufles.
+Et là, sous la glace… tu entends ? Ça ronfle. Moi, je ne réveille jamais ce qui ronfle aussi fort.
+
+[bus.visite.ruche]
+# Byzzance : une ligne par endroit montré du ciel. Garde leur nombre.
+Byzzance ! Un palais tout en cire. L'été, on évite de s'appuyer sur les murs.
+Le Grand Sirop. Du miel jusqu'au fond. J'y ai laissé un pneu.
+Et là-haut, le Caramel, au milieu des fleurs. Elles sont plus hautes que moi, et moi, je suis un bus.
+
+[bus.visite.desert]
+# Sablé-les-Dunes : une ligne par endroit montré du ciel. Garde leur nombre.
+Sablé-les-Dunes, la ville aux épices. Retiens-toi d'éternuer.
+Tout ce rouge, c'est le Lac Paprika. On en sort déjà assaisonné.
+Et le jaune, le Lac Curcuma. Ça tache. Je n'ai pas toujours été orange.
+
+[bus.visite.mine]
+# La Mine : une ligne par endroit montré du ciel. Garde leur nombre.
+La Mine d'argent ! Les taupes ont creusé partout, et personne n'a pensé à faire un plan.
+Le grand puits. Ce qui descend par là ne remonte pas toujours au même endroit.
+Et ce lac-là, c'est le Papier Alu. Dis bonjour à ta tête.
+
+
+# ==== SCARABERT, l'explorateur ====
+
+[scarabert.rencontre]
+Halte-là, l'oreillard ! Scarabert, explorateur. Six pattes, zéro vertige.
+Tu entends ? Dans le volcan, quelque chose ronfle. De plus en plus fort. Et moi, je veux savoir quoi.
+Un gué de pierre mène là-bas, mais il dort sous le lac. Pour le réveiller, il me faut une pioche volcanique. Ça ne s'achète pas : ça se forge, avec trois morceaux de poisson.
+D'abord, le fer. Pêche-moi {poissons} : leurs écailles sont plus dures que la pierre.
+
+[scarabert.marche]
+? Marché conclu ?
+- Marché conclu !
+- Plus tard
+
+[scarabert.marche_conclu]
+Parfait ! Tous les lacs d'ici en sont pleins. Si un caillou te regarde, c'est lui.
+
+[scarabert.dans_ton_sac]
+? Je vois {poissons} dans ton sac… C'est pour moi ?
+- Tiens, cadeau !
+- Pas touche
+
+[scarabert.il_manque]
+Merci bien ! Il me manque encore {poissons}.
+
+[scarabert.rappel_fer]
+Il me manque encore {poissons}. Si un caillou te regarde, c'est lui.
+
+[scarabert.rappel_feu]
+J'attends toujours {poissons}. Cherche une lueur orange sous l'eau. Ou de la fumée. Ou les deux.
+
+[scarabert.rappel_manche]
+Il me faut encore {poissons}. Suis l'odeur de barbecue.
+
+[scarabert.coelacanthe]
+Le Cœlacanthe d'Obsidienne ! Un seul lapin en a déjà ramené un. C'est le poisson impossible du volcan.
+
+[scarabert.grotte_ouverte]
+Il dort dans l'étang de la Cœlacave. Tout engourdi, le pauvre : profites-en, il finira bien par mordre.
+
+[scarabert.grotte_bouchee]
+Il dort dans une grotte, tout au bout du chemin noir, au sud-ouest du lac. L'entrée est bouchée par des éboulis : ta pioche n'en fera qu'une bouchée.
+
+[scarabert.merci]
+# Une ligne par livraison : le fer, le feu, le manche.
+Quelles belles têtes de pioche ! Regarde comme on épluche ça : crac, crac.
+Une Koï Magma ! Elle sera mieux dans mon aquarium. Son cœur de rechange, lui, est pour toi. Si, si, elles en ont deux.
+Oh, qu'elle est piquante ! Je lui prends juste sa vieille peau : elle en change tous les étés.
+
+[scarabert.apres_le_fer]
+Ça, c'est pour le fer. Maintenant, il faut de quoi le chauffer, et pas avec des allumettes.
+Rapporte-moi {poissons}. Son cœur brûle depuis sa naissance.
+
+[scarabert.apres_le_feu]
+Range-le vite, il me fait fondre les gants. Reste le manche : du bois brûlerait. Il faut du cuir qui a l'habitude.
+{poissons}, s'il te plaît. Sans moutarde.
+
+[scarabert.apres_le_manche]
+Tu as tout : les écailles, le cœur, le cuir. La suite, ce n'est plus mon métier.
+Va voir Scarabraise, à la forge du village. Il ne dit pas bonjour, il dit « hmpf ». C'est pareil.
+
+[scarabert.va_a_la_forge]
+Écailles, cœur, cuir : tu as tout ! File chez Scarabraise, à la forge du village. C'est le toit noir qui fume.
+Reviens me voir avec la pioche. Et tes sourcils, si possible.
+
+[scarabert.le_reveil]
+Le Cœlacanthe d'Obsidienne… Soixante millions d'années, et pas une ride !
+Les anciens le rendaient au lac pour réveiller les pierres. Recule un peu, et accroche-toi à tes oreilles.
+
+[scarabert.le_gue]
+Ha ! Voilà ton chemin. Saute bien au milieu, et ne regarde pas l'eau : elle, elle te regarde.
+Au bout, il y a une entrée. Et dans l'entrée, ce qui ronfle. Les vieux l'appellent le Croque-Magma.
+Un conseil : avant d'y aller, fais tremper ton arme dans la lave, chez Scarabraise. Contre lui, ça change tout.
+
+[scarabert.apres_le_gue]
+# Quand on revient le voir.
+Les pierres tiennent bon ! Saute de l'une à l'autre, l'entrée du volcan est au bout.
+Les vieux du village appellent ce qui ronfle là-dedans le Croque-Magma. Il ne mâche pas, il croque. C'est dans le nom.
+Passe d'abord à la forge : une arme trempée dans la lave le chatouillera bien plus fort. Moi, je surveille d'ici. Quelqu'un doit bien prendre des notes.
+
+[scarabert.boss_battu]
+Le Croque-Magma, en personne… et c'est toi qui l'as pêché ! J'ai tout noté. J'ai un peu exagéré ma part.
+Quel silence, maintenant. J'avais pris l'habitude des ronflements.
+
+
+# ==== SCARABIENVENUE, l'accueil ====
+
+[scarabienvenue.bienvenue]
+Bienvenue, bienvenue, BIENVENUE à Scarabourg ! Moi, c'est Scarabienvenue. Oui, c'est mon vrai nom. Oui, mes parents avaient un plan.
+Ici vivent les scarabées : trois lacs qui bouillent, une forge, et personne n'est jamais reparti. Enfin si, une. Mais vers le haut.
+Les questions, c'est ici. C'est gratuit, et j'en rêve la nuit.
+Un camion violet ? Connais pas. Tout le village vous le dira : on ne l'a pas vu. Ni lundi. Ni mardi. Ni toutes les autres nuits.
+
+[scarabienvenue.rebonjour]
+# Une seule, au hasard.
+Re-bienvenue ! Ça marche aussi la deuxième fois.
+Ah, te revoilà ! Le village n'a pas bougé. Le sol, un peu.
+Une question ? Dis oui. S'il te plaît.
+
+[scarabienvenue.questions]
+? Qu'est-ce que tu veux savoir ?
+- C'est quoi, ce village ?
+- Il y a une forge ?
+- D'où vient toute cette vapeur ?
+- Des œufs de phénix ?
+- Et le volcan ?
+- Rien, merci !
+
+[scarabienvenue.village]
+Scarabourg ! Trente-deux habitants, quatre maisons. On dort en pile.
+La Grande Friture, c'est le lac du volcan. Au nord, tu as le Bain-Marie, dans son creux, et la Cocotte, tout là-haut. On pêche dans les trois.
+Et au bord de l'eau, près du pont, il y a Scarabert. Il se dit explorateur. Il a surtout besoin d'aide.
+
+[scarabienvenue.forge]
+Et comment ! C'est le toit noir, au bout de la place. Scarabraise tape sur tout ce qui rougeoie.
+Il trempe les armes dans la lave : pendant cinq prises, elles cognent une fois et demie plus fort.
+Et si on lui apporte les bons morceaux, il forge des outils qui ne se vendent nulle part. Des pioches, par exemple.
+
+[scarabienvenue.geysers]
+Les geysers ! Il y en a plein au nord. Tu te mets dessus, tu attends que ça gronde, et hop ! L'eau te porte. Tout le monde crie, c'est normal.
+En retombant, écarte bien les oreilles : ça plane.
+Le plus gros, c'est la Théière, tout au nord, derrière la Cocotte. Ma cousine est montée dessus un mardi. Depuis, elle nous écrit… des nuages.
+
+[scarabienvenue.oeufs]
+Oh là. Ça, c'est le rayon de Scarabosse, le vieux qui vit dans la coquille d'œuf, là-bas. Tout le village le dit fou.
+Il cherche cinq œufs de phénix depuis cinquante ans. Va le voir, il sera ravi. Mais ne touche pas à sa barbe : quelqu'un y habite.
+
+[scarabienvenue.volcan]
+Le volcan ? Il ronfle. Avant, il ronflait doucement. Maintenant, mes assiettes tombent.
+Un seul y est entré. Un lapin, il y a longtemps. Il en est ressorti en courant, les pattes fumantes. Il chantait.
+Scarabert dit qu'il connaît un chemin. Mais Scarabert dit beaucoup de choses.
+
+[scarabienvenue.au_revoir]
+Bonne visite ! Et si le sol gronde, regarde sous tes pattes.
+
+
+# ==== SCARABOSSE, le vieux fou ====
+
+[scarabosse.rencontre]
+Hein ? Qui va là ? Un phénix ? … Non. Un lapin. Tant pis.
+Cinquante ans que je les cherche ! Les œufs de phénix ! Il y en a cinq. Je les ai comptés, dans un rêve très précis.
+Au village, on me dit fou. FOU ! Moi, qui dors dans une coquille pour que la mère me prenne pour l'aîné ! C'est de la science, ça !
+Mes genoux ne suivent plus. Mais toi… toi, tu as des genoux de compétition.
+
+[scarabosse.promis]
+? Tu me retrouves mes cinq œufs ?
+- Promis !
+- Plus tard
+
+[scarabosse.plus_tard]
+Plus tard, plus tard… C'est ce que je me suis dit il y a cinquante ans !
+
+[scarabosse.ou_chercher]
+Un œuf de phénix se cache là où c'est chaud, là où c'est haut, ou là où personne ne regarde jamais.
+Si tu sèches, reviens : j'ai rêvé un indice pour chacun.
+
+[scarabosse.un_oeuf]
+# Une seule, au hasard.
+Un œuf ! Un VRAI ! Viens là, mon petit.
+Un de plus ! Regarde comme il est tiède. Oh, il a donné un coup de patte !
+
+[scarabosse.plusieurs_oeufs]
+{combien} œufs d'un coup ! Asseyez-moi. Non, ne m'asseyez pas : pas sur eux !
+
+[scarabosse.indice]
+? Encore {combien} ! Tu veux un indice ?
+- Oui, un indice
+- Non, je cherche
+
+[scarabosse.cachettes]
+# Un indice par œuf, dans cet ordre : la forge, le grand arbre, le haut du Bain-Marie, le geyser éteint, le nuage.
+Il y en a un qui dort dans un lit de braises. Un lit que quelqu'un attise tous les jours, sans jamais, jamais regarder dedans.
+Un autre est resté chez lui, tout en haut du plus grand arbre brûlé. C'est au sud, passé la grotte noire, dans la forêt de cendre. Les champignons font de bonnes marches.
+Celui-là prend un bain ! Au milieu du Bain-Marie, il y a des bassins empilés les uns sur les autres. Grimpe : il flotte dans le plus haut.
+Tout au nord-est, un geyser s'est tu. Un geyser ne se tait jamais sans raison : c'est qu'il couve. Il faut descendre dedans. Moi, je n'y vais pas.
+Le dernier n'est pas sur terre. La mère l'a pondu en vol, et quelque chose l'a rattrapé. Demande à la Théière, tout au nord. Moi, j'ai le vertige.
+
+[scarabosse.cinq]
+Cinq… Un, deux, trois, quatre, CINQ ! Le compte y est ! Ils… ils bougent !
+
+[scarabosse.eclosion]
+Ils sont cinq ! Ils sont beaux ! Ils ont mis le feu à ma barbe !
+Tiens. L'aîné a perdu sa première plume, et je crois que c'est à toi qu'il la donne.
+
+[scarabosse.raison]
+Au village, ils vont bien rire, tiens. Le vieux fou, il avait raison !
+
+[scarabosse.apres]
+# Une seule, au hasard.
+Chut ! Ils dorment. Non, celui-là me mord. Mais il DORT.
+Ils m'appellent Maman. Je ne les contredis pas.
+Cinquante ans de recherches… et maintenant, plus une minute de sommeil. Je suis si heureux.
+
+
+# ==== SCARABRAISE, à la forge ====
+
+[scarabraise.bonjour]
+# Une seule, au hasard.
+Hmpf.
+Hmpf. Attention aux moustaches, ça chauffe.
+Hmpf. Parle fort, j'ai du charbon dans les oreilles.
+
+[scarabraise.choix]
+? Qu'est-ce que je te fais ?
+- Une trempe de feu : {prix} {ecailles}
+- Une pioche volcanique
+- Un conseil
+- Rien, merci
+
+[scarabraise.pioche_faite]
+Déjà faite. Un chef-d'œuvre. Ne la prête à personne.
+
+[scarabraise.pioche]
+La pioche volcanique ? Hmpf. Il me faut trois morceaux de poisson : du fer, du feu, et un manche qui ne brûle pas.
+Scarabert sait lesquels. Il campe au bord du lac, près du pont. Il parle beaucoup, mais il sait.
+
+[scarabraise.conseil]
+Une trempe tient cinq prises. Pas cinq tirs : cinq prises. Garde-la pour les gros.
+Et le jour où tu iras réveiller ce qui ronfle dans le volcan, passe me voir avant. Promets.
+
+[scarabraise.conseil_boss]
+# Avant le Croque-Magma. Une des deux phrases d'après suit.
+Tu vas voir ce qui ronfle là-haut. Je le vois à tes oreilles.
+Alors trempe ton arme d'abord. Lui, il a une armure de lave froide : sans la trempe, autant lui jeter des petits pains.
+
+[scarabraise.garde_la]
+Une seule trempe tient tout le combat. Garde-la pour lui.
+
+[scarabraise.encore_chaude]
+Elle est encore chaude, ta trempe. Bien. Vas-y maintenant.
+
+[scarabraise.boss_battu]
+Tu as fait taire le Croque-Magma. Je dors mieux. Hmpf. Merci.
+Le camion violet ? Il part au nord, et il revient tout dégoulinant. Si {tu y vas|vous y allez}, {couvre-toi|couvrez-vous}.
+
+[scarabraise.deja_brulante]
+Elle est déjà brûlante. Plus chaud que ça, elle coule.
+
+[scarabraise.trop_cher]
+{prix} {ecailles}. Le charbon, ça se paie. Reviens avec une bourse plus lourde.
+
+[scarabraise.trempe]
+Donne. … Trois secondes dans la lave, pas une de plus. Un… deux…
+
+[scarabraise.trempe_faite]
+Voilà. Ne la range pas dans ta poche.
+
+[scarabraise.trempe_faite_boss]
+# Quand le gué du volcan est ouvert.
+Voilà. Maintenant, va lui dire bonjour de ma part. Fort.
+
+[scarabraise.les_morceaux]
+Hmpf. Attends. Cette odeur… Des écailles de poisson roc. Un cœur de lave. Du cuir de murène !
+Trente ans que j'attends que quelqu'un m'apporte les trois. Pousse-toi, lapin. Regarde bien.
+
+[scarabraise.pioche_donnee]
+Hmpf. Ma plus belle. Elle ouvrirait un volcan. Commence par des éboulis.
+Il y en a au bout du chemin noir, au sud-ouest du lac. Derrière, quelque chose dort depuis soixante millions d'années. Scarabert en est fou.
+Un lapin m'a demandé un jour où partait mon charbon. Dans un camion violet. Deux tonnes par mois, même en août. Un frileux. J'ai baissé les yeux.
+Lui, il a choisi ma plus belle braise et il est monté la mettre au chaud, là-haut. « Un cadeau », il a dit. Hmpf.
+
+
+# ==== LE CASINO : Lionel ====
+
+[lionel.questions]
+? Salut, petit. Je peux t'aider ?
+- C'est quoi, cet endroit, au juste ?
+- Entre nous… c'est truqué, non ?
+- Comment on va au Bureau ?
+- Rien, merci.
+
+[lionel.entree]
+# Il garde la porte du casino, au début. {prix} : le prix de l'entrée.
+Stop. On n'entre pas comme ça, petit.
+C'est un endroit chic, ici. La moquette est neuve. Le droit d'entrée, c'est {prix} {ecailles}.
+
+[lionel.prix]
+? {prix} {ecailles}, et je m'écarte. Une seule fois, après {tu es|vous êtes} {un habitué|des habitués}.
+- Payer
+- Plus tard
+
+[lionel.trop_court]
+# {manque} : ce qui manque.
+Il {t'|vous }en manque {manque}. Je sais compter, c'est même pour ça qu'on m'a embauché.
+{Va|Allez} pêcher un peu, et {reviens|revenez}. Je ne bouge pas.
+
+[lionel.paye]
+Le compte y est. Bienvenue au Casino Magouilles. {Essuie tes|Essuyez vos} pattes.
+
+[lionel.reviens]
+Pas de souci. L'air est gratuit, dehors.
+
+[lionel.billet_question]
+# Une réponse de plus, tant qu'on ne lui a pas montré le billet de Gibelotte.
+Ce billet de voyage, il vient d'ici ?
+
+[lionel.billet]
+Fais voir… « Bon pour un voyage ».
+…
+
+[lionel.billet_sueur]
+# Une goutte de sueur glisse sur son front.
+C'est un faux. On n'a jamais vendu ça, ici. Jamais.
+… Il fait chaud, non ? C'est la moquette.
+Demande au marchand. C'est lui qui sait tout, par ici. Moi, je tiens la porte.
+
+[lionel.casino]
+Le Casino Magouilles. Des lumières, de la moquette et des poissons qui courent. Le patron appelle ça « un service rendu aux lapins ».
+Les gens y entrent les poches pleines, et ressortent plus légers. C'est bon pour le dos, il paraît.
+
+[lionel.truque]
+Bon. Je te le dis sans les lunettes : la machine rend un peu moins que ce qu'elle avale. Toujours.
+Le patron ne triche pas, il compte. Il compte tout : les écailles, les poissons… les oreilles aussi.
+T'as rien entendu, d'accord ?
+
+[lionel.bureau_ferme]
+Le Bureau ? Personne n'y entre. Sauf ceux qui ont fait tout le tour du pays, le patron est très clair là-dessus.
+Il dit que c'est pour les féliciter. Moi, ceux qu'il a félicités, je ne les ai jamais revus à la pêche.
+Alors prends ton temps, petit. Vraiment. Prends tout ton temps.
+
+[lionel.bureau_ouvre]
+# Quand les cinq disquettes sont vues.
+Tout le tour du pays. Et {te|vous} voilà. J'espérais que {tu t'arrêterais|vous vous arrêteriez} avant la fin.
+C'est ouvert. Je préférerais que non.
+Le patron est sorti. Le Bureau est à {toi|vous}, le temps que je regarde ailleurs. {Fouille|Fouillez} bien.
+
+[lionel.bureau_ouvert]
+C'est ouvert, derrière moi. Ne touche pas à la cloche en argent. Crois-moi.
+
+[lionel.au_revoir]
+Bonne soirée, petit. Garde une écaille au fond de ta poche, ça m'évitera du travail.
+
+[lionel.dehors]
+# Quand il met dehors quelqu'un qui n'a plus rien. La deuxième ligne, à plusieurs.
+Désolé mec, le boulot m'y oblige.
+Désolé les gars, le boulot m'y oblige.
+
+
+# ==== LE CASINO : ce qu'on regarde ====
+
+[casino.tableau]
+Un personnage en haut-de-forme, de dos, seul devant la lune. Il cache quelque chose derrière lui.
+
+[bureau.fenetre]
+La lune, le volcan, le lac tout en bas. Mêmes rideaux, même vue que sur le portrait : c'est ici qu'il a posé.
+D'ici, on voit toutes les cheminées du village. Et la porte de chaque terrier.
+
+[bureau.carnets]
+Des Fishodex tout neufs. Pages blanches, reliure impeccable, il y en a pour des années.
+Au dos de chacun, la même réclame : « Le paradis vous attend au Terminus ! » Il les offre donc lui-même…
+
+[bureau.dossiers]
+Des livres rouges, tous pareils, numérotés par année. Sur le dos, un seul mot : « Lapinodex ».
+Tu en ouvres un au hasard. Des portraits de lapins, page après page. Tous barrés de rouge.
+Une place est vide, tout au bout de l'étagère du bas. Le dernier tome est sorti.
+
+[bureau.coffre]
+Un coffre-fort à cadran. Fermé, évidemment.
+Tu colles une oreille contre la porte. Ça tinte comme des {ecailles}, beaucoup de {ecailles}. Peut-être bien les tiennes.
+
+[bureau.carte]
+Le Lac Carotte et ses alentours, avec une punaise rouge plantée sur chaque terrier.
+Presque toutes sont barrées d'une croix. Presque : il en reste une, et tu reconnais très bien l'endroit.
+
+[bureau.aquarium]
+Un poisson tourne en rond. Il s'arrête, colle son œil à la vitre, et te fait non de la tête.
+Sur l'étiquette : « Comptable ».
+
+[bureau.cloche]
+Une cloche en argent, encore tiède. Ça sent le thym et la moutarde.
+Lionel a dit de ne pas y toucher. Pour une fois, tu n'as même pas envie de savoir.
+
+[bureau.tiroir]
+Il n'était pas fermé à clé. Sous une pile de factures de bus… un petit écran qui clignote.
+Un seul point, tout au bout de la route, après le dernier arrêt.
+
+[bureau.tiroir_vide]
+Vide, maintenant. Il reste une vieille carotte confite et un mouchoir brodé « D. M. ».
+
+
+# ==== LE PAYS : ce qu'on lit et ce qu'on entend ====
+
+[place.fontaine]
+« Offerte au village par un généreux ami. »
+Le nom, en dessous, a été gratté. Le poisson, lui, a l'air très content de lui.
+
+[nuage.carte_postale]
+« Chers tous, ici tout va bien. On voit la maison. Elle est toute petite. Vous aussi. »
+« Quelqu'un a laissé tomber un œuf, je l'ai mis dans un nid. Il ronfle. Bises, votre cousine. P.-S. : je ne sais plus comment on descend. »
+
+[banquise.ronflement]
+# Une seule, au hasard.
+Rrrrr… pschhh… Quelque chose d'énorme ronfle là-dessous.
+Ça s'arrête. Ça écoute. Ça se rendort.
+La glace tremble. Mieux vaudrait revenir bien armé.
+
+[marais.toilettes]
+# Quand on frappe une fois, deux fois, trois fois.
+Elles semblent occupées pour le moment.
+Le grognement se fait plus menaçant...
+QU'EST-CE QUE TU FAIS DANS MON MARAIS ?!
+
+
+[clac.trop_tot]
+# On claque des dents deux fois de suite, trop vite. Le jeu ne le dit qu'une fois.
+Aïe ! Tes dents vibrent encore. Attends un peu.
+
+# ==== LE CROQUE-MAGMA ====
+
+# Ce qui change selon le pays où l'on pêche.
+[peche.desert]
+Ils sont plusieurs. Un seul a une ombre.
+
+[peche.glacier]
+{Tire|Tirez} d'abord un trou dans la glace.
+
+[peche.mine]
+Vise son reflet, pas lui.
+
+[boss.sans_arme]
+Pas sans ton arme : ça bouge, là-dedans.
+
+# Quand le boss entre au Fishodex : une phrase chacun.
+[boss.grand_surgele]
+Quatorze tonnes, et il ronfle encore. Il entre au Fishodex.
+
+[boss.saumon_laque]
+Il a demandé une page plus brillante que les autres. Il entre au Fishodex.
+
+[boss.anguille_tandoori]
+Il manque un lac, mais on l'a eue. Elle entre au Fishodex.
+
+[boss.sardine_blindee]
+La page est fermée de l'intérieur. Elle entre quand même au Fishodex.
+
+[boss.carpe_doree]
+Deux pages étaient collées. Il y avait donc quelque chose entre les deux.
+
+[boss.perdu]
+? Raté… On y retourne ?
+- Encore une fois !
+- On ressort.
+
+[boss.fuite]
+VITE ! IL FAUT FUIR !
+
+
+# ==== LA FIN ====
+
+[don.une_de_plus]
+# Le Don.
+Et une famille de plus…
+
+[don.paradis]
+Le paradis vous attend au Terminus…
+
+[fin.autoradio]
+# La radio.
+…un Fishobus a percuté un sapin. À bord, les quatre petits de la famille Clapier.
+Pruneau, Civet, Terrine et Moutarde fêtaient leurs dix-huit ans. Ils partaient voir le Terminus.
+Tout le village est sous le choc. « Ils n'avaient jamais été aussi heureux », nous dit le marchand.
+Au terrier, leur grand-mère a laissé la lumière allumée, et quatre bols de soupe sur la table.
+« Un simple accident », conclut la gendarmerie. C'est le onzième de ce mois-ci.
+Et comme d'habitude, les lapins à bord ont disparu. Curieux phénomène. Enfin, voilà. La météo des lacs.
+
+[don.dommage]
+Quel dommage…
+
+[don.bonne_peche]
+Bonne pêche, petit lapin.
+
+[don.au_suivant]
+Au suivant !
+
+
+# ==== LES HISTOIRES DES ZONES ====
+#
+# Ici, plusieurs personnages parlent dans la même scène. Au début de chaque bulle : qui parle, puis « | ».
+# Sans nom, c'est toujours le même qui continue.
+
+
+# ==== PINGOUVILLE : la caisse en trop ====
+
+[glace.arrivee]
+Pingouverneur | Halte ! Ici, c'est Pingouville. On garde, on ne regarde pas. C'est écrit sur le drapeau.
+Le client envoie douze caisses, on garde douze caisses, il reprend douze caisses. On n'ouvre rien, on ne demande rien.
+Seulement voilà : ce matin, il y en a treize.
+La moitié du village veut la renvoyer. L'autre moitié veut l'ouvrir. Alors on a peint un trait au milieu. Même chez moi.
+{Toi, tu n'es|Vous, vous n'êtes} d'aucun côté. C'est parfait. {Trouve|Trouvez} d'où elle sort, avant que le camion passe ce soir.
+
+[glace.enquete]
+Pingouverneur | L'entrepôt est tout au bout, à l'est. Trois d'entre nous y étaient cette nuit.
+
+[glace.pingouaille]
+Pingouaille | La nuit dernière ? Ah, ça ! Un ronflement ÉNORME, et crac, le mur du fond s'est fendu !
+Derrière la glace, il y avait une caisse. Toute seule. Elle a glissé jusqu'à la porte, comme si elle voulait sortir.
+Je n'ai rien touché ! J'ai juste regardé. Enfin non. Je n'ai pas regardé. On ne regarde pas.
+
+[glace.pinglagla_gele]
+Pinglagla | J'ai tout vu ! C'était le gou…
+# Il est pris dans la glace. On approche la braise.
+
+[glace.pinglagla]
+Pinglagla | … verneur ! Il est venu en pleine nuit. Il parlait à la caisse. Tout bas.
+Brr. Merci. Ça fait longtemps que je suis là ? On me dit que je gèle toujours au mauvais moment.
+
+[glace.gouverneur]
+Pingouverneur | Moi ? J'inspectais. C'est mon métier, d'inspecter.
+Personne n'a ouvert cette caisse. Personne ne sait ce qu'il y a dedans. Et cette écharpe rouge ne nous regarde pas.
+{Tu as|Vous avez} assez de questions comme ça. {Demande|Demandez} plutôt à Pingrincheux, il note tout.
+
+[glace.carnet]
+Pingrincheux | J'ai noté les trois versions, mot pour mot. On garde les mots aussi, ici.
+? Une de ces phrases ne va pas. Laquelle ?
+- « Le mur du fond s'est fendu. »
+- « Il parlait à la caisse. »
+- « Cette écharpe rouge ne nous regarde pas. »
+
+[glace.mauvaise]
+Pingrincheux | Non. Ça, c'est bizarre, mais c'est possible. On habite au-dessus d'un truc qui ronfle.
+Cherche{|z} la phrase qui en dit trop.
+
+[glace.bonne]
+Pingrincheux | « Cette écharpe rouge »… Attendez. Personne n'avait parlé d'une écharpe.
+La caisse est clouée. Pour savoir ce qu'il y a dedans, il faut avoir regardé.
+Il nous faut une preuve. L'étiquette est tombée dans Le Bac à Glaçons, juste là. Trois poissons l'ont mangée.
+
+[glace.etiquette]
+Pingrincheux | L'étiquette. Dans Le Bac à Glaçons. Trois poissons, trois morceaux.
+
+[glace.morceau_ter]
+# Lu en sortant un poisson du Bac à Glaçons, dans l'ordre où ils viennent.
+Il recrache un bout de carton violet. On y lit : « TER ».
+
+[glace.morceau_mi]
+Encore un bout de carton. On y lit : « MI ».
+
+[glace.morceau_nus]
+Le dernier bout. On y lit : « NUS ». TER, MI, NUS…
+Ce mot-là… Il est aussi écrit au dos du Fishodex. En tout petit.
+
+[glace.mot]
+Pingouverneur | Terminus ? Connais pas. Et {toi|vous} ? … {Tu fais|Vous faites} une drôle de tête.
+
+[glace.aveu]
+Pingouverneur | … Bon. J'enlève ma casquette, parce que ce que je vais dire, un gouverneur ne le dit pas.
+C'était ma première nuit de garde. Il y a dix-huit ans. Une caisse était mal fermée. Dedans, une écharpe. Encore nouée.
+Deux lapins sont arrivés. La dame m'a dit : « Gardez-la. Et n'en parlez à personne. »
+Alors je l'ai cachée derrière la glace, et j'ai inventé la règle. « On garde, on ne regarde pas. »
+Dix-huit ans que tout le village obéit à ma peur.
+
+[glace.ouverture]
+Pingouverneur | Apportez la caisse. Sur le trait. Au milieu de tout le monde.
+Pingrincheux | On ne regarde pas… On ne regarde… Oh, et puis zut. Moi, je regarde.
+
+[glace.echarpe]
+Pingrincheux | Une moitié d'écharpe. Coupée net. Et un papier.
+Pingouverneur | « L'autre moitié est chez elle. » C'est l'écriture de la dame.
+Gibelotte, c'est brodé au bout. {Tu connais|Vous connaissez} une Gibelotte ?
+
+[glace.camion]
+# Le camion violet s'arrête. On ne voit pas qui conduit.
+Une voix, derrière la vitre noire | Combien ?
+Pingouverneur | Douze. Comme d'habitude.
+Une voix, derrière la vitre noire | … Bien.
+Pingrincheux | Tu as menti. À voix haute.
+Pingouverneur | Oui. Et je ne me suis jamais tenu aussi droit.
+
+[glace.cle_phare]
+Pingouverneur | Le trait, je l'efface. Avec le pied. Voilà.
+Ce qui ronfle est sous Le Congélo. Le mari de la dame y avait planté un petit drapeau, « pour retrouver l'endroit », il disait.
+La clé du phare est à {toi|vous}. {Rallume|Rallumez} la lampe et {tourne|tournez} les miroirs jusqu'au drapeau. La glace fondra juste là.
+
+[glace.phare_rappel]
+Pingouverneur | Le phare est au nord, sur la falaise. La lampe d'abord. Ensuite les deux miroirs, entre le phare et le drapeau.
+
+[glace.lampe]
+La braise prend dans la vieille lampe. Un grand trait de lumière traverse la neige.
+
+[glace.miroirs]
+Le trait de lumière touche le petit drapeau. La glace craque, fond… et dessous, quelque chose bâille.
+
+[glace.pret]
+Pingouverneur | {Tu l'as réveillé|Vous l'avez réveillé}. Enfin, à moitié. Il est au bout du trait de lumière.
+Bonne chance. On regarde, promis.
+
+[glace.apres]
+Pingouverneur | Plus un ronflement. On s'entend penser. C'est très gênant, au début.
+On a changé le drapeau : « On garde, et on regarde. »
+Et {va|allez} voir sur la place. Le portemanteau… il bouge.
+
+[glace.portemanteau_gele]
+Pingouaille | Ça, au milieu de la place ? C'est le portemanteau. Il a toujours été là. On y met nos bonnets.
+
+[glace.portemanteau]
+Le portemanteau | … ET SURTOUT, N'Y ALLEZ PAS !
+Le portemanteau | Ben… Ils sont où, les deux lapins ?
+Pingouaille | Le portemanteau parle. LE PORTEMANTEAU PARLE !
+Le portemanteau | J'étais le chef, ici, avant de geler. Et j'avais compté quelque chose. Les caisses partent pleines. Elles reviennent lavées.
+Pingouaille | Chef… C'était il y a dix-huit ans.
+Le portemanteau | Ah. Alors ma phrase est un peu en retard.
+
+[glace.portemanteau_apres]
+Le portemanteau | Les caisses partent pleines, et elles reviennent lavées. Je n'aime pas ça.
+Le portemanteau | On me demande encore si on peut poser un bonnet. J'ai dit oui. J'ai l'habitude.
+
+[glace.manchot]
+Pingouaille | Le Poisson-Manchot ? Aucun lien de parenté. Aucun.
+Pingouaille | Arrête{|z} de regarder mon bec comme ça.
+
+[glace.pinglagla_apres]
+Pinglagla | J'ai une idée pour ne plus geler. C'est simple, il suffit de… Non, je n'ai pas gelé. J'ai oublié.
+
+[glace.pingrincheux_avant]
+Pingrincheux | Chut, j'écris. {Écoute|Écoutez} d'abord les trois autres. Moi, je note. Je ne lis pas.
+
+[glace.voir_pingrincheux]
+Pingouverneur | {Va|Allez} voir Pingrincheux. Il a tout noté. Hélas.
+
+[glace.voir_etiquette]
+Pingouverneur | L'étiquette ? Dans Le Bac à Glaçons. {Prends ton|Prenez votre} temps. Vraiment.
+
+[glace.pingrincheux_apres]
+Pingrincheux | Avant, je notais tout sans lire. Maintenant je lis. C'est beaucoup plus long.
+Pingrincheux | Il reste un petit bout du trait, sur la place. On l'a laissé exprès. Pour se rappeler.
+
+
+# ==== BYZZANCE : la grève ====
+
+[ruche.arrivee]
+Déléguée | Bienvenue à Byzzance. Excusez le miel dans les rues, je vous prie. Nous sommes en grève.
+Il faut dire que la vanne est bouchée, que nous n'avons pas dormi depuis trois mois, et que Sa Majesté ne nous répond plus.
+Vous n'êtes d'aucun camp, n'est-ce pas ? Alors portez-lui un message. Avec les formes, surtout. Ici, on se vouvoie, même fâchées.
+
+[ruche.message_1]
+Déléguée | Dites-lui : « On n'en peut plus. »
+
+[ruche.porter_1]
+? La Reine attend. Comment le dire ?
+- « Vos sujettes seraient peut-être, éventuellement, un tout petit peu lasses. »
+- « Vos ouvrières sont épuisées, Majesté. Elles demandent à vous parler. »
+- « Elles en ont marre. »
+
+[ruche.trop_poli]
+Reine | Comme c'est bien tourné. Je n'ai rien compris.
+
+[ruche.trop_direct]
+Reine | Sortez.
+Reine | Et revenez avec de meilleures manières.
+
+[ruche.reponse_1]
+Reine | Épuisées ? Mais… il fallait me le dire ! Le contrat ne me laisse pas le choix. Tout le miel part au même client.
+En échange, il nous promet une place au paradis. Dites-leur ça. Avec douceur.
+
+[ruche.porter_2]
+? La Déléguée attend. Comment le dire ?
+- « Sa Majesté a signé un contrat. Elle croyait bien faire. »
+- « Elle vous a vendues. »
+- « Sa Majesté vous adresse ses pensées les plus fleuries. »
+
+[ruche.reponse_2]
+Déléguée | Un contrat ? Et une place au paradis ? Au paradis, on dort, au moins ?
+Nous voulons une seule chose, et elle tient en un mot. Nos cinq pancartes le disent. Une lettre chacune.
+Seulement, mes cinq porteuses se sont endormies dans les fleurs. Ramenez-les, s'il vous plaît.
+
+[ruche.mauvais_ton]
+Déléguée | Pardon ? Répétez-moi ça autrement, je vous prie.
+
+[ruche.cherche]
+Déléguée | Elles sont dans les champs, autour de la ville. Cherchez les pancartes. Ou les ronflements.
+
+[ruche.ouvriere]
+# Une bulle par porteuse, dans l'ordre.
+Zzz… Oh ! Pardon. Je ne dormais pas. Je faisais la grève couchée. J'y retourne.
+Zzz… Cinq minutes. Sauf votre respect. … Bon. J'y vais.
+Je ne dormais pas. Je comptais les pétales. Les yeux fermés. … Mille deux. J'arrive.
+Chut… Je rêvais que je dormais. C'était très reposant. Merci de m'avoir réveillée deux fois.
+Ma pancarte ? Je m'en servais d'oreiller. {Vous êtes bien aimable|Vous êtes bien aimables}. J'y retourne.
+
+[ruche.pancartes]
+# Les réponses sont les lettres qui restent.
+? Les cinq pancartes sont là. Dans quel ordre ?
+
+[ruche.mot_faux]
+Déléguée | « {mot} »… Je crains que Sa Majesté ne trouve ça un peu obscur.
+
+[ruche.mot_juste]
+Déléguée | R, E, P, O, S. Repos. Voilà. Il fallait le voir de haut.
+Reine | Je l'ai vu de ma fenêtre. C'est un très joli mot. Mais lisez mon contrat, il est très bien, ce contrat !
+Il y a juste une dernière ligne que je n'ai jamais pu lire. Elle est minuscule. Trop minuscule, même pour une abeille.
+Au Caramel vit un poisson si transparent qu'il ferait une loupe. Me l'apporteriez-vous ?
+
+[ruche.loupe_rappel]
+Reine | Le poisson-loupe vit au Caramel, au nord. On voit au travers.
+
+[ruche.contrat]
+Reine | Voyons cela. « Tout le miel », oui. « Une place au paradis », oui. Et la petite ligne…
+Reine | « Le client viendra chercher la Reine en personne. »
+Déléguée | …
+Reine | …
+Déléguée | Quel est ce bruit, je vous prie ?
+Reine | Du papier. Je le déchire. Très poliment.
+
+[ruche.excuses]
+Reine | Je vous présente mes excuses. Pour une fois, c'est moi qui commence.
+Déléguée | Nous vous en prions, Majesté. … Vous savez tirer sur une vanne ?
+Reine | Pas du tout. Allons-y.
+
+[ruche.vanne_rappel]
+Déléguée | La vanne est à la pompe, au bord du Grand Sirop. Tirez avec nous !
+
+[ruche.vanne_1]
+La vanne grince. Elle ne bouge pas.
+
+[ruche.vanne_2]
+Une ouvrière | Ho… hisse ! Sauf votre respect !
+
+[ruche.vanne_3]
+Reine | Ho… hisse. C'est très salissant. J'adore.
+
+[ruche.vanne_4]
+Déléguée | Toutes ensemble ! Encore une fois, je vous prie !
+
+[ruche.vanne_5]
+La vanne tourne d'un coup. Le miel quitte les rues. Et au fond du tuyau, quelque chose brille.
+Reine | Voilà donc ce qui bouchait. Il a l'air… très content de lui.
+
+[ruche.pret]
+Déléguée | Il est toujours collé derrière la vanne. Il attend qu'on l'admire.
+
+[ruche.apres]
+Déléguée | Chut. Elles dorment. Toutes.
+Déléguée | J'ai dormi onze heures. Je ne savais pas qu'il y en avait autant.
+Déléguée | Monsieur voulait quatre paires de bottes. Madame disait trois. Nous en avons fait quatre, et présenté nos excuses à Madame.
+
+[ruche.reine_avant]
+Reine | Je ne reçois personne. Voyez en bas, avec la Déléguée. Je vous prie.
+
+[ruche.reine_seule]
+Reine | Il manque du monde sur ma place. C'est très calme. Je n'aime pas ça.
+
+[ruche.reine_apres]
+Reine | Le client n'est pas venu. On me dit qu'il a envoyé une carte dorée, à la place. Avec un cachet violet.
+Reine | Le client m'a écrit : « Venez avec votre famille. » Comme c'est délicat. Je n'y vais pas.
+Reine | J'ai écrit au client : « Nous sommes quarante mille. » Il a répondu : « Parfait. »
+
+[ruche.ouvriere_apres]
+Une ouvrière | Zzz… Sauf votre respect… Zzz…
+
+
+# ==== SABLÉ-LES-DUNES : la valise de Romarin ====
+
+[desert.arrivee]
+Scorpoète | Approche{|z}, approche{|z} ! C'est l'heure des cartes. Un voyageur nous a encore écrit.
+Scorpoète | « J'adore cet endroit. On mange bien. Je reste. » … Quel style.
+Scorpionnière | Quatre mille trois cent dix-huit.
+Scorpoète | {Ne fais|Ne faites} pas attention, elle compte ceux qui passent. On dit qu'elle compte mal.
+Scorpionnière | Quatre mille trois cent dix-huit à l'aller. Au retour, je n'ai pas encore commencé la corde.
+
+[desert.demande]
+Scorpionnière | {Tu vois|Vous voyez} le petit lapin sur sa valise ? Il va monter dans ce bus.
+Les mots, il ne les écoute pas. Apporte{|z}-lui quelque chose. Une preuve.
+Toutes les traces partent vers l'arrêt perdu, à l'ouest. Sui{s|vez}-les avant que le vent les mange.
+
+[desert.romarin]
+Romarin | Salut ! Je m'appelle Romarin. Au casino, j'ai gagné un voyage ! Le bus passe ce soir.
+Mon grand frère Laurier est parti l'an dernier. Il m'a écrit : « On mange bien. Je reste. » Il y a de la place pour moi !
+
+[desert.romarin_attend]
+Romarin | {Tu crois|Vous croyez} que je dois prendre une petite laine ? Laurier ne dit jamais le temps qu'il fait.
+
+[desert.traces]
+Scorpionnière | Les traces vont vers l'ouest. Toutes. Regarde{|z} bien leur sens.
+
+[desert.machine]
+? Une machine à billets, au milieu de rien. Deux boutons.
+- Appuyer sur « Aller »
+- Appuyer sur « Retour »
+- Ouvrir la trappe, derrière
+
+[desert.aller]
+Ding ! Un ticket violet sort tout de suite. « Bon voyage ! »
+Et en tout petit, dessous : « Tarif : un lapin. »
+
+[desert.retour]
+Rien. Pas un bruit. Même pas un « clic ».
+
+[desert.trappe]
+Derrière « Aller », un gros fil violet, tout neuf. Derrière « Retour », il n'y a pas de fil.
+
+[desert.preuve]
+Romarin | Il est peut-être en panne ?
+Scorpionnière | Il n'a jamais été branché, petit.
+Scorpoète | Et les cartes, alors ? Elles reviennent, elles ! Tenez, je les ai toutes. Comparez, si vous ne me croyez pas !
+
+[desert.cartes]
+? Trouve{|z} deux cartes écrites par la même patte. La première ?
+- Celle de Laurier
+- Celle d'Origan
+- Celle de Basilic
+- Celle de Gibelotte
+
+[desert.cartes_2]
+? Et la deuxième ?
+- {a}
+- {b}
+- {c}
+
+[desert.meme]
+Scorpoète | {a}… {b}… Le même « J » ! Sans crochet, tout droit. C'est la même patte. Bien joué !
+# Peu importe lesquelles : c'est toujours la même écriture.
+
+[desert.encore]
+Scorpoète | Encore deux autres, pour voir.
+
+[desert.toujours]
+Scorpoète | La même. Encore. Elles sont TOUTES de la même patte.
+Scorpoète | J'ai lu ça tous les soirs. J'y mettais le ton.
+
+[desert.microbe]
+Romarin | Attendez. Je regarde la mienne. Laurier, il écrit comme un cochon. Ça, c'est propre.
+Et il ne m'appelle jamais Romarin. Il m'appelle Microbe.
+… Alors il est où ?
+
+[desert.bus]
+# Le soir. Le bus arrive, phares baissés. La porte s'ouvre.
+Le bus | … Personne ?
+Le bus | Tant mieux.
+Romarin | Je vais rester à l'arrêt. S'il revient, il faut bien que quelqu'un soit là.
+
+[desert.tempete]
+Scorpionnière | Demain, il n'y aura plus une trace. L'Anguille tourne dans le Lac Paprika, et l'épice s'envole. Le vent mange tout. Il faut l'arrêter.
+Scorpiment | On n'approche pas de ce lac le nez à l'air ! Il {te|vous} faut un foulard. Un vrai, bien teint.
+Deux poissons du Lac Curcuma pour le jaune, et un du Lac Paprika pour le rouge. {Pince-toi|Pincez-vous} le nez pour le dernier.
+
+[desert.teinture]
+Scorpiment | Deux poissons du Lac Curcuma, un du Lac Paprika. Je fournis la marmite et les compliments.
+
+[desert.atchoum]
+# Au bord du Lac Paprika, sans foulard.
+A… a… ATCHOUM !
+
+[desert.foulard]
+Scorpiment | Voilà. Maintenant, {tu éternues|vous éternuez} avec élégance. Enfin non : {tu n'éternues|vous n'éternuez} plus du tout.
+L'Anguille n'aime que ce qui pique. Ça tombe bien : j'ai fait pousser le plus gros piment du monde.
+Il est derrière la tour. {Pousse-le|Poussez-le} jusqu'au bout du ponton. Et {recule|reculez}.
+
+[desert.piment_rappel]
+Scorpiment | Le piment, jusqu'au bout du ponton ! {Mets-toi|Mettez-vous} derrière, et {pousse|poussez} !
+
+[desert.plouf]
+Plouf. L'eau rouge se met à tourner. Quelque chose de très long vient de sentir le dîner.
+
+[desert.pret]
+Scorpiment | Elle tourne ! Elle tourne ! {Va|Allez} au bout du ponton. Moi, je garde ma cape.
+
+[desert.apres_corde]
+Scorpionnière | Au retour : {combien}.
+Je commence une deuxième corde. Je n'aurais jamais cru.
+
+[desert.apres]
+Scorpionnière | Au retour : {combien}. Je recompte tous les matins. Ça ne bouge pas. C'est déjà bien.
+
+[desert.scorpoete_apres]
+Scorpoète | J'ai pendu les cartes à l'envers. On ne voit plus que les noms. C'est tout ce qu'il y avait de vrai dessus.
+Scorpoète | Celui qui écrit ces cartes a peur des crochets. Pas un « J », pas un « G » qui accroche. Drôle d'idée, pour une lettre.
+
+[desert.scorpiment_apres]
+Scorpiment | L'air est propre, on respire. C'est très mauvais pour le commerce.
+Scorpiment | Un client m'écrit. Il ne veut que du laurier et du romarin. Je n'en vends pas. Drôle de commande.
+
+[desert.romarin_apres]
+Romarin | J'ai mis deux tasses de thé. Une pour moi, une pour Laurier. La sienne refroidit, alors je la bois aussi.
+Romarin | Si le bus {te|vous} propose de monter… Ne monte{|z} pas.
+
+
+# ==== TAUPINAMBOUR : les cloches qui ne sonnent pas ====
+
+[mine.sans_casque]
+# La taupe de l'entrée tâte la tête du lapin : la première fois celle-ci, puis une des suivantes, au hasard.
+Une oreille. Deux oreilles. Et rien dessus. … Ah ! Pas de casque, pas de mines !
+Ah, un casque ! … Non. C'est {ton|votre} front. Très bon front. Pas de mines.
+Un seul est entré sans casque. Un pressé. On l'a cherché quatre jours. Il cherchait la sortie.
+Encore {toi|vous} ? … Et encore moi. Oui. J'ai un tunnel. Pas de casque, pas de mines !
+
+[mine.casque]
+Dong. … Ah ! Un casque. Avec ça, {tu as|vous avez} bonne mine. {Passe|Passez} !
+J'ai déjà tâté ces oreilles-là, il y a dix-huit ans. Il était pressé. Il chantait. Faux.
+
+[mine.portiere]
+# Une fois la Mine ouverte. Une seule, au hasard.
+Dong. Bien. Dong. J'aime ce bruit. Dong. … Pardon. {Passe|Passez}.
+Avec les oreilles, ça fait… Tiens. J'ai déjà vu passer une cloche de cette taille. Haute, haute.
+Le panneau est à l'envers ? Ah bon. Personne ne me l'avait dit. En même temps, qui le lirait ?
+Moi, je travaille à l'entrée depuis vingt ans. Il paraît que la vue est très belle.
+
+[mine.arrivee]
+Chef des taupes | Ah, {tu as|vous avez} suivi nos flèches ! Elles disent toutes « Par ici ». C'est plus simple.
+Tout va bien ! Tout va très bien ! On a une grosse commande, on est très gais, on chante !
+Une taupe | Chef… Et les trois qui tapent, en bas ?
+Chef des taupes | On ira. APRÈS la livraison. Le client n'aime pas attendre.
+Une taupe | On fait semblant de ne pas entendre. Mais on entend. Toc, toc, toc. C'est tout ce qu'on sait faire, entendre.
+
+[mine.demande]
+Une taupe | Elles sont trois, derrière les éboulis. {Descends|Descendez} dans la Mine, {claque|claquez} des dents pour voir, et {écoute|écoutez} bien.
+Et {éteins|éteignez} la lampe du casque : la Sardine fonce sur tout ce qui brille. Nous, on claque des dents. Ça marche mieux.
+Quand ça tape fort, c'est là.
+
+[mine.cherche]
+Une taupe | Il en manque encore. {Écoute|Écoutez} les « toc » : plus c'est fort, plus c'est près.
+
+[mine.eboulis]
+# Dans le noir, tout près d'une taupe coincée.
+Toc, toc, toc. Ça vient de derrière ces pierres !
+
+[mine.sortie_1]
+Une voix dans le noir | Enfin ! J'ai compté mes doigts toute la semaine. J'en ai trouvé onze.
+Je connais le chemin, je remonte. {Je te revois|Je vous revois} là-haut !
+
+[mine.sortie_2]
+Une voix dans le noir | C'est la Sardine qui a claqué son couvercle. Toute la montagne a sursauté. Moi aussi.
+Merci. Au village, j'ai quelque chose pour {toi|vous}.
+
+[mine.sortie_3]
+Une voix dans le noir | … Hein ? Quoi ? C'est déjà le matin ?
+Moi je dormais. C'est ma pioche qui tapait toute seule.
+
+[mine.statuettes]
+Une taupe | Elles sont revenues, toutes les trois ! Voilà, c'est à {toi|vous} : trois petites statues, une rouge, une bleue, une jaune.
+Les anciens ont fermé la salle de la Sardine avec un mur à code. Pour ne plus l'entendre.
+Le code est « écrit au bord du lac », à ce qu'on dit. On a cherché. On ne voit rien. On est des taupes.
+Il y a trois socles sur la berge du Papier Alu, et une pierre plate juste en face. Voilà tout ce qu'on sait.
+
+[mine.miroir_rappel]
+Chef des taupes | Un miroir ? Connais pas. C'est mou ?
+Une taupe | Les trois statues vont sur les trois socles, au bord du Papier Alu. Ensuite, on se met en face et on regarde. Enfin, {toi, tu regardes|vous, vous regardez}.
+
+[mine.socle]
+Toc. La statue se cale toute seule. Sur la pierre du socle, neuf cases s'allument.
+
+[mine.pierre_plate]
+D'ici, on voit les trois socles dans l'eau. Et dans l'eau, ils n'ont pas le même dessin.
+
+[mine.mur]
+Un mur, trois grilles de neuf cases : une rouge, une bleue, une jaune.
+
+[mine.mur_faux]
+Clac. Tout s'efface. Le mur attend un autre dessin.
+
+[mine.mur_ouvert]
+Les pierres reculent une à une. Derrière, une boîte de conserve grande comme une maison.
+
+[mine.boite_ouverte]
+Chef des taupes | {Tu as|Vous avez} ouvert le mur des anciens ? Avec {TES|VOS} YEUX ? … Impressionnant.
+Il reste la boîte. Pour ça, il faut une clé à sardine, et pour la clé, il faut de l'argent. Et tout l'argent est dans les cloches.
+La commande, c'est quatre cloches. On en a fait cinq. On compte mal, dans le noir. Il y en a donc une à fondre !
+Mais on livre d'abord. Et la plus haute de la commande a roulé dans le Lac d'Étain. Il faut la repêcher. À l'oreille.
+
+[mine.cloches_rappel]
+Chef des taupes | La cloche trop haute est au fond du Lac d'Étain, en bas. On la repêche à l'oreille.
+
+[mine.tics]
+# Affiché en haut de l'écran avant chaque essai.
+Écoute{|z} : trois tics… et {tire|tirez} au quatrième, celui qu'on n'entend pas !
+
+[mine.cloche_repechee]
+Pas de poisson cette fois : une cloche en argent, très haute. On la secoue. Elle ne sonne pas.
+
+[mine.livraison]
+Chef des taupes | La voilà ! Les commandes, c'est les commandes : une cloche ordinaire, une large, une petite, et cette grande-là. {Pose-les|Posez-les} devant la porte violette, en bas.
+Une taupe | On les a toutes secouées. Aucune ne sonne. C'est vexant.
+Une taupe | Et la dernière, ils la voulaient haute, haute… On n'a pas demandé pourquoi.
+
+[mine.livraison_rappel]
+Chef des taupes | Les quatre cloches, devant la porte violette. En bas, à l'ouest. Et après, on n'en parle plus.
+
+[mine.porte_violette]
+La porte violette est fermée. On n'entend rien derrière.
+
+[mine.porte_poser]
+{Tu poses|Vous posez} les quatre cloches devant la porte. Rien ne bouge.
+{Tu fais|Vous faites} trois pas, et {tu te retournes|vous vous retournez}. Il n'y a plus rien.
+
+[mine.livre]
+Chef des taupes | Livré ? Parfait ! On ne sait pas qui les prend. On n'a jamais vu. Forcément.
+Forgeronne | Il reste celle en trop. Je la fonds, et j'en fais une clé à sardine. Grande comme {toi|vous}.
+
+[mine.cle]
+Forgeronne | Voilà. On la monte sur la languette, et on tourne. C'est une boîte, quoi.
+La Sardine a peur de tout. Elle claque son couvercle au moindre bruit. Alors… {sois poli|soyez polis}.
+
+[mine.cle_rappel]
+Forgeronne | La Grande Boîte est au bout des rails, en bas. La clé, sur la languette, et on tourne !
+
+[mine.boite]
+« C'est occupé ! »
+
+[mine.apres]
+Chef des taupes | Je voulais livrer d'abord, et chercher ensuite. C'était le mauvais ordre. Je l'ai noté. Je ne peux pas le relire, mais je l'ai noté.
+
+[mine.forge_apres]
+Forgeronne | On a rallumé les lampes, en bas. Il paraît que c'est joli.
+
+[mine.taupe_apres]
+Une taupe | On se demande toujours à quoi ça sert, une cloche qui ne sonne pas.
+Une taupe | Bon voyage ! C'est par ici ! Enfin, je crois.
+Une taupe | Derrière la porte violette, des fois, ça frotte. En rythme. Comme une éponge.
+
+
+# ==== LES DISQUETTES DE PAPA, de la 2 à la 5 ====
+
+[disquettes.video_2]
+# Dans l'entrepôt de Pingouville. Un tout jeune pingouin tient la lampe.
+Papa | Ça tourne. Bonsoir mes petits ! On est très loin au nord, et j'ai de la glace dans la moustache.
+Papa | Dans cette caisse, il y avait l'écharpe de Gibelotte. Notre Gibelotte ! Celle qui a gagné un voyage au casino.
+Maman | Elle ne la quitte jamais.
+Papa | Elle l'aura oubliée ! Tu la connais, elle oublierait ses oreilles.
+Maman | Sur la caisse, c'est écrit « Terminus ». On entend ce nom-là au casino, les soirs où le patron parle bas.
+Maman | Je la coupe en deux. Une moitié ici, une moitié chez elle, dans sa commode. Si quelqu'un la cherche un jour, il aura le début et la suite.
+Papa | Et ce qui ronfle là-dessous a bâillé ! J'en ai mis un dans un bocal, pour votre cadeau. Très contagieux. J'ai dormi trois heures.
+Papa | Au fond de la caisse, il y a une goutte de miel, dure comme une perle. Demain, on va voir les abeilles !
+
+[disquettes.mamie_2]
+Cette laine rouge… C'est moi qui l'ai tricotée. Pour Gibelotte.
+Et l'autre bout, il était chez elle ? … {Tu es entré|Vous êtes entrés} chez Gibelotte ?! … {Ton|Votre} père aurait fait pareil.
+
+[disquettes.video_3]
+# Papa tient une carte dorée. Au fond, Byzzance.
+Papa | Regardez ce qu'on a reçu ! Une carte dorée, avec un cachet violet !
+Papa | « Le Terminus vous invite, vous et votre famille. » Nous ! Et toute la famille !
+Maman | On ne sait même pas où c'est.
+Papa | Ils envoient une voiture !
+Maman | Qui leur a dit qu'on allait avoir des petits ?
+Papa | Gibelotte y est sûrement. On y va, on lui rend son écharpe, et on rentre pour la soupe.
+Papa | Et votre cadeau : des bottes, cirées par les abeilles ! Quatre paires.
+Maman | Trois.
+Papa | Tiens, l'enveloppe est pleine de sable. Orange.
+
+[disquettes.mamie_3]
+Une invitation ? Ils ne m'en ont jamais parlé.
+… {Ta|Votre} mère me disait tout, pourtant.
+
+[disquettes.video_4]
+# Au Désert, à l'arrêt perdu. Le vent souffle.
+Papa | Il y a des traces partout, ici. Des pattes de lapin. J'ai posé la mienne dedans : même taille !
+Papa | Et il y en a des milliers. Toutes dans le même sens. C'est qu'on doit y être drôlement bien !
+Papa | Et regardez, Gibelotte nous a écrit ! « J'adore cet endroit. On mange bien. Je reste. »
+Maman | Chéri. Gibelotte ne sait pas écrire.
+Papa | Elle a peut-être appris !
+Maman | …
+Papa | Tiens, un wagonnet renversé, plein de casques ! Il vient de la mine. J'en garde quatre pour les petits. Je ferai des trous pour les oreilles.
+Papa | A… a… ATCHOUM ! Zut, la disquette ! Zut, les casques !
+
+[disquettes.mamie_4]
+{Ta|Votre} mère ne riait plus, les derniers jours. Je croyais que c'était la fatigue.
+
+[disquettes.video_5]
+# Papa, tout seul, les pattes noires. Un phare de voiture derrière lui.
+Papa | Mes petits ! Vous êtes nés ce matin ! Quatre ! QUATRE ! J'avais raison !
+Papa | La voiture est déjà là. On passe prendre votre mère, et on y va. C'est à deux pas, ils ont dit.
+Papa | J'aurai fait tous les lacs, ou presque. Il en restait un, au centre. Tant pis.
+Papa | On sera rentrés avant que vous ouvriez les yeux !
+
+[disquettes.mamie_5]
+{Ton|Votre} père aussi, il était pressé.
+{Va|Allez} voir Lionel, au casino. S'il y a une route vers cet endroit, elle est dans ce Bureau.
+# Dehors, on klaxonne.
+
+[disquettes.video_6]
+# Ce n'est pas Papa. C'est le Don, tout seul à son bureau.
+Le Don | Un, deux. Un, deux. … Ça tourne ? Bien.
+Le Don | Note pour moi-même. Table de quatre, pour leurs dix-huit ans. La lignée Clapier. J'attends depuis longtemps.
+Le Don | Les parents restent en bas, à la plonge. Ils lavent bien. Elle chante juste. Lui, non.
+Le Don | Ils ont signé : ils lavent, et je ne touche pas aux petits avant leurs dix-huit ans. Je tiens toujours parole. Jusqu'à la date.
+Le Don | Rappel : fermer la porte du bas, celle du côté de l'eau. N'importe qui pourrait entrer.
+Le Don | Et cacher ce disque dans un poisson. Personne ne regarde jamais dans un poisson.
+
+[disquettes.mamie_6]
+… Ils sont vivants.
+Ils sont vivants, et ils font la vaisselle. {Ton|Votre} père ! La vaisselle !
+Pas de bus, cette fois. Par l'eau, il a dit. {Repose-toi|Reposez-vous}, on va bien préparer ça.
+
+[disquettes.fiche]
+# Sous la fiche de Maman, quand on la regarde de près.
+{Ta|Votre} mère avait une si belle écriture.
+
+[disquettes.fiche_apres]
+# Après la mauvaise fin : les titres ont pâli, il ne reste que les grandes lettres.
+…
+
+# --- La bonne fin (après le disque violet) ---
+
+[terminus.eau]
+La carpe | On commence par le bord de l'eau. Et puis on descend.
+La carpe | {Tu vois|Vous voyez} les fenêtres jaunes ? C'est là. Moi, je n'entre pas.
+
+[terminus.chant]
+Une voix d'homme | La la laaa… lo… li…
+Une voix de femme | LA LA LAAAA !
+
+[terminus.trouves]
+Papa | … Vous avez mangé, au moins ?
+Maman | Dix-huit ans. Et c'est la première chose qu'il trouve à dire.
+
+[terminus.avance]
+Don Magouille | Vous êtes en avance.
+
+[terminus.appats]
+Il connaît tous les appâts.
+Sauf un. Je n'ai jamais réussi un nœud de ma vie. Celui-là va tenir.
+
+[terminus.livre]
+Mon livre !
+
+[terminus.bien_joue]
+… Bien joué.
+
+[terminus.cloche]
+Un client | Un peu froid au début, le Don.
+
+[terminus.bus]
+Le FishoBus | Je vous ramène ?
+Le FishoBus | … Ah. Vous êtes arrivés.
+
+[terminus.table]
+Mamie | J'ai mis deux assiettes de plus.
+Mamie | Ça fait sept. Asseyez-vous, ça refroidit.
+
+[terminus.fin]
+Fin
+
+[terminus.papa]
+Papa | Dix-huit ans de vaisselle, et pas une assiette cassée. Enfin, une.
+Papa | Viens, je te montre un nœud. Non. Montre-moi, plutôt.
+
+[terminus.papa_complet]
+Papa | Tu as rempli tout mon livre. Moi, je m'étais arrêté à la page 41. Le Don a tout gommé derrière moi.
+Papa | Et si on allait au bord du Lac Carotte ? Tous les sept.
+
+[terminus.maman]
+Maman | Il chante faux depuis ce matin. Laisse-le. Ça m'a manqué aussi.
+Maman | Pourquoi je suis montée dans cette voiture ? Parce qu'il y allait de toute façon. Il fallait bien quelqu'un pour le ramener. … J'ai pris mon temps.
+
+[terminus.maman_complet]
+Maman | Prends une ligne et va au bord du Lac Carotte. On te suit.
+
+[terminus.matin]
+Papa | …
+Papa | Quarante-deux, quarante-trois… Tu les as tous mis. Jusqu'au dernier.
+La radio | Aucun accident de FishoBus ce mois-ci. Curieux phénomène. Enfin, voilà.
+
+[terminus.photo]
+Tous les sept, au Lac Carotte
+
+[mamie.sept_assiettes]
+Écoute-le chanter, dehors. C'est affreux. Pourvu qu'il ne s'arrête pas.
+
+[fishodex.collees]
+Ces deux pages sont collées.
+
+[boss.don_brochet]
+Nouvelle espèce ! Un brochet. Il remet son chapeau.

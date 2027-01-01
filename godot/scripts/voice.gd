@@ -14,6 +14,9 @@ const CAST := {
 ## Résonances des voyelles, en Hz.
 const VOWELS := {"a": [760.0, 1250.0, 2500.0], "e": [430.0, 1900.0, 2500.0], "i": [290.0, 2200.0, 2900.0], "o": [430.0, 850.0, 2350.0], "u": [310.0, 1500.0, 2300.0]}
 const RATE := 22050
+## Chaque note : demi-tons au-dessus de la première, durée, voyelle. Et de combien Papa la rate.
+const SONG := [[0, 0.34, "a"], [4, 0.34, "a"], [7, 0.62, "o"], [5, 0.34, "e"], [4, 0.34, "a"], [2, 0.8, "u"]]
+const MISSED := [0.0, -0.8, 1.1, 0.7, -1.2, 0.9]
 
 static var _said := {}
 
@@ -79,6 +82,19 @@ static func wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	made.mix_rate = RATE
 	made.data = bytes
 	return made
+
+
+## La chanson des parents, une voyelle par note. Papa rate chaque note d'un demi-ton ou presque ; Maman chante plus haut, et juste.
+static func song(father: bool) -> AudioStreamWAV:
+	var key := "chanson %s" % father
+	if not _said.has(key):
+		var made := PackedFloat32Array()
+		for k in SONG.size():
+			var note: float = (147.0 if father else 392.0) * pow(2.0, (SONG[k][0] + (MISSED[k] if father else 0.0)) / 12.0)
+			var v := {"throat": 0.95 if father else 1.2, "growl": 0.1 if father else 0.0, "breath": 0.08}
+			made.append_array(speak(v, VOWELS[SONG[k][2]], SONG[k][1], note * (0.94 if father else 0.99), note))
+		_said[key] = wav(made)
+	return _said[key]
 
 
 ## Un « hé » de ricanement : du souffle, puis la voix qui retombe. « step » : son rang dans le rire.

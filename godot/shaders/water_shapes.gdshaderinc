@@ -2,7 +2,7 @@
 
 // Distance à la rive et courant (tools/bake_shore.gd), sur shore_span mètres centrés sur l'origine.
 uniform sampler2D shore_map : filter_linear, repeat_disable;
-uniform float shore_span = 341.0;
+uniform float shore_span = 681.0;
 // Trois carrés de polygones : nappes, éclats de lumière, écume.
 uniform sampler2D mosaic : filter_nearest, repeat_enable;
 

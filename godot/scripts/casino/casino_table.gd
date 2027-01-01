@@ -1,7 +1,8 @@
 class_name CasinoTable
 extends CanvasLayer
 ## Base commune des jeux du casino (machine à sous, roulette, course de poissons) :
-## fond, titre, solde, choix du montant de la mise et sortie.
+## fond, titre, solde, choix de la mise, bouton qui lance et sortie. Partout les mêmes trois gestes : on règle sa mise
+## (− et +), on choisit son pari quand il y en a un, on lance.
 ## « broke » est émis quand le joueur n'a plus une seule écaille.
 
 signal closed
@@ -12,12 +13,13 @@ var stake := 10
 var body: VBoxContainer
 var info: Label
 var _wallet: Label
-var _amount: LineEdit
-var _play_buttons: Array[Button] = []
+var _amount: Label
+var _go: Button
+## Les boutons éteints pendant que ça tourne : la mise, et quitter.
+var _stakes: Array[Button] = []
+var _go_text := ""
 var _tick := 0.0
 var _lights: Control
-var _stake_hint: Label
-var _trigger_held := {}
 
 
 func _ready() -> void:
@@ -36,7 +38,7 @@ func _ready() -> void:
 			var x0 := i*size.x/24.
 			lights.draw_line(Vector2(x0,0), Vector2(x0,size.y),Color("562944"),size.x/48.)
 		for side in [-1,1]:
-			var x1: float = size.x*.5+side*545.
+			var x1: float = size.x*.5+side*582.
 			for j in 5:
 				var p := Vector2(x1+32*sin(j*4.),100+j*126)
 				var a := 22.+5.*sin(_tick*2+j)
@@ -66,89 +68,113 @@ func _process(delta: float) -> void:
 	_lights.queue_redraw()
 
 
-## Titre et sous-titre, puis le contenu propre au jeu, puis la barre de mise.
-func header(title: String, subtitle: String) -> void:
-	body.add_child(_label(title, 44, Color(1, 0.82, 0.3)))
-	body.add_child(_label(subtitle, 20, Color(1, 0.9, 0.95)))
+## Titre et règle du jeu en une ligne, puis le contenu propre au jeu, puis bet_bar.
+func header(title: String, rule: String) -> void:
+	body.add_child(_label(title, 40, Color(1, 0.82, 0.3)))
+	body.add_child(_label(rule, 21, Color(1, 0.9, 0.95)))
 
 
-func bet_bar() -> void:
-	info = _label("", 24, Color.WHITE)
+## Le résultat, la bourse, la mise, puis le bouton qui lance et celui qui quitte.
+func bet_bar(go: String) -> void:
+	_go_text = go
+	info = _label("", 28, Color.WHITE)
+	info.custom_minimum_size.y = 42
 	body.add_child(info)
+	var row := _row(10)
 	_wallet = _label("", 24, Color(0.6, 1, 0.8))
-	body.add_child(_wallet)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	body.add_child(row)
-	row.add_child(_label("Mise", 22, Color.WHITE))
-	_amount = LineEdit.new()
-	_amount.custom_minimum_size = Vector2(150, 46)
-	_amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_amount.add_theme_font_size_override("font_size", 22)
-	_amount.text = str(stake)
-	# Saisie au clavier seulement : à la manette, on passe par les boutons et LB / RB.
-	_amount.focus_mode = Control.FOCUS_CLICK
-	_amount.text_changed.connect(func(t: String):
-		var digits := ""
-		for ch in t:
-			if ch >= "0" and ch <= "9":
-				digits += ch
-		stake = clampi(int(digits) if digits != "" else 0, 0, Game.scales)
-		refresh())
-	_amount.text_submitted.connect(func(_t): _amount.text = str(stake))
-	# Boutons de part et d'autre du montant : on atteint n'importe quelle mise exacte.
-	var steps := [["−100", -100], ["−10", -10], ["−1", -1], null, ["+1", 1], ["+10", 10], ["+100", 100], ["x2", 0], ["Tout", -2]]
-	for step in steps:
-		if step == null:
+	_wallet.custom_minimum_size.x = 200
+	row.add_child(_wallet)
+	# La bourse d'un côté, la mise et ses deux boutons de l'autre.
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 36
+	row.add_child(gap)
+	for one: Array in [["−", -1], ["", 0], ["+", 1], ["Tout miser", 2]]:
+		if not one[1]:
+			_amount = _label("", 28, Color(1, 0.82, 0.3))
+			_amount.custom_minimum_size.x = 210
 			row.add_child(_amount)
 			continue
-		var b := _button(step[0], Ink.MINT, 70 if step[0].length() <= 3 else 80)
-		b.pressed.connect(change_stake.bind(step[1]))
+		var b := _button(one[0], Ink.MINT, 150 if one[1] == 2 else 58)
+		b.pressed.connect(change_stake.bind(one[1]))
+		_stakes.append(b)
 		row.add_child(b)
-	_stake_hint = _label("", 16, Color(1, 0.9, 0.95))
-	body.add_child(_stake_hint)
-
-
-## Change la mise : un pas (±1, ±10, ±100), 0 pour doubler, -2 pour tout miser.
-func change_stake(step: int) -> void:
-	if busy:
-		return
-	match step:
-		0: stake *= 2
-		-2: stake = Game.scales
-		_: stake += step
-	stake = clampi(stake, 1, maxi(1, Game.scales))
-	_amount.text = str(stake)
-	refresh()
-
-
-func footer() -> void:
-	if not _play_buttons.is_empty():
-		_play_buttons[0].call_deferred("grab_focus")
-	var quit := _button(Ink.key("back", "Quitter"), Ink.MINT, 300)
+	var last := _row(14)
+	var quit := _button("", Ink.MINT, 220)
+	quit.name = "Quitter"
 	quit.pressed.connect(close)
+	_stakes.append(quit)
+	last.add_child(quit)
+	_go = _button("", Ink.GOLD, 380)
+	_go.pressed.connect(play)
+	last.add_child(_go)
+	_go.call_deferred("grab_focus")
+	refresh()
+	say_promise()
+
+
+func _row(gap: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(quit)
+	row.add_theme_constant_override("separation", gap)
 	body.add_child(row)
+	return row
+
+
+## Change la mise : −1 et +1 passent au cran voisin (1, 2, 5, 10, 20, 50…), 2 mise tout.
+func change_stake(way: int) -> void:
+	if busy:
+		return
+	stake = Game.scales if way == 2 else notch(stake, way)
+	stake = clampi(stake, 1, maxi(1, Game.scales))
 	refresh()
+	say_promise()
 
 
-func play_button(text: String, width := 150) -> Button:
-	var b := _button(text, Ink.GOLD, width)
-	_play_buttons.append(b)
-	return b
+## Ce que rapporterait le pari choisi, à la place du dernier résultat.
+func say_promise() -> void:
+	info.text = promise()
+	info.add_theme_color_override("font_color", Color.WHITE)
+
+
+func promise() -> String:
+	return ""
+
+
+## Le cran suivant ou précédent d'une mise : 10 → 20 → 50 → 100 ; 37 → 50 ou 20.
+static func notch(from: int, way: int) -> int:
+	var below := 1
+	var unit := 1
+	while true:
+		for k: int in [1, 2, 5]:
+			var here := k * unit
+			if way > 0 and here > from:
+				return here
+			if way < 0 and here >= from:
+				return below
+			below = here
+		unit *= 10
+	return from
+
+
+## Lance le jeu avec la mise et le pari choisis.
+func play() -> void:
+	pass
 
 
 func refresh() -> void:
-	if _stake_hint:
-		_stake_hint.text = "[LB] [RB]   −10  +10          [LT] [RT]   −100  +100" if Pad.showing() else ""
-		_stake_hint.visible = Pad.showing()
-	if _wallet:
-		_wallet.text = "%s \ue000" % Ink.short(Game.scales)
-	for b in _play_buttons:
-		b.disabled = busy or stake <= 0 or stake > Game.scales
+	if not _go:
+		return
+	_wallet.text = "Bourse  %s \ue000" % count(Game.scales)
+	_amount.text = "Mise  %s \ue000" % count(stake)
+	_go.text = "[%s]   %s" % ["X" if Pad.showing() else "Espace", _go_text]
+	for one: Button in _stakes:
+		one.disabled = busy
+	_go.disabled = busy or stake <= 0 or stake > Game.scales
+	(body.find_child("Quitter", true, false) as Button).text = Ink.key("back", "Quitter")
+	# Un bouton éteint ne garde pas le cadre jaune.
+	_go.focus_mode = Control.FOCUS_NONE if _go.disabled else Control.FOCUS_ALL
+	if not _go.disabled and _go.is_inside_tree() and not get_viewport().gui_get_focus_owner():
+		_go.grab_focus()
 
 
 ## Retire la mise ; faux si impossible.
@@ -157,6 +183,7 @@ func take_stake() -> bool:
 		info.text = "Pas assez de \ue000 pour cette mise..."
 		return false
 	busy = true
+	info.add_theme_color_override("font_color", Color.WHITE)
 	Game.scales -= stake
 	Game.save()
 	refresh()
@@ -168,11 +195,13 @@ func settle(win: int, message: String) -> void:
 	Game.scales += win
 	Game.save()
 	Music.sfx("coins" if win > 0 else "ko")
-	info.text = message
+	# Ce qui a été gagné ou perdu en tout, mise comprise.
+	var net := win - stake
+	info.text = "%s   %s%s \ue000" % [message, "+" if net > 0 else "−", Ink.short(absi(net))]
+	info.add_theme_color_override("font_color", Color("8ff0b4") if net > 0 else Color("ff9c8f"))
+	Ink.pop(info)
 	busy = false
 	stake = clampi(stake, 1, maxi(1, Game.scales))
-	if _amount:
-		_amount.text = str(stake)
 	refresh()
 	if Game.scales <= 0:
 		info.text = "Plus une \ue000..."
@@ -193,17 +222,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		close()
 		return
-	# Raccourcis de mise à la manette.
-	var step := 0
+	# À la manette : X lance, les gâchettes hautes règlent la mise.
 	if event is InputEventJoypadButton and event.pressed:
-		step = {JOY_BUTTON_LEFT_SHOULDER: -10, JOY_BUTTON_RIGHT_SHOULDER: 10}.get(event.button_index, 0)
-	elif event is InputEventJoypadMotion and event.axis_value > 0.6 and not _trigger_held.get(event.axis, false):
-		step = {JOY_AXIS_TRIGGER_LEFT: -100, JOY_AXIS_TRIGGER_RIGHT: 100}.get(event.axis, 0)
-	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
-		_trigger_held[event.axis] = event.axis_value > 0.6
-	if step != 0:
+		match event.button_index:
+			JOY_BUTTON_X: play()
+			JOY_BUTTON_LEFT_SHOULDER: change_stake(-1)
+			JOY_BUTTON_RIGHT_SHOULDER: change_stake(1)
+			_: return
 		get_viewport().set_input_as_handled()
-		change_stake(step)
+
+
+## Au clavier, Espace lance toujours, même si un autre bouton a le focus.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.is_action_pressed("jump") and is_processing_unhandled_input():
+		get_viewport().set_input_as_handled()
+		play()
+
+
+## Un montant en toutes lettres tant qu'il tient dans la ligne.
+static func count(n: int) -> String:
+	return str(n) if n < 100000 else Ink.short(n)
+
+
+## Le dessin d'un poisson, sans le vide autour.
+static func fish(id: String) -> Texture2D:
+	var cut := AtlasTexture.new()
+	cut.atlas = load("res://assets/textures/fish/%s.png" % id)
+	var art := cut.atlas.get_image()
+	if art.is_compressed():
+		art.decompress()
+	cut.region = art.get_used_rect()
+	return cut
 
 
 func _label(text: String, size: int, col: Color) -> Label:

@@ -18,13 +18,14 @@ var _reels: Array[TextureRect] = []
 var _textures: Array[Texture2D] = []
 var _result: Array[int] = [0, 0, 0]
 var _stopped := [true, true, true]
-var _spin_button: Button
+## Ce que rapportent deux puis trois poissons pareils.
+var _prizes: Array[Label] = []
 
 
 func _ready() -> void:
 	super._ready()
 	for s in SYMBOLS:
-		_textures.append(load("res://assets/textures/fish/%s.png" % s.id))
+		_textures.append(fish(s.id))
 	_build()
 	for i in 3:
 		_result[i] = _roll()
@@ -32,7 +33,7 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	header("Machine à sous", "Paire  x1,5      Trio  x4")
+	header("Machine à sous", "Tire le levier : il faut des poissons pareils.")
 
 	var frame := PanelContainer.new()
 	var st := StyleBoxFlat.new()
@@ -43,6 +44,7 @@ func _build() -> void:
 	st.shadow_color = Color("2a1a31")
 	st.shadow_size = 8
 	st.set_content_margin_all(18)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	frame.add_theme_stylebox_override("panel", st)
 	body.add_child(frame)
 	var row := HBoxContainer.new()
@@ -54,6 +56,7 @@ func _build() -> void:
 		var cs := StyleBoxFlat.new()
 		cs.bg_color = Ink.PAPER
 		cs.set_corner_radius_all(12)
+		cs.set_content_margin_all(12)
 		cell.add_theme_stylebox_override("panel", cs)
 		var tr := TextureRect.new()
 		tr.custom_minimum_size = Vector2(150, 150)
@@ -64,20 +67,34 @@ func _build() -> void:
 		row.add_child(cell)
 		_reels.append(tr)
 
-	bet_bar()
-	var row_play := HBoxContainer.new()
-	row_play.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_child(row_play)
-	_spin_button = play_button("", 350)
-	_spin_button.pressed.connect(spin)
-	row_play.add_child(_spin_button)
-	footer()
+	# Les gains, en images.
+	var table := _row(46)
+	for n: int in [2, 3]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 2)
+		table.add_child(line)
+		for i in n:
+			var small := TextureRect.new()
+			small.custom_minimum_size = Vector2(54, 40)
+			small.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			small.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			small.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			small.texture = _textures[2]
+			line.add_child(small)
+		var prize := _label("", 24, Color(1, 0.82, 0.3))
+		line.add_child(prize)
+		_prizes.append(prize)
+	bet_bar("Tirer le levier")
 
 
 func refresh() -> void:
 	super.refresh()
-	if _spin_button:
-		_spin_button.text = "[%s]   Tirer le levier" % ("A" if Pad.showing() else "Espace")
+	for i in _prizes.size():
+		_prizes[i].text = "   +%s \ue000" % Ink.short([roundi(stake * 1.5), stake * 4][i] - stake)
+
+
+func play() -> void:
+	spin()
 
 
 func _roll() -> int:
@@ -134,10 +151,7 @@ func spin() -> void:
 			bounce.tween_property(_reels[i],"rotation",.13,.08)
 			bounce.tween_property(_reels[i],"rotation",-.13,.14)
 			bounce.tween_property(_reels[i],"rotation",0.,.20).set_trans(Tween.TRANS_BACK)
-	if win > 0:
-		settle(win, "%s ! Tu gagnes %s \ue000 net" % ["Trio" if win == stake * 4 else "Paire", Ink.short(win - stake)])
-	else:
-		settle(0, "Perdu, −%s \ue000" % Ink.short(stake))
+	settle(win, "Perdu !" if not win else "Trois pareils !" if win == stake * 4 else "Deux pareils !")
 
 
 func _payout() -> int:
@@ -158,17 +172,3 @@ func _process(delta: float) -> void:
 		for i in 3:
 			if not _stopped[i]:
 				_reels[i].texture = _textures[randi() % _textures.size()]
-
-
-## Au clavier, Espace tire toujours le levier, même si un bouton de mise a le focus.
-func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.is_action_pressed("jump") and is_processing_unhandled_input():
-		get_viewport().set_input_as_handled()
-		spin()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	super._unhandled_input(event)
-	if event is InputEventJoypadButton and event.is_action_pressed("jump"):
-		get_viewport().set_input_as_handled()
-		spin()

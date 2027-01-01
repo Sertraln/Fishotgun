@@ -38,14 +38,17 @@ func plant(w: Node3D) -> void:
 
 ## Qui manque pour entrer, en toutes lettres ; rien si tout le monde est là, les pattes libres.
 func missing() -> String:
-	var gate := _door.global_position
+	return absent(world, _door.global_position)
+
+
+static func absent(world: Node3D, gate: Vector3) -> String:
 	for one: CharacterBody3D in world.players:
 		if one.occupied():
 			return "%s : on n'entre qu'au complet !" % world.busy_mate(null)
 		if one.global_position.distance_to(gate) > NEAR:
 			return "Il manque P%d : on n'entre qu'au complet !" % (one.seat + 1)
 	for i in Net.team.size():
-		if Net.team[i].peer == multiplayer.get_unique_id():
+		if Net.team[i].peer == Net.multiplayer.get_unique_id():
 			continue
 		var there: Dictionary = Net.moves.get(Net.team[i].peer, {})
 		if there.get("fishing", false):

@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/casque.glb" id="1_jsxyg"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_p5nbo"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="3_646je"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sa683"]
+render_priority = 0
+shader = ExtResource("2_p5nbo")
+shader_parameter/tint = Color(0.47843137, 0.9098039, 0.22745098, 1)
+shader_parameter/strength = 0.42
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.5249999999999999
+
+[sub_resource type="QuadMesh" id="QuadMesh_am1bq"]
+size = Vector2(1.5, 1.5)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ql0xx"]
+render_priority = 0
+shader = ExtResource("3_646je")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_oc6xe"]
+material = SubResource("ShaderMaterial_ql0xx")
+size = Vector2(0.036, 0.036)
+
+[sub_resource type="Curve" id="Curve_sejup"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_7n7vg"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.91764706, 1, 0.6901961, 1, 0.62352943, 0.9411765, 0.41568628, 1, 0.2901961, 0.6039216, 0.22745098, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ryepq"]
+render_priority = 0
+shader = ExtResource("3_646je")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_y288u"]
+material = SubResource("ShaderMaterial_ryepq")
+size = Vector2(0.12, 0.12)
+
+[sub_resource type="Curve" id="Curve_s7obh"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_tr5wt"]
+colors = PackedColorArray(1, 0.9843137, 0.8784314, 1, 1, 0.8862745, 0.5411765, 1)
+
+[node name="Casque" type="Node3D" unique_id=1177530768]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1666473201 instance=ExtResource("1_jsxyg")]
+transform = Transform3D(0.86, 0, 0, 0, 0.86, 0, 0, 0, 0.86, 0, -0.3, 0)
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=1962169987 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -0.45)
+material_override = SubResource("ShaderMaterial_sa683")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_am1bq")
+
+[node name="Lucioles" type="CPUParticles3D" parent="." unique_id=1861743092 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -0.55)
+cast_shadow = 0
+amount = 7
+lifetime = 2.2
+preprocess = 2.2
+local_coords = true
+mesh = SubResource("QuadMesh_oc6xe")
+emission_shape = 1
+emission_sphere_radius = 0.3
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.05
+initial_velocity_max = 0.16
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_sejup")
+color_ramp = SubResource("Gradient_7n7vg")
+
+[node name="Eclats" type="CPUParticles3D" parent="." unique_id=815374642 groups=["effet"]]
+cast_shadow = 0
+amount = 4
+lifetime = 1.2
+preprocess = 1.2
+local_coords = true
+mesh = SubResource("QuadMesh_y288u")
+emission_shape = 3
+emission_box_extents = Vector3(0.5, 0.26, 0.45)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_s7obh")
+color_ramp = SubResource("Gradient_tr5wt")

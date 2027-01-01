@@ -1,8 +1,11 @@
 class_name Scarab
 extends Node3D
-## Un scarabée à qui l'on parle : son modèle (« Corps », « Tete », parfois « Bras »), sa respiration, ses paupières, sa
-## tête qui suit le lapin et le gros plan de la conversation. Chacun n'écrit que ce qu'il dit (_chat) et sa manie (_live).
-## Modèles : tools/scarabee.py et tools/scarabees_village.py.
+## Un scarabée à qui l'on parle : son modèle (« Corps », « Tete », parfois « Bras »), sa respiration, son visage
+## dessiné (« Visage »), sa tête qui suit le lapin et le gros plan de la conversation. Chacun n'écrit que ce qu'il dit (_chat) et sa manie (_live).
+## Modèles : tools/scarabee.py et tools/scarabees_village.py ; visages : tools/visage.py.
+
+## Les cases de l'image du visage, de gauche à droite (tools/visage.py).
+const FACES := ["", "blink", "talk", "panic"]
 
 var world: Node3D
 var title := ""
@@ -16,11 +19,11 @@ var _clock := randf() * 6.0
 var _talking := false
 var _actor: Attention
 var _look := Vector3.ZERO
-var _lids: Array[MeshInstance3D] = []
+var _face: ShaderMaterial
 
 
-## « tall » : hauteur de la bulle ; « lids » : ses yeux sur sa tête, [centre, rayon, tour], et la couleur de ses paupières.
-func settle(w: Node3D, look: PackedScene, at: Vector2, facing: float, tall: float, lids: Array, skin: Color, size := 1.0) -> void:
+## « tall » : hauteur de la bulle.
+func settle(w: Node3D, look: PackedScene, at: Vector2, facing: float, tall: float, size := 1.0) -> void:
 	world = w
 	w.add_child(self)
 	w._place_on_ground(self, at.x, at.y)
@@ -29,6 +32,7 @@ func settle(w: Node3D, look: PackedScene, at: Vector2, facing: float, tall: floa
 	add_child(_model)
 	_model.scale = Vector3.ONE * size
 	Toon.apply(_model)
+	Toon.melt(_model)
 	Toon.as_character(_model)
 	Toon.outline(_model)
 	_head = _model.find_child("Tete", true, false)
@@ -39,40 +43,41 @@ func settle(w: Node3D, look: PackedScene, at: Vector2, facing: float, tall: floa
 	add_child(shadow)
 	shadow.position.y = 0.04
 	Props.pillar(self, Vector3.ZERO, 0.45 * size, 1.8)
-	# Des paupières qui se ferment : leurs yeux sont sculptés d'un bloc avec leur tête.
-	for eye: Array in lids:
-		var lid := MeshInstance3D.new()
-		lid.mesh = SphereMesh.new()
-		lid.mesh.radial_segments = 16
-		lid.mesh.rings = 8
-		lid.material_override = Props.material(skin)
-		_head.add_child(lid)
-		lid.position = eye[0]
-		lid.rotation.y = eye[2]
-		lid.scale = Vector3(eye[1] * 2.05, eye[1] * 2.15, 0.13)
-		lid.hide()
-		_lids.append(lid)
+	var drawn := _model.find_child("Visage", true, false) as MeshInstance3D
+	# Sa matière est partagée avec ses semblables : ce visage-ci prend sa propre copie.
+	_face = drawn.get_active_material(0).duplicate()
+	drawn.set_surface_override_material(0, _face)
 	_actor = Attention.give(self, w, tall, func(turn: Vector3): _look = turn, _wear, name)
+	_listen(3.4)
+
+
+func _listen(radius: float) -> void:
 	var talk := Interactable.new()
 	talk.name = "Talk"
 	talk.prompt = "[E]   Parler à %s" % title
-	talk.radius = 3.4
+	talk.radius = radius
 	add_child(talk)
 	talk.interacted.connect(func(_by): talk_to())
 
 
 func _wear(look: String) -> void:
-	for lid in _lids:
-		lid.visible = look == "blink"
+	_face.set_shader_parameter("uv_offset", Vector3(maxi(0, FACES.find(look)) / float(FACES.size()), 0, 0))
 
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if idle():
+		return
 	# Il respire ; le reste vient d'Attention.
 	_body.scale.y = 1.0 + 0.018 * sin(_clock * 2.4)
 	_head.position.y = _head_at.y + 0.02 * sin(_clock * 2.4 - 0.5)
 	_head.rotation = _look + Vector3(0, 0, 0.03 * sin(_clock * 1.3))
 	_live(delta)
+
+
+## Trop loin pour qu'on le voie respirer.
+func idle() -> bool:
+	return world.player and not _talking and is_instance_valid(_actor) and not _actor._filmed() and world.nearest(global_position).global_position.distance_to(global_position) > Attention.REST
 
 
 ## Sa manie, à chaque image.
@@ -125,10 +130,10 @@ func _ask(question: String, answers: PackedStringArray) -> int:
 	return await Dialogue.ask(title, question, answers, pitch)
 
 
-## « Tu obtiens… », entre deux répliques : le gros plan s'efface, puis revient à la suivante.
-func _hand(what: String, note: String, build: Callable) -> void:
+## « Tu obtiens… » (un [objet.…] de quetes.txt), entre deux répliques : le gros plan s'efface, puis revient à la suivante.
+func _hand(item: String, build: Callable, words := {}) -> void:
 	_step_back()
-	await Obtained.show_off(world, what, note, build)
+	await Obtained.show_off(world, item, build, words)
 	world.player.set_controls_enabled(false)
 
 

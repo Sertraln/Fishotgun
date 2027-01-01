@@ -15,6 +15,12 @@ const HIGH := 9.5
 ## Au-delà, on ne le regarde ni ne l'entend.
 const FAR := 110.0
 const NEAR := 32.0
+## Temps qu'il garde au moins celui qui entre dans une colonne déjà haute.
+const STAY := 3.0
+const DROPS := 130
+## Filets d'eau que le sommet lance, et ceux que le lapin envoie en se débattant.
+const JETS := 34
+const SHAKEN := 22
 
 var world: Node3D
 ## Hauteur de sa colonne, et son décalage dans le cycle.
@@ -25,8 +31,14 @@ var goal := Vector3.INF
 ## Celui qui couve un œuf ne crache pas.
 var broods := false
 var _column: Node3D
-var _crown: Node3D
+var _water: ShaderMaterial
+var _rain: ShaderMaterial
+var _jets: ShaderMaterial
+var _cap: Node3D
 var _phase := 0.0
+## De combien il a prolongé son jet pour quelqu'un ; rendu pendant qu'il se repose.
+## shortcut: chacun prolonge chez soi, en ligne un ami peut le voir flotter sur une eau retombée ; à envoyer si ça gêne.
+var _held := 0.0
 var _fits := 0.0
 var _spat := false
 ## Ceux qui paniquent là-haut : leur lapin, et ses effets.
@@ -57,46 +69,113 @@ static func plant(w: Node3D) -> void:
 func _ready() -> void:
 	_column = Node3D.new()
 	add_child(_column)
-	var made := SurfaceTool.new()
-	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 12
-	var sides := 12
-	for r in rows + 1:
-		var t := float(r) / rows
-		for s in sides + 1:
-			var a := TAU * s / sides
-			# Plus large au pied et au sommet.
-			var wide := 0.72 + 0.35 * pow(1.0 - t, 3.0) + 0.38 * pow(t, 4.0) + 0.05 * sin(a * 3.0 + t * 9.0)
-			made.set_uv(Vector2(a, t))
-			made.add_vertex(Vector3(cos(a) * wide, t, sin(a) * wide))
-	for r in rows:
-		for s in sides:
-			var i := r * (sides + 1) + s
-			for k: int in [i, i + 1, i + sides + 1, i + 1, i + sides + 2, i + sides + 1]:
-				made.add_index(k)
-	var water := MeshInstance3D.new()
-	water.mesh = made.commit()
-	water.extra_cull_margin = 20.0
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://shaders/waterfall.gdshader")
-	paint.set_shader_parameter("mosaic", Trails.WATER_MOSAIC)
-	paint.set_shader_parameter("top_col", Vector3(0.42, 0.78, 0.86))
-	paint.set_shader_parameter("low_col", Vector3(0.62, 0.91, 0.94))
-	water.material_override = paint
-	_column.add_child(water)
-	# Le bouillon du sommet, sur lequel on flotte : de grosses boules d'écume qui roulent.
-	_crown = Node3D.new()
-	add_child(_crown)
-	for i in 13:
-		var a := i * 2.4
-		var out := 0.45 * sqrt(float(i))
-		Props.part(_crown, "ball", Vector3(cos(a) * out, -0.16 * out, sin(a) * out), Vector3.ONE * (1.25 - 0.32 * out), Color("ffffff") if i % 3 else Color("bdeef2"))
-	Toon.outline(_crown)
-	for one: MeshInstance3D in _crown.get_children():
-		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_water = _paint(preload("res://shaders/geyser.gdshader"))
+	var water := _show(_sheet(), _water)
+	# Le plus haut, la Théière, monte à près de trente mètres.
+	var whole := AABB(Vector3(-6, 0, -6), Vector3(12, 36, 12))
+	water.custom_aabb = whole
+	_rain = _paint(preload("res://shaders/geyser_drops.gdshader"))
+	var drops := MultiMesh.new()
+	drops.transform_format = MultiMesh.TRANSFORM_3D
+	drops.use_custom_data = true
+	drops.mesh = QuadMesh.new()
+	drops.instance_count = DROPS
+	for i in DROPS:
+		drops.set_instance_transform(i, Transform3D.IDENTITY)
+		drops.set_instance_custom_data(i, Color(float(i) / DROPS, 0, 0))
+	var rain := MultiMeshInstance3D.new()
+	rain.multimesh = drops
+	rain.material_override = _rain
+	rain.custom_aabb = whole
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_column.add_child(rain)
+	_jets = _paint(preload("res://shaders/jets.gdshader"))
+	_column.add_child(streams(JETS, _jets, whole))
+	# La brume qui roule sous le champignon, et celle que l'eau soulève en retombant.
+	_cap = _mist(Vector3.ZERO, 12, {"period": 1.7, "rise": -2.6, "drift": 2.6, "sizes": Vector2(0.5, 2.0), "young": Color(1, 1, 1, 0.40), "old": Color(0.9, 0.97, 1.0, 0.1)})
+	_mist(Vector3.UP * 0.3, 14, {"period": 1.5, "rise": 0.9, "drift": 3.0, "sizes": Vector2(0.5, 1.7), "young": Color(1, 1, 1, 0.8), "old": Color(0.9, 0.97, 1.0, 0.15)})
+	var foot := Splash.churn(_column, 1.7)
+	foot.position.y = 0.15
 	_column.hide()
-	_crown.hide()
+
+
+func _paint(look: Shader) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = look
+	return paint
+
+
+func _show(mesh: Mesh, paint: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = paint
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_column.add_child(view)
+	return view
+
+
+## La nappe que le shader met en forme : 14 rangs pour la colonne, 16 pour le champignon. La même pour tous.
+static func _sheet() -> Mesh:
+	if not Props.forms.has("geyser"):
+		var made := SurfaceTool.new()
+		made.begin(Mesh.PRIMITIVE_TRIANGLES)
+		const SIDES := 40
+		for r in 32:
+			for s in SIDES + 1:
+				# Le rang 14 finit la colonne, le 15 commence le champignon : aucun triangle ne les relie.
+				made.set_uv(Vector2(float(s) / SIDES, r / 14.0 if r < 15 else 1.0001 + 0.9998 * (r - 15) / 16.0))
+				made.add_vertex(Vector3.ZERO)
+		for r in 31:
+			for s in SIDES if r != 14 else 0:
+				var i := r * (SIDES + 1) + s
+				for k: int in [i, i + 1, i + SIDES + 1, i + 1, i + SIDES + 2, i + SIDES + 1]:
+					made.add_index(k)
+		Props.forms["geyser"] = made.commit()
+	return Props.forms["geyser"]
+
+
+## Des filets d'eau (shaders/jets.gdshader) : un ruban par filet.
+static func streams(count: int, paint: ShaderMaterial, bounds: AABB) -> MultiMeshInstance3D:
+	if not Props.forms.has("filet"):
+		var strip := PlaneMesh.new()
+		strip.size = Vector2.ONE
+		strip.subdivide_depth = 11
+		Props.forms["filet"] = strip
+	var all := MultiMesh.new()
+	all.transform_format = MultiMesh.TRANSFORM_3D
+	all.use_custom_data = true
+	all.mesh = Props.forms["filet"]
+	all.instance_count = count
+	for i in count:
+		all.set_instance_transform(i, Transform3D.IDENTITY)
+		all.set_instance_custom_data(i, Color(float(i) / count, 0, 0))
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = all
+	view.material_override = paint
+	view.custom_aabb = bounds
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
+func _mist(at: Vector3, count: int, look: Dictionary) -> Node3D:
+	var puffs := MultiMesh.new()
+	puffs.transform_format = MultiMesh.TRANSFORM_3D
+	puffs.use_custom_data = true
+	puffs.mesh = QuadMesh.new()
+	puffs.instance_count = count
+	for i in count:
+		puffs.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.8))
+		puffs.set_instance_custom_data(i, Color(i * 0.531, 1.0, 0))
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = puffs
+	view.position = at
+	view.material_override = _paint(preload("res://shaders/puff.gdshader"))
+	for key: String in look:
+		view.material_override.set_shader_parameter(key, look[key])
+	view.custom_aabb = AABB(Vector3(-6, -5, -6), Vector3(12, 10, 12))
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_column.add_child(view)
+	return view
 
 
 ## Où en est la colonne, de 0 (rien) à 1 (au plus haut).
@@ -123,17 +202,33 @@ func burst_now() -> void:
 	offset += REST + GRUMBLE - 0.7 - _phase
 
 
+## Quelqu'un entre dans une colonne qui va retomber : elle repart de la même hauteur, le temps de le porter jusqu'en haut.
+func _again() -> void:
+	var t := _phase - REST - GRUMBLE
+	var left := BLOW - 0.9 - t
+	if left >= STAY:
+		return
+	# En retombant, elle passe par les mêmes hauteurs qu'en montant : 0,9 s contre 0,5 s.
+	var from := t - (STAY - left) if left > 0.0 else 0.5 * (1.0 + left / 0.9)
+	_held += t - from
+	_phase += from - t
+
+
 func _physics_process(_delta: float) -> void:
 	if world.player == null:
 		return
 	if broods and Game.eggs.has("geyser") and not world.travelling:
 		burst_now()
-	_phase = fposmod(Time.get_unix_time_from_system() + offset, CYCLE)
-	if not holds_up() or world.preview or world.travelling:
+	_phase = fposmod(Time.get_unix_time_from_system() + offset - _held, CYCLE)
+	if _held > 0.0 and _phase < 1.0:
+		# Rendu pendant son repos : il gronde toujours avant de repartir.
+		_held = maxf(0.0, _held - 5.0)
+	if power() <= 0.0 or world.preview or world.travelling:
 		return
 	for one: CharacterBody3D in world.players:
 		var gap: Vector3 = one.global_position - global_position
-		if one.spout == null and one.visible and not one.occupied() and not one.seated and not one.flying and Vector2(gap.x, gap.z).length() < REACH and gap.y > -2.0 and gap.y < high * power() + 0.6:
+		if one.spout == null and one.left_spout != self and one.visible and not one.occupied() and not one.seated and not one.flying and Vector2(gap.x, gap.z).length() < REACH and gap.y > -2.0 and gap.y < high * power() + 0.6:
+			_again()
 			one.soar(self)
 
 
@@ -146,14 +241,17 @@ func _process(delta: float) -> void:
 	var up := power()
 	var seen := near < FAR and up > 0.0
 	_column.visible = seen
-	_crown.visible = seen
 	if near > FAR or world.preview:
+		# Un ami en ligne peut être resté au sommet.
+		if not _frights.is_empty():
+			_scare()
 		return
 	if up > 0.0:
-		_column.scale = Vector3(1.0, maxf(high * up, 0.05), 1.0)
-		_crown.position = crest() - global_position
-		_crown.rotation.y += delta * 2.2
-		_crown.scale = Vector3.ONE * (0.9 + 0.12 * sin(_phase * 17.0) if Game.motion else 0.95)
+		var top := crest().y - global_position.y
+		for paint: ShaderMaterial in [_water, _rain, _jets]:
+			paint.set_shader_parameter("tall", top)
+			paint.set_shader_parameter("force", up)
+		_cap.position.y = top - 0.5
 		if not _spat:
 			_spat = true
 			Splash.burst(self, Vector3.UP * 0.3, 1.8)
@@ -190,14 +288,19 @@ func _scare() -> void:
 			_frights.erase(one)
 
 
-## La panique, en grand, comme dans Tomodachi Life : des rayons criards qui tournent derrière lui, un cri qui s'écrit au-dessus
-## de ses oreilles, des gouttes qui volent, et le visage qui va avec.
+## La panique, comme dans Tomodachi Life, mais en retenue : quelques traits pâles derrière lui, un petit cri qui
+## s'écrit au-dessus de ses oreilles, l'eau que ses oreilles et ses bras envoient en tournant, et le visage qui va avec.
 class Fright extends Node3D:
-	const CRY := "AAAAAAH !"
-	const TINTS := [Color("ff5d8f"), Color("ffd02e"), Color("6fe3f0"), Color("ff8a3c")]
+	const CRY := "AAAAH !"
+	## La hauteur des lettres.
+	const BIG := 0.40
+	const TINTS := [Color("fff6e4"), Color("ffe39a")]
+	const SPRAY := {"tall": 1.45, "spread_y": 1.3, "ring": 0.42, "away": Vector2(1.3, 3.4), "up": Vector2(0.6, 3.6), "spin": 2.6, "weight": 8.5,
+		"period": 0.75, "trail": 0.15, "widths": Vector2(0.014, 0.040), "force": 1.0}
 	var _who: Node3D
 	var _letters: Array[Label3D] = []
 	var _rays: ShaderMaterial
+	var _spray: ShaderMaterial
 	var _clock := 0.0
 	var _yell := 0.0
 	var _gone := false
@@ -208,43 +311,35 @@ class Fright extends Node3D:
 	func _ready() -> void:
 		var back := MeshInstance3D.new()
 		var disc := QuadMesh.new()
-		disc.size = Vector2.ONE * 7.5
+		disc.size = Vector2.ONE * 6.4
 		back.mesh = disc
 		_rays = ShaderMaterial.new()
-		_rays.shader = preload("res://shaders/rays.gdshader")
+		_rays.shader = preload("res://shaders/panic.gdshader")
 		_rays.render_priority = -1
-		_rays.set_shader_parameter("tint", Color("ff4f9a"))
+		_rays.set_shader_parameter("beat", 5.0 if Game.motion else 0.0)
 		_rays.set_shader_parameter("shown", 0.0)
 		back.material_override = _rays
 		add_child(back)
-		back.position.y = 1.3
+		back.position.y = 1.25
 		for i in CRY.length():
-			var l := Props.label(self, CRY[i], Vector3.ZERO, 0.62, TINTS[i % TINTS.size()])
-			l.outline_size = 20
+			var l := Props.label(self, CRY[i], Vector3.ZERO, BIG, TINTS[i % TINTS.size()])
+			l.outline_size = 14
 			l.outline_modulate = Ink.DARK
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			l.no_depth_test = true
 			# Elles bougent à chaque image : ce suivi les ramènerait à leur point de départ.
 			l.get_node("CurveFollow").queue_free()
 			_letters.append(l)
-		var sweat := CPUParticles3D.new()
-		sweat.name = "Sueur"
-		sweat.amount = 16
-		sweat.lifetime = 0.75
-		sweat.position.y = 1.9
-		sweat.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		sweat.emission_sphere_radius = 0.45
-		sweat.direction = Vector3.UP
-		sweat.spread = 75.0
-		sweat.gravity = Vector3(0, -9, 0)
-		sweat.initial_velocity_min = 3.0
-		sweat.initial_velocity_max = 5.0
-		sweat.local_coords = true
-		sweat.mesh = Torch.spark_mesh(0.2)
-		sweat.color = Color("8fe6ff")
-		add_child(sweat)
+		# Trempé, il tourne : l'eau part en vrille de ses oreilles et de ses bras, comme d'un chien qui s'ébroue.
+		_spray = ShaderMaterial.new()
+		_spray.shader = preload("res://shaders/jets.gdshader")
+		for key: String in SPRAY:
+			_spray.set_shader_parameter(key, SPRAY[key])
+		var spray := Geyser.streams(Geyser.SHAKEN, _spray, AABB(Vector3.ONE * -4.0, Vector3.ONE * 8.0))
+		spray.name = "Ebrouement"
+		add_child(spray)
 		_wear("wide", "big")
-		create_tween().tween_property(_rays, "shader_parameter/shown", 0.85, 0.25)
+		create_tween().tween_property(_rays, "shader_parameter/shown", 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	func _wear(eyes: String, mouth: String) -> void:
 		var life := _who.find_child("Alive", true, false) as Alive
@@ -259,23 +354,22 @@ class Fright extends Node3D:
 		if _yell <= 0.0 and _clock < 1.7 and not _gone:
 			_yell = 0.085
 			Music.cue(620 + 45 * int(_clock * 9.0) + (70 if int(_clock * 23.0) % 2 else 0), 1.12)
-		var eye := get_viewport().get_camera_3d()
-		if eye == null:
-			return
-		var side := eye.global_basis.x
 		for i in _letters.size():
 			var t := (i - (_letters.size() - 1) / 2.0)
 			var pop := smoothstep(0.0, 1.0, clampf(_clock * 5.0 - i * 0.35, 0.0, 1.0)) * (1.0 + 0.5 * maxf(0.0, 1.0 - absf(_clock * 5.0 - i * 0.35 - 1.0)))
-			var shake := Vector3(sin(_clock * 31.0 + i * 2.0), sin(_clock * 37.0 + i * 3.1), 0) * (0.05 if Game.motion else 0.0)
-			_letters[i].global_position = global_position + Vector3.UP * (3.35 - 0.035 * t * t + shake.y) + side * (t * 0.52 + shake.x)
-			_letters[i].scale = Vector3.ONE * maxf(0.01, pop * (1.0 + 0.10 * sin(_clock * 9.0 + i)))
+			var shake := Vector3(sin(_clock * 31.0 + i * 2.0), sin(_clock * 37.0 + i * 3.1), 0) * (0.02 if Game.motion else 0.0)
+			var size := maxf(0.01, pop * (1.0 + 0.04 * sin(_clock * 9.0 + i)))
+			_letters[i].position = Vector3.UP * 3.0
+			_letters[i].pixel_size = BIG / 64.0 * size
+			# Décalées à plat sur l'image : chaque vue les lit dans l'ordre.
+			_letters[i].offset = Vector2(t * BIG * 0.84 + shake.x, shake.y - 0.022 * t * t) / _letters[i].pixel_size
 
 	func fade() -> void:
 		_gone = true
 		_wear("open", "own")
-		($Sueur as CPUParticles3D).emitting = false
 		var out := create_tween().set_parallel()
-		out.tween_property(_rays, "shader_parameter/shown", 0.0, 0.25)
+		out.tween_property(_rays, "shader_parameter/shown", 0.0, 0.2)
+		out.tween_property(_spray, "shader_parameter/force", 0.0, 0.2)
 		for l in _letters:
 			out.tween_property(l, "modulate:a", 0.0, 0.2)
 			out.tween_property(l, "outline_modulate:a", 0.0, 0.2)

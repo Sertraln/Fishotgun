@@ -1,9 +1,9 @@
 class_name Volcano
 extends Node3D
 ## Le pays du volcan : un plateau de cendre posé sur le terrain d'origine, et ses trois lacs d'eau chaude. La Grande
-## Mâchoire, avec le volcan sur son île et la cascade qui se jette dans le lac voisin ; le Bain-Marie, dans son creux
+## Friture, avec le volcan sur son île et la cascade qui se jette dans le lac voisin ; le Bain-Marie, dans son creux
 ## entre les collines ; la Cocotte, tout au nord, au milieu des geysers. Le village des scarabées est à l'arrivée.
-## Le relief est calculé une fois par tools/bake_volcano.gd à partir de shape() ; tout ce qui
+## Le relief est calculé une fois par tools/bake_pays.gd à partir de shape() ; tout ce qui
 ## dessine la carte (rives, chemins, atlas) lit la même fonction.
 
 ## Hauteur du plateau au-dessus de la plaine, et niveau de son lac.
@@ -15,8 +15,9 @@ const LIP := [Vector2(60.5, 57.0), Vector2(66.5, 40.0)]
 const EDGE: PackedVector2Array = [
 	Vector2(66.5, 40), Vector2(70, 35), Vector2(78, 33), Vector2(84, 29), Vector2(85, 22), Vector2(84.5, 14), Vector2(84, 4),
 	Vector2(85, -6), Vector2(87, -16), Vector2(90, -26), Vector2(90, -36), Vector2(89, -46), Vector2(92, -58), Vector2(99, -70),
-	Vector2(110, -79), Vector2(124, -85), Vector2(140, -86), Vector2(154, -80), Vector2(164, -68), Vector2(170, -52),
-	Vector2(172, -36), Vector2(172, -18), Vector2(171, 0), Vector2(173, 20), Vector2(176, 40), Vector2(180, 60), Vector2(184, 76), Vector2(215, 80), Vector2(215, 215), Vector2(66, 215), Vector2(64, 194), Vector2(58, 185),
+	Vector2(110, -79), Vector2(124, -85), Vector2(140, -86), Vector2(154, -80), Vector2(166, -70), Vector2(178, -64),
+	Vector2(190, -66), Vector2(199, -56), Vector2(202, -40), Vector2(199, -22), Vector2(203, -4), Vector2(200, 16), Vector2(203, 36), Vector2(201, 56), Vector2(204, 74), Vector2(201, 90), Vector2(203, 108), Vector2(201, 128), Vector2(203, 146), Vector2(200, 164), Vector2(202, 180), Vector2(192, 194),
+	Vector2(174, 199), Vector2(158, 197), Vector2(146, 200), Vector2(130, 198), Vector2(114, 203), Vector2(98, 200), Vector2(84, 204), Vector2(72, 202), Vector2(64, 194), Vector2(58, 185),
 	Vector2(52, 175), Vector2(40, 169), Vector2(28, 166), Vector2(24, 156), Vector2(26, 142), Vector2(29, 130), Vector2(34, 118),
 	Vector2(40, 108), Vector2(47, 100), Vector2(53, 92), Vector2(54, 83), Vector2(54, 74), Vector2(56, 66), Vector2(58, 61), Vector2(60.5, 57)]
 ## Les rives des trois lacs. La première dépasse du plateau à la cascade (l'eau y déborde) et derrière le volcan.
@@ -43,7 +44,9 @@ const DEAD := Vector3(160, -57, 2.8)
 ## Le village des scarabées (scripts/scarab_town.gd) : sa place, et le rayon où le sol est plat.
 const TOWN := Vector2(70, 92)
 const TOWN_FLAT := 24.0
-## Ce qu'on trouve au bout des sentiers : le grand arbre mort de la forêt du sud, et le rocher au milieu du Bain-Marie.
+## Le milieu de la place de Scarabourg.
+const TOWN_PLAZA := Vector2(69, 87)
+## Ce qu'on trouve au bout des sentiers : le grand arbre mort de la forêt du sud, et les bassins empilés au milieu du Bain-Marie.
 const NEST := Vector2(114, 171)
 const ISLET := Vector2(136, 24.5)
 ## Largeur de la falaise, vue de dessus.
@@ -54,6 +57,9 @@ const RAMP: PackedVector2Array = [Vector2(24, 100), Vector2(31, 95), Vector2(38,
 const COLD_RAMP: PackedVector2Array = [Vector2(61, -32), Vector2(69, -35), Vector2(78, -37.5), Vector2(90, -38)]
 ## Celle du nord, du nord du Lac Carotte au pont (scripts/bridge.gd).
 const NORTH_RAMP: PackedVector2Array = [Vector2(66, 9), Vector2(72, 14), Vector2(77, 20), Vector2(79, 27), Vector2(77.5, 34)]
+## Les descentes vers les autres zones : au nord-est vers la Banquise, au sud vers la Mine.
+const FROST_RAMP: PackedVector2Array = [Vector2(156, -124), Vector2(154, -110), Vector2(152, -96), Vector2(149, -80)]
+const DEEP_RAMP: PackedVector2Array = [Vector2(131, 226), Vector2(142, 221), Vector2(149, 211), Vector2(147, 199)]
 const RAMP_HALF := 3.4
 ## Le volcan : centre, demi-axes de l'île, hauteur du bord du cratère au-dessus du plateau.
 const PEAK := Vector2(153, 119)
@@ -81,12 +87,7 @@ const CAVE_DOOR := Vector2(42, 160)
 const BEETLE := Vector2(73, 68.5)
 const FORD_FROM := Vector2(83.5, 80)
 const FORD_TO := Vector2(123.5, 117.2)
-## Coins de la zone recalculée (x, z).
-const FROM := Vector2i(12, -100)
-const TO := Vector2i(199, 199)
 
-const GROUND := "res://assets/models/volcan.res"
-const POOL := "res://assets/models/volcan_eau.res"
 
 static var _rough: FastNoiseLite
 
@@ -126,7 +127,7 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 	var h := lerpf(base, HEIGHT + clampf(base, 0.0, 0.4) + 1.3 * maxf(_noise(p * 0.45), 0.0) * (1.0 - plain), rise)
 	var ash := smoothstep(0.0, 0.1, rise)
 	# Les montées.
-	for path: PackedVector2Array in [RAMP, NORTH_RAMP, COLD_RAMP]:
+	for path: PackedVector2Array in [RAMP, NORTH_RAMP, COLD_RAMP, FROST_RAMP, DEEP_RAMP]:
 		var length := 0.0
 		var walked := 0.0
 		var aside := INF
@@ -161,7 +162,7 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 			h += one.z * (1.0 - smoothstep(rim, rim + 1.9 * one.z + 1.0, out * (1.0 + 0.12 * _noise(p * 3.0))))
 			h -= (one.z + (0.3 if one == DEAD else 0.5)) * (1.0 - smoothstep(hole - 0.5, hole + 0.5, out))
 	# Bourrelet au bord du monde, pour que le lac ne se vide pas dans le vide.
-	h += 7.0 * smoothstep(183.0, 192.0, x + 3.0 * _noise(p)) * rise
+	h += 7.0 * smoothstep(183.0, 192.0, x + 3.0 * _noise(p)) * rise * smoothstep(58.0, 74.0, z)
 	# Le volcan.
 	var lava := 0.0
 	var q := (p - PEAK) / ISLAND
@@ -181,9 +182,13 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 				var wide := q.length() * 20.0 * absf(angle_difference(turn, bend))
 				lava = maxf(lava, (1.0 - smoothstep(0.5, 1.5, wide)) * smoothstep(0.12, 0.3, up))
 			cone -= 0.5 * lava
+			# On la voit plus large que son lit : la grille du relief, un sommet par mètre, y ferait des trous.
+			for start: float in [0.35, 1.9, 3.5, 5.05]:
+				var bend := start + 0.22 * sin(up * 9.0 + start * 5.0)
+				lava = maxf(lava, (1.0 - smoothstep(1.0, 2.3, q.length() * 20.0 * absf(angle_difference(turn, bend)))) * smoothstep(0.04, 0.16, up))
 		h = maxf(h, HEIGHT + cone)
 	# Son sentier : creusé du côté du cône, remblayé du côté du lac.
-	if x > 118.0:
+	if x > 118.0 and rise >= 1.0:
 		var aside := INF
 		var level := 0.0
 		for i in ASCENT.size() - 1:
@@ -205,7 +210,7 @@ static func shape(x: float, z: float, base: float) -> Vector3:
 		if hall.y > -3.4 and hall.y < 0.5:
 			h = lerpf(minf(h, HEIGHT + ASCENT[-1].y), h, smoothstep(1.9, 2.7, absf(hall.x)))
 	# La butte de la grotte, son entrée et la rive devant.
-	elif p.distance_to(MOUND) < 24.0:
+	elif x <= 118.0 and p.distance_to(MOUND) < 24.0:
 		var apron := Geometry2D.get_closest_point_to_segment(p, CAVE_DOOR, Vector2(30.5, 151))
 		h = maxf(h, HEIGHT - 1.2 * smoothstep(7.0, 11.5, p.distance_to(apron)))
 		var r := (p - MOUND) / MOUND_SIZE
@@ -225,25 +230,11 @@ static func _within(p: Vector2, form: PackedVector2Array) -> float:
 
 # --- Pose dans le monde --------------------------------------------------------
 
-## Sol, lac et cascade. Appelé avant tout le reste : les lancers de rayons du monde s'y posent.
+## Murs et cascade. Appelé avant tout le reste : les lancers de rayons du monde s'y posent.
 func build(world: Node3D) -> void:
 	name = "Volcano"
 	world.add_child(self)
-	var ground := MeshInstance3D.new()
-	ground.name = "Ground"
-	ground.mesh = load(GROUND)
-	var soil: ShaderMaterial = world.get_node("Terrain").material_override.duplicate()
-	soil.set_shader_parameter("volcanic", true)
-	soil.set_shader_parameter("water_level", LEVEL)
-	soil.set_shader_parameter("sand_height", LEVEL + 0.30)
-	ground.material_override = soil
-	ground.extra_cull_margin = 60.0
-	add_child(ground)
-	var body := StaticBody3D.new()
-	body.set_collision_layer_value(8, true)
-	add_child(body)
-	Props.solid_ground(body, ground.mesh.get_faces())
-	_close_off(world)
+	_close_off()
 	_pour(world.get_node("Water"))
 
 
@@ -264,7 +255,7 @@ static func shut(p: Vector2) -> float:
 ## La crête de l'est passe à trois mètres de l'île : un saut suffisait à monter sur le volcan par-derrière, sans le gué.
 ## Un mur suit donc le tour de l'île, et d'autres ferment le bord du monde. Là où l'on peut marcher jusqu'à lui,
 ## des orgues de basalte le montrent (_char_trees).
-func _close_off(world: Node3D) -> void:
+func _close_off() -> void:
 	var faces := PackedVector3Array()
 	for line in _shut_lines():
 		var a := Vector3(line[0].x, HEIGHT - 4.0, line[0].y)
@@ -277,14 +268,8 @@ func _close_off(world: Node3D) -> void:
 	var body := Props.obstacle(self)
 	body.name = "Shut"
 	Props._fit(body, ring)
-	# Les bords du plateau, puis ceux du terrain d'origine.
-	var soil: MeshInstance3D = world.get_node("Terrain")
-	var land: AABB = soil.transform * soil.mesh.get_aabb()
-	var near := land.position + Vector3.ONE * 3.0
-	var far := land.end - Vector3.ONE * 3.0
-	for wall: Array in [[Vector2(183, 71), Vector2(183, 196)], [Vector2(56, 196), Vector2(183, 196)], [Vector2(183, 75), Vector2(far.x, 75)],
-			[Vector2(near.x, near.z), Vector2(far.x, near.z)], [Vector2(far.x, near.z), Vector2(far.x, far.z)],
-			[Vector2(near.x, far.z), Vector2(far.x, far.z)], [Vector2(near.x, near.z), Vector2(near.x, far.z)]]:
+	# La crête derrière l'île, jusqu'à la mer.
+	for wall: Array in [[Vector2(183, 71), Vector2(183, 199)], [Vector2(183, 75), Vector2(212, 75)], [Vector2(183, 197), Vector2(212, 197)]]:
 		var slab := BoxShape3D.new()
 		slab.size = Vector3(wall[1].x - wall[0].x + 1.0, 120.0, wall[1].y - wall[0].y + 1.0)
 		var mid: Vector2 = (wall[0] + wall[1]) / 2.0
@@ -312,19 +297,6 @@ static func _shut_lines() -> Array:
 
 
 func _pour(sea: MeshInstance3D) -> void:
-	var pool := MeshInstance3D.new()
-	pool.name = "HotLake"
-	pool.mesh = load(POOL)
-	pool.position.y = LEVEL
-	pool.extra_cull_margin = 50.0
-	var hot: ShaderMaterial = sea.material_override.duplicate()
-	hot.set_shader_parameter("deep_col", Vector3(0.375, 0.745, 0.830))
-	hot.set_shader_parameter("mid_col", Vector3(0.480, 0.830, 0.875))
-	hot.set_shader_parameter("shallow_col", Vector3(0.720, 0.945, 0.920))
-	hot.set_shader_parameter("glint_col", Vector3(0.86, 0.98, 0.98))
-	hot.set_shader_parameter("boil", 0.8)
-	pool.material_override = hot
-	add_child(pool)
 	# La nappe suit la même parabole que l'eau : elle se détache du bord puis passe devant la falaise.
 	var out: Vector2 = (LIP[1] - LIP[0]).orthogonal().normalized()
 	if high(LIP[0].x + out.x * 3.0, LIP[0].y + out.y * 3.0):
@@ -446,7 +418,7 @@ func _char_trees(world: Node3D) -> void:
 		var p := Vector2(dice.randf_range(24, 182), dice.randf_range(-86, 192))
 		if turn % 5 < 2:
 			p = Vector2(dice.randf_range(74, 176), dice.randf_range(158, 192))
-		if not high(p.x, p.y) or Trails.worn(p.x, p.y) > 0.05 or p.distance_to(PEAK) < 32.0:
+		if not high(p.x, p.y) or Trails.worn(p.x, p.y) > 0.05 or p.distance_to(PEAK) < 32.0 or Pays.rampart(p):
 			continue
 		if world.bus_stops.any(func(s): return Vector2(s.position.x, s.position.z).distance_to(p) < 9.0):
 			continue
@@ -471,20 +443,26 @@ func _char_trees(world: Node3D) -> void:
 			Props.pillar(self, at, 0.4, 5.0)
 		elif rocks.size() < 80 and turn % 2 == 0:
 			var size := dice.randf_range(0.5, 1.5)
-			rocks.append(Transform3D(pose.scaled(Vector3(size, size * dice.randf_range(0.7, 1.5), size)), at - Vector3.UP * 0.15))
+			rocks.append(Transform3D(pose.scaled(Vector3(size, size * dice.randf_range(0.7, 1.5), size) * 0.68), at - Vector3.UP * 0.1))
 	# La file d'orgues qui ferme l'arrière de l'île, partout où l'on pourrait marcher jusqu'au mur.
 	var row: Array[Transform3D] = []
 	for line in _shut_lines():
 		var p: Vector2 = line[0]
 		var h: Variant = world.ground_height(p.x, p.y)
-		if h == null or h < LEVEL - 0.5 or h > HEIGHT + 5.5 or p.distance_to(CRATER_DOOR) < 5.0:
+		if h == null or h < LEVEL + 0.35 or h > HEIGHT + 5.5 or p.distance_to(CRATER_DOOR) < 5.0:
 			continue
 		if row.any(func(t): return Vector2(t.origin.x, t.origin.z).distance_to(p) < 1.7):
 			continue
-		row.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.35, dice.randf_range(1.0, 1.6), 1.35)), Vector3(p.x, h - 0.3, p.y)))
+		# Au bord de l'eau, le sol plonge : elle part du plus bas de ce qu'elle couvre.
+		var low: float = h
+		for i in 8:
+			var beside := p + Vector2.from_angle(TAU * i / 8.0) * 1.6
+			low = minf(low, Pays.height(beside.x, beside.y))
+		row.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1.35, dice.randf_range(1.0, 1.6) + 0.4 * (h - low), 1.35)), Vector3(p.x, maxf(low, h - 2.5) - 0.3, p.y)))
 	rocks.append_array(row)
-	_scatter("BurntTrees", _burnt_tree(), trunks)
-	_scatter("Basalt", _basalt(), rocks)
+	# Les mêmes modèles que ce qui est semé (tools/pierres.py) : ils ne font qu'un avec le décor.
+	_scatter("BurntTrees", Bourgs.mesh("arbre_mort"), trunks)
+	_scatter("Basalt", Bourgs.mesh("orgues"), rocks)
 	Props.hull_batch($Basalt, ($Basalt as MultiMeshInstance3D).multimesh.mesh, rocks)
 
 
@@ -498,39 +476,5 @@ func _scatter(title: String, mesh: Mesh, poses: Array[Transform3D]) -> void:
 	var view := MultiMeshInstance3D.new()
 	view.name = title
 	view.multimesh = many
-	view.extra_cull_margin = 16.0
+	Bourgs.dress(view, mesh)
 	add_child(view)
-
-
-func _burnt_tree() -> Mesh:
-	var made := SurfaceTool.new()
-	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Tronc cassé puis moignons de branches : pied, longueur, rayon, inclinaison, tour.
-	for limb: Array in [[0.0, 2.0, 0.26, 0.05, 0.0], [1.9, 1.7, 0.17, 0.22, 1.2], [1.2, 1.1, 0.09, 0.95, 0.4], [1.9, 1.2, 0.09, 1.05, 3.4], [2.5, 0.8, 0.07, 0.9, 5.2], [0.8, 0.7, 0.08, 1.15, 2.2]]:
-		var tube := CylinderMesh.new()
-		tube.height = limb[1]
-		tube.bottom_radius = limb[2]
-		tube.top_radius = limb[2] * 0.45
-		tube.radial_segments = 6
-		tube.rings = 1
-		var lean := Basis(Vector3.UP, limb[4]) * Basis(Vector3.RIGHT, limb[3])
-		made.append_from(tube, 0, Transform3D(lean, Vector3(0, limb[0], 0) + lean.y * float(limb[1]) * 0.5))
-	made.set_material(Props.material(Color("3a2f33")))
-	return made.commit()
-
-
-func _basalt() -> Mesh:
-	var made := SurfaceTool.new()
-	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Faisceau d'orgues : des prismes à six pans de hauteurs inégales.
-	for i in 5:
-		var prism := CylinderMesh.new()
-		prism.height = [1.5, 1.0, 1.2, 0.7, 0.5][i]
-		prism.bottom_radius = 0.36
-		prism.top_radius = 0.33
-		prism.radial_segments = 6
-		prism.rings = 1
-		var foot := Vector3.ZERO if i == 0 else Vector3(0.58, 0, 0).rotated(Vector3.UP, i * PI / 3.0 + 0.5)
-		made.append_from(prism, 0, Transform3D(Basis.IDENTITY, foot + Vector3.UP * prism.height * 0.5))
-	made.set_material(Props.material(Color("4b434c")))
-	return made.commit()

@@ -43,6 +43,9 @@ var _run := PackedFloat32Array()
 var _slope := 0.0
 var _glide: Tween
 var _hurdles: Array[float] = []
+## La place du bus à l'arrêt : son axe x est la route. Et où il en est, en mètres.
+var _bay := Transform3D.IDENTITY
+var _along := 0.0
 var _actor: Attention
 ## Le lapin a demandé le Terminus : la suite est la scène de fin.
 var to_terminus := false
@@ -209,17 +212,28 @@ func _road_y(x: float, z: float) -> float:
 	return RIDE + (wet if h == null else maxf(h, wet))
 
 
-func _roll(x: float, z: float) -> void:
-	position = Vector3(x, (_road_y(x - 1.4, z) + _road_y(x, z) + _road_y(x + 1.4, z)) / 3.0, z)
+## Le voilà à « m » mètres de l'arrêt, posé sur la route.
+func _roll(m: float) -> void:
+	_along = m
+	position = _bay * Vector3(m, 0, 0)
+	var rear := _lane_y(m - 1.4)
+	var front := _lane_y(m + 1.4)
+	position.y = (rear + _lane_y(m) + front) / 3.0
 	for gate in _hurdles:
-		if absf(x - gate) < 6.5:
-			position.y = maxf(position.y, _road_y(gate, z) + 1.6 * smoothstep(6.5, 3.2, absf(x - gate)))
-	_slope = lerpf(_slope, atan2(_road_y(x + 1.4, z) - _road_y(x - 1.4, z), 2.8), 0.2)
-	rotation = Vector3(0, 0, _slope)
+		if absf(m - gate) < 6.5:
+			position.y = maxf(position.y, _lane_y(gate) + 1.6 * smoothstep(6.5, 3.2, absf(m - gate)))
+	_slope = lerpf(_slope, atan2(front - rear, 2.8), 0.2)
+	basis = _bay.basis * Basis(Vector3.BACK, _slope)
+
+
+func _lane_y(m: float) -> float:
+	var at := _bay * Vector3(m, 0, 0)
+	return _road_y(at.x, at.z)
 
 
 ## Repère les barrières qui coupent la route autour de l'arrêt : il les saute d'un petit bond.
-func _scout(bay: Vector2) -> void:
+func _scout(stop: Node3D) -> void:
+	_bay = stop.global_transform * Transform3D(Basis.IDENTITY, Vector3(-0.3, 0, BusStop.LANE))
 	_hurdles.clear()
 	var probe := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
@@ -228,20 +242,15 @@ func _scout(bay: Vector2) -> void:
 	probe.collision_mask = ~128
 	probe.exclude = world.players.map(func(one): return one.get_rid()) + [world._terrain_body.get_rid()]
 	for i in range(-RUN_UP * 2, AWAY * 2):
-		var x := bay.x + i * 0.5
-		probe.transform.origin = Vector3(x, _road_y(x, bay.y) - RIDE + 1.0, bay.y)
+		var at := _bay * Vector3(i * 0.5, 0, 0)
+		at.y = _lane_y(i * 0.5) - RIDE + 1.0
+		probe.transform = Transform3D(_bay.basis, at)
 		if not world.get_world_3d().direct_space_state.intersect_shape(probe, 1).is_empty():
-			_hurdles.append(x)
-
-
-## Place du bus à l'arrêt.
-func _bay(stop: BusStop) -> Vector2:
-	return Vector2(stop.global_position.x - 0.3, stop.global_position.z + BusStop.LANE)
+			_hurdles.append(i * 0.5)
 
 
 func _view(stop: BusStop) -> Transform3D:
-	var at := stop.global_position
-	return Transform3D(Basis.IDENTITY, at + Vector3(4.4, 3.7, 8.6)).looking_at(at + Vector3(0.0, 1.0, -1.6))
+	return Transform3D(Basis.IDENTITY, stop.to_global(Vector3(4.4, 3.7, 8.6))).looking_at(stop.to_global(Vector3(0.0, 1.0, -1.6)))
 
 
 ## De trois quarts face, tout près, quand il parle.
@@ -298,14 +307,13 @@ func _arrive(stop: BusStop) -> void:
 		aside.tween_method(func(t: float):
 			one.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * 0.7, 0.0, 1.0, 0.55 + 0.09 * one.seat).set_trans(Tween.TRANS_SINE)
 		aside.tween_callback(one.set_physics_process.bind(true))
-	var bay := _bay(stop)
-	_scout(bay)
-	_roll(bay.x - RUN_UP, bay.y)
+	_scout(stop)
+	_roll(-RUN_UP)
 	_slope = 0.0
 	await get_tree().create_timer(0.45, false).timeout
 	Music.sfx("bus")
 	var tw := create_tween()
-	tw.tween_method(_roll.bind(bay.y), bay.x - RUN_UP, bay.x, 2.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(_roll, -RUN_UP, 0.0, 2.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw.finished
 
 
@@ -323,7 +331,7 @@ func _others() -> Array:
 func _leave() -> void:
 	Music.sfx("bus")
 	var out := create_tween()
-	out.tween_method(_roll.bind(position.z), position.x, position.x + AWAY, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	out.tween_method(_roll, _along, _along + AWAY, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await get_tree().create_timer(1.6, false).timeout
 	# Pour qui regardait de loin, le chemin du retour est long.
 	_move_cam(func(): return passenger.camera.global_transform, clampf(cam.global_position.distance_to(passenger.camera.global_position) / 45.0, 1.3, 2.8))
@@ -344,6 +352,24 @@ func _hop(one: CharacterBody3D, from: Vector3, to: Vector3, small_at_end: bool) 
 	await tw.finished
 
 
+## « Vous êtes sûrs ? » Vrai si l'on monte. Sinon il repart, et ne dira pas pourquoi.
+func _sure() -> bool:
+	_move_cam(_portrait(), 0.7)
+	_actor.converse(false)
+	if Game.ending_seen:
+		await Dialogue.say("FishoBus", Textes.lines("bus.encore"), 1.2)
+	var up := await Dialogue.ask("FishoBus", Textes.question("bus.surs"), Textes.answers("bus.surs"), 1.0) == 0
+	if up:
+		await Dialogue.say("FishoBus", Textes.lines("bus.terminus"), 1.0)
+	else:
+		Game.story["centre.refus"] = 1
+		Game.changed.emit()
+		Game.save()
+		await Dialogue.say("FishoBus", Textes.lines("bus.refus"), 1.0)
+	_actor.release()
+	return up
+
+
 # --- Voyage ----------------------------------------------------------------------
 
 func trip(w: Node3D, stop: BusStop) -> void:
@@ -352,7 +378,12 @@ func trip(w: Node3D, stop: BusStop) -> void:
 	if beside:
 		await _choose()
 		if to_terminus:
-			await _say(TERMINUS)
+			to_terminus = await _sure()
+			if to_terminus:
+				return
+			await _leave()
+			world.travelling = false
+			world.hud.show()
 		elif goal:
 			await _ride(stop, goal)
 			await _leave()
@@ -361,20 +392,21 @@ func trip(w: Node3D, stop: BusStop) -> void:
 		return
 	var open: Array = w.bus_stops.filter(func(s): return s != stop and s.known())
 	if open.is_empty() and not Game.gps:
-		await _say(["Bloup ! Tu ne connais aucun autre arrêt pour l'instant.", "Trouve-les à pied, et je t'y emmènerai quand tu veux !"])
+		await _say(Textes.lines("bus.aucun_arret"))
 		await _leave()
 		return
-	await _say(["Bloup ! On va où, grandes oreilles ?"])
+	# De retour après retour, il plaisante de moins en moins.
+	await _say([Textes.one("bus.ou", {}, clampi(Soir.back() - 2, 0, 2))])
 	goal = await _pick(stop)
 	if to_terminus:
-		await _say(TERMINUS)
-		return
+		to_terminus = await _sure()
+		if to_terminus:
+			return
 	if goal:
 		await _ride(stop, goal)
 	await _leave()
 
 
-const TERMINUS: PackedStringArray = ["Le Terminus ? Bloup… Personne ne me le demande jamais deux fois.", "Allez, monte. C'est toi le client."]
 
 ## Le choix de l'arrêt dans sa vue. Le Terminus, lui, emmène toute l'équipe : il attend ceux qui pêchent.
 func _choose() -> void:
@@ -430,12 +462,11 @@ func _ride(from: BusStop, to: BusStop) -> void:
 	await _hop(passenger, passenger.global_position, to_global(DOOR), true)
 	passenger.hide()
 	await _spring()
-	_plan(to)
-	_scout(_bay(to))
+	_scout(to)
+	_plan()
 	_chasing = true
 	_look = global_position
 	var length := _run[-1]
-	var bay := _bay(to)
 	Music.sfx("bus")
 	# Il se tourne vers sa destination pendant que les premières bulles se posent.
 	var ready_road := create_tween()
@@ -456,7 +487,7 @@ func _ride(from: BusStop, to: BusStop) -> void:
 	var land := create_tween()
 	land.tween_property(self, "squash", 0.8, 0.09)
 	land.tween_property(self, "squash", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	create_tween().tween_method(_roll.bind(bay.y), position.x, bay.x, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	create_tween().tween_method(_roll, -2.4, 0.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	# Les dernières bulles de la route éclatent derrière lui.
 	create_tween().tween_method(func(m: float): _road.material_override.set_shader_parameter("reached", m), length, length + 45.0, 1.1)
 	await land.finished
@@ -492,10 +523,10 @@ func _spring() -> void:
 
 
 ## Trace l'arche jusqu'à l'arrêt et y pose les rangées de bulles, invisibles jusqu'à son passage.
-func _plan(to: BusStop) -> void:
-	var bay := _bay(to)
+func _plan() -> void:
 	var a := position
-	var b := Vector3(bay.x - 2.4, _road_y(bay.x - 2.4, bay.y), bay.y)
+	var b := _bay * Vector3(-2.4, 0, 0)
+	b.y = _lane_y(-2.4)
 	var high := clampf(a.distance_to(b) * 0.21, 13.0, 34.0)
 	_path.clear()
 	_run.clear()
@@ -535,7 +566,7 @@ func _follow(m: float) -> void:
 	position = _at(m)
 	# Sur la fin, il se remet dans le sens de la route pour se poser droit.
 	var settle := smoothstep(_run[-1] - 26.0, _run[-1] - 1.0, m)
-	basis = _heading(m).slerp(Basis.IDENTITY, settle) * Basis(Vector3.RIGHT, 0.07 * sin(m * 0.16))
+	basis = _heading(m).slerp(_bay.basis, settle) * Basis(Vector3.RIGHT, 0.07 * sin(m * 0.16))
 	passenger.global_position = position
 	_road.material_override.set_shader_parameter("reached", m)
 
@@ -567,16 +598,17 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 	var spin := create_tween()
 	spin.tween_property(self, "squash", 0.7, 0.14)
 	spin.tween_property(self, "squash", 0.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await _say(["Wow ! Tu as découvert l'arrêt « %s » !" % stop.stop_name])
+	await _say(Textes.lines("bus.decouverte", {"arret": stop.stop_name}))
 	var layer := CanvasLayer.new()
 	layer.layer = 55
 	add_child(layer)
 	var fresh := []
-	for shot: Array in stop.tour:
+	for i in stop.tour.size():
+		var shot: Array = stop.tour[i]
 		_fly_over(shot[0], shot[1])
-		if shot.size() > 3 and Game.discovered.get(shot[3]) != true:
-			fresh.append(shot[3])
-		await _say([shot[2]], false)
+		if shot.size() > 2 and Game.discovered.get(shot[2]) != true:
+			fresh.append(shot[2])
+		await _say([Textes.one("bus.visite." + stop.id, {}, i)], false)
 	if fresh:
 		var map := MapReveal.new()
 		layer.add_child(map)
@@ -585,13 +617,15 @@ func welcome(w: Node3D, stop: BusStop) -> void:
 			await map.show_off(w, fresh, Vector2(100, 40), 0.74)
 		elif FishDB.FROZEN in fresh:
 			await map.show_off(w, fresh, Vector2(-9, -92), 1.4)
+		elif stop.id in ["ruche", "desert", "mine"]:
+			await map.show_off(w, fresh, FishDB.LAKES[fresh[0]][2] + {"ruche": Vector2(20, -50), "desert": Vector2(0, -30), "mine": Vector2(45, -10)}[stop.id], 0.9)
 		else:
 			await map.show_off(w, fresh, Vector2(-12, 20), 1.6)
-		await _say(["Et voilà, c'est noté sur ta carte. Fini, les nuages ! Bloup !"], false)
+		await _say(Textes.lines("bus.carte"), false)
 		await map.leave()
-	await _say(["Appelle-moi à n'importe quel arrêt, et je te ramène ici."])
+	await _say(Textes.lines("bus.appelle_moi"))
 	if Quests.first_steps() == Quests.Step.FISH:
-		await _say(["Et cette belle lance, elle est encore toute sèche ! File au petit étang, juste à côté, et sors-moi ton premier poisson."])
+		await _say(Textes.lines("bus.premiere_peche"))
 	await _leave()
 
 

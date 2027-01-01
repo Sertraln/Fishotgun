@@ -6,10 +6,10 @@ extends Scarab
 const TITLE := "Scarabosse"
 const TINT := Color("d9a6ff")
 const LOOK := preload("res://assets/models/scarabosse.glb")
-const SPOT := Vector2(62.0, 100.4)
-const FACING := Vector2(65.5, 95.5)
+const SPOT := Vector2(61.9, 97.0)
+const FACING := Vector2(66.5, 93.0)
 ## Le nid qui attend devant sa cabane.
-const NEST := Vector2(59.7, 97.9)
+const NEST := Vector2(59.3, 103.7)
 
 var _nest: Node3D
 var _laid: Array[Node3D] = []
@@ -21,7 +21,7 @@ func plant(w: Node3D) -> void:
 	name = "Scarabosse"
 	title = TITLE
 	pitch = 0.92
-	settle(w, LOOK, SPOT, ScarabTown.toward(SPOT, FACING), 2.45, [[Vector3(-0.185, 0.28, -0.48), 0.17, 0.37], [Vector3(0.2, 0.255, -0.48), 0.11, -0.37]], Color("7a6f8f"))
+	settle(w, LOOK, SPOT, Props.toward(SPOT, FACING), 2.45)
 	_nest = ScarabTown.stand(w, preload("res://assets/models/nid.glb"), NEST, 0.0, 1.35)
 	Game.changed.connect(_fill)
 	_fill()
@@ -55,6 +55,8 @@ func _fill() -> void:
 	if Game.brood == 2 and _chicks.is_empty():
 		for i in 5:
 			_chicks.append(Phoenix.chick(world))
+			# À sa place tout de suite : de loin, personne ne les anime (scarab.gd, idle).
+			_flutter(_chicks[i], i)
 
 
 ## Trois se dandinent autour du nid, deux volent au-dessus de sa tête.
@@ -79,22 +81,17 @@ func _chat() -> void:
 	match Game.brood:
 		0: await _meet()
 		1: await _count()
-		_: await _say([["Chut ! Ils dorment. Non, celui-là me mord. Mais il DORT.", "Ils m'appellent Maman. Je ne les contredis pas.", "Cinquante ans de recherches… et maintenant, plus une minute de sommeil. Je suis si heureux."].pick_random()])
+		_: await _say([Textes.any("scarabosse.apres")])
 
 
 func _meet() -> void:
-	await _say([
-		"Hein ? Qui va là ? Un phénix ? … Non. Un lapin. Tant pis.",
-		"Cinquante ans que je les cherche ! Les œufs de phénix ! Il y en a cinq. Je les ai comptés, dans un rêve très précis.",
-		"Au village, on me dit fou. FOU ! Moi, qui dors dans une coquille pour que la mère me prenne pour l'aîné ! C'est de la science, ça !",
-		"Mes genoux ne suivent plus. Mais toi… toi, tu as des genoux de compétition."])
-	if await _ask("Tu me retrouves mes cinq œufs ?", ["Promis !", "Plus tard"]) != 0:
-		await _say(["Plus tard, plus tard… C'est ce que je me suis dit il y a cinquante ans !"])
+	await _say(Textes.lines("scarabosse.rencontre"))
+	if await _ask(Textes.question("scarabosse.promis"), Textes.answers("scarabosse.promis")) != 0:
+		await _say(Textes.lines("scarabosse.plus_tard"))
 		return
 	Game.brood = 1
 	Game.save()
-	await _say(["Un œuf de phénix se cache là où c'est chaud, là où c'est haut, ou là où personne ne regarde jamais.",
-		"Si tu sèches, reviens : j'ai rêvé un indice pour chacun."])
+	await _say(Textes.lines("scarabosse.ou_chercher"))
 	if Game.eggs:
 		await _count()
 
@@ -105,19 +102,19 @@ func _count() -> void:
 		for id: String in Game.eggs:
 			Game.eggs[id] = 2
 		Game.save()
-		await _say([["Un œuf ! Un VRAI ! Viens là, mon petit.", "Un de plus ! Regarde comme il est tiède. Oh, il a donné un coup de patte !"].pick_random() if fresh == 1 else "%d œufs d'un coup ! Asseyez-moi. Non, ne m'asseyez pas : pas sur eux !" % fresh])
+		await _say([Textes.any("scarabosse.un_oeuf") if fresh == 1 else Textes.one("scarabosse.plusieurs_oeufs", {"combien": fresh})])
 	var left := Phoenix.LIST.filter(func(one): return not Game.eggs.has(one.id))
 	if left.is_empty():
 		await _hatch()
 		return
-	if await _ask("Encore %d ! Tu veux un indice ?" % left.size(), ["Oui, un indice", "Non, je cherche"]) == 0:
-		await _say([left[_clue % left.size()].hint])
+	if await _ask(Textes.question("scarabosse.indice", {"combien": left.size()}), Textes.answers("scarabosse.indice", {"combien": left.size()})) == 0:
+		await _say([Textes.one("scarabosse.cachettes", {}, Phoenix.LIST.find(left[_clue % left.size()]))])
 		_clue += 1
 
 
 ## Les cinq œufs tremblent, éclosent, et l'un d'eux laisse une plume.
 func _hatch() -> void:
-	await _say(["Cinq… Un, deux, trois, quatre, CINQ ! Le compte y est ! Ils… ils bougent !"])
+	await _say(Textes.lines("scarabosse.cinq"))
 	_step_back()
 	world.travelling = true
 	world.hud.hide()
@@ -149,7 +146,6 @@ func _hatch() -> void:
 	world.hud.show()
 	world.travelling = false
 	world.player.set_controls_enabled(false)
-	await _say(["Ils sont cinq ! Ils sont beaux ! Ils ont mis le feu à ma barbe !",
-		"Tiens. L'aîné a perdu sa première plume, et je crois que c'est à toi qu'il la donne."])
-	await _hand("Plume de phénix", "À ton dernier cœur, face à un boss, elle te relève. Une fois par combat.", Phoenix.plume)
-	await _say(["Au village, ils vont bien rire, tiens. Le vieux fou, il avait raison !"])
+	await _say(Textes.lines("scarabosse.eclosion"))
+	await _hand("objet.plume", Tresors.build("plume"))
+	await _say(Textes.lines("scarabosse.raison"))

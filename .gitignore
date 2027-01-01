@@ -1,3 +1,9 @@
 # Fichiers générés par Godot
 .godot/
 godot/.godot/
+# Photo du monde pour l'éditeur (tools/apercu.gd)
+godot/apercu/
+# Caches Python et restes d’import de Godot
+__pycache__/
+*.tmp
+*.TMP

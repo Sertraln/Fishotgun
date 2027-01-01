@@ -49,7 +49,7 @@ static func fill(world: Node3D, at: Vector3) -> void:
 static func _hang(stock: Node3D, id: String, at: Vector2, size: float) -> void:
 	var gun := MeshInstance3D.new()
 	stock.add_child(gun)
-	Weapons.dress(gun, id)
+	Weapons.expose(gun, id)
 	# Canon vers la gauche, dessus en haut.
 	gun.basis = Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)).scaled(Vector3.ONE * size)
 	var box := gun.transform * gun.get_aabb()

@@ -14,8 +14,8 @@ var dex_key: Label
 var _tome: Node3D
 var sky: SkyBadge
 var compass: Compass
-## Où en sont les premiers pas (Quests.first_steps).
-var _step := -1
+## Où en est le guidage : le premier pas en cours, ou ce que montre la quête du village.
+var _step := ""
 var pin: Node3D
 var book: Control
 var _tick := 0.0
@@ -154,16 +154,22 @@ func refresh() -> void:
 	_track_quests()
 	_lead()
 
-## Les premiers pas mènent le guidage : la boutique, son arrêt, puis la première berge.
+## Le début mène le guidage, flèche-carotte comprise : les premiers pas, puis le village jusqu'à la porte du volcan.
 func _lead() -> void:
 	var step := Quests.first_steps()
-	if step == _step:
+	var entry := Quests.saga_entry() if step < 0 and Quests.papa_step() else -1
+	var goal: Dictionary = Quests.log_book()[entry] if entry >= 0 else {}
+	var now := str(step) if goal.is_empty() else "%s %s" % [goal.node, goal.get("lake", "")]
+	if now == _step:
 		return
-	_step = step
-	compass.lead = step >= 0
-	_notes.top = 206.0 if step >= 0 else 122.0
+	_step = now
+	compass.lead = step >= 0 or entry >= 0
+	_notes.top = 206.0 if compass.lead else 122.0
+	if entry >= 0:
+		route(-5 - entry)
+		return
 	match step:
-		Quests.Step.GIFT: route(-1)
+		Quests.Step.GIFT, Quests.Step.BACK: route(-1)
 		Quests.Step.STOP: _aim(world.bus_stops.filter(func(s): return s.id == "boutique")[0], "Arrêt Boutique")
 		Quests.Step.FISH:
 			route(Quests.POND)
@@ -267,27 +273,58 @@ func talk() -> void:
 	if what:
 		Net.invite(what)
 		await _tell(what)
-		if what == "carotte":
-			trade = await _barter("Et maintenant, parlons affaires.")
+		if what == "disquette":
+			trade = await _barter(Textes.one("marchand.affaires"))
 	else:
+		var news := Soir.word("marchand")
+		if news:
+			await _hear(news)
 		trade = await _barter(_patter())
 	_step_back()
 	_chatting = false
-	if trade:
+	if trade or what == "prise":
 		open_book("shop")
+	if what == "prise" and is_instance_valid(book):
+		# Sa première visite de la boutique finie, on repart… et il se rappelle quelque chose.
+		await book.tree_exited
+		await get_tree().process_frame
+		talk()
 
 
-## Ce que le marchand a à raconter une seule fois : la lance de Papa, puis la première prise.
+## Ce que le marchand a à raconter une seule fois, dans l'ordre : la lance de Papa, la première prise, la moule de Papy,
+## ce qu'il sait de Papa, la disquette, et la porte qu'ouvre la clé. Vide s'il n'a que sa boutique.
 func _story() -> String:
-	return "lance" if Game.arms.is_empty() else "carotte" if Game.catches > 0 and not Game.shop_gift else ""
+	if Game.arms.is_empty():
+		return "lance"
+	if not Game.shop_gift:
+		return "prise" if Game.catches > 0 else ""
+	match Village.now():
+		Village.ATTENDS: return "attends"
+		Village.MARCHAND: return "enquete"
+		Village.DISCRETS when Village.quiet_ones() == Village.CATCH: return "disquette"
+	return "cle" if Quests.papa_step() == 4 else ""
 
 
 func _tell(what: String) -> void:
-	if what == "lance":
-		await _first_meeting()
-	else:
-		await _golden_gift()
+	match what:
+		"lance": await _first_meeting()
+		"prise": await _golden_gift()
+		"attends":
+			await _hear(Textes.lines("marchand.attends"))
+			_reach(Village.MOULE)
+		"enquete":
+			await _hear(Textes.lines("marchand.enquete"), "sad")
+			await _hear(Textes.lines("marchand.discrets"))
+			_reach(Village.DISCRETS)
+		"disquette": await _floppy_gift()
+		"cle": await _show_gate()
 	Net.part()
+
+
+func _reach(step: int) -> void:
+	Game.story["village"] = step
+	Game.changed.emit()
+	Game.save()
 
 
 ## En ligne, un ami vient d'aller voir le marchand : on vit la scène avec lui, si on ne l'a pas vue et qu'on est libre.
@@ -326,69 +363,127 @@ func _hear(lines: PackedStringArray, mood := "") -> void:
 ## Vrai si l'on passe au comptoir.
 func _barter(copy: String) -> bool:
 	world.get_node("Shopkeeper/Attention").mood = ""
-	return await Dialogue.ask(KEEPER, copy, ["Voir la boutique", "Au revoir"]) == 0
+	return await Dialogue.ask(KEEPER, copy, Textes.answers("marchand.comptoir")) == 0
 
 
 ## Sa phrase du moment, avant d'ouvrir la boutique.
 func _patter() -> String:
 	if Quests.first_steps() == Quests.Step.STOP:
-		return "L'arrêt Boutique est là-bas, au bord de la place. Suis la flèche, et dis bonjour au FishoBus !"
+		return Textes.one("marchand.rappel_arret")
 	if Quests.first_steps() == Quests.Step.FISH:
-		return "Lance un appât, attends que ça morde, et tire quand les cercles se touchent !"
+		return Textes.one("marchand.rappel_peche")
 	if Game.total_value() > 0:
-		return "Ça sent la marée ! Ton sac vaut %s \ue000. On fait affaire ?" % Ink.short(Game.total_value())
+		return Textes.one("marchand.sac_plein", {"prix": Ink.short(Game.total_value())})
 	if Weapons.LIST.keys().any(func(id): return Weapons.cost(id) in range(1, Game.scales + 1) and not Weapons.waits_for(id)):
-		return "Hé, l'oreillard ! Tu as de quoi t'offrir du sérieux. Je sors mes outils ?"
-	return ["Il y en a qui brillent, une fois hors de l'eau. Blanc, doré, mauve… Ceux-là, ne les rate pas.", "Les bestioles magiques ? Essaie le Lac des Pins, surtout la nuit.", "Le bus est gratuit. Moi aussi, j'ai des pattes trop courtes."][Game.catches % 3]
+		return Textes.one("marchand.de_quoi_acheter")
+	return Textes.any("marchand.bavardage")
 
 
 ## La première personne à qui l'on parle : l'ami de Papa, qui était là cette nuit-là. Quand il apprend que le lapin
 ## part les chercher, il lui donne la lance de son père.
 func _first_meeting() -> void:
-	await _hear([
-		"Bonjour, bonj… Oh. Ces oreilles." + (" Ce flotteur autour du cou !" if Party.hero(world.player.seat) == 0 else ""),
-		"Tu es de la portée du terrier d'à côté. Ton père et moi, on a usé la même berge pendant des années. Mon meilleur ami."])
+	await _hear([Textes.one("marchand.bonjour", {}, 1 if Party.hero(world.player.seat) == 0 else 0), Textes.one("marchand.ami")])
 	world.get_node("Shopkeeper/Attention").mood = "sad"
-	if await Dialogue.ask(KEEPER, "Dix-huit ans que je ne les ai pas revus, tes parents. C'est long, dix-huit ans.", ["Que s'est-il passé, cette nuit-là ?", "Ils étaient comment ?"]) == 1:
-		await _hear(["Ton père ratait tous ses nœuds. Ta mère les refaisait derrière lui, sans rien dire. Ils rentraient toujours les derniers."])
-	await _hear([
-		"Cette nuit-là, je fermais la boutique. Une voiture noire a démarré devant votre terrier. Longue, élégante. Personne n'a ce genre de voiture, par ici.",
-		"Elle est passée sous mon nez, vitres fermées. Elle n'est jamais revenue. Et eux non plus."], "sad")
-	await Dialogue.ask(KEEPER, "Et ta grand-mère, qu'est-ce qu'elle en dit ?", ["Qu'ils sont au Terminus.", "Que c'est à moi d'aller les chercher."])
-	await _hear([
-		"Le Terminus… Je n'y ai jamais vu personne aller deux fois. Et toi, tu pars les chercher. Avec tes deux pattes et ton courage.",
-		"Ton père aurait fait pareil pour moi. Attends. Il m'avait laissé quelque chose à réparer, juste avant… C'est réparé."])
-	_step_back()
-	await Obtained.show_off(world, Weapons.LIST.lance.name, "La vieille lance de Papa.", func(root: Node3D):
+	Music.play_cutscene(Music.FATHER)
+	if await Dialogue.ask(KEEPER, Textes.question("marchand.dix_huit_ans"), Textes.answers("marchand.dix_huit_ans")) == 1:
+		await _hear(Textes.lines("marchand.ils_etaient"))
+	await _hear(Textes.lines("marchand.cette_nuit"), "sad")
+	await Dialogue.ask(KEEPER, Textes.question("marchand.grand_mere"), Textes.answers("marchand.grand_mere"))
+	await _hear(Textes.lines("marchand.la_lance"))
+	await _make_room()
+	await Obtained.show_off(world, "objet.lance", func(root: Node3D):
 		var gun := MeshInstance3D.new()
 		root.add_child(gun)
 		Weapons.dress(gun, "lance")
 		gun.rotation = Vector3(0, 0, 0.7))
 	Game.give_lance()
+	Music.resume_game()
 	_step_in()
-	await _hear([
-		"Elle te va bien. À lui aussi, elle allait bien. Ramène-les, et ramène-la.",
-		"File voir l'arrêt Boutique, au bord de la place. Le FishoBus connaît tout le coin, il te montrera où pêcher." if not Game.stops.has("boutique") else "Allez, file au bord de l'eau. Le premier poisson, c'est le plus beau."])
+	await _hear([Textes.one("marchand.lance_donnee"), Textes.one("marchand.va_a_l_arret" if not Game.stops.has("boutique") else "marchand.va_pecher")])
 
 
-## On revient avec sa première prise : il explique son cadeau, et comment s'en servir.
+## On revient avec sa première prise : sa tête dépend de ce qu'on a pêché. Puis il explique son cadeau, et sa boutique.
 func _golden_gift() -> void:
-	await _hear([
-		"Ça y est, ton premier poisson ! Ton père aussi était venu me montrer le sien. Trempé jusqu'aux oreilles.",
-		"Chez moi, la première prise, ça se fête. Tiens, je la gardais pour l'occasion."])
-	_step_back()
+	var best := 0
+	for kit in Game.kits.slice(0, Party.size()):
+		for fish in kit.bag:
+			best = maxi(best, FishDB.get_fish(FishDB.index_of(fish.id)).rarity)
+	await _hear(Textes.lines("marchand.prise_%d" % best))
+	await _hear(Textes.lines("marchand.premiere_prise"))
+	await _make_room()
 	Game.shop_gift = true
 	for kit in Game.kits.slice(0, Party.size()):
 		kit.baits[GIFT] = int(kit.baits.get(GIFT, 0)) + 1
 	Game.changed.emit()
 	Game.save()
-	await Obtained.show_off(world, Baits.LIST[GIFT].name, "Le plus fin des appâts. Elle ne sert qu'une fois.", _bait_gift)
+	await Obtained.show_off(world, "objet.carotte", _bait_gift)
 	_step_in()
-	await _hear([
-		"C'est un appât, pas un goûter ! Choisis-la avec [%s] avant de lancer ta ligne, et des poissons très rares viendront mordre." % Game.key_name("bait"),
-		"Une carotte, un lancer. Garde-la pour un beau coin d'eau."])
+	await _hear(Textes.lines("marchand.carotte", {"touche": Game.key_name("bait")}))
+	await _hear(Textes.lines("marchand.visite"))
+	await FishLesson.open(self, FishLesson.SHOP, "À la boutique !").tree_exited
 
 
+## On lui montre la clé des scarabées : il la reconnaît, et montre du doigt la porte qu'elle ouvre.
+func _show_gate() -> void:
+	await _hear(Textes.lines("marchand.cle"))
+	var gate: Node3D = world.get_node("Portes/Porte0")
+	var keeper: Attention = world.get_node("Shopkeeper/Attention")
+	var cam := Camera3D.new()
+	world.travelling = true
+	await Transition.play(func():
+		keeper.release()
+		world.player.hide()
+		world.add_child(cam)
+		cam.fov = 50.0
+		cam.look_at_from_position(gate.to_global(Vector3(3.6, 3.4, -13.0)), gate.to_global(Vector3(0, 3.0, 0)))
+		cam.make_current())
+	cam.create_tween().tween_property(cam, "position", gate.to_global(Vector3(1.6, 2.6, -9.5)), 7.0).set_trans(Tween.TRANS_SINE)
+	await Dialogue.say(KEEPER, Textes.lines("marchand.porte"))
+	await Transition.play(func():
+		world.player.camera.make_current()
+		world.player.show()
+		cam.queue_free())
+	world.travelling = false
+	_step_in()
+	await _hear(Textes.lines("marchand.cle_fin"))
+	Game.story["village.cle"] = 1
+	Game.changed.emit()
+	Game.save()
+
+
+## Trois poissons discrets plus tard, il tient sa promesse : ce que Papa lui avait laissé.
+func _floppy_gift() -> void:
+	Music.play_cutscene(Music.FATHER)
+	await _hear(Textes.lines("marchand.disquette"), "sad")
+	await _make_room()
+	Game.gain("disquette_1")
+	await Obtained.show_off(world, "objet.disquette_1", Tresors.build("disquette_1"))
+	Music.resume_game()
+	_step_in()
+	await _hear(Textes.lines("marchand.disquette_donnee"))
+
+
+## Trop près du comptoir, l'objet et sa lumière passeraient dans le toit : le lapin recule de quelques pas.
+func _make_room() -> void:
+	_step_back()
+	var player: CharacterBody3D = world.player
+	player.set_controls_enabled(false)
+	world.travelling = true
+	var keeper: Vector3 = world.SHOPKEEPER_POS
+	var clock := 0.0
+	while clock < 1.6 and player.global_position.z < keeper.z + AWAY:
+		player.led = Vector3(0, 0, 1)
+		await get_tree().physics_frame
+		clock += get_physics_process_delta_time()
+	player.led = Vector3.ZERO
+	player.stop_momentum()
+	# Bloqué par le comptoir ou un copain : on le pose là où il allait.
+	if player.global_position.z < keeper.z + AWAY - 2.0:
+		player.arrive(Vector3(keeper.x, world.ground_height(keeper.x, keeper.z + AWAY) + 0.1, keeper.z + AWAY), keeper)
+	world.travelling = false
+
+
+const AWAY := 7.0
 const GIFT := "carotte"
 
 ## Le dessin de l'appât, des deux côtés d'une même carte.
@@ -435,8 +530,8 @@ func present_catch() -> void:
 		Game.collect()
 		set_overlay_visible(true)
 		world._set_paused(false)
-		if Game.dex_complete() and not Game.office_open:
-			toast("Fishodex complet ! Va montrer ça à Lionel, au casino.")
+		if Game.dex_complete():
+			toast("Fishodex complet ! Mamie va être fière.")
 		else:
 			toast("Dans le sac ! %d / %d" % [Game.bag.size(), Game.bag_slots] if not Game.bag_full() else "Dans le sac, et il est plein : passe voir le marchand."))
 
@@ -470,8 +565,9 @@ func part_ways(k: float) -> void:
 
 func route(lake: int) -> void:
 	_aim(null, "")
-	if lake <= -5 and Quests.log_book()[-5 - lake].node == "FishoBus":
-		lake = -4
+	if lake <= -5:
+		var q := Quests.log_book()[-5 - lake]
+		lake = -4 if q.node == "FishoBus" else q.get("lake", lake)
 	if lake == -2:
 		return
 	if lake == -3:
@@ -493,9 +589,16 @@ func route(lake: int) -> void:
 			if not pin or world.player.global_position.distance_squared_to(bank.global_position) < world.player.global_position.distance_squared_to(pin.global_position):
 				_aim(bank, Game.lake_name(lake))
 
+## Combien de fautes des fichiers de textes ont déjà été dites.
+var _blamed := 0
+
 func _process(delta: float) -> void:
 	if not _ready_for_input or not visible or get_tree().paused:
 		return
+	_blamed = mini(_blamed, Textes.faults.size())
+	if OS.has_feature("editor") and _blamed < Textes.faults.size():
+		toast(Textes.faults[_blamed])
+		_blamed += 1
 	_glow_clock += delta
 	if Game.motion:
 		_tome.rotation.y = 0.12 + 0.34 * sin(_glow_clock * 0.9)

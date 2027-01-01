@@ -53,6 +53,8 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 		await _loading.leave(not titled)
 		# La première image du village est longue à venir : elle se dessine maintenant, quand plus rien ne bouge.
 		get_tree().root.disable_3d = false
+		if home.get("world"):
+			await home.world.warm()
 		await get_tree().process_frame
 		await get_tree().process_frame
 	await get_tree().create_timer(BLACK_TIME, true).timeout
@@ -70,8 +72,8 @@ func play(on_black: Callable = Callable(), hold := 0.0, dark := false) -> void:
 
 
 const MENU := "res://scenes/main_menu.tscn"
-## Le plus lourd du village, chargé en même temps que lui.
-const HEAVY := [MENU, "res://scenes/world.tscn", "res://assets/models/terrain.obj", "res://assets/models/volcan.res", "res://assets/models/volcan_eau.res", "res://assets/models/banquise.res", "res://assets/models/banquise_eau.res"]
+## L'accueil, qui amène le village et tous leurs scripts, puis les gros sols.
+const HEAVY := [MENU, "res://assets/models/pays.scn", "res://assets/models/relief.res", "res://assets/models/eaux.scn"]
 
 
 ## Au lancement : l'accueil se charge à côté, pendant que le lapin court ; l'iris s'ouvre quand son village est construit.
@@ -114,29 +116,18 @@ func breathe() -> void:
 		_loading.breathe()
 
 
-## Charge ces fichiers sans arrêter le lapin. Les garder en main évite de les relire.
+## Charge ces fichiers sans arrêter le lapin, l'un après l'autre : deux à la fois se gênent, un script ne trouve plus
+## ses images et le chargement ne finit jamais. Les garder en main évite de les relire.
 func _fetch(paths: Array) -> Array:
+	var held := []
 	for path: String in paths:
-		ResourceLoader.load_threaded_request(path, "", true)
-	var done := 0.0
-	# On compte des fichiers entiers : des septièmes additionnés n'arrivent jamais tout à fait à 1.
-	while done < paths.size():
-		await get_tree().process_frame
-		done = 0.0
-		for path: String in paths:
-			var share := []
-			var state := ResourceLoader.load_threaded_get_status(path, share)
-			done += (share[0] if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS else 1.0)
-		_loading.reach(done / paths.size() * 0.4)
-	var held := paths.map(func(path): return ResourceLoader.load_threaded_get(path))
-	# Les triangles des sols, longs à sortir : le maillage les garde pour « Props.solid_ground ».
-	var task := WorkerThreadPool.add_task(func():
-		for one: Resource in held:
-			if one is Mesh:
-				one.get_faces())
-	while not WorkerThreadPool.is_task_completed(task):
-		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+		ResourceLoader.load_threaded_request(path)
+		var share := [0.0]
+		while ResourceLoader.load_threaded_get_status(path, share) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loading.reach((held.size() + share[0]) / paths.size() * 0.4)
+			await get_tree().process_frame
+		held.append(ResourceLoader.load_threaded_get(path))
+	_loading.reach(0.4)
 	return held
 
 
@@ -144,6 +135,10 @@ func _fetch(paths: Array) -> Array:
 func to_menu() -> void:
 	await play(func():
 		Net.leave()
+		if Game.guest:
+			# La partie d'un ami reste chez lui : on retrouve la sienne.
+			Game.save()
+			Game.load_profile()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		await _rebuild())
 
@@ -160,8 +155,11 @@ func back_to_village(spot: Vector3, hour: float) -> void:
 func open_slot(slot: int) -> void:
 	await play(func():
 		Game.open_slot(slot)
+		# En ligne, le village se construit tel qu'il est chez P1. S'il est parti entre-temps, on retombe sur l'accueil.
+		var here: bool = not Net.on() or Net.hosting() or await Net.follow()
 		await _rebuild()
-		await get_tree().current_scene.begin())
+		if here:
+			await get_tree().current_scene.begin())
 
 
 func _rebuild() -> void:

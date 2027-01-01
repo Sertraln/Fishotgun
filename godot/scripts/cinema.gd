@@ -4,6 +4,11 @@ extends Node3D
 ## la voiture du Don.
 
 const CAR := preload("res://assets/models/voiture_don.glb")
+## Son moteur : au ralenti, en boucle, et le départ, fini quand la voiture a disparu (tools/musiques.js, d'après une
+## Cadillac de 1929) ; START : le démarreur. Enregistrements de craigsmith sur freesound.org (438042 et 481659), domaine public.
+const IDLE := "res://assets/sfx/moteur.ogg"
+const LEAVE := "res://assets/sfx/moteur_part.ogg"
+const START := "res://assets/sfx/voiture_depart.ogg"
 
 var world: Node3D
 var cam: Camera3D

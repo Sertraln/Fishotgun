@@ -4,7 +4,8 @@ extends Interactable
 
 ## À cette distance du panneau, on découvre l'arrêt.
 const NOTICE := 5.0
-## Le bus s'arrête derrière le panneau : le lapin et l'écriteau restent visibles devant lui.
+## Le bus s'arrête derrière le panneau : le lapin et l'écriteau restent visibles devant lui. L'arrêt est tourné (« turn »,
+## dans World.BUS_STOPS) : le bus suit son axe x, la caméra est du côté de son axe z.
 const LANE := -2.7
 
 var id := ""
@@ -13,8 +14,9 @@ var stop_name := ""
 var tour: Array = []
 
 
+## Celui d'une zone fermée s'oublie, le temps qu'elle rouvre : le bus n'y mène pas.
 func known() -> bool:
-	return Game.stops.has(id)
+	return Game.stops.has(id) and Game.zone_open(Pays.ward(global_position.x, global_position.z))
 
 
 func _ready() -> void:
@@ -56,7 +58,7 @@ static func post(parent: Node3D, copy: String) -> Node3D:
 
 ## Point où le lapin apparaît en arrivant (devant le panneau, côté caméra).
 func arrival_point() -> Vector3:
-	return global_position + Vector3(0, 0.5, 2.0)
+	return to_global(Vector3(0, 0.5, 2.0))
 
 
 ## Rallonge le poteau du modèle pour retrouver les proportions d'origine :

@@ -1,6 +1,6 @@
 class_name Bridge
 extends Node3D
-## Pont en bois au-dessus de l'embouchure de la Grande Mâchoire, juste avant la cascade.
+## Pont en bois au-dessus de l'embouchure de la Grande Friture, juste avant la cascade.
 ## Il relie les deux berges du plateau. Modèle Blender (assets/models/pont.glb), même bois que les
 ## barrières : le garde-corps arrête la marche, un saut passe par-dessus.
 ## Les chemins et la carte (tools/bake_paths.gd, tools/bake_atlas.gd) lisent SOUTH et NORTH.

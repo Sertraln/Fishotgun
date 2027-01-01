@@ -16,6 +16,7 @@ const SILVER := Color("dfe6ee")
 
 var _kids: Array[Node3D] = []
 var _lift := [0.0, 0.0, 0.0, 0.0]
+var _hatted := false
 var _awake := [-1.0, -1.0, -1.0, -1.0]
 
 
@@ -45,11 +46,26 @@ func serve(ending: Node3D) -> void:
 	for i in Party.cast():
 		_lift[i] = 0.6
 		_glide(_shot(self, TRAY + Vector3(SPOTS[i].x + 0.15, 2.15, SPOTS[i].y + 1.55), TRAY + Vector3(SPOTS[i].x + 0.05, 0.22, SPOTS[i].y + 0.10)), 1.6)
-		await Dialogue.say("Un client", [Kin.LIST[i].word], 0.8)
+		await Dialogue.say("Un client", [Textes.one("lapins.mot", {}, i)], 0.8)
 	await _cover()
 	await ending._shade(1.0, 0.05)
 	Music.cut()
-	await _pause(1.6)
+	await _pause(1.2)
+	# Dans le noir, loin derrière une porte, quelqu'un chante faux. On ne saura qui que dans la bonne fin.
+	Music.hear(Voice.song(true), -13.0)
+	await _pause(3.6)
+
+
+## Le même plateau, à la fin de l'autre histoire : au milieu, juste un haut-de-forme.
+func serve_hat(film: Cinema) -> void:
+	world = film.world
+	cam = film.cam
+	global_position = FAR
+	_hatted = true
+	_tray()
+	set_process(false)
+	_cut(_shot(self, TRAY + Vector3(0.52, 3.60, 1.88), TRAY + Vector3(0.52, 0.18, -0.41)), 46.0)
+	_glide(_shot(self, TRAY + Vector3(0.1, 2.7, 2.3), TRAY + Vector3(0.0, 0.3, 0.2)), 6.0)
 
 
 ## Une cloche d'argent descend sur le plateau.
@@ -106,6 +122,14 @@ func _tray() -> void:
 		Props.part(self, "box", TRAY + Vector3(-1.95 + x, 0.02, 0.0), Vector3(0.045, 0.03, 0.5), SILVER)
 	Props.lamp(self, TRAY + Vector3(-1.2, 2.6, 1.8), Color("ffc885"), 5.5, 1.5)
 	Props.lamp(self, TRAY + Vector3(1.8, 2.8, -0.8), Color("ffa860"), 4.5, 0.7)
+	if _hatted:
+		var hat := Node3D.new()
+		add_child(hat)
+		hat.position = TRAY + Vector3(0, 0.12, 0.35)
+		hat.rotation = Vector3(0.12, 0.3, 0.1)
+		for one: Array in [[0.0, 0.05, 1.15, "5a3a78"], [0.36, 0.72, 0.72, "5a3a78"], [0.12, 0.16, 0.76, "e8b43c"], [0.73, 0.06, 0.80, "6d4a8c"]]:
+			Props.part(hat, "drum", Vector3(0, one[0], 0), Vector3(one[2], one[1], one[2]), Color(one[3]))
+		return
 	for i in 4:
 		var kid := _cast(load("res://assets/models/%s.glb" % Kin.LIST[i].id), self)
 		kid.position = TRAY + Vector3(SPOTS[i].x, 0.09, SPOTS[i].y)

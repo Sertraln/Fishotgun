@@ -8,6 +8,8 @@ extends Node3D
 const GROUP := "personnage"
 const SEE := 9.0
 const TALK := 16.0
+## Au-delà, personne ne voit s'il cligne des yeux : il se repose.
+const REST := 50.0
 ## Il ne se dévisse pas la tête : au-delà de MAX_TURN il s'arrête, et dans son dos il laisse tomber.
 const MAX_TURN := 1.05
 const LOSE := 2.3
@@ -194,6 +196,11 @@ func panic(at: Vector3) -> void:
 	_wear("panic")
 
 
+## Une scène tient tout le monde : il peut être à l'image, même loin du lapin.
+func _filmed() -> bool:
+	return world.travelling or world.preview or world.hushed
+
+
 func _wear(look: String) -> void:
 	if face.is_valid() and look != _worn:
 		_worn = look
@@ -212,6 +219,8 @@ func _process(delta: float) -> void:
 	# Il s'intéresse au joueur le plus proche.
 	var at: Vector3 = world.nearest(who.global_position).global_position
 	var far := who.global_position.distance_to(at)
+	if far > REST and not talking and _open <= 0.0 and not _bang and not _filmed():
+		return
 	var goal := Vector3.ZERO
 	if talking:
 		if _cam:

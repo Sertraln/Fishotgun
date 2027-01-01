@@ -30,7 +30,11 @@ static func make(parent: Node, q: Dictionary, wide: float, key := "") -> QuestCa
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	parent.add_child(c)
 	var y := 37.0 + 22.0
-	var high: float = y + 21.0 * q.goals.size() + (24.0 if q.hint else 0.0) + 12.0
+	var room := wide - HEAD - 30.0
+	var hint := Ink.label(c, q.hint, 13, Ink.RUST)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var deep := hint.get_theme_font("font").get_multiline_string_size(q.hint, HORIZONTAL_ALIGNMENT_LEFT, room, 13).y
+	var high: float = y + 21.0 * q.goals.size() + (deep + 8.0 if q.hint else 0.0) + 12.0
 	high = maxf(high, 92.0)
 	c._full = high
 	c._paper = Ink.scrap(c, 0, 0, wide, high)
@@ -58,8 +62,8 @@ static func make(parent: Node, q: Dictionary, wide: float, key := "") -> QuestCa
 		Ink.label(inside, goal[0], 15, Ink.BLUE if full else Ink.INK).position = Vector2(HEAD + 14, y)
 		Ink.place(Ink.label(inside, "%d / %d" % [goal[1], goal[2]], 15, Ink.BLUE if full else Ink.RUST, HORIZONTAL_ALIGNMENT_RIGHT), wide - 100, y, 82, 20)
 		y += 21.0
-	if q.hint:
-		Ink.label(inside, q.hint, 13, Ink.RUST).position = Vector2(HEAD + 14, y + 2)
+	hint.reparent(inside, false)
+	Ink.place(hint, HEAD + 14, y + 2, room, deep + 4.0)
 	c._count = Ink.label(inside, "%d / %d" % [have, need], 17, Ink.BLUE if have == need else Ink.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 	Ink.place(c._count, wide - 154, 11, 90, 22)
 	if key:

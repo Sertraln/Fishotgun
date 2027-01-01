@@ -1,0 +1,161 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/cle_scarabees.glb" id="1_fu8xi"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_bkmqn"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="3_i8n64"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_60n8f"]
+render_priority = 0
+shader = ExtResource("2_bkmqn")
+shader_parameter/tint = Color(1, 0.5411765, 0.18039216, 1)
+shader_parameter/strength = 0.55
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.252
+
+[sub_resource type="QuadMesh" id="QuadMesh_x1vk2"]
+size = Vector2(0.72, 0.72)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dey8l"]
+render_priority = 0
+shader = ExtResource("3_i8n64")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_c87o1"]
+material = SubResource("ShaderMaterial_dey8l")
+size = Vector2(0.04, 0.04)
+
+[sub_resource type="Curve" id="Curve_u4jk0"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.1, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_7v8au"]
+offsets = PackedFloat32Array(0, 0.33333334, 0.6666667, 1)
+colors = PackedColorArray(1, 0.9529412, 0.6901961, 1, 1, 0.78431374, 0.2901961, 1, 1, 0.47843137, 0.16470589, 1, 0.5411765, 0.16470589, 0.16470589, 1)
+
+[sub_resource type="Animation" id="Animation_rcvpo"]
+length = 4.4
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/AileD:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.6, 1.75, 2.05, 2.2, 3.5, 3.72, 3.82, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.020399999, -0.021, 0.0588), Vector3(-0.36720002, 0.37800002, -1.0584), Vector3(-0.34, 0.35, -0.98), Vector3(-0.34, 0.35, -0.98), Vector3(0.0136, -0.0139999995, 0.0392), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele/VoileD:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 2, 2.15, 2.24, 2.33, 2.42, 2.51, 2.6, 2.69, 2.78, 2.87, 2.96, 3.05, 3.14, 3.23, 3.32, 3.55, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(-0.12, 0.45, -0.62), Vector3(-0.12, -0.3, -0.98), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Modele/VoileD:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 2, 2.2, 3.4, 3.55, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1.25, 1.45, 1), Vector3(1.25, 1.45, 1), Vector3(1, 1, 1), Vector3(1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Modele/AileG:rotation")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1.6, 1.75, 2.05, 2.2, 3.5, 3.72, 3.82, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0.020399999, 0.021, -0.0588), Vector3(-0.36720002, -0.37800002, 1.0584), Vector3(-0.34, -0.35, 0.98), Vector3(-0.34, -0.35, 0.98), Vector3(0.0136, 0.0139999995, -0.0392), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Modele/VoileG:rotation")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 2, 2.15, 2.24, 2.33, 2.42, 2.51, 2.6, 2.69, 2.78, 2.87, 2.96, 3.05, 3.14, 3.23, 3.32, 3.55, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(-0.12, -0.45, 0.62), Vector3(-0.12, 0.3, 0.98), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Modele/VoileG:scale")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 2, 2.2, 3.4, 3.55, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(1, 1, 1), Vector3(1, 1, 1), Vector3(1.25, 1.45, 1), Vector3(1.25, 1.45, 1), Vector3(1, 1, 1), Vector3(1, 1, 1)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Modele:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 2, 2.35, 2.75, 3.2, 3.8, 4, 4.4),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0.055, 0), Vector3(0, 0.035, 0), Vector3(0, 0.055, 0), Vector3(0, -0.01, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_uq7bd"]
+_data = {
+&"envol": SubResource("Animation_rcvpo")
+}
+
+[node name="CleScarabees" type="Node3D" unique_id=1146802909]
+
+[node name="Modele" type="Node3D" parent="." unique_id=26995131 instance=ExtResource("1_fu8xi")]
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=1638379708 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.735, 0)
+material_override = SubResource("ShaderMaterial_60n8f")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_x1vk2")
+
+[node name="Braises" type="CPUParticles3D" parent="." unique_id=1609101995 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.76, 0)
+cast_shadow = 0
+amount = 7
+lifetime = 1.3
+preprocess = 1.3
+local_coords = true
+mesh = SubResource("QuadMesh_c87o1")
+emission_shape = 1
+emission_sphere_radius = 0.05
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.1
+initial_velocity_max = 0.26
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_u4jk0")
+color_ramp = SubResource("Gradient_7v8au")
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=570527824]
+libraries/ = SubResource("AnimationLibrary_uq7bd")
+autoplay = &"envol"

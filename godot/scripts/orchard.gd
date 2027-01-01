@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 			if token.position.distance_to(near.global_position) < 1.45:
 				drops.erase(token)
 				token.queue_free()
-				Game.kits[near.seat].scales += 10
+				Game.scales += 10
 				Music.sfx("coins")
 				Game.save()
 				world.hud.toast("+10 \ue000", near.seat)

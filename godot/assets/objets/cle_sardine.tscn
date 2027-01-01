@@ -1,0 +1,121 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/cle_sardine.glb" id="1_nywjx"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_f4a2b"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="3_5n0tm"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_atixq"]
+render_priority = 0
+shader = ExtResource("2_f4a2b")
+shader_parameter/tint = Color(0.7490196, 0.8784314, 1, 1)
+shader_parameter/strength = 0.22
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.5249999999999999
+
+[sub_resource type="QuadMesh" id="QuadMesh_7lrqv"]
+size = Vector2(1.5, 1.5)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_d13jy"]
+render_priority = 0
+shader = ExtResource("3_5n0tm")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_a3pvo"]
+material = SubResource("ShaderMaterial_d13jy")
+size = Vector2(0.17, 0.17)
+
+[sub_resource type="Curve" id="Curve_enk3w"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_jnp1k"]
+colors = PackedColorArray(1, 1, 1, 1, 0.7490196, 0.8784314, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_l6oh5"]
+render_priority = 0
+shader = ExtResource("3_5n0tm")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_skr2i"]
+material = SubResource("ShaderMaterial_l6oh5")
+size = Vector2(0.045, 0.045)
+
+[sub_resource type="Curve" id="Curve_w2c4w"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_nhgco"]
+colors = PackedColorArray(1, 0.9411765, 0.6901961, 1, 0.8784314, 0.65882355, 0.28235295, 1)
+
+[sub_resource type="Animation" id="Animation_fhqyx"]
+length = 3.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5, 0.75, 1.1, 1.35, 1.8, 2.7, 3.2),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, -0.34, 0), Vector3(0, -0.3, 0), Vector3(0, -0.66, 0), Vector3(0, -0.62, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_er4ub"]
+_data = {
+&"tourne": SubResource("Animation_fhqyx")
+}
+
+[node name="CleSardine" type="Node3D" unique_id=1736914530]
+
+[node name="Modele" type="Node3D" parent="." unique_id=779877611 instance=ExtResource("1_nywjx")]
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=225257011 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+material_override = SubResource("ShaderMaterial_atixq")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_7lrqv")
+
+[node name="Eclats" type="CPUParticles3D" parent="." unique_id=1803631148 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+cast_shadow = 0
+amount = 4
+lifetime = 1.2
+preprocess = 1.2
+local_coords = true
+mesh = SubResource("QuadMesh_a3pvo")
+emission_shape = 3
+emission_box_extents = Vector3(0.44, 0.24, 0.08)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_enk3w")
+color_ramp = SubResource("Gradient_jnp1k")
+
+[node name="Copeaux" type="CPUParticles3D" parent="." unique_id=335596505 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
+cast_shadow = 0
+amount = 6
+lifetime = 1.3
+preprocess = 1.3
+local_coords = true
+mesh = SubResource("QuadMesh_skr2i")
+emission_shape = 1
+emission_sphere_radius = 0.14
+direction = Vector3(0, 1, 0)
+spread = 80.0
+gravity = Vector3(0, -0.5, 0)
+initial_velocity_min = 0.1
+initial_velocity_max = 0.25
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_w2c4w")
+color_ramp = SubResource("Gradient_nhgco")
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=2046853597]
+libraries/ = SubResource("AnimationLibrary_er4ub")
+autoplay = &"tourne"

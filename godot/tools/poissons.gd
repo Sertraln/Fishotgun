@@ -14,7 +14,7 @@ func _initialize() -> void:
 	_draw_all(pick.call(["morue_doudoune", "hareng_glacon", "truite_flocon", "crabe_moufle", "poisson_manchot", "meduse_aurore",
 		"guppy_braise", "raie_plancha", "murene_merguez", "hippocampe_soufre", "poisson_phenix", "calamar_fusee"]))
 	SIDE = 256
-	_draw_all(pick.call(["grand_surgele", "croque_magma", "croque_magma_armure", "croque_magma_mort", "carpe_doree"]))
+	_draw_all(pick.call(["grand_surgele", "grand_surgele_dodo", "croque_magma", "croque_magma_armure", "croque_magma_mort", "carpe_doree", "carpe_doree_yeux", "carpe_simple", "don_brochet"]))
 	quit()
 
 
@@ -563,6 +563,13 @@ func grand_surgele() -> void:
 	_hull("252956", Vector2(-1, -0.3), -70.0)
 
 
+## Rendormi : la paupière est retombée.
+func grand_surgele_dodo() -> void:
+	grand_surgele()
+	oval(199, 128, 11.5, 10.5, Color("6c81a1"), false)
+	bolt([188, 127, 194, 133, 204, 133, 211, 127], 3.6, Color("2a2f4e"))
+
+
 ## Le locataire du cratère : une montagne qui a faim, et qui mâche des cailloux.
 func croque_magma() -> void:
 	ink = Color("2a1721")
@@ -773,6 +780,77 @@ func croque_magma_mort() -> void:
 			for s in [-1.0, 1.0]:
 				bolt([one[0] - one[2], one[1] - one[2] * 0.8 * s, one[0] + one[2], one[1] + one[2] * 0.8 * s], wide[0], Color(wide[1]))
 	_hull("411c2d", Vector2(-1, 0.6), 0.0)
+
+
+## Don Magouille à l'eau : le costume craque, il reste un brochet. Le chapeau, lui, tient.
+func don_brochet() -> void:
+	ink = Color("2a1c34")
+	_form([44, 134, 26, 112, 8, 90, 10, 116, 18, 134, 8, 158, 10, 182, 28, 164, 46, 148], "e0622c")
+	_patch([30, 134, 16, 112, 10, 98, 4, 134, 10, 172, 24, 156], "a83a24")
+	_form([56, 112, 60, 82, 78, 70, 96, 80, 104, 106], "e0622c")
+	_patch([60, 112, 66, 92, 76, 88, 70, 112], "ff9a4a")
+	_form([60, 152, 66, 182, 88, 190, 102, 162], "e0622c")
+	_form([34, 134, 58, 114, 98, 101, 148, 96, 186, 100, 204, 116, 204, 148, 188, 166, 148, 172, 98, 164, 58, 154], "4f7a3a")
+	_patch([30, 128, 58, 108, 98, 94, 148, 88, 190, 92, 200, 112, 150, 110, 98, 116, 58, 126], "35592f")
+	_patch([44, 142, 98, 150, 150, 154, 200, 146, 190, 176, 148, 184, 98, 176, 58, 164], "e8e2b0")
+	for one: Array in [[56, 132], [66, 124], [68, 140], [78, 132], [82, 118], [50, 140]]:
+		oval(one[0], one[1], 4.2, 2.8, Color("a9bf55"))
+	# Le veston, déchiré, avec ses boutons dorés.
+	_form([88, 98, 120, 90, 156, 90, 164, 112, 160, 140, 166, 172, 150, 184, 140, 172, 128, 190, 116, 172, 104, 184, 94, 166, 84, 150, 80, 122], "5a3a78", true)
+	_patch([92, 104, 120, 96, 152, 95, 154, 106, 120, 108, 94, 116], "7d58a2")
+	_patch([84, 150, 120, 158, 166, 156, 168, 192, 90, 192], "432a5c")
+	_cut([104, 128, 112, 122, 118, 130, 110, 138], "4f7a3a", true)
+	bolt([140, 98, 136, 124, 142, 150, 138, 172], 2.4, Color("2a1c34"))
+	for y: float in [116.0, 134.0, 152.0]:
+		oval(147, y, 3.6, 3.6, Color("e8b43c"))
+	_form([140, 158, 156, 172, 154, 198, 134, 210, 122, 196, 128, 176], "e0622c", true)
+	for one: Array in [[146, 170, 140, 200], [138, 172, 130, 196]]:
+		bolt(one, 2.0, Color("a83a24"))
+	# La gueule, longue comme un tiroir, puis la tête.
+	_form([196, 130, 250, 128, 250, 152, 200, 156], "6a1f33")
+	_form([160, 88, 170, 82, 178, 92, 174, 104, 184, 114, 174, 126, 184, 140, 174, 152, 180, 168, 166, 178, 154, 172, 160, 158, 152, 144, 160, 130, 152, 116, 160, 102], "fff1de", true)
+	_patch([152, 118, 162, 128, 154, 146, 164, 158, 158, 178, 148, 170], "d9bfae")
+	_form([172, 108, 186, 96, 206, 96, 220, 106, 240, 116, 253, 124, 252, 133, 236, 137, 204, 138, 200, 146, 184, 146, 172, 134], "4f7a3a", true)
+	_patch([172, 104, 188, 92, 208, 92, 222, 104, 252, 122, 226, 116, 204, 108, 184, 112], "35592f")
+	_form([176, 140, 198, 146, 226, 150, 248, 152, 246, 160, 224, 168, 196, 168, 178, 160], "6d9a4c", true)
+	_patch([178, 156, 204, 160, 246, 156, 244, 170, 196, 176], "e8e2b0")
+	for x in range(208, 250, 9):
+		_cut([x, 136, x + 7, 135, x + 4, 146], "fff8ec")
+	for x in range(206, 246, 10):
+		_cut([x, 152, x + 7, 152, x + 3, 142], "fff8ec")
+	# Son monocle, et l'œil dedans, qui ne rit pas.
+	oval(200, 112, 12.0, 12.0, Color("2a1c34"), false)
+	oval(200, 112, 10.6, 10.6, Color("ffc93c"), false)
+	oval(200, 112, 7.8, 7.8, Color("fff6d8"), false)
+	oval(202, 113, 3.4, 4.2, Color("2a1c34"), false)
+	_cut([190, 103, 212, 107, 211, 111, 190, 108], "35592f")
+	bolt([192, 121, 184, 134, 178, 138], 1.8, Color("ffc93c"))
+	# Le haut-de-forme.
+	_cut([180, 98, 172, 50, 210, 42, 212, 92], "5a3a78")
+	_cut([172, 50, 180, 48, 188, 96, 180, 98], "7d58a2", true)
+	_rim()
+	_cut([178, 88, 212, 81, 212, 92, 180, 99], "e8b43c")
+	_cut([164, 101, 224, 88, 226, 95, 166, 109], "5a3a78")
+	_rim()
+	_hull("2a1c34", Vector2(-1, -0.3), -70.0)
+
+
+## Les yeux fermés, le temps d'exaucer un vœu : elle les ferme vraiment.
+func carpe_doree_yeux() -> void:
+	carpe_doree()
+	oval(192.5, 70.0, 12.6, 12.6, Color("f8bf4e"), false)
+	bolt([181.0, 71.0, 187.0, 77.0, 197.0, 77.5, 204.0, 71.0], 3.6, Color("4d2b32"))
+
+
+## Dessous l'or, une carpe toute simple.
+func carpe_simple() -> void:
+	carpe_doree()
+	var tones := [Color("38303a"), Color("56604e"), Color("7c8a66"), Color("a3ac82"), Color("d6d3b0")]
+	for y in SIDE:
+		for x in SIDE:
+			var here := image.get_pixel(x, y)
+			if here.a > 0.5 and here.s > 0.25:
+				image.set_pixel(x, y, tones[clampi(int(here.get_luminance() * 5.6), 0, 4)])
 
 
 ## La dernière : celle de la fontaine, trait pour trait (tools/fontaine.py), qui bondit hors de l'eau.

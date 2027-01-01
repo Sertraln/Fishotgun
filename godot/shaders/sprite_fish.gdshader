@@ -7,7 +7,6 @@ render_mode cull_disabled, specular_disabled, shadows_disabled;
 #include "res://shaders/skins.gdshaderinc"
 #include "res://shaders/dither.gdshaderinc"
 
-global uniform float ds_block;
 uniform sampler2D art : source_color, filter_nearest, repeat_disable;
 // Mutation, et gros pixels sur la longueur du poisson.
 uniform int skin = 0;
@@ -19,7 +18,32 @@ uniform vec4 ghost : source_color = vec4(0.0);
 // Le boss du volcan : sa propre lumière (dans le noir de sa grotte), et de combien il chauffe à blanc.
 uniform float shine = 0.0;
 uniform float heat = 0.0;
+// Poissons du volcan : la part de leur croûte de pierre encore en place, de 0 (nu) à 1.
+uniform float crust = 0.0;
+// La même croûte pour un autre boss : glace, laque, braise ou fer.
+#include "res://shaders/tones.gdshaderinc"
 varying vec2 skin_at;
+
+// Des plaques de basalte : distance au joint le plus proche, puis le numéro de la plaque.
+vec2 plates(vec2 p) {
+	vec2 cell = floor(p);
+	float first = 9.0;
+	float second = 9.0;
+	float id = 0.0;
+	for (int i = 0; i < 9; i++) {
+		vec2 c = cell + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
+		float luck = skin_hash(c);
+		float d = distance(p, c + 0.5 + 0.42 * (vec2(luck, fract(luck * 71.0)) * 2.0 - 1.0));
+		if (d < first) {
+			second = first;
+			first = d;
+			id = luck;
+		} else {
+			second = min(second, d);
+		}
+	}
+	return vec2(second - first, id);
+}
 
 void vertex() {
 	skin_at = VERTEX.xy;
@@ -39,10 +63,32 @@ void vertex() {
 
 void fragment() {
 	vec4 c = crisp(art, UV);
-	if (c.a < 0.5 || (ghost.a > 0.0 && dither_at(ivec2(FRAGCOORD.xy / max(ds_block, 1.0))) >= ghost.a)) {
+	vec2 plate = vec2(0.0);
+	bool stone = false;
+	if (crust > 0.0) {
+		// Elle dépasse un peu du poisson : il est plus gros dedans.
+		vec2 px = 2.2 / vec2(textureSize(art, 0));
+		float near = max(max(texture(art, UV + vec2(px.x, 0.0)).a, texture(art, UV - vec2(px.x, 0.0)).a), max(texture(art, UV + vec2(0.0, px.y)).a, texture(art, UV - vec2(0.0, px.y)).a));
+		plate = plates(skin_at * vec2(10.0, 12.0));
+		stone = plate.y < 0.16 + 0.78 * crust && max(near, c.a) >= 0.5;
+		c.a = stone ? 1.0 : c.a;
+	}
+	if (c.a < 0.5 || (ghost.a > 0.0 && dither_at(ivec2(FRAGCOORD.xy)) >= ghost.a)) {
 		discard;
 	}
 	ALBEDO = skin > 0 ? reskin(c.rgb, skin, skin_at * skin_grain, TIME) : c.rgb;
+	if (stone) {
+		// Le dessin se devine dessous ; les joints rougeoient, de plus en plus à mesure qu'elle cède.
+		vec3 rock = mix(vec3(0.270, 0.235, 0.265), vec3(0.480, 0.430, 0.440), fract(plate.y * 13.0));
+		rock *= 0.82 + 0.36 * step(0.0, skin_at.y * 3.0 + 0.4 * sin(plate.y * 50.0));
+		rock = mix(rock, ALBEDO * 0.55, 0.22);
+		ALBEDO = plate.x < 0.10 ? mix(vec3(0.13, 0.09, 0.11), vec3(1.0, 0.45, 0.12), step(0.5, fract(plate.y * 7.0 + TIME * 0.4)) * (1.0 - 0.75 * crust)) : plate.x < 0.20 ? rock * 1.35 : rock;
+		if (dyed) {
+			// Le dessin reste lisible au travers.
+			float bevel = plate.x < 0.10 ? 0.0 : plate.x < 0.22 ? 1.0 : 0.35 + 0.3 * fract(plate.y * 13.0);
+			ALBEDO = mix(c.rgb, bevel < 0.5 ? mix(dye_low, dye_mid, bevel * 2.0) : mix(dye_mid, dye_high, bevel * 2.0 - 1.0), c.a < 0.5 || plate.x < 0.22 ? 0.9 : 0.62);
+		}
+	}
 	ROUGHNESS = 1.0;
 	// Les mutations gardent leur éclat la nuit.
 	EMISSION = skin > 0 ? ALBEDO * 0.35 : ALBEDO * shine;

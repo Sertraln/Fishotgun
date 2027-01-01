@@ -18,6 +18,9 @@ const KEYS := [
 ## Heures de lever et de coucher du soleil (la lune prend le relais entre les deux).
 const SUNRISE := 6.0
 const SUNSET := 20.0
+## Épaisseur de la brume, partout, puis sous la cendre du volcan.
+const CLEAR_AIR := 0.0028
+const ASHEN_AIR := 0.010
 
 @export var sun: DirectionalLight3D
 @export var environment: Environment
@@ -39,6 +42,12 @@ func _process(delta: float) -> void:
 	Game.time_of_day = fmod(Game.time_of_day + delta * 24.0 / Game.day_length_seconds, 24.0)
 	if Game.time_of_day < before - 12.0:
 		Game.start_new_day()
+	# En film ou en voyage, le ciel reste celui d'où l'on part.
+	# shortcut: un seul ciel pour tout l'écran, celui de P1 ; un par vue quand la coop se partagera vraiment entre deux zones.
+	var world := get_parent()
+	if not world.players.is_empty() and not world.travelling:
+		var at: Vector3 = world.players[0].global_position
+		sky.move_to(Pays.zone(at.x, at.z), delta)
 	apply(Game.time_of_day)
 
 
@@ -59,6 +68,9 @@ func apply(hour: float) -> void:
 	# Averse : lumière plus grise et plus faible, au rythme du ciel qui se couvre.
 	tint *= Color.WHITE.lerp(Color(0.72, 0.75, 0.82), sky.wet)
 	sun_energy *= lerpf(1.0, 0.5, sky.wet)
+	# Au volcan, tant que la cendre tombe : une lumière sale, et on voit moins loin.
+	tint *= Color.WHITE.lerp(Color(0.80, 0.75, 0.76), sky.soot)
+	sun_energy *= lerpf(1.0, 0.7, sky.soot)
 	RenderingServer.global_shader_parameter_set("day_tint", tint)
 	RenderingServer.global_shader_parameter_set("night_amount", night)
 	if sun:
@@ -69,6 +81,7 @@ func apply(hour: float) -> void:
 		environment.ambient_light_color = a.amb.lerp(b.amb, t)
 		environment.ambient_light_energy = lerp(a.amb_e, b.amb_e, t)
 		environment.fog_light_color = sky.horizon
+		environment.fog_density = lerpf(CLEAR_AIR, ASHEN_AIR, sky.soot)
 
 
 ## Le soleil se lève à l'est (+x), passe au sud et se couche à l'ouest ; la nuit, la lune fait le même trajet.

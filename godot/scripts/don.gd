@@ -98,6 +98,11 @@ static func puffs(parent: Node3D, count: int, tint: Color, look: Dictionary, spr
 	paint.set_shader_parameter("old", Color(tint, tint.a * 0.35))
 	for id: String in look:
 		paint.set_shader_parameter(id, look[id])
+	if Surge.tones and look.has("ember"):
+		# Rien ne brûle dans les autres arènes.
+		paint.set_shader_parameter("ember", 0.0)
+		paint.set_shader_parameter("young", Color(Surge.tones[2], tint.a))
+		paint.set_shader_parameter("old", Color(Surge.tones[1], tint.a * 0.35))
 	view.material_override = paint
 	parent.add_child(view)
 	if once > 0.0:

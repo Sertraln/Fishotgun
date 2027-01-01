@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 #include "res://shaders/curve.gdshaderinc"
+#include "res://shaders/flutter.gdshaderinc"
 #include "res://shaders/ds_tex.gdshaderinc"
 #include "res://shaders/dither.gdshaderinc"
 #include "res://shaders/skins.gdshaderinc"
@@ -20,6 +21,8 @@ uniform vec3 uv_offset = vec3(0.0);
 uniform float shade = 0.1;
 // Faux : l'objet garde l'ombre de ses propres faces, mais rien ne le couvre (le marchand sous son toit).
 uniform bool covered = true;
+// Ce qui luit tout seul, même la nuit (les parties lumineuses des armes).
+uniform float lit = 0.0;
 // Même réglage pour les lampes (feu de camp, lucioles, casino), dont le bord reste doux.
 const float LAMP_SHADE = 0.55;
 // Inclinaison à partir de laquelle une face passe à l'ombre du soleil.
@@ -67,19 +70,22 @@ vec3 stone_color(vec3 col, vec3 p) {
 
 // Sapins : ils s'effacent en trame quand ils passent entre la caméra et le lapin.
 uniform bool see_through = false;
-// Une colonne par joueur ; les absents attendent très loin sous la carte.
-global uniform mat4 player_focus;
-global uniform float ds_block;
+#include "res://shaders/voile.gdshaderinc"
+// Les plantes des champs : elles s'écartent devant lui.
+uniform bool yields = false;
 
-// Trame à la taille des gros pixels de l'écran.
-float veil_pattern(vec2 pixel) {
-	return dither_at(ivec2(pixel / max(ds_block, 1.0)));
-}
+// Stalactites : toute la pièce disparaît quand elle passe entre la caméra et un lapin.
+uniform bool shy = false;
+// Étais : quand la caméra est à moins de tant de mètres, ou regarde le lapin par-dessus la poutre.
+uniform float shy_near = 0.0;
 
 // Buissons : le haut du feuillage se balance doucement.
 uniform bool breeze = false;
 
 void vertex() {
+	if (flutter > 0.0) {
+		VERTEX = fluttered(VERTEX, COLOR.a, TIME);
+	}
 	skin_at = VERTEX;
 	stone_at = mat3(MODEL_MATRIX) * VERTEX;
 	if (wood) {
@@ -90,6 +96,37 @@ void vertex() {
 	UV = UV * uv_scale.xy + uv_offset.xy;
 	if (breeze) {
 		VERTEX.x += 0.024 * sin(TIME * 1.63 + MODEL_MATRIX[3].x * 0.63 + VERTEX.y * 0.47) * max(VERTEX.y - 0.12, 0.0);
+	}
+	if (yields) {
+		VERTEX = parted(VERTEX, MODEL_MATRIX, TIME);
+	}
+	if (shy) {
+		vec3 root = MODEL_MATRIX[3].xyz;
+		vec3 eye = INV_VIEW_MATRIX[3].xyz;
+		float size = length(MODEL_MATRIX[1].xyz);
+		if (distance(eye.xz, root.xz) < shy_near) {
+			VERTEX = vec3(0.0);
+		}
+		for (int i = 0; i < 4; i++) {
+			vec3 way = player_focus[i].xyz - eye;
+			float t = dot(root.xz - eye.xz, way.xz) / max(dot(way.xz, way.xz), 0.001);
+			if (shy_near > 0.0) {
+				// Là où le regard passe dans son cadre : contre un montant, ou par-dessus la poutre.
+				vec2 across = normalize(MODEL_MATRIX[0].xz);
+				float ahead = dot(way.xz, vec2(-across.y, across.x));
+				float cross_at = dot(root.xz - eye.xz, vec2(-across.y, across.x)) / (abs(ahead) > 0.01 ? ahead : 0.01);
+				vec3 gate = eye + way * cross_at - root;
+				float aside = abs(dot(gate.xz, across));
+				if (dot(way, way) < 220.0 && cross_at > 0.0 && cross_at < 0.95 && aside < 3.1 * size && (aside > 1.45 * size || gate.y > 2.25 * size)) {
+					VERTEX = vec3(0.0);
+				}
+				continue;
+			}
+			// Trop loin de cette caméra : le lapin d'un autre.
+			if (dot(way, way) < 220.0 && t > -0.15 && t < 0.9 && distance(eye.xz + way.xz * t, root.xz) < 0.75 * size + 0.45 && abs(eye.y + way.y * t - root.y) < 2.6 * size + 0.4) {
+				VERTEX = vec3(0.0);
+			}
+		}
 	}
 	POSITION = curved_position(VERTEX, MODEL_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 }
@@ -116,15 +153,8 @@ void fragment() {
 		c.rgb = up > 1.0 - snow ? vec3(0.93, 0.96, 1.0) : c.rgb * vec3(0.82, 0.90, 1.0);
 	}
 	if (see_through && !IN_SHADOW_PASS) {
-		for (int i = 0; i < 4; i++) {
-			vec3 rabbit = (VIEW_MATRIX * player_focus[i]).xyz;
-			float t = dot(VERTEX, rabbit) / dot(rabbit, rabbit);
-			if (t > 0.0 && t < 0.95) {
-				float solid = smoothstep(1.0, 2.1, length(VERTEX / t - rabbit));
-				if (veil_pattern(FRAGCOORD.xy) > max(solid, 0.16)) {
-					discard;
-				}
-			}
+		if (veiled(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+			discard;
 		}
 	}
 	if (skin > 0) {
@@ -135,7 +165,12 @@ void fragment() {
 	if (c.a < alpha_cut) { discard; }
 	ROUGHNESS = 1.0;
 	// Les peaux spéciales gardent leur éclat la nuit.
-	EMISSION = skin > 0 ? ALBEDO * 0.35 : vec3(0.0);
+	EMISSION = ALBEDO * (skin > 0 ? 0.35 : lit);
+	// Une arme pas encore à nous : une ombre, que rien n'éclaire (Weapons.SHADOW).
+	if (skin == 10) {
+		ALBEDO = vec3(0.0);
+		EMISSION = vec3(0.0);
+	}
 }
 
 void light() {

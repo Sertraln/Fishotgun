@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/fusil_max.glb" id="1_obwo0"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_2ib50"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="3_d3v2l"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ppx6u"]
+render_priority = 0
+shader = ExtResource("2_2ib50")
+shader_parameter/tint = Color(1, 0.78431374, 0.2901961, 1)
+shader_parameter/strength = 0.55
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.385
+
+[sub_resource type="QuadMesh" id="QuadMesh_wnrw7"]
+size = Vector2(1.1, 1.1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mnt2p"]
+render_priority = 0
+shader = ExtResource("3_d3v2l")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_t4jtl"]
+material = SubResource("ShaderMaterial_mnt2p")
+size = Vector2(0.26, 0.26)
+
+[sub_resource type="Curve" id="Curve_quevs"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_ft8w1"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.9843137, 0.8784314, 1, 1, 0.8784314, 0.41568628, 1, 1, 0.6039216, 0.23921569, 1)
+
+[node name="FusilMax" type="Node3D" unique_id=219648006]
+
+[node name="Modele" type="Node3D" parent="." unique_id=478647485 instance=ExtResource("1_obwo0")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=1292006110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.88, -0.14)
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=1517512057 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.4, -0.54)
+material_override = SubResource("ShaderMaterial_ppx6u")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_wnrw7")
+
+[node name="Paillettes" type="CPUParticles3D" parent="." unique_id=122797819 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, -0.3)
+cast_shadow = 0
+amount = 6
+lifetime = 2.0
+preprocess = 2.0
+local_coords = true
+mesh = SubResource("QuadMesh_t4jtl")
+emission_shape = 3
+emission_box_extents = Vector3(0.6, 1.8, 0.7)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_quevs")
+color_ramp = SubResource("Gradient_ft8w1")

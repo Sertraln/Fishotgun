@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
 #include "res://shaders/curve.gdshaderinc"
+#include "res://shaders/tones.gdshaderinc"
 
 uniform sampler2D shape : filter_nearest, repeat_disable;
 // 0 : tout au fond, invisible ; 1 : juste sous la surface.
@@ -30,5 +31,6 @@ void fragment() {
 	}
 	// Le bord rougeoie, le cœur est presque noir.
 	ALBEDO = deep > 0.9 ? vec3(0.13, 0.02, 0.03) : vec3(0.42, 0.07, 0.03);
+	ALBEDO = dyed ? dye_low * (deep > 0.9 ? 0.25 : 0.6) : ALBEDO;
 	ALPHA = near * (deep > 0.9 ? 0.88 : 0.6);
 }

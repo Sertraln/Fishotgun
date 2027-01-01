@@ -1,0 +1,152 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/cle_phare.glb" id="1_e4c2p"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_akypc"]
+[ext_resource type="Shader" path="res://shaders/faisceau.gdshader" id="3_it01j"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="4_1c4sg"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_artmn"]
+render_priority = 0
+shader = ExtResource("2_akypc")
+shader_parameter/tint = Color(1, 0.8235294, 0.34117648, 1)
+shader_parameter/strength = 0.6
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.385
+
+[sub_resource type="QuadMesh" id="QuadMesh_57g1n"]
+size = Vector2(1.1, 1.1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lph6p"]
+render_priority = 0
+shader = ExtResource("2_akypc")
+shader_parameter/tint = Color(1, 0.9411765, 0.6901961, 1)
+shader_parameter/strength = 1.6
+shader_parameter/grain = 14.0
+shader_parameter/pulse = null
+shader_parameter/back = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_h8whk"]
+size = Vector2(0.24, 0.24)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2a6fr"]
+render_priority = 0
+shader = ExtResource("3_it01j")
+shader_parameter/tint = null
+shader_parameter/strength = null
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_becsr"]
+top_radius = 0.045
+bottom_radius = 0.21
+height = 0.95
+radial_segments = 14
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lkura"]
+render_priority = 0
+shader = ExtResource("3_it01j")
+shader_parameter/tint = null
+shader_parameter/strength = null
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0mj4c"]
+top_radius = 0.045
+bottom_radius = 0.21
+height = 0.95
+radial_segments = 14
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Animation" id="Animation_vqaku"]
+length = 3.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Feu:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.5, 3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 3.1415927, 0), Vector3(0, 6.2831855, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_wyuuk"]
+_data = {
+&"ronde": SubResource("Animation_vqaku")
+}
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_av8of"]
+render_priority = 0
+shader = ExtResource("4_1c4sg")
+shader_parameter/shape = 4
+
+[sub_resource type="QuadMesh" id="QuadMesh_n63mq"]
+material = SubResource("ShaderMaterial_av8of")
+size = Vector2(0.07, 0.07)
+
+[sub_resource type="Curve" id="Curve_6r7jt"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_bhk83"]
+colors = PackedColorArray(1, 1, 1, 1, 0.83137256, 0.9411765, 1, 1)
+
+[node name="ClePhare" type="Node3D" unique_id=635841273]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1277442123 instance=ExtResource("1_e4c2p")]
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=1635725716 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.335, 0)
+material_override = SubResource("ShaderMaterial_artmn")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_57g1n")
+
+[node name="Lampe" type="MeshInstance3D" parent="." unique_id=2028247042 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.335, 0)
+material_override = SubResource("ShaderMaterial_lph6p")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_h8whk")
+
+[node name="Feu" type="Node3D" parent="." unique_id=589459596]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.335, 0)
+
+[node name="FaisceauG" type="MeshInstance3D" parent="Feu" unique_id=780810665 groups=["effet"]]
+transform = Transform3D(-4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0, 1, -0.55, 0, 0)
+material_override = SubResource("ShaderMaterial_2a6fr")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_becsr")
+
+[node name="FaisceauD" type="MeshInstance3D" parent="Feu" unique_id=70711355 groups=["effet"]]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.55, 0, 0)
+material_override = SubResource("ShaderMaterial_lkura")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_0mj4c")
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1376965959]
+libraries/ = SubResource("AnimationLibrary_wyuuk")
+autoplay = &"ronde"
+
+[node name="Neige" type="CPUParticles3D" parent="." unique_id=137734198 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+cast_shadow = 0
+lifetime = 2.6
+preprocess = 2.6
+local_coords = true
+mesh = SubResource("QuadMesh_n63mq")
+emission_shape = 3
+emission_box_extents = Vector3(0.42, 0.5, 0.3)
+direction = Vector3(0.3, -1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.08
+initial_velocity_max = 0.18
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_6r7jt")
+color_ramp = SubResource("Gradient_bhk83")

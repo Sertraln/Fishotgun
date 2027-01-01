@@ -250,7 +250,7 @@ func _sofa(p: Vector3) -> void:
 func examine_painting() -> void:
 	var front := PAINTING+Vector3(0,-.66,0)
 	# On le laisse regarder ; une seule bulle, sous le cadre.
-	await examine("Le tableau",["Un personnage en haut-de-forme, de dos, seul devant la lune. Il cache quelque chose derrière lui."],[
+	await examine("Le tableau",Textes.lines("casino.tableau"),[
 		[front+Vector3(0,.15,5.7),front,42.],
 		[front+Vector3(0,.05,5.),front+Vector3(0,.04,0),42.]],2.2)
 

@@ -17,13 +17,13 @@ const STEP := 2.5
 const OFFSETS := 10        # écarts possibles de chaque côté du tracé, tous les 35 cm
 const SHORTEST := 5        # en panneaux : pas de petit bout de barrière isolé
 
-## Un point de chaque terre à entourer : la place du village et la bande de l'est, derrière la rivière.
-const LANDS := [Vector2(-28, -2), Vector2(108, -60)]
+## Un point de la terre à entourer : la place du village. Les autres zones n'ont pas de barrières.
+const LANDS := [Vector2(-28, -2)]
 
 ## Clôtures du village, dessinées à la main (x, z).
 const YARDS := [
 	# Derrière la boutique, autour des toilettes.
-	[Vector2(-37.0, -8.0), Vector2(-37.6, -21.6), Vector2(-28.0, -22.6), Vector2(-22.6, -20.4)],
+	[Vector2(-36.6, -13.5), Vector2(-36.8, -27.4), Vector2(-28.0, -28.4), Vector2(-22.6, -26.0)],
 	# Côté est et arrière du casino.
 	[Vector2(-18.5, -41.8), Vector2(-3.2, -42.4), Vector2(-3.0, -32.5)],
 ]
@@ -97,7 +97,7 @@ func _outlines() -> Array[PackedVector2Array]:
 			var q := p.abs() - Vector2.ONE * (LIMIT - ROUND)
 			var beyond := q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - ROUND
 			beyond += 7.0 * bends.get_noise_2dv(p)
-			plain.set_bit(x, z, h > low and h < 3.0 and climb < 0.6 and beyond < 0.0)
+			plain.set_bit(x, z, h > low and h < 3.0 and climb < 0.6 and beyond < 0.0 and Pays.zone(p.x, p.y) == Pays.CENTRE)
 	var area := Rect2i(0, 0, SIDE, SIDE)
 	plain.grow_mask(STRAIT, area)
 	plain.grow_mask(-STRAIT - SETBACK, area)
@@ -143,7 +143,7 @@ func _resample(shape: PackedVector2Array, step: float) -> Array[Vector2]:
 # --- Pose ------------------------------------------------------------------------
 
 func _list_clearings() -> void:
-	for lot in ["Trees", "Groves"]:
+	for lot in ["Trees", "Groves", "Semis/Sapins"]:
 		for t: Node3D in world.get_node(lot).get_children():
 			clear.append(Vector3(t.global_position.x, t.global_position.z, 1.7))
 	for stop: Node3D in world.bus_stops:
@@ -171,12 +171,15 @@ func _fits(p: Vector2, slack := 0.0) -> bool:
 		var h: Variant = world.ground_height(q.x, q.y)
 		if h == null or h < world.water_level(q.x, q.y) + 0.25 or Trails.worn(q.x, q.y) > 0.3:
 			return false
+	for plot: Array in Bourgs.plots():
+		if Bourgs.gap(p, plot) < 1.2 - slack:
+			return false
 	for c in clear:
 		if p.distance_to(Vector2(c.x, c.y)) < c.z - slack:
 			return false
 	if p.distance_to(Geometry2D.get_closest_point_to_segment(p, bus_line[0], bus_line[1])) < 4.0:
 		return false
-	return not Trails.on_paving(p.x, p.y, 0.3)
+	return not Trails.on_paving(p.x, p.y, 0.3) and not Pays.rampart(p)
 
 
 func _joins(a: Vector2, b: Vector2) -> bool:

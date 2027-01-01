@@ -3,7 +3,6 @@ extends Node3D
 ## Les arbres utilisent les coordonnées Blender. Les flotteurs et les berges sont
 ## précalculés en coordonnées monde dans pdpeche.csv.
 
-const TERRAIN_MESH := "res://assets/models/terrain.obj"
 const SHOP_SCENE := "res://assets/models/Shop.glb"
 const SHOPKEEPER_SCENE := "res://assets/models/Shopkeeper_rounded.glb"
 const PLAYER_SCENE := "res://scenes/player.tscn"
@@ -20,10 +19,10 @@ const WATER_LEVEL := -0.5 * HEIGHT_SQUASH
 ## Temps laissé à l'éclaboussure avant que l'écran se ferme (secondes).
 const SPLASH_TIME := 0.55
 ## Positions reprises de la version Ursina (déjà converties dans le repère Godot).
-const SPAWN_POS := Vector3(-28, 0, -2)
+const SPAWN_POS := Vector3(-28, 0, -7.5)
 const SHOP_SCALE := 0.94
-const SHOP_POS := Vector3(-28, 0, -10)
-const SHOPKEEPER_POS := Vector3(-28, 0, -9)
+const SHOP_POS := Vector3(-28, 0, -15.5)
+const SHOPKEEPER_POS := Vector3(-28, 0, -14.5)
 
 var day_night: DayNight
 var rain: CPUParticles3D
@@ -38,25 +37,38 @@ var cave: Node3D
 const SHELL_COUNT := 25
 ## Arrêts du Fishobus : devant la boutique, sur le plateau du volcan et à son pied. Chacun est recalé sur la terre ferme
 ## la plus proche. « tour » : ce que le Fishobus montre du ciel à la découverte de l'arrêt
-## (point visé, recul de la caméra, réplique, et le lac que sa carte va révéler).
+## (point visé, recul de la caméra, réplique, et le lac que sa carte va révéler). « turn » : d'où vient le bus, en degrés ;
+## chaque place a une route plate et libre et une caméra dégagée (tests/bus_run.gd le vérifie).
 const BUS_STOPS := [
-	{"id": "boutique", "name": "Boutique", "pos": Vector3(-16.5, 0, 17.6), "tour": [
-		[Vector3(-20, 1, -8), Vector3(8, 14, 27), "Ta place du village : le marchand, et le casino juste derrière. Entre riche, sors pauvre !"],
-		[Vector3(-58, 0, 2), Vector3(16, 20, 26), "Un petit étang tranquille, pour se faire la main.", 5],
-		[Vector3(-48, 0, 57), Vector3(-26, 26, 36), "Un lac tout rond. La nuit, on y voit de drôles de lueurs.", 4],
-		[Vector3(20, 0, 22), Vector3(-34, 30, 36), "Et le grand : des pinces, des dents, et une cascade d'eau chaude au bout.", 0]]},
-	{"id": "volcan", "name": "Volcan", "pos": Vector3(66, 0, 82), "tour": [
-		[Vector3(153, 24, 119), Vector3(-46, 26, 44), "Voilà le volcan ! Il fume, il grogne, mais il n'a mangé personne. Cette semaine."],
-		[Vector3(112, 9, 88), Vector3(-30, 24, 40), "Son lac bout à petites bulles. Ce qui y nage a le cuir épais.", 1],
-		[Vector3(135, 9, 25), Vector3(-6, 24, 34), "Derrière la colline, il y en a un petit, dans son creux. On y cuit doucement.", 7],
-		[Vector3(129, 10, -48), Vector3(-10, 30, 44), "Et tout au nord, un troisième, au milieu des geysers. Ne te mets pas dessus. Enfin… si, une fois.", 8],
-		[Vector3(71, 10, 90), Vector3(-15, 13, -14), "Et ici, c'est Scarabourg ! Les scarabées sont charmants. Un peu cuits, mais charmants."]]},
-	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 140), "tour": [
-		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17), "Tu as sauté jusqu'ici ? Chapeau. Et regarde là-haut : une entrée, tout droit dans le volcan !"],
-		[Vector3(103, 9, 98), Vector3(-18, 20, 36), "La prochaine fois, garde tes pattes au sec : je me gare ici maintenant.", 1]]},
-	{"id": "glacier", "name": "Banquise", "pos": Vector3(1, 0, -65), "tour": [
-		[Vector3(-10, 4, -94), Vector3(10, 22, 40), "Brrr ! Voilà le Grand Frisson. L'eau est si froide que les crabes y portent des moufles.", 6],
-		[Vector3(-4, 4, -96), Vector3(-7, 12, 15), "Et là, sous la glace… tu entends ? Ça ronfle. Moi, je ne réveille jamais ce qui ronfle aussi fort."]]},
+	{"id": "boutique", "name": "Boutique", "pos": Vector3(-18.5, 0, 28), "turn": 90, "tour": [
+		[Vector3(-20, 1, -8), Vector3(8, 14, 27)],
+		[Vector3(-58, 0, 2), Vector3(16, 20, 26), 5],
+		[Vector3(-48, 0, 57), Vector3(-26, 26, 36), 4],
+		[Vector3(20, 0, 22), Vector3(-34, 30, 36), 0]]},
+	{"id": "volcan", "name": "Volcan", "pos": Vector3(62, 0, 104), "turn": 45, "tour": [
+		[Vector3(153, 24, 119), Vector3(-46, 26, 44)],
+		[Vector3(112, 9, 88), Vector3(-30, 24, 40), 1],
+		[Vector3(135, 9, 25), Vector3(-6, 24, 34), 7],
+		[Vector3(129, 10, -48), Vector3(-10, 30, 44), 8],
+		[Vector3(71, 10, 90), Vector3(-15, 13, -14)]]},
+	{"id": "pied", "name": "Pied du volcan", "pos": Vector3(126, 0, 142), "turn": 285, "tour": [
+		[Vector3(136.9, 14, 128.4), Vector3(-6, 5, 17)],
+		[Vector3(103, 9, 98), Vector3(-18, 20, 36), 1]]},
+	{"id": "glacier", "name": "Banquise", "pos": Vector3(-8.5, 0, -67), "turn": 0, "tour": [
+		[Vector3(-10, 4, -94), Vector3(10, 22, 40), 6],
+		[Vector3(-4, 4, -96), Vector3(-7, 12, 15)]]},
+	{"id": "ruche", "name": "Byzzance", "pos": Vector3(-185.2, 0, -12.4), "turn": 0, "tour": [
+		[Vector3(-173, 9, -36), Vector3(24, 9, 24)],
+		[Vector3(-198, 3, 24), Vector3(28, 22, 34), Pays.GRAND_SIROP],
+		[Vector3(-172, 3, -108), Vector3(16, 18, 32), Pays.CARAMEL]]},
+	{"id": "desert", "name": "Sablé-les-Dunes", "pos": Vector3(-114, 0, 128.5), "turn": 30, "tour": [
+		[Vector3(-122, 3, 146), Vector3(24, 13, -26)],
+		[Vector3(-130, 2, 224), Vector3(10, 24, -42), Pays.PAPRIKA],
+		[Vector3(-180, 2, 141), Vector3(20, 18, 30), Pays.CURCUMA]]},
+	{"id": "mine", "name": "La Mine", "pos": Vector3(30, 0, 184), "turn": 135, "tour": [
+		[Vector3(38, 8, 178), Vector3(-26, 9, 12)],
+		[Vector3(61, 9, 238), Vector3(-10, 12, -30)],
+		[Vector3(18, 5, 233), Vector3(-6, 16, -26), Pays.MIROIR]]},
 ]
 var bus_stops: Array[BusStop] = []
 const CASINO_POS := CasinoBuilding.SPOT
@@ -64,6 +76,7 @@ const CASINO_SCENE := "res://scenes/casino.tscn"
 var casino: CasinoBuilding
 var burrow: Burrow
 var volcano: Volcano
+var cendres: Cendres
 var banquise: Banquise
 
 class Bank extends Marker3D:
@@ -122,10 +135,16 @@ func _ready() -> void:
 	_spawn_casino()
 	Transition.step(0.5)
 	volcano.dress(self)
-	banquise.dress(self)
+	banquise.dress()
+	Transition.breathe()
+	Bourgs.new().plant(self)
+	Transition.breathe()
+	Semis.new().plant(self)
+	Airs.new().plant(self)
 	Transition.breathe()
 	burrow = Burrow.new()
 	burrow.plant(self)
+	Hameau.new().plant(self)
 	Transition.step(0.6)
 	preload("res://scripts/undergrowth.gd").new().plant(self)
 	var decor := preload("res://scripts/decor.gd").new()
@@ -148,22 +167,40 @@ func _ready() -> void:
 	Transition.breathe()
 	Geyser.plant(self)
 	Coelacave.new().plant(self)
+	Galeries.open(self)
 	Crater.new().plant(self)
+	Frontieres.new().plant(self)
+	Portes.new().plant(self)
+	Transition.breathe()
+	Pingouville.new().plant(self, "glace")
+	Byzzance.new().plant(self, "ruche")
+	Transition.breathe()
+	Sable.new().plant(self, "desert")
+	Taupinambour.new().plant(self, "mine")
+	Village.new().plant(self, "village")
+	Soir.new().plant(self, "centre")
+	Retour.new().plant(self, "terminus")
 	Transition.step(0.9)
 	_setup_day_night()
+	cendres = Cendres.new()
+	cendres.plant(self)
 	split = Split.new(self)
 	add_child(split)
 	_spawn_player()
 	Transition.step(1)
 	Toon.apply($Shop)
+	Toon.melt($Shop)
 	Toon.apply($Shopkeeper)
 	Toon.as_character($Shopkeeper)
 	Toon.outline($Shopkeeper)
 	Toon.uncover($Shopkeeper)
 	day_night.set_process(not preview)
 	_follow_curve(self)
-	for building in ["Casino", "Burrow", "Shop", "Volcano", "Crater", "ScarabTown", "Phoenix"]:
+	for building in ["Casino", "Burrow", "Hameau", "Shop", "Volcano", "Crater", "ScarabTown", "Phoenix"]:
 		_stay_in_sight(get_node(building))
+	var horizon := Horizon.new()
+	add_child(horizon)
+	horizon.watch(self)
 	if preview:
 		hud.hide()
 		$BusStops.hide()
@@ -187,6 +224,47 @@ func _stay_in_sight(root: Node) -> void:
 		# La marge est comptée dans le repère du modèle, donc avant son échelle.
 		var size := one.global_basis.get_scale().abs()
 		one.extra_cull_margin = maxf(one.extra_cull_margin, 14.0 / maxf(minf(size.x, minf(size.y, size.z)), 0.05))
+
+
+## Derrière le noir du chargement, une petite caméra fait le tour du pays : la carte graphique prépare chaque matière la
+## première fois qu'elle la voit, et le jeu se figeait un dixième de seconde en pleine course.
+func warm() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var port := SubViewport.new()
+	port.size = Vector2i(64, 64)
+	add_child(port)
+	var eye := Camera3D.new()
+	eye.fov = 100.0
+	port.add_child(eye)
+	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# Ce qui est encore caché (gerbes, geysers, fumées) a aussi sa matière à préparer : un confetti devant l'œil.
+	var known := {}
+	for one: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		var paint := one.material_override as ShaderMaterial
+		var many := one is MultiMeshInstance3D
+		if paint and not known.has([paint.shader, many]):
+			known[[paint.shader, many]] = true
+			var chip: GeometryInstance3D
+			if many:
+				chip = MultiMeshInstance3D.new()
+				chip.multimesh = one.multimesh
+			else:
+				chip = MeshInstance3D.new()
+				chip.mesh = QuadMesh.new()
+			chip.material_override = paint
+			chip.scale = Vector3.ONE * 0.01
+			eye.add_child(chip)
+			chip.position = Vector3(0, 0, -3)
+	var before := CurveFollow.eyes
+	CurveFollow.eyes = [eye]
+	for stop: Dictionary in BUS_STOPS:
+		var at := Vector3(stop.pos.x, float(ground_height(stop.pos.x, stop.pos.z)) + 6.0, stop.pos.z)
+		for look: Array in stop.tour.slice(0, 2):
+			eye.look_at_from_position(at, look[0])
+			await get_tree().process_frame
+	CurveFollow.eyes = before
+	port.queue_free()
 
 
 func enter_game() -> void:
@@ -226,18 +304,14 @@ func enter_game() -> void:
 
 # --- Construction du monde --------------------------------------------------
 
+## Le sol de tout le pays, en carrés, et son relief pour la physique : tools/bake_pays.gd.
 func _build_terrain() -> void:
-	var mesh: Mesh = load(TERRAIN_MESH)
+	# Le nœud ne porte que la matière : les carrés sont ses enfants.
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
-	# Le sol n'a rien au-dessous à ombrer, et c'est de loin le plus lourd à redessiner.
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.mesh = mesh
-	mi.scale = Vector3(Game.WORLD_SCALE, Game.WORLD_SCALE * HEIGHT_SQUASH, Game.WORLD_SCALE)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("sand_tex", load("res://assets/textures/terrain/sand.png"))
-	mat.set_shader_parameter("sand_height", WATER_LEVEL + 0.30)
 	mat.set_shader_parameter("water_level", WATER_LEVEL)
 	mat.set_shader_parameter("shore_map", Trails.SHORE)
 	mat.set_shader_parameter("paving_mosaic", Trails.PAVING_MOSAIC)
@@ -250,13 +324,28 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("dirt_mosaic", Trails.DIRT_MOSAIC)
 	mi.material_override = mat
 	add_child(mi)
-	# Collision exacte sur le maillage du terrain (ce qui manquait à la version Ursina).
-	# Appliquer l'échelle aux sommets, pour garder un corps physique sans déformation.
+	var land: Node3D = load(Pays.LAND).instantiate()
+	for square: MeshInstance3D in land.get_children():
+		square.material_override = mat
+	mi.add_child(land)
 	_terrain_body = StaticBody3D.new()
 	add_child(_terrain_body)
-	Props.solid_ground(_terrain_body, Transform3D(Basis.from_scale(mi.scale)) * mesh.get_faces())
-	mi.extra_cull_margin = 60.0
+	Props._fit(_terrain_body, load(Pays.RELIEF), Vector3(Pays.FROM.x + Pays.TO.x, 0, Pays.FROM.y + Pays.TO.y) / 2.0)
 	_terrain_body.set_collision_layer_value(8,true)
+
+
+## Les eaux qui ne sont pas du bleu du village : profonde, moyenne, claire, éclat, et les bulles.
+const WATERS := {
+	1: [Color(0.375, 0.745, 0.830), Color(0.480, 0.830, 0.875), Color(0.720, 0.945, 0.920), Color(0.86, 0.98, 0.98), 0.8],
+	6: [Color(0.10, 0.33, 0.52), Color(0.20, 0.52, 0.68), Color(0.56, 0.82, 0.90), Color(0.90, 0.97, 1.0), 0.0],
+	Pays.GLACONS: [Color(0.10, 0.33, 0.52), Color(0.20, 0.52, 0.68), Color(0.56, 0.82, 0.90), Color(0.90, 0.97, 1.0), 0.0],
+	Pays.GRAND_SIROP: [Color(0.80, 0.42, 0.04), Color(0.91, 0.56, 0.08), Color(0.99, 0.75, 0.24), Color(1.0, 0.93, 0.62), 0.12],
+	Pays.CARAMEL: [Color(0.80, 0.42, 0.04), Color(0.91, 0.56, 0.08), Color(0.99, 0.75, 0.24), Color(1.0, 0.93, 0.62), 0.12],
+	Pays.PAPRIKA: [Color(0.52, 0.09, 0.08), Color(0.68, 0.15, 0.10), Color(0.90, 0.40, 0.20), Color(1.0, 0.68, 0.42), 0.0],
+	Pays.CURCUMA: [Color(0.78, 0.52, 0.02), Color(0.89, 0.66, 0.08), Color(0.98, 0.85, 0.36), Color(1.0, 0.96, 0.66), 0.0],
+	# En jeu, c'est un miroir (mirror_lake.gd) ; ces couleurs sont celles de la carte.
+	Pays.MIROIR: [Color(0.42, 0.52, 0.62), Color(0.58, 0.68, 0.77), Color(0.80, 0.88, 0.93), Color(0.97, 0.99, 1.0), 0.0],
+}
 
 
 func _build_water() -> void:
@@ -264,11 +353,12 @@ func _build_water() -> void:
 	water.name = "Water"
 	var plane := PlaneMesh.new()
 	# Assez de sommets pour que l'eau suive la courbure du monde en rouleau.
-	plane.size = Vector2(700, 700)
-	plane.subdivide_width = 140
-	plane.subdivide_depth = 140
+	plane.size = Vector2(1000, 1000)
+	plane.subdivide_width = 200
+	plane.subdivide_depth = 200
 	water.mesh = plane
 	water.extra_cull_margin = 50.0
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/water.gdshader")
 	mat.set_shader_parameter("shore_map", Trails.SHORE)
@@ -278,11 +368,29 @@ func _build_water() -> void:
 	water.material_override = mat
 	water.position.y = WATER_LEVEL
 	add_child(water)
+	var pools: Node3D = load("res://assets/models/eaux.scn").instantiate()
+	for pool: MeshInstance3D in pools.get_children():
+		if int(pool.name.trim_prefix("Eau")) == Pays.MIROIR:
+			add_child(MirrorLake.new(pool))
+			continue
+		var look: Array = WATERS[int(pool.name.trim_prefix("Eau"))]
+		var paint: ShaderMaterial = mat.duplicate()
+		for i in 4:
+			paint.set_shader_parameter(["deep_col", "mid_col", "shallow_col", "glint_col"][i], Vector3(look[i].r, look[i].g, look[i].b))
+		paint.set_shader_parameter("boil", look[4])
+		if pool.name in [&"Eau%d" % Pays.GRAND_SIROP, &"Eau%d" % Pays.CARAMEL]:
+			# Le miel ne mousse pas : un cerne d'ambre le détache de la cire de la berge.
+			paint.set_shader_parameter("foam_col", Vector3(0.74, 0.37, 0.05))
+		pool.material_override = paint
+	add_child(pools)
 
 
-## Niveau de l'eau en (x, z) : les lacs du volcan et de la Banquise sont plus haut que ceux du village.
+## Niveau de l'eau en (x, z) : chaque lac des hauteurs a le sien.
 func water_level(x: float, z: float) -> float:
-	return Volcano.LEVEL if Volcano.high(x, z) else Glacier.LEVEL if Glacier.high(x, z) else WATER_LEVEL
+	if Volcano.high(x, z):
+		return Volcano.LEVEL
+	var pool := Pays.lake(x, z)
+	return Pays.level(pool) if pool else Glacier.LEVEL if Glacier.frozen(x, z) else WATER_LEVEL
 
 
 ## Hauteur du sol sous (x, z), ou null si rien n'est touché.
@@ -318,7 +426,9 @@ func _spawn_trees() -> void:
 	for row in Game.read_csv(TREES_CSV):
 		var p := _csv_to_world(row)
 		var h: Variant = ground_height(p.x,p.z)
-		# Rien ne survit sur le plateau du volcan ni sur ses falaises.
+		# Les autres zones ont leurs propres arbres ; rien ne survit sur le plateau du volcan ni sur ses falaises.
+		if not Pays.zone(p.x, p.z) in [Pays.CENTRE, Pays.GLACE]:
+			continue
 		if Volcano.shape(p.x, p.z, 0.0).x > 0.05:
 			continue
 		if h == null or h < water_level(p.x, p.z) + (0.2 if p.z < -59.0 else 0.0) or Glacier.snow(p.x, p.z) > 0.1 and h > Glacier.HEIGHT + 3.0 or p.distance_to(SHOP_POS) < 6.0 or p.distance_to(CASINO_POS) < 8.0:
@@ -343,7 +453,7 @@ func _spawn_groves() -> void:
 		var x := float(row["x"])
 		var z := float(row["z"])
 		var h: Variant = ground_height(x, z)
-		if h != null and h > water_level(x, z) and Volcano.shape(x, z, 0.0).x < 0.05 and Trails.worn(x, z) < 0.5:
+		if h != null and Pays.zone(x, z) in [Pays.CENTRE, Pays.GLACE] and h > water_level(x, z) and Volcano.shape(x, z, 0.0).x < 0.05 and Trails.worn(x, z) < 0.5 and not Bourgs.plots().any(func(plot: Array) -> bool: return Bourgs.gap(Vector2(x, z), plot) < 1.2):
 			_plant_pine(parent, Vector3(x, h, z), parent.get_child_count() * 2.4, float(row["size"]))
 			if Glacier.snow(x, z) > 0.5:
 				Banquise.frost(parent.get_child(-1))
@@ -403,6 +513,15 @@ func _spawn_shop() -> void:
 	keeper.rotation_degrees.y = 180
 	var floor_h: Variant = ground_height(SHOPKEEPER_POS.x, SHOPKEEPER_POS.z, (terrain_h if terrain_h != null else 0.0) + 2.0,true)
 	keeper.global_position = Vector3(SHOPKEEPER_POS.x, (floor_h if floor_h != null else 0.0) + 0.04, SHOPKEEPER_POS.z)
+	# La nuit, sa boutique reste la mieux éclairée de la place.
+	for s: float in [-1.0, 1.0]:
+		var lantern := keeper.global_position + Vector3(1.75 * s, 2.35, 1.9)
+		Props.part(self, "ball", lantern, Vector3(0.26, 0.32, 0.26), Color("ffe09a"), true)
+		Props.part(self, "drum", lantern + Vector3.UP * 0.2, Vector3(0.24, 0.09, 0.24), Color("3a2f3d"))
+	Props.lamp(self, keeper.global_position + Vector3(0, 2.6, 3.4), Color("ffca7a"), 6.5, 1.3)
+	var pool := Props.glow(11.0, 0.6, Color("ffb45e"), 0.0)
+	add_child(pool)
+	pool.global_position = Vector3(SHOPKEEPER_POS.x, (terrain_h if terrain_h != null else 0.0) + 0.12, SHOPKEEPER_POS.z + 4.0)
 	KeeperIdle.setup(keeper)
 	ShopStock.fill(self, keeper.global_position)
 	var neck := Attention.neck(keeper)
@@ -462,6 +581,8 @@ func _crew() -> void:
 		var here := players[0].global_position
 		one.arrive(players[0]._beside(here, here - players[0].pivot.global_basis.z, one.seat - 1), here - players[0].pivot.global_basis.z * 40.0, true)
 		one.pivot.rotation = players[0].pivot.rotation
+		one.walled = players[0].walled
+		one.camera.far = players[0].camera.far
 		one.visible = players[0].visible
 		one.controls_enabled = players[0].controls_enabled
 		players.append(one)
@@ -514,8 +635,10 @@ func _spawn_player() -> void:
 func _process(_delta: float) -> void:
 	if player:
 		var spots: Array[Vector4] = []
+		# Dans le noir de la Mine, on devine aussi ses amis en ligne.
+		var seen: Array = company() if cave else players
 		for i in Party.MOST:
-			var at := players[i].global_position + Vector3(0, 0.8, 0) if i < players.size() and not preview else Vector3(0, -1000, 0)
+			var at: Vector3 = seen[i].global_position + Vector3(0, 0.8, 0) if i < seen.size() and not preview else Vector3(0, -1000, 0)
 			spots.append(Vector4(at.x, at.y, at.z, 1))
 		RenderingServer.global_shader_parameter_set("player_focus", Projection(spots[0], spots[1], spots[2], spots[3]))
 	if preview or travelling or interior:
@@ -559,10 +682,17 @@ func _current_interactable(who := player) -> Interactable:
 
 ## Pendant les premiers pas, une seule chose à faire à la fois : le reste ne répond pas encore.
 func _open(it: Interactable) -> bool:
+	# Sous terre, il faut toujours pouvoir ressortir.
+	if cave:
+		return true
+	# Un arrêt attend que sa zone soit ouverte : au Désert, il faut d'abord les bottes.
+	if it is BusStop and not Game.zone_open(Pays.ward(it.global_position.x, it.global_position.z)):
+		return false
 	match Quests.first_steps():
 		Quests.Step.NONE: return true
 		Quests.Step.GIFT: return it.name == "ShopkeeperTalk" or it.get_parent() == burrow
 		Quests.Step.STOP: return it is BusStop and it.id == "boutique" or it.get_parent() == burrow
+		Quests.Step.BACK when it.name == "ShopkeeperTalk": return true
 	return it is FishingSpot and it.lake == Quests.POND or it.get_parent() == burrow
 
 
@@ -576,7 +706,7 @@ func _show_stops() -> void:
 
 ## Pendant les premiers pas, le lapin ne s'égare pas : trop loin du chemin, il fait demi-tour tout seul.
 func _keep_on_the_way() -> void:
-	for one in players:
+	for one in players if not cave else []:
 		if one.controls_enabled and Quests.way_back(one.global_position) != Vector2.ZERO:
 			player = one
 			await _turn_back()
@@ -588,7 +718,7 @@ func _turn_back() -> void:
 	var way := Quests.way_back(at)
 	travelling = true
 	player.set_controls_enabled(false)
-	hud.toast(Quests.SCOLD[Quests.first_steps()])
+	hud.toast(Textes.field(Quests.PACES[Quests.first_steps()], "refus"))
 	player.led = Vector3(way.x, 0, way.y).normalized()
 	var clock := 0.0
 	while clock < 2.2 and way.length() > 0.0:
@@ -813,6 +943,8 @@ func _setup_day_night() -> void:
 	day_night = DayNight.new()
 	day_night.name = "DayNight"
 	day_night.sun = $Sun
+	# À nous seuls : une grotte y change le ciel, et l'écran d'accueil suivant le garderait.
+	$WorldEnvironment.environment = $WorldEnvironment.environment.duplicate()
 	day_night.environment = $WorldEnvironment.environment
 	add_child(day_night)
 	day_night.apply(Game.time_of_day)
@@ -823,8 +955,13 @@ func _setup_day_night() -> void:
 
 func _shake_tree(tree: PineTree) -> void:
 	tree.shake()
-	Music.sfx("leaves", tree, 2.0)
-	var key := str(tree.global_position.snapped(Vector3.ONE*0.1))
+	_rustle(tree, tree.global_position)
+
+
+## Le bruit des feuilles, puis ce qui tombe d'un arbre dont le pied est en « at ».
+func _rustle(from: Node3D, at: Vector3) -> void:
+	Music.sfx("leaves", from, 2.0)
+	var key := str(at.snapped(Vector3.ONE*0.1))
 	if Game.shaken_today.has(key):
 		hud.toast("Cet arbre a déjà donné aujourd’hui.")
 		return
@@ -833,11 +970,11 @@ func _shake_tree(tree: PineTree) -> void:
 	if randf() < 0.18:
 		swarm = preload("res://scripts/orchard.gd").new()
 		add_child(swarm)
-		swarm.chase(self,tree.global_position)
+		swarm.chase(self, at)
 	else:
 		var drops := preload("res://scripts/orchard.gd").new()
 		add_child(drops)
-		drops.scatter(self,tree.global_position)
+		drops.scatter(self, at)
 
 
 func _respawn_shells() -> void:
@@ -856,6 +993,16 @@ func _spawn_tree_interactions() -> void:
 		add_child(it)
 		it.global_position = (tree as Node3D).global_position + Vector3.UP
 		it.interacted.connect(func(_by): _shake_tree(tree))
+	# Les arbres à fruits et à fleurs, eux, sont dans les lots de semis.gd.
+	for model: String in ["pommier", "cerisier"]:
+		for lot: MultiMeshInstance3D in $Semis.find_children("arbre_%s_*" % model, "MultiMeshInstance3D", true, false):
+			for i in lot.multimesh.instance_count:
+				var it := Interactable.new()
+				it.prompt = "[E]   Secouer le %s" % model
+				it.radius = 2.6
+				add_child(it)
+				it.global_position = lot.multimesh.get_instance_transform(i).origin + Vector3.UP
+				it.interacted.connect(func(_by): $Semis.shake(lot.multimesh, i); _rustle(it, it.global_position - Vector3.UP))
 
 
 ## Coquillages et étoiles de mer posés sur le sable, au bord de l'eau.
@@ -889,6 +1036,8 @@ func _spawn_shells() -> void:
 		var shell := Shell.new()
 		parent.add_child(shell)
 		shell.global_position = Vector3(x, h + 0.05, z)
+		for view: GeometryInstance3D in shell.find_children("*", "GeometryInstance3D", true, false):
+			view.visibility_range_end = 70.0
 		shell.picked.connect(_on_shell_picked.bind(key))
 
 
@@ -949,26 +1098,28 @@ func _spawn_bus_stops() -> void:
 	parent.name = "BusStops"
 	add_child(parent)
 	for info in BUS_STOPS:
-		var p: Vector3 = _nearest_land(info.pos)
+		var facing := Basis(Vector3.UP, deg_to_rad(info.turn))
+		var p: Vector3 = _nearest_land(info.pos, facing.z * 2.0)
 		var stop := BusStop.new()
 		stop.id = info.id
 		stop.stop_name = info.name
 		stop.tour = info.tour
+		stop.position = p
+		stop.basis = facing
 		parent.add_child(stop)
-		stop.global_position = p
 		stop.interacted.connect(func(_by): _take_bus(stop))
 		bus_stops.append(stop)
 
 
 ## Point de terre ferme le plus proche (cherche en cercles de plus en plus grands).
-func _nearest_land(p: Vector3) -> Vector3:
+func _nearest_land(p: Vector3, front := Vector3(0, 0, 2)) -> Vector3:
 	for r in [0.0, 3.0, 6.0, 10.0, 15.0, 20.0, 30.0, 40.0]:
 		var steps: int = 1 if r == 0.0 else 24
 		for i in steps:
 			var a := TAU * i / steps
 			var q: Vector3 = p + Vector3(cos(a), 0, sin(a)) * r
 			var h: Variant = ground_height(q.x, q.z, 60.0)
-			var arrival: Variant = ground_height(q.x,q.z+2.0,60.0)
+			var arrival: Variant = ground_height(q.x + front.x, q.z + front.z, 60.0)
 			var dry := water_level(q.x, q.z) + 0.3
 			if h != null and h > dry and arrival != null and arrival > dry and absf(h-arrival) < 0.35:
 				return Vector3(q.x, h, q.z)
@@ -1119,13 +1270,16 @@ func settle_in(room: Room) -> void:
 func _enter_casino() -> void:
 	if fishing or Transition.busy or interior or held_up():
 		return
+	if not Village.paid() and not await (get_node("Conte_village") as Village).entrance():
+		return
 	player.set_controls_enabled(false)
 	hud.hide()
 	await Transition.play(func():
 		settle_in(preload("res://scripts/casino/lounge.gd").new())
 		Music.play_casino())
 	# Sans une écaille en poche, on ne fait que passer la porte : retour dehors aussitôt.
-	if Game.scales <= 0:
+	# Sauf si l'entrée vient de les prendre : on a encore un billet à montrer.
+	if Game.scales <= 0 and Village.now() != Village.CASINO:
 		await get_tree().create_timer(0.8).timeout
 		_thrown_out()
 		return

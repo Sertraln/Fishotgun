@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/cuir_murene.glb" id="1_t6eda"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_ayw88"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ocxwv"]
+render_priority = 0
+shader = ExtResource("2_ayw88")
+shader_parameter/shape = 6
+
+[sub_resource type="QuadMesh" id="QuadMesh_wbtqs"]
+material = SubResource("ShaderMaterial_ocxwv")
+size = Vector2(0.13, 0.13)
+
+[sub_resource type="Curve" id="Curve_dxufx"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.45, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_m5mup"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.9098039, 0.8627451, 0.8156863, 0.8, 0.79607844, 0.7294118, 0.69803923, 0.5, 0.79607844, 0.7294118, 0.69803923, 0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bj4rt"]
+render_priority = 0
+shader = ExtResource("2_ayw88")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_7yjs4"]
+material = SubResource("ShaderMaterial_bj4rt")
+size = Vector2(0.034, 0.034)
+
+[sub_resource type="Curve" id="Curve_b1s3u"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_456ru"]
+offsets = PackedFloat32Array(0, 0.33333334, 0.6666667, 1)
+colors = PackedColorArray(1, 0.9529412, 0.6901961, 1, 1, 0.78431374, 0.2901961, 1, 1, 0.47843137, 0.16470589, 1, 0.5411765, 0.16470589, 0.16470589, 1)
+
+[node name="CuirMurene" type="Node3D" unique_id=2089951273]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1476600165 instance=ExtResource("1_t6eda")]
+
+[node name="Fumet" type="CPUParticles3D" parent="." unique_id=1588321317 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+cast_shadow = 0
+amount = 7
+lifetime = 2.2
+preprocess = 2.2
+local_coords = true
+mesh = SubResource("QuadMesh_wbtqs")
+emission_shape = 3
+emission_box_extents = Vector3(0.42, 0.02, 0.05)
+direction = Vector3(0, 1, 0)
+spread = 12.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.1
+initial_velocity_max = 0.24
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_dxufx")
+color_ramp = SubResource("Gradient_m5mup")
+
+[node name="Cendres" type="CPUParticles3D" parent="." unique_id=2118713150 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+cast_shadow = 0
+amount = 6
+lifetime = 1.6
+preprocess = 1.6
+local_coords = true
+mesh = SubResource("QuadMesh_7yjs4")
+emission_shape = 3
+emission_box_extents = Vector3(0.45, 0.3, 0.06)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.08
+initial_velocity_max = 0.22
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_b1s3u")
+color_ramp = SubResource("Gradient_456ru")

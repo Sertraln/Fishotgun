@@ -7,6 +7,9 @@ extends Node3D
 const PROFILE := [Vector2(-2.6, 0.0), Vector2(-1.7, 0.30), Vector2(-0.9, 0.68), Vector2(-0.25, 0.94), Vector2(0.25, 1.0), Vector2(0.62, 0.90), Vector2(0.50, 0.68), Vector2(0.16, 0.44), Vector2(0.10, 0.22), Vector2(0.42, 0.06), Vector2(1.0, -0.06)]
 const CREST := 4
 
+## Les trois tons du moment, du sombre au clair, quand ce n'est pas de la lave (arenes.gd). Vide : de la lave.
+static var tones: Array = []
+
 var tall := 1.0
 var gap := Vector2.ZERO
 var foam: CPUParticles3D
@@ -89,7 +92,7 @@ func _build(wide: float, lit: bool) -> void:
 	foam.initial_velocity_max = 4.0 + tall
 	drops(foam, 0.13 + 0.05 * tall)
 	add_child(foam)
-	if lit:
+	if lit and tones.is_empty():
 		var glow := Props.lamp(self, Vector3(0, tall + 0.8, 1.2), Color("ff7a30"), 9.0, 3.4)
 		glow.light_cull_mask &= ~Toon.CHARACTERS
 		var warm := Props.lamp(self, Vector3(0, tall + 0.4, 1.0), Color("ff9a4a"), 8.0, 1.3)
@@ -103,12 +106,19 @@ static func lava(climb: float, swell := 0.16, grain := 9.0) -> ShaderMaterial:
 	paint.set_shader_parameter("climb", climb)
 	paint.set_shader_parameter("swell", swell)
 	paint.set_shader_parameter("grain", grain)
-	return paint
+	return dye(paint)
 
 
 static func drop_paint() -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://shaders/lava_drop.gdshader")
+	return dye(paint)
+
+
+static func dye(paint: ShaderMaterial) -> ShaderMaterial:
+	paint.set_shader_parameter("dyed", not tones.is_empty())
+	for i in tones.size():
+		paint.set_shader_parameter(["dye_low", "dye_mid", "dye_high"][i], tones[i])
 	return paint
 
 

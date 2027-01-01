@@ -3,8 +3,11 @@
 À relancer depuis godot/ si un modèle change :
 blender --background --python tools/scarabee.py
 Le personnage regarde vers +Y ici, donc vers -Z dans Godot, comme le lapin et le marchand."""
-import bpy, bmesh, math, os
+import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix, noise
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from visage import visage
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "models")
 materials = {}
@@ -148,138 +151,166 @@ def export(name):
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name), export_format="GLB", export_yup=True, export_apply=True)
 
 
-HEAD_AT = (0, 0.02, 1.42)
-HEAD_R = (0.56, 0.47, 0.44)
-NIGHT, NIGHT2 = "39457f", "5361a6"
-SHELL, SHELL2, SHELL3 = "1f8a68", "46c08c", "a8ecc0"
-CREAM, KHAKI, KHAKI2, RED, LEATHER, BLACK, WHITE = "f2e2b8", "cfae6e", "a9844c", "b8493f", "6b412c", "1a1520", "fff9ea"
+def rot(x=0.0, y=0.0, z=0.0):
+    return Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X")
+
+
+def limb(points, color, hand=None, r=0.066, claw=True):
+    """Un bras d'insecte : deux segments renflés, une jointure, et une main à deux doigts."""
+    a, b, c = (Vector(p) for p in points)
+    parts = [tube([a, a.lerp(b, 0.5), b], [r * 0.8, r * 1.15, r * 0.8], color), ball(b, (r * 1.05,) * 3, color, u=10, v=8),
+             tube([b, b.lerp(c, 0.55), c], [r * 0.8, r * 1.3, r * 0.9], color)]
+    if hand:
+        parts.append(ball(c, (r * 1.45,) * 3, hand, u=12, v=9))
+        if claw:
+            way = (c - b).normalized()
+            out = way.orthogonal().normalized()
+            for s in (-1, 1):
+                parts.append(tube([c + out * r * 0.6 * s, c + out * r * 1.5 * s + way * r * 1.4, c + out * r * 1.5 * s + way * r * 2.7], [r * 0.7, r * 0.6, 0.004], hand, sides=7))
+    return parts
+
+
+def elytra(shell, at=(0, -0.10, 0.72), r=(0.50, 0.44, 0.62), spread=0.12, lean=-0.06, spots=None, rim=0.036):
+    """La grosse carapace, qui dépasse de chaque côté du corps : deux moitiés, un liseré clair, un reflet.
+    spots : taches (angle depuis la couture, hauteur, taille) et leur couleur."""
+    dark, mid, light = shell
+    parts = []
+    for s in (-1, 1):
+        turn = rot(lean, spread * s)
+        c = Vector(at) + Vector((0.03 * s, 0, 0))
+        parts.append(ball(c, r, dark, turn=turn, u=32, v=20, bend=lambda p, s=s: Vector((max(p.x * s, 0.0) * s, min(p.y, 0.25), p.z))))
+        parts.append(ball(c + Vector((0.004 * s, -0.012, 0)), r, mid, turn=turn, u=32, v=20, keep=lambda p, s=s: 0.14 < p.x * s and p.y < 0.05 and p.z > -0.35))
+        parts.append(ball(c + Vector((0.008 * s, -0.026, 0.004)), r, light, turn=turn, u=40, v=26, keep=lambda p, s=s: 0.40 < p.x * s < 0.62 and p.y < -0.2 and 0.30 < p.z < 0.70))
+        q = math.sqrt(1 - 0.25 ** 2)
+        edge = [c + turn @ Vector((q * math.sin(t) * s * r[0], 0.25 * r[1], q * math.cos(t) * r[2])) for t in [0.10 + (math.pi - 0.16) * i / 20 for i in range(21)]]
+        parts.append(tube(edge, rim, light, sides=8))
+        for a, z, size in spots[0] if spots else ():
+            k = math.sqrt(1 - z * z)
+            n = Vector((math.sin(a) * k * s, -math.cos(a) * k, z))
+            out = (turn @ Vector((n.x / r[0], n.y / r[1], n.z / r[2]))).normalized()
+            parts.append(ball(c + turn @ Vector((n.x * r[0], n.y * r[1], n.z * r[2])) + out * 0.014, (size, size, 0.02), spots[1], turn=out.to_track_quat("Z", "Y").to_matrix(), u=14, v=8))
+    return parts
+
+
+def trunk(skin, belly, groove, boots, at=(0, 0.03, 0.66), r=(0.36, 0.32, 0.44), stance=0.17, bands=4):
+    """Deux pattes, un ventre en gros anneaux."""
+    parts = []
+    for s in (-1, 1):
+        parts.append(tube([(stance * s, 0, at[2] - 0.2), (stance * 1.12 * s, 0.02, 0.12)], [0.10, 0.085], skin))
+        parts.append(ball((stance * 1.15 * s, 0.07, 0.075), (0.125, 0.185, 0.085), boots, bend=lambda p: Vector((p.x, p.y, max(p.z, -0.8)))))
+    parts.append(ball(at, r, skin, u=26, v=18))
+    low, high = at[2] - r[2] * 0.72, at[2] + r[2] * 0.62
+    step = (high - low) / bands
+    for i in range(bands):
+        def ring(u, v, i=i):
+            z = low + step * (i + 0.04 + 0.90 * v)
+            k = (z - at[2]) / r[2]
+            q = math.sqrt(max(0.0, 1 - k * k))
+            a = (u - 0.5) * 2.1 * (1 - 0.25 * abs(k))
+            puff = 0.012 + 0.030 * math.sin(math.pi * v)
+            return Vector((at[0] + math.sin(a) * (r[0] * q + puff), at[1] + math.cos(a) * (r[1] * q + puff), z))
+        parts.append(patch(ring, belly if i % 2 == 0 else groove, 18, 6))
+    return parts
+
+
+def collar(shell, at=(0, -0.04, 1.08), r=(0.48, 0.38, 0.25)):
+    """La plaque d'épaules, d'où sort la tête."""
+    dark, mid, light = shell
+    q = math.sqrt(1 - 0.42 ** 2)
+    return [ball(at, r, dark, u=30, v=18, bend=lambda p: Vector((p.x, p.y, max(p.z, -0.42)))),
+            ball(Vector(at) + Vector((0, 0, 0.012)), r, mid, u=30, v=18, keep=lambda p: 0.15 < p.z < 0.62 and p.y < 0.75),
+            tube([Vector(at) + Vector((q * r[0] * math.cos(a), q * r[1] * math.sin(a), -0.42 * r[2])) for a in [math.tau * i / 28 for i in range(29)]], 0.036, light, sides=8)]
+
+
+def feeler(s, tint, a=(0.15, 0.06, 1.58), b=(0.30, 0.10, 1.90), c=(0.52, 0.18, 1.88), leaf=0.105):
+    """Une antenne coudée, et son éventail de trois feuilles."""
+    side = lambda p: (p[0] * s, p[1], p[2])
+    parts = [tube(curve(side(a), side(b), side(c), 8), 0.024, BLACK, sides=6)]
+    for k in range(3):
+        turn = rot(0, (0.55 + 0.50 * k) * s)
+        parts.append(ball(Vector(side(c)) + turn @ Vector((0, 0, leaf * 0.85)), (0.038, 0.030, leaf), tint, turn=turn, u=10, v=8))
+    return parts
+
+
+def fangs(color, open_=0.05, size=1.0, z=1.17):
+    """Deux petites mandibules, de chaque côté de la bouche."""
+    parts = []
+    for s in (-1, 1):
+        a = on_head(0.19 * s, z + 0.02, -0.02)
+        parts.append(tube(curve(a, a + Vector((0.11 * s, 0.20, -0.05)) * size, Vector((open_ * s, a.y + 0.21 * size, a.z - 0.045)), 7), [k * size for k in (0.060, 0.062, 0.056, 0.047, 0.036, 0.022, 0.004)], color, sides=9))
+    return parts
+
+
+def skull(skin, plate, at=(0, 0.14, 1.34), r=(0.41, 0.34, 0.31)):
+    """La tête, plus large que haute, et la plaque claire du bas du visage. Règle on_head et face."""
+    global HEAD_AT, HEAD_R
+    HEAD_AT, HEAD_R = at, r
+    top, low = at[2] - 0.02, at[2] - r[2] * 0.93
+    return [ball(at, r, skin, u=32, v=20),
+            patch(lambda u, v: face((u - 0.5) * 2.3, low + (top - 0.10 * (2 * u - 1) ** 2 - low) * v, 0.012), plate, 30, 10)]
+
+
+def scarf(color, light, z=1.10, r=(0.36, 0.33), thick=0.085):
+    """Un gros foulard noué sur le côté."""
+    parts = [tube([(r[0] * math.cos(a), 0.03 + r[1] * math.sin(a), z - 0.03 * math.sin(a)) for a in [math.tau * i / 24 for i in range(25)]], thick, color, sides=9),
+             ball((0.17, 0.36, z - 0.05), (0.085, 0.07, 0.08), color)]
+    for a, b, c in (((0.16, 0.38, z - 0.08), (0.20, 0.50, z - 0.22), (0.14, 0.44, z - 0.40)), ((0.19, 0.38, z - 0.08), (0.36, 0.46, z - 0.16), (0.36, 0.42, z - 0.32))):
+        parts.append(tube(curve(a, b, c, 6), [0.035, 0.065, 0.080, 0.085, 0.080, 0.050], light, sides=8, squash=0.40))
+    return parts
+
+
+HEAD_AT = (0, 0.14, 1.34)
+HEAD_R = (0.41, 0.34, 0.31)
+NIGHT, NIGHT2 = "2f3a6b", "5f70b8"
+SHELL, SHELL2, SHELL3 = "17795a", "35b483", "b6f2c6"
+CREAM, KHAKI, KHAKI2, RED, LEATHER, BLACK, WHITE = "f2e2b8", "dcbf80", "a9844c", "c8463a", "6b412c", "1a1520", "fff9ea"
 
 
 def beetle():
+    """Scarabert : un dynaste, la corne plus haute que lui, le casque enfoncé dessus et la carte dans les pattes du bas."""
     reset()
-    parts = []
-    # Jambes courtes et brodequins.
+    parts = trunk(NIGHT, CREAM, "d9bd86", LEATHER)
+    parts += elytra((SHELL, SHELL2, SHELL3))
+    parts += collar((SHELL, SHELL2, SHELL3))
+    parts += scarf(RED, "e06a52")
+    # En haut, un poing sur la hanche ; l'autre porte la longue-vue contre l'épaule.
+    parts += limb([(-0.36, 0.04, 0.98), (-0.70, 0.10, 0.88), (-0.50, 0.26, 0.66)], NIGHT, NIGHT2)
+    parts += limb([(0.36, 0.04, 0.98), (0.68, 0.16, 0.86), (0.60, 0.36, 1.06)], NIGHT, NIGHT2)
+    parts.append(tube([(0.595, 0.36, 0.92), (0.61, 0.37, 1.22)], 0.062, "8a5636", sides=12))
+    parts.append(tube([(0.61, 0.37, 1.20), (0.63, 0.38, 1.46)], 0.080, "f0a93c", sides=12))
+    parts.append(tube([(0.628, 0.378, 1.42), (0.634, 0.381, 1.48)], 0.094, "8a5636", sides=12))
+    # En bas, la carte grande ouverte et sa croix rouge.
     for s in (-1, 1):
-        parts.append(tube([(0.14 * s, 0, 0.50), (0.15 * s, 0, 0.16)], [0.095, 0.085], NIGHT))
-        parts.append(tube([(0.15 * s, 0, 0.235), (0.15 * s, 0, 0.175)], 0.115, KHAKI2))
-        parts.append(ball((0.155 * s, 0.045, 0.085), (0.115, 0.165, 0.10), LEATHER, bend=lambda p: Vector((p.x, p.y, max(p.z, -0.75)))))
-    # Corps en poire, ventre clair en trois anneaux.
-    pear = lambda p: Vector((p.x * (1 - 0.22 * p.z), p.y * (1 - 0.22 * p.z), p.z))
-    parts.append(ball((0, 0, 0.74), (0.34, 0.30, 0.42), NIGHT, bend=pear))
-    parts.append(patch(lambda u, v: body((u - 0.5) * 2 * 0.78 * math.sqrt(max(0.0, 1 - (2 * v - 1) ** 2 * 0.75)), 0.42 + 0.60 * v, 0.012), CREAM, 14, 10))
-    for z, w in ((0.60, 0.20), (0.74, 0.19), (0.88, 0.15)):
-        parts.append(tube([body((u - 0.5) * 7 * w * 0.9, z, 0.014) for u in [i / 8 for i in range(9)]], 0.009, KHAKI2, sides=5))
-    # Gilet ouvert, poches et ceinture.
-    parts.append(patch(lambda u, v: body((0.62 + 0.16 * abs(2 * v - 1)) * (1 - u) + (math.tau - 0.62 - 0.16 * abs(2 * v - 1)) * u, 0.47 + 0.55 * v, 0.034 - 0.012 * v), KHAKI, 30, 10))
-    for s in (-1, 1):
-        parts.append(tube([body((0.62 + 0.16 * abs(2 * v - 1)) * s, 0.47 + 0.55 * v, 0.032 - 0.012 * v) for v in [i / 10 for i in range(11)]], 0.013, KHAKI2, sides=5))
-    for s in (-1, 1):
-        parts.append(ball((0.235 * s, 0.245, 0.66), (0.075, 0.04, 0.07), KHAKI2, turn=Matrix.Rotation(-0.75 * s, 3, "Z")))
-        parts.append(ball((0.238 * s, 0.268, 0.70), (0.08, 0.04, 0.025), KHAKI, turn=Matrix.Rotation(-0.75 * s, 3, "Z")))
-    parts.append(lathe([(0.355, 0.455), (0.368, 0.49), (0.358, 0.525)], (0, 0.0, 0), LEATHER, squash=(1, 0.9)))
-    parts.append(ball((0, 0.33, 0.49), (0.05, 0.025, 0.045), "ffc93c"))
-    # Élytres : deux coques émeraude qui s'écartent en bas, avec leur reflet.
-    for s in (-1, 1):
-        turn = Matrix.Rotation(0.13 * s, 3, "Y") @ Matrix.Rotation(-0.10, 3, "X")
-        parts.append(ball((0.035 * s, -0.17, 0.73), (0.40, 0.32, 0.56), SHELL, turn=turn, keep=lambda p, s=s: p.x * s > 0.0 and p.y < 0.30, u=28, v=18))
-        parts.append(ball((0.045 * s, -0.182, 0.735), (0.398, 0.325, 0.55), SHELL2, turn=turn, keep=lambda p, s=s: 0.30 < p.x * s < 0.62 and p.y < -0.1 and -0.55 < p.z < 0.72, u=28, v=18))
-        parts.append(ball((0.05 * s, -0.192, 0.74), (0.398, 0.33, 0.55), SHELL3, turn=turn, keep=lambda p, s=s: 0.38 < p.x * s < 0.55 and p.y < -0.1 and 0.25 < p.z < 0.66, u=36, v=22))
-    parts.append(tube([(0, -0.435, 1.06), (0, -0.492, 0.80), (0, -0.47, 0.52)], 0.012, BLACK, sides=6))
-    # Foulard rouge noué sur le côté.
-    parts.append(tube([(0.255 * math.cos(a), 0.235 * math.sin(a), 1.055 - 0.02 * math.sin(a)) for a in [math.tau * i / 20 for i in range(21)]], 0.068, RED, sides=8))
-    parts.append(ball((0.13, 0.265, 1.02), (0.06, 0.05, 0.055), RED))
-    for a, b, c in (((0.13, 0.28, 1.0), (0.17, 0.40, 0.92), (0.12, 0.36, 0.80)), ((0.14, 0.28, 1.0), (0.26, 0.37, 0.96), (0.25, 0.34, 0.86))):
-        parts.append(tube(curve(a, b, c, 6), [0.025, 0.045, 0.055, 0.06, 0.055, 0.02], "d4614f", sides=8, squash=0.45))
-    # Bras du haut, moufles de chitine.
-    for s in (-1, 1):
-        parts.append(tube(curve((0.27 * s, 0.0, 0.98), (0.47 * s, 0.02, 0.92), (0.47 * s, 0.10, 0.70), 8), [0.07, 0.078, 0.08, 0.08, 0.078, 0.08, 0.085, 0.07], NIGHT))
-        parts.append(ball((0.47 * s, 0.115, 0.675), (0.088, 0.09, 0.092), NIGHT2))
-    # Bras du bas : ils tiennent la carte devant le ventre.
-    for s in (-1, 1):
-        parts.append(tube(curve((0.27 * s, 0.10, 0.70), (0.42 * s, 0.27, 0.56), (0.21 * s, 0.44, 0.63), 8), [0.05, 0.058, 0.06, 0.06, 0.06, 0.06, 0.06, 0.05], NIGHT))
-        parts.append(ball((0.20 * s, 0.455, 0.635), (0.07, 0.07, 0.07), NIGHT2))
-    bm = bmesh.new()
-    rows = [[bm.verts.new((x, 0.50 + 0.035 * math.cos(x * 24) + (0.56 - z) * 0.35, z + 0.01 * math.sin(x * 40))) for x in [-0.20 + 0.40 * i / 8 for i in range(9)]] for z in (0.50, 0.585, 0.67)]
-    for a, b in zip(rows, rows[1:]):
-        for i in range(8):
-            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
-    parts.append(obj(bm, "fff3cf"))
-    # Une croix rouge et un pointillé : il sait où il va.
-    sheet = lambda x, z: Vector((x, 0.507 + 0.035 * math.cos(x * 24) + (0.56 - z) * 0.35, z))
-    for a, b in (((0.055, 0.555), (0.115, 0.615)), ((0.055, 0.615), (0.115, 0.555))):
-        parts.append(tube([sheet(*a), sheet(*b)], 0.011, RED, sides=5))
-    for x, z in ((-0.13, 0.60), (-0.08, 0.575), (-0.03, 0.59), (0.015, 0.575)):
-        parts.append(ball(sheet(x, z), (0.012, 0.012, 0.012), BLACK, u=6, v=4))
-    # Besace et sa sangle en travers.
-    parts.append(tube([(0.27, 0.10, 1.03), (0.12, 0.325, 0.90), (-0.12, 0.355, 0.70), (-0.33, 0.17, 0.53)], 0.024, LEATHER, sides=6, squash=0.6))
-    parts.append(ball((-0.41, 0.04, 0.45), (0.085, 0.15, 0.13), "8a5636"))
-    parts.append(ball((-0.445, 0.04, 0.495), (0.07, 0.155, 0.085), LEATHER))
-    parts.append(ball((-0.515, 0.04, 0.45), (0.018, 0.028, 0.028), "ffc93c"))
+        parts += limb([(0.30 * s, 0.14, 0.74), (0.46 * s, 0.34, 0.60), (0.27 * s, 0.47, 0.66)], NIGHT, NIGHT2, r=0.055, claw=False)
+    page = lambda x, z: Vector((x, 0.50 + 0.03 * math.cos(x * 20) + (0.62 - z) * 0.30, z))
+    parts.append(patch(lambda u, v: page((u - 0.5) * 0.56, 0.50 + 0.28 * v), "fff3cf", 10, 4))
+    parts.append(patch(lambda u, v: page((0.5 - u) * 0.56, 0.50 + 0.28 * v) - Vector((0, 0.006, 0)), "d9bd86", 10, 4))
+    near = Vector((0, 0.012, 0))
+    for a, b in (((0.08, 0.60), (0.19, 0.71)), ((0.08, 0.71), (0.19, 0.60))):
+        parts.append(tube([page(*a) + near, page(*b) + near], 0.020, RED, sides=5))
+    for x, z in ((-0.20, 0.70), (-0.11, 0.64), (-0.02, 0.68)):
+        parts.append(ball(page(x, z) + near, (0.026, 0.012, 0.026), BLACK, u=8, v=6))
     group("Corps", parts)
 
-    # --- Tête ---
-    parts = [ball(HEAD_AT, HEAD_R, NIGHT, u=32, v=20)]
-    # Masque clair autour du museau, comme le marchand.
-    def mask(u, v):
-        a = (u - 0.5) * 2 * 1.75
-        top = 1.40 - 0.085 * math.exp(-(a / 0.16) ** 2) - 0.16 * (abs(a) / 1.75) ** 3
-        return face(a, 1.02 + (top - 1.02) * v, 0.007)
-    parts.append(patch(mask, CREAM, 44, 10))
+    parts = skull(NIGHT, CREAM)
     for s in (-1, 1):
-        # Œil rond cerné de noir, paupière lourde, pupille et reflet.
-        c = on_head(0.225 * s, 1.455, -0.012)
-        out = Vector((c.x / HEAD_R[0] ** 2, (c.y - HEAD_AT[1]) / HEAD_R[1] ** 2, 0.1)).normalized()
-        flat = out.to_track_quat("Z", "Y").to_matrix()
-        disc = lambda k, r, col, dx=0.0, dz=0.0: ball(c + out * (0.010 * k) + flat @ Vector((dx, dz, 0)), (r, r * 1.08, 0.016), col, turn=flat, u=20, v=10)
-        parts.append(disc(0, 0.142, BLACK))
-        parts.append(disc(1, 0.122, WHITE))
-        parts.append(disc(2, 0.074, BLACK, -0.020 * s, -0.012))
-        parts.append(disc(3.4, 0.026, WHITE, 0.012, 0.024))
-        parts.append(disc(3.4, 0.012, WHITE, -0.034, -0.042))
-        # Paupière : un croissant posé sur le haut de l'œil.
-        def lid(u, v):
-            x = (2 * u - 1) * 0.128
-            high = math.sqrt(max(0.0, 0.130 ** 2 - x * x)) * 1.08
-            low = min(high, 0.048 + 0.10 * s * x + 0.012 * (1 - (x / 0.128) ** 2))
-            return c + out * (0.038 - 0.6 * x * x) + flat @ Vector((x, low + (high - low) * v, 0))
-        parts.append(patch(lid, NIGHT2, 16, 3))
-        parts.append(tube([lid(u, 0) + out * 0.002 for u in [0.06 + 0.88 * i / 10 for i in range(11)]], 0.010, BLACK, sides=5))
-        # Cils du dessous, un trait de fatigue.
-        for k in (-1, 0, 1):
-            a = on_head((0.225 + 0.055 * k) * s, 1.315 + 0.012 * abs(k), 0.006)
-            b = on_head((0.225 + 0.068 * k) * s, 1.268 + 0.018 * abs(k), 0.006)
-            parts.append(tube([a, b], 0.009, BLACK, sides=5))
-        # Mandibules en moustache de vieil explorateur.
-        must = [on_head(x * s, z, 0.03) for x, z in ((0.012, 1.262), (0.075, 1.285), (0.15, 1.255), (0.215, 1.205), (0.275, 1.215), (0.305, 1.262))]
-        parts.append(tube(must, [0.034, 0.052, 0.050, 0.038, 0.026, 0.008], WHITE, sides=9))
-        # Antennes à massue.
-        parts.append(tube(curve((0.30 * s, 0.22, 1.72), (0.52 * s, 0.34, 1.98), (0.66 * s, 0.22, 1.86), 8), 0.018, BLACK, sides=6))
-        for k in range(3):
-            parts.append(ball((0.665 * s + 0.018 * k * s, 0.215 - 0.03 * k, 1.875 - 0.055 * k), (0.062, 0.035, 0.028), "f0973c", turn=Matrix.Rotation(0.35 * s, 3, "Y")))
-    parts.append(ball(on_head(0, 1.335, 0.012), (0.045, 0.03, 0.03), BLACK))
-    parts.append(tube([on_head(x, 1.165 + 1.6 * x * x, 0.008) for x in (-0.09, -0.045, 0, 0.045, 0.09)], 0.011, BLACK, sides=5))
-    # Casque d'explorateur, un peu de travers, percé par la corne.
-    tilt = Matrix.Rotation(0.09, 3, "Y") @ Matrix.Rotation(-0.10, 3, "X")
-    hat = Vector((0, -0.01, 1.70))
-    parts.append(lathe([(0.0, 0.33), (0.12, 0.325), (0.24, 0.285), (0.34, 0.20), (0.385, 0.09), (0.42, 0.0)], hat, KHAKI, tilt, 32, (1.10, 1.04)))
-    parts.append(lathe([(0.41, 0.035), (0.52, 0.0), (0.64, -0.065), (0.655, -0.085), (0.63, -0.09), (0.52, -0.035), (0.41, -0.01)], hat, KHAKI, tilt, 32, (1.04, 1.02)))
-    parts.append(lathe([(0.415, 0.01), (0.428, 0.03), (0.415, 0.095), (0.39, 0.105)], hat, RED, tilt, 32, (1.10, 1.04)))
-    for a in (0.0, math.pi):
-        parts.append(tube([hat + tilt @ Vector((1.06 * r * math.cos(a + 1.5708), r * math.sin(a + 1.5708), z)) for r, z in ((0.395, 0.11), (0.345, 0.208), (0.245, 0.293), (0.10, 0.335))], 0.010, KHAKI2, sides=5))
-    # Lunettes de protection relevées sur le casque.
+        parts += feeler(s, "ff9d3c", (0.24, -0.02, 1.46), (0.52, 0.02, 1.66), (0.64, 0.10, 1.60))
+        # Sa moustache de vieil explorateur, plus large que sa tête.
+        must = [on_head(0.02 * s, 1.175, 0.03), on_head(0.13 * s, 1.200, 0.05), on_head(0.25 * s, 1.170, 0.06), Vector((0.40 * s, 0.40, 1.14)), Vector((0.50 * s, 0.34, 1.25))]
+        parts.append(tube(must, [0.040, 0.064, 0.060, 0.042, 0.006], WHITE, sides=9))
+    # Le casque, percé par la corne.
+    tilt = rot(-0.16, 0.07)
+    hat = Vector((0, 0.03, 1.615))
+    parts.append(lathe([(0.0, 0.26), (0.14, 0.25), (0.26, 0.19), (0.32, 0.09), (0.335, 0.0)], hat, KHAKI, tilt, 32, (1.08, 1.04)))
+    parts.append(lathe([(0.32, 0.03), (0.44, 0.0), (0.53, -0.055), (0.515, -0.085), (0.42, -0.04), (0.32, -0.02)], hat, KHAKI, tilt, 32))
+    parts.append(lathe([(0.340, 0.005), (0.350, 0.03), (0.338, 0.085), (0.318, 0.09)], hat, RED, tilt, 32, (1.08, 1.04)))
+    horn = curve((0, 0.14, 1.72), (0, 0.24, 2.30), (0, 0.74, 2.36), 12)
+    parts.append(tube(horn, [0.120 - 0.0064 * k for k in range(12)], NIGHT2, sides=12))
     for s in (-1, 1):
-        at = hat + tilt @ Vector((0.15 * s, 0.405, 0.10))
-        turn = tilt @ Matrix.Rotation(-0.36 * s, 3, "Z") @ Matrix.Rotation(-1.30, 3, "X")
-        parts.append(lathe([(0.0, 0.03), (0.075, 0.03)], at, "ff9a3c", turn, 16))
-        parts.append(lathe([(0.075, 0.028), (0.085, 0.045), (0.110, 0.035), (0.113, 0.0), (0.105, -0.03)], at, LEATHER, turn, 16))
-        parts.append(ball(at + turn @ Vector((-0.025, 0.028, 0.034)), (0.022, 0.016, 0.006), "ffe3a8", turn=turn))
-    # La grande corne fourchue.
-    horn = curve((0, 0.14, 1.93), (0, 0.44, 2.18), (0, 0.42, 2.50), 10)
-    parts.append(tube(horn, [0.115, 0.105, 0.096, 0.088, 0.080, 0.073, 0.066, 0.060, 0.056, 0.052], NIGHT2, sides=12))
-    for s in (-1, 1):
-        parts.append(tube(curve((0, 0.42, 2.46), (0.05 * s, 0.39, 2.60), (0.17 * s, 0.44, 2.68), 7), [0.055, 0.052, 0.046, 0.040, 0.032, 0.022, 0.006], NIGHT2, sides=10))
-    parts.append(lathe([(0.15, -0.02), (0.165, 0.015), (0.135, 0.045)], (0, 0.16, 1.955), KHAKI2, Matrix.Rotation(-0.62, 3, "X"), 18))
-    group("Tete", parts, (0, 0, 1.08))
+        parts.append(tube(curve((0, 0.70, 2.36), (0.05 * s, 0.84, 2.36), (0.16 * s, 0.90, 2.46), 7), [0.054, 0.052, 0.046, 0.040, 0.032, 0.022, 0.005], NIGHT2, sides=10))
+    a = Vector(horn[6])
+    parts.append(tube([a, a + Vector((0, 0.05, -0.10)), a + Vector((0, 0.13, -0.15))], [0.060, 0.045, 0.005], NIGHT2, sides=9))
+    visage("scarabee", group("Tete", parts, (0, 0, 1.10)), HEAD_AT, HEAD_R, {"halo": CREAM, "at": (54, -14), "lid": (0.20, 0.10, NIGHT2), "nose": (BLACK, 24, 12), "mouth": "sourire", "lips": 74})
     export("scarabee.glb")
 
 

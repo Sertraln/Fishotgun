@@ -17,6 +17,8 @@ var title := ""
 ## Où placer la salle (x, z), et ses teintes : roche claire, moyenne, sombre.
 var heart := Vector2.ZERO
 var rocks: Array[Color] = []
+## Où l'on ressort, devant l'entrée.
+var doorstep := Vector3(0, 0.1, 3.6)
 var _door: Interactable
 
 
@@ -88,20 +90,38 @@ func _enter() -> void:
 		# Pas de soleil dedans : ses ombres couperaient la salle en deux.
 		world.get_node("Sun").shadow_enabled = false
 		world.day_night.environment.fog_enabled = false
-		world.player.arrive(room.global_position + Vector3(0, 0.1, 4.4), room.global_position)
-		world.player.set_view(Vector3(PITCH, 0, 0)))
+		# Le temps que le sol existe : sans lui, à plusieurs, tous arriveraient au même point, l'un dans l'autre.
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		_step_in(room))
 	world.hud.toast(title)
+
+
+func _step_in(room: Node3D) -> void:
+	world.player.arrive(room.global_position + Vector3(0, 0.1, 4.4), room.global_position)
+	world.player.set_view(Vector3(PITCH, 0, 0))
+
+
+## Ce qu'une grotte a changé en faisant entrer, remis en place dans le noir du fondu.
+func _step_out() -> void:
+	pass
+
+
+## Où l'on ressort.
+func _threshold() -> Vector3:
+	return to_global(doorstep)
 
 
 func _leave() -> void:
 	if Transition.busy or world.fishing or world.travelling or world.held_up():
 		return
 	await _pass(func():
+		_step_out()
 		world.cave.queue_free()
 		world.cave = null
 		world.get_node("Sun").shadow_enabled = true
 		world.day_night.environment.fog_enabled = true
-		world.player.arrive(to_global(Vector3(0, 0.1, 3.6)), global_position)
+		world.player.arrive(_threshold(), global_position)
 		world.player.set_view(Vector3(world.player.PITCH, 0, 0)))
 
 

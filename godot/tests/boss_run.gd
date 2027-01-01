@@ -75,7 +75,9 @@ func home() -> void:
 	net.ask_box = false
 	game.profile = "user://boss_run_%s_%d.cfg" % [me, Time.get_ticks_usec()]
 	game.load_profile()
+	game.zones = {"volcan": true, "glace": true, "ruche": true, "desert": true, "mine": true}
 	game.tutorial_done = true
+	game.shop_gift = true
 	game.catches = 3
 	game.arms = {"lance": 1}
 	game.weapon = "lance"
@@ -137,11 +139,17 @@ func local() -> void:
 	check(f.fighters[1].down and not f._over, "P2 à terre")
 	var fell: float = f._now
 	# Il vise la souris, même sans bouger.
-	f._mouse = Vector2(60, 330)
+	f.fighters[0].aim = Vector2(60, 330)
 	await create_timer(0.8).timeout
 	var front: Vector3 = -w.players[0].model.global_basis.z
-	var aim: Vector3 = (f._under(f._mouse) - w.players[0].global_position) * Vector3(1, 0, 1)
+	var aim: Vector3 = (f._under(f.fighters[0].aim) - w.players[0].global_position) * Vector3(1, 0, 1)
 	check(front.x < -0.4 and front.dot(aim.normalized()) > 0.97, "tourné vers la souris : %s, %s" % [front, aim])
+	# Et le stick droit de la manette, pour lui seul.
+	var before: Vector2 = f.fighters[0].aim
+	Input.action_press(party.act(0, "look_right"))
+	await create_timer(0.2).timeout
+	Input.action_release(party.act(0, "look_right"))
+	check(f.fighters[0].aim.x > before.x + 60.0 and f.fighters[1].aim.x == 640.0, "le stick droit vise")
 	# Un tir trop tôt ne fait rien ; un tir juste ôte autant avec toutes les armes.
 	await until(func(): return f._ring_open() and not f._ring.feint, 15.0, "la première cible")
 	f._fire(f.fighters[0], f.target())
@@ -237,8 +245,9 @@ func online() -> void:
 	if me == "P1":
 		await create_timer(0.5).timeout
 		menu.saves._sheet.get_node("Lancer").pressed.emit()
-	await until(func(): return menu.active and not root.get_node("Transition").busy, 20.0, "la partie commence")
-	w = menu.world
+	# P2 reconstruit le village de P1 : son accueil n'est plus le même.
+	await until(func(): return current_scene and current_scene.get("active") and not root.get_node("Transition").busy, 45.0, "la partie commence")
+	w = current_scene.world
 	crater = w.get_node("Crater")
 	await until(func(): return not w.travelling and w.pals.all.size() == 1 and w.pals.all[0].visible, 15.0, "chacun voit l'autre")
 	if me == "P1":

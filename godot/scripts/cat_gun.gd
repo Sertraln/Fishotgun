@@ -26,7 +26,11 @@ static func attach(gun: MeshInstance3D, on: bool) -> void:
 		if old:
 			old.queue_free()
 		return
-	var tip := Vector3(0, gun.mesh.get_aabb().position.y + 0.12, -0.14)
+	if not gun.has_node("Monture"):
+		# Pas encore d'arme en main : il attendra la première.
+		return
+	var mouth: Vector3 = (gun.get_node("Monture/Bouche") as Node3D).position
+	var tip := mouth + Vector3(0, 0.12, 0)
 	if old:
 		old.position = tip
 		return

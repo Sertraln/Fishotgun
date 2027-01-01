@@ -61,7 +61,7 @@ func run() -> void:
 	Engine.time_scale = 4.0
 	await opening()
 	await home()
-	await first_steps()
+	await papa()
 	await bouncer()
 	await office()
 	await kicked_out()
@@ -96,6 +96,13 @@ func commands() -> void:
 	Input.action_release("photo_up")
 	console._run("fly")
 	assert(not w.player.flying)
+	# Une musique en boucle repart sur sa première mesure, pas sur le blanc du début du fichier.
+	var music = root.get_node("Music")
+	music.play_cutscene(music.FIRST_TRACK, true)
+	assert(absf(music._music.get_playback_position() - 2.19) < 0.5)
+	music._music.seek(55.8)
+	await create_timer(1.6, true, false, true).timeout
+	assert(music._music.playing and music._music.get_playback_position() > 2.1 and music._music.get_playback_position() < 6.0, str(music._music.get_playback_position()))
 
 
 ## La cinématique du début : elle attend le joueur, se met en pause sans rien effacer, et rend la main au terrier.
@@ -215,8 +222,32 @@ func home() -> void:
 	await process_frame
 	assert(not w.has_node("Intro") and not talk.active and not den.busy and w.player.controls_enabled)
 	await rests(den)
+	# L'ordinateur de Papa : le drap est déjà par terre (on a tout touché plus haut) ; on ne sort pas sans l'avoir regardé.
+	var pc = den.pc
+	assert(game.computer == game.BARE and pc._pc.prompt == "Allumer l'ordinateur" and game.items.is_empty())
 	await stand(den, Vector3(0, 0, 4.6))
 	assert(den._near.prompt == "Sortir")
+	key("interact")
+	await until(func(): return talk.active, 4.0, "Mamie retient")
+	await chat([], func(): return not den.busy, "Mamie retient")
+	assert(w.interior == den)
+	await stand(den, pc.SPOT + Vector3(0, 0, 1.2))
+	assert(den._near.prompt == "Allumer l'ordinateur", str(den._near))
+	key("interact")
+	await until(func(): return game.computer == game.LIT, 5.0, "l'écran s'allume")
+	key("interact")
+	await until(func(): return talk.active and pc._seat, 5.0, "la neige")
+	assert(talk._lines[0].begins_with("Il me semble avoir vu ton père") and pc._hiss.playing and not w.player.visible)
+	# La croix quitte l'écran quand on veut, même pendant une phrase.
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	tap.position = pc._cross.get_node("Croix").get_global_rect().get_center()
+	root.push_input(tap, true)
+	assert(not pc._seat)
+	await chat([], func(): return not den.busy, "va voir le marchand")
+	assert(game.computer == game.SEEN and w.player.visible and w.player.controls_enabled and root.get_camera_3d() == den.eye)
+	await stand(den, Vector3(0, 0, 4.6))
 	key("interact")
 	await until(func(): return not w.interior and w.player.controls_enabled, 6.0, "la sortie du terrier")
 	await w.burrow.enter()
@@ -233,62 +264,64 @@ func rests(room: Node3D) -> void:
 	assert(not paused and not w.hud.visible and w.interior and is_instance_valid(room) and w.player.controls_enabled)
 
 
-## Les premiers pas : pas de pêche sans lance, le marchand l'offre, le bus indique l'étang, la première prise finit le guidage.
-func first_steps() -> void:
-	var step := func(): return quests.first_steps()
-	assert(game.arms.is_empty() and game.weapon == "" and step.call() == quests.Step.GIFT and quests.active().size() == 1)
-	assert(w.hud.compass.lead and w.hud.compass.pin == w.get_node("ShopkeeperTalk"))
-	w.start_fishing(5)
-	assert(not w.fishing)
-	# Rien d'autre à faire que d'aller voir le marchand, et s'égarer ramène sur le chemin.
-	assert(not w.get_node("BusStops").visible and not w._open(w.bus_stops[0]) and not w._open(w.fishing_spot) and w._open(w.get_node("ShopkeeperTalk")))
-	w.player.arrive(Vector3(30, w.ground_height(30, -8, 80.0) + 0.1, -8), w.SHOP_POS)
-	await until(func(): return w.travelling, 3.0, "il s'égare")
-	await until(func(): return not w.travelling and not root.get_node("Transition").busy, 12.0, "le retour sur le chemin")
-	assert(quests.way_back(w.player.global_position) == Vector2.ZERO and w.player.controls_enabled and w.player.led == Vector3.ZERO)
-	# Relue depuis le fichier, une partie sans lance reste sans lance.
-	game.save()
-	game.load_profile()
-	assert(game.arms.is_empty() and not game.tutorial_done)
-	w.hud.talk()
-	var limit := Time.get_ticks_msec() + 30000
-	while w.hud._chatting:
-		assert(Time.get_ticks_msec() < limit, "trop long : le marchand")
-		if talk._choosing:
-			talk._choice_buttons[0].pressed.emit()
-		elif talk.active or w.has_node("Obtained"):
-			key("interact")
-		await process_frame
-	assert(game.arms == {"lance": 1} and game.weapon == "lance" and game.tutorial_done and w.player.controls_enabled and not paused)
-	assert(step.call() == quests.Step.STOP and w.hud.compass.pin.id == "boutique")
-	var stop = w.hud.compass.pin
-	w.player.arrive(stop.global_position + Vector3(0, 0.5, 3.0), stop.global_position)
-	await until(func(): return w.travelling, 8.0, "le bus arrive")
-	await chat([], func(): return not w.travelling, "le bus")
-	assert(game.stops.has("boutique") and step.call() == quests.Step.FISH and w.hud.compass.pin.lake == 5)
-	assert(w.get_node("BusStops").visible)
-	# La toute première pêche s'ouvre sur la leçon ; la dernière page rend la main, et elle ne revient pas.
-	w.start_fishing(5)
-	var hunt: Node = w.get_children().filter(func(c): return c.get("tries") != null)[0]
-	var lesson := func() -> Node: return hunt.get_children().filter(func(c): return "page" in c).pop_back()
-	await until(func(): return lesson.call() != null, 5.0, "la leçon")
-	assert(paused and hunt.step == hunt.Step.INTRO)
-	for i in lesson.call().PAGES.size():
-		lesson.call()._turn(i + 1)
-	await until(func(): return hunt.step == hunt.Step.AIM, 5.0, "la ligne prête")
-	assert(not paused and game.fishing_taught and lesson.call() == null)
-	hunt.stop()
-	await until(func(): return not w.fishing, 5.0, "la fin de la pêche")
+## La première disquette : l'ordinateur la lit, le coffre rend la clé, et la clé ouvre le volcan.
+func papa() -> void:
+	# Le village est fait (tests/village_run.gd) : le marchand vient de donner la disquette.
+	game.give_lance()
 	game.catches = 1
+	game.stops["boutique"] = true
+	game.shop_gift = true
+	game.fishing_taught = true
+	game.gain("disquette_1")
 	game.changed.emit()
 	await process_frame
-	assert(step.call() == quests.Step.NONE and quests.active().is_empty() and not w.hud.compass.lead)
+	assert(quests.papa_step() == 2 and quests.saga_step() == 3 and not game.zone_open(1))
+	# La porte dit ce qu'elle attend.
+	var gates = w.get_node("Portes")
+	# Entre le centre et le Désert, pas de porte : c'est le sable qui arrête (canicule.gd).
+	assert(range(gates._shut.size()).all(func(i): return gates._shut[i] > 0 or i == 7) and gates._shut[0] == 1)
+	gates._touch(w.player, 0)
+	await until(func(): return talk.active, 4.0, "la porte fermée")
+	await chat([], func(): return w.player.controls_enabled, "la porte fermée")
+	assert(not game.zone_open(1))
+	await w.burrow.enter()
+	var den = w.interior
+	assert(den.pc._pc.prompt == "Insérer la disquette")
+	den.pc._use()
+	await until(func(): return talk.active, 8.0, "Papa parle")
+	assert(talk.speaker() == "Papa")
+	# On quitte au milieu : la vidéo reste à voir.
+	key("pause")
+	await until(func(): return not den.busy, 6.0, "quitter Papa")
+	assert(game.computer == game.SEEN and not talk.active and not paused)
+	den.pc._use()
+	await chat([], func(): return game.computer == game.WATCHED and not den.busy, "toute la vidéo")
+	assert(quests.papa_step() == 3 and den.pc._box.prompt == "Taper sur le coffre")
+	for i in den.pc.TAPS:
+		assert(not game.items.has("cle_scarabees"))
+		den.pc._knock()
+	await chat([], func(): return game.items.has("cle_scarabees") and not den.busy, "la clé")
+	assert(quests.papa_step() == 4 and w.player.visible and w.player.controls_enabled and not den.has_node("Obtained"))
+	await w.leave_room()
+	gates._touch(w.player, 0)
+	await until(func(): return talk.active, 6.0, "la porte s'ouvre")
+	await chat([], func(): return w.player.controls_enabled, "la porte s'ouvre")
+	assert(game.zones == {"volcan": true} and quests.papa_step() == 0 and gates._shut[0] == 0 and gates._shut[3] > 0)
+	# Les deux autres portes du volcan attendent leur propre tour de clé, même après avoir quitté ; la muraille reste.
+	assert(gates._shut[1] == 1 and gates._shut[2] == 1 and w.get_node("Muraille_volcan").visible)
+	game.load_profile()
+	assert(game.shut == {1: true, 2: true} and game.zones == {"volcan": true})
+	gates._touch(w.player, 2)
+	await until(func(): return talk.active, 6.0, "la deuxième porte s'ouvre")
+	await chat([], func(): return w.player.controls_enabled, "la deuxième porte s'ouvre")
+	assert(gates._shut[1] == 1 and gates._shut[2] == 0 and game.shut == {1: true})
+	assert(quests.active().is_empty() and not w.hud.compass.lead)
 
 
 ## Fishodex incomplet : trois questions, et le cordon reste en place. Complet : il s'ouvre.
 func bouncer() -> void:
 	assert(not game.office_open and not game.gps and quests.log_book().size() == 1)
-	assert(quests.saga_step() == 3)
+	assert(quests.saga_step() == 4)
 	await w._enter_casino()
 	var hall = w.interior
 	await stand(hall, Vector3(hall.DOOR.x, 0, -2.4))
@@ -313,8 +346,11 @@ func bouncer() -> void:
 	assert(root.get_camera_3d() == hall.eye and w.player.visible)
 	game._ensure_dex()
 	game.unlocked.fill(true)
+	game.bosses["croque_magma"] = 2
+	assert(not quests.office_ready())
+	game.story["disquette"] = 5
 	game.changed.emit()
-	assert(quests.active().size() == 1)
+	assert(quests.active().size() == 1 and quests.saga_step() == 9)
 	await stand(hall, Vector3(hall.DOOR.x, 0, -2.4))
 	key("interact")
 	await chat([2], func(): return game.office_open and not hall.lionel.talking, "le cordon")
@@ -380,8 +416,8 @@ func terminus() -> void:
 		return null
 	await chat([], func(): return row.call() != null, "la page du bus")
 	row.call().pressed.emit()
-	await chat([], func(): return game.ending_seen, "le départ")
-	assert(quests.log_book()[-1].state == quests.State.DONE and quests.saga_step() == quests.SAGA.size())
+	await chat([0], func(): return game.ending_seen, "le départ")
+	assert(quests.log_book()[-1].state == quests.State.DONE and quests.saga_step() == 11)
 	# La scène va jusqu'au bout : l'arbre, la route de nuit, l'autre terrier, les crédits, puis le choix du joueur.
 	var ending := func() -> Node:
 		for one in w.get_children():
@@ -403,7 +439,7 @@ func terminus() -> void:
 		await process_frame
 	assert(seen[-1] == root.get_node("Party").cast() and seen.count(seen[-1]) < seen.size())
 	await chat([], func(): return talk.active, "le client")
-	assert(talk._text.text == load("res://scripts/kin.gd").LIST[root.get_node("Party").cast()[0]].word)
+	assert(talk._text.text == load("res://scripts/textes.gd").one("lapins.mot", {}, root.get_node("Party").cast()[0]))
 	await chat([], func(): return scene.epilogue and scene.epilogue.has_node("Route/Voiture/GPS"), "le GPS du Don")
 	var gps: Node = scene.epilogue.get_node("Route/Voiture/GPS")
 	await chat([], func(): return gps.trip == 1.0, "la route tracée")

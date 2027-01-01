@@ -10,15 +10,18 @@ const RUNNERS := [
 	{"id": "requin_blanc", "name": "Mâchoire"},
 ]
 const PAYOUT := 3.6
-const TRACK := 640.0
+const TRACK := 608.0
+## Largeur de la colonne des noms, à gauche des couloirs.
+const NAMES := 182.0
 
 var lanes: Array[TextureRect] = []
-var _race_time := 0.0
+var pick := 0
+var _seats: Array[Button] = []
 
 
 func _ready() -> void:
 	super._ready()
-	header("Course de poissons", "Gagnant  x3,6")
+	header("Course de poissons", "Choisis ton poisson : s'il arrive premier, tu gagnes.")
 	var track := PanelContainer.new()
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color("2f7fa4")
@@ -32,35 +35,58 @@ func _ready() -> void:
 	rows.add_theme_constant_override("separation", 6)
 	track.add_child(rows)
 	for i in RUNNERS.size():
-		var lane := Control.new()
-		lane.custom_minimum_size = Vector2(TRACK + 150, 76)
+		# Tout le couloir est un bouton : on parie en cliquant sur son poisson.
+		var lane := Button.new()
+		lane.custom_minimum_size = Vector2(NAMES + TRACK + 150, 74)
+		lane.text = "  " + RUNNERS[i].name
+		lane.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lane.add_theme_font_size_override("font_size", 23)
+		lane.add_theme_stylebox_override("focus", Ink.focus_box())
+		lane.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		lane.pressed.connect(choose.bind(i))
 		lane.draw.connect(func():
-			lane.draw_line(Vector2(0, 75), Vector2(TRACK + 150, 75), Color(1, 1, 1, 0.25), 2.0)
-			lane.draw_line(Vector2(TRACK + 125, 0), Vector2(TRACK + 125, 76), Color.WHITE, 4.0))
+			for k in 6:
+				lane.draw_rect(Rect2(NAMES + TRACK + 122 + 8 * (k % 2), 4 + 11 * k, 8, 11), Color.WHITE)
+				lane.draw_rect(Rect2(NAMES + TRACK + 130 - 8 * (k % 2), 4 + 11 * k, 8, 11), Ink.DARK))
 		rows.add_child(lane)
-		var fish := TextureRect.new()
-		fish.texture = load("res://assets/textures/fish/%s.png" % RUNNERS[i].id)
-		fish.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		fish.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		fish.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		lane.add_child(fish)
-		fish.custom_minimum_size = Vector2(130, 76)
-		fish.size = Vector2(130, 76)
-		fish.position = Vector2(0, 1)
-		lanes.append(fish)
-	bet_bar()
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	body.add_child(row)
-	for i in RUNNERS.size():
-		var b := play_button(RUNNERS[i].name, 160)
-		b.pressed.connect(func(): race(i))
-		row.add_child(b)
-	footer()
+		_seats.append(lane)
+		var runner := TextureRect.new()
+		runner.texture = fish(RUNNERS[i].id)
+		runner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		runner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		runner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		runner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lane.add_child(runner)
+		runner.size = Vector2(116, 62)
+		runner.position = Vector2(NAMES, 6)
+		lanes.append(runner)
+	bet_bar("Départ !")
+	choose(0)
 
 
-func race(pick: int) -> void:
+## Le couloir choisi est doré, les autres sont de la couleur de l'eau.
+func choose(i: int) -> void:
+	if busy:
+		return
+	pick = i
+	for k in _seats.size():
+		var mine := k == pick
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			_seats[k].add_theme_stylebox_override(state, Ink.box(Ink.GOLD if mine else Color("4a9cc0") if state == "hover" else Color("2f7fa4"), Color("ffe14d") if mine else Color("256885"), 3, 0))
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			_seats[k].add_theme_color_override(state, Ink.DARK if mine else Color.WHITE)
+	say_promise()
+
+
+func promise() -> String:
+	return "Si %s arrive premier :  +%s \ue000" % [RUNNERS[pick].name, Ink.short(roundi(stake * PAYOUT) - stake)]
+
+
+func play() -> void:
+	race()
+
+
+func race() -> void:
 	if not take_stake():
 		return
 	Music.sfx("lever")
@@ -71,7 +97,7 @@ func race(pick: int) -> void:
 	for i in RUNNERS.size():
 		finish.append(4.0 if i == winner else randf_range(4.4, 5.4))
 	for f in lanes:
-		f.position.x = 0
+		f.position.x = NAMES
 	var t := 0.0
 	var done := false
 	while not done:
@@ -82,13 +108,11 @@ func race(pick: int) -> void:
 			var k := clampf(t / finish[i], 0.0, 1.0)
 			# Petits à-coups pour que la course reste incertaine.
 			var wobble := 0.05 * sin(t * (3.0 + i) + i * 1.7) * (1.0 - k) * k * 4.0
-			lanes[i].position.x = clampf(k + wobble, 0.0, 1.0) * TRACK
-			lanes[i].position.y = 1 + 3 * sin(t * 14.0 + i)
+			lanes[i].position.x = NAMES + clampf(k + wobble, 0.0, 1.0) * TRACK
+			lanes[i].position.y = 6 + 3 * sin(t * 14.0 + i)
 			if t < finish[i]:
 				done = false
 		if t > finish[winner] and info.text == "Et c'est parti !":
 			info.text = "%s gagne !" % RUNNERS[winner].name
 	var win := roundi(stake * PAYOUT) if pick == winner else 0
-	var message := "%s gagne !  " % RUNNERS[winner].name
-	message += ("Gagné ! +%s \ue000 net" % Ink.short(win - stake)) if win > 0 else ("Perdu, −%s \ue000" % Ink.short(stake))
-	settle(win, message)
+	settle(win, "%s arrive premier !" % RUNNERS[winner].name)

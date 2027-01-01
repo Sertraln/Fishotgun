@@ -41,10 +41,12 @@ func run() -> void:
 	await process_frame
 	game.profile = "user://coop_run_%d.cfg" % Time.get_ticks_usec()
 	game.load_profile()
+	game.zones = {"volcan": true, "glace": true, "ruche": true, "desert": true, "mine": true}
 	game.tutorial_done = true
+	game.shop_gift = true
 	game.arms = {"lance": 1}
 	game.weapon = "lance"
-	for id in ["boutique", "est", "ouest", "prairie", "volcan", "pied", "glacier"]:
+	for id in ["boutique", "volcan", "pied", "glacier", "ruche", "desert", "mine"]:
 		game.stops[id] = true
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await until(func(): return current_scene and current_scene.ready_to_play and not root.get_node("Transition").busy, 60.0, "l'accueil")
@@ -149,11 +151,10 @@ func fish_together() -> void:
 	for i in 3:
 		game.kits[i].baits = {"ver": 1} if i == 1 else {}
 		game.kits[i].bait = "ver"
-		game.kits[i].bag_slots = 3
 	game.kits[1].bag = [{"id": "crabe", "cm": 30, "mut": 0}, {"id": "crabe", "cm": 30, "mut": 0}]
 	var bank: Node3D = w.banks.filter(func(b): return b.lake == 4)[0]
 	for i in 3:
-		w.players[i].arrive(w._nearest_land(bank.global_position + Vector3(1.2 * i, 0, 0)) + Vector3.UP * 0.2, bank.global_position + Vector3(0, 0, 9), true)
+		w.players[i].arrive(w._nearest_land(bank.global_position + Vector3(1.2 * (i + 1), 0, 0)) + Vector3.UP * 0.2, bank.global_position + Vector3(0, 0, 9), true)
 	await until(func(): return [0, 1].all(func(i): return w._shoals[i].holds(w.players[i])), 4.0, "l'eau à portée")
 	await press(11, JOY_BUTTON_X)
 	assert(w.players[1].fishing and not w.fishing and w.hunts.size() == 1)
@@ -172,7 +173,7 @@ func fish_together() -> void:
 	hunt.forced = 0
 	await press(11, JOY_BUTTON_A)
 	assert(pal.step == pal.Step.CAST and mine.step == mine.Step.AIM and pal.used == "ver")
-	mine._cast(mine._landing(mine._pointer()))
+	mine._cast(mine._landing(mine._mouse))
 	assert(mine.used == load("res://scripts/baits.gd").FREE and not game.kits[1].baits.get("ver", 0))
 	# Une scène arrête tout le monde : la pêche attend, puis reprend sans rendre ses pattes au pêcheur.
 	w.players[2].set_controls_enabled(true, true)
@@ -202,12 +203,19 @@ func fish_together() -> void:
 	game.save()
 	game.load_profile()
 	assert(game.kits[0].bag.size() == 1 and game.kits[1].bag.size() == 3 and game.kits[1].bait != "ver")
-	# Vendre le poisson de P2 remplit la bourse de P2, et d'elle seule.
-	var purses: Array = game.kits.map(func(kit): return kit.scales)
+	# Le poisson de P2 quitte le sac de P2 et remplit la bourse de tous ; à trois, une prise y vaut un peu moins.
+	var purse: int = game.scales
 	w.player = w.players[1]
 	var worth: int = game.price(game.bag[2])
 	game.sell(2)
-	assert(game.kits[1].scales == purses[1] + worth and game.kits[0].scales == purses[0] and game.kits[1].bag.size() == 2)
+	assert(game.scales == purse + worth and game.kits[0].bag.size() == 1 and game.kits[1].bag.size() == 2)
+	assert(is_equal_approx(game.share(), 0.45) and game.price({"id": "sardine", "cm": 35, "mut": 0}) == 32)
+	# P2 améliore la lance : elle monte pour tous. Il achète l'arc : P1 l'a aussi, mais garde la sienne en main.
+	game.scales = 100000
+	for i in 4:
+		game.upgrade("lance")
+	game.upgrade("arc")
+	assert(game.arms == {"lance": 5, "arc": 1} and game.kits[1].weapon == "arc" and game.kits[0].weapon == "lance")
 	w.player = w.players[0]
 	await until(func(): return w.split._k == 0.0, 8.0, "tous ensemble après la pêche")
 

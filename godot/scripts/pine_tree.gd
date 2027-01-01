@@ -16,9 +16,11 @@ func _ready() -> void:
 	body.mesh = pine_mesh
 	add_child(body)
 	Toon.apply(self)
+	# Ses teintes fondues en une seule passe : il y a des centaines de sapins.
+	Toon.melt(self)
 	# Matériaux propres aux sapins : ils laissent voir le lapin quand ils passent devant lui.
 	if _leaves.is_empty():
-		for s in pine_mesh.get_surface_count():
+		for s in body.mesh.get_surface_count():
 			var own := body.get_surface_override_material(s).duplicate() as ShaderMaterial
 			own.set_shader_parameter("see_through", true)
 			_leaves.append(own)

@@ -1,7 +1,7 @@
 extends Node
 ## Le multi en ligne : un joueur héberge (P1), les autres le rejoignent avec un code, d'ordinateur à ordinateur.
-## Chacun joue sa propre partie, dans son propre village : on ne partage que l'heure, le temps qu'il fait, et la
-## vue des autres (pals.gd). Personne ne peut donc abîmer la sauvegarde de personne.
+## On joue tous dans la partie de P1 : ses zones, son histoire, sa bourse et ses armes sont à tout le monde (Game.COMMON).
+## Chacun garde son sac, ses appâts et sa pêche. Seul P1 enregistre l'avancée : la partie des autres ne bouge pas.
 ##
 ## Le code cache l'adresse de P1 et sa porte. Trois façons d'entrer, de la plus simple à la moins simple :
 ## 1. sur le même réseau, on trouve P1 en l'appelant à la cantonade ;
@@ -18,7 +18,7 @@ signal failed(why: String)
 signal stuck(back: String)
 signal started
 
-const VERSION := 4
+const VERSION := 6
 const PORT := 24816
 ## Si la porte est prise, on essaie les suivantes.
 const DOORS := 8
@@ -307,6 +307,8 @@ func leave() -> void:
 		_ear.close()
 		_ear = null
 	var had := on()
+	sync()
+	_agreed = {}
 	team.clear()
 	scene = ""
 	moves.clear()
@@ -336,6 +338,10 @@ func _gone(peer: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_since -= delta
+	if _since <= 0.0:
+		_since = EVERY
+		sync()
 	if hosting() and reach == "retour":
 		var out := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
 		# La box oublie une porte qui ne sert pas : un petit signe de temps en temps.
@@ -421,9 +427,10 @@ func _hello(version: int, who: Dictionary) -> void:
 		return
 	var one := {"peer": peer, "name": "", "hero": 0, "chosen": false, "ready": false, "scene": ""}
 	one.merge(_clean(who), true)
-	# Au choix du lapin, chacun part d'un petit différent.
+	# C'est l'histoire de P1 qu'on joue : si elle est commencée, on y entre directement, avec un lapin à soi.
+	one.chosen = team[0].chosen
 	var taken := team.map(func(other): return other.hero)
-	if not one.chosen and one.hero in taken:
+	if one.hero in taken:
 		one.hero = range(4).filter(func(h): return not h in taken)[0]
 	team.append(one)
 	_share()
@@ -460,6 +467,90 @@ func settle() -> void:
 	settled.emit()
 
 
+# --- La partie de P1 -------------------------------------------------------------------------
+
+## Tous les combien on se dit ce qui a changé (secondes).
+const EVERY := 0.2
+var _since := 0.0
+## L'avancée telle qu'on se l'est dite la dernière fois : ce qui en diffère reste à dire.
+var _agreed := {}
+
+
+## J'entre dans la partie de P1 : j'attends qu'il me dise où il en est. Faux s'il est parti entre-temps.
+func follow() -> bool:
+	_ask.rpc_id(1)
+	while on() and not Game.guest:
+		await get_tree().process_frame
+	return on()
+
+
+## Dit aux autres ce qui a changé ici. Pendant une scène vécue ensemble, on attend la fin : chacun y reçoit la même chose
+## de son côté, et l'apprendre trop tôt la ferait sauter à ceux qui la regardent.
+func sync() -> void:
+	if not on() or scene or not (hosting() or Game.guest) or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	var now := Game.common()
+	if _agreed.is_empty():
+		_agreed = now
+		return
+	var news := Common.diff(_agreed, now)
+	_agreed = now
+	if news and hosting():
+		_news.rpc(news)
+	elif news:
+		_news.rpc_id(1, news)
+
+
+@rpc("any_peer", "reliable")
+func _ask() -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if not hosting() or not team.any(func(one): return one.peer == peer):
+		return
+	sync()
+	# Au milieu d'une scène, le dernier état dit : la suite arrivera avec les autres nouvelles.
+	_state.rpc_id(peer, _agreed if _agreed else Game.common(), Game.day)
+
+
+@rpc("authority", "reliable")
+func _state(all: Dictionary, today: int) -> void:
+	if Game.guest:
+		return
+	var mine := seat()
+	# Sur une partie vierge : une clé qui manque ou de travers y reste à sa valeur de départ.
+	var blank: Node = Game.get_script().new()
+	var clean: Dictionary = blank.common()
+	blank.free()
+	clean.scales = 0
+	Common.merge(clean, all)
+	Party.give(0, team[mine].hero)
+	Game.visit(clean, maxi(1, today))
+	_agreed = clean
+	if team[0].chosen:
+		tell({"chosen": true})
+
+
+@rpc("any_peer", "reliable")
+func _news(news: Dictionary) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if hosting():
+		if not team.any(func(one): return one.peer == from):
+			return
+	elif from != 1 or not Game.guest:
+		return
+	if _agreed.is_empty():
+		_agreed = Game.common()
+	# Des deux côtés : ce que je n'ai pas encore dit reste à dire.
+	Common.merge(_agreed, news)
+	var now := Game.common()
+	Common.merge(now, news)
+	Game.follow_common(now)
+	if hosting():
+		Game.save_soon()
+		for one in team:
+			if not one.peer in [1, from]:
+				_news.rpc_id(one.peer, news)
+
+
 # --- Une scène ensemble ----------------------------------------------------------------------
 
 ## La scène que je regarde avec d'autres : « intro », ou « lance:12 » quand le joueur 12 l'a lancée.
@@ -494,7 +585,7 @@ func invite(what: String) -> void:
 
 
 ## Attend que tous ceux qui commencent leur histoire soient là, pour la vivre en même temps.
-func gather(what: String, limit := 25.0) -> void:
+func gather(what: String, limit := 45.0) -> void:
 	enter(what)
 	var end := Time.get_ticks_msec() + int(limit * 1000.0)
 	while scene and Time.get_ticks_msec() < end and missing():
@@ -566,6 +657,11 @@ func _cut(what: String, at: int) -> void:
 func _call(what: String) -> void:
 	if scene == "":
 		called.emit(what.left(24))
+	elif page < 0 and scene != what and scene.get_slice(":", 0) == what.get_slice(":", 0):
+		# Deux joueurs l'ont lancée en même temps : tous suivent celle du mieux placé dans l'équipe.
+		var rank := func(peer: int) -> int: return team.find_custom(func(one): return one.peer == peer)
+		if rank.call(multiplayer.get_remote_sender_id()) < rank.call(multiplayer.get_unique_id()):
+			enter(what.left(24))
 
 
 # --- En jeu ----------------------------------------------------------------------------------
@@ -598,6 +694,13 @@ func fight(what: String, data: Array) -> void:
 
 
 signal caught(who: int, fish: int)
+
+## Un ami claque des dents : son onde montre aussi le décor chez nous.
+@rpc("any_peer", "unreliable")
+func clap(at: Vector3) -> void:
+	if at.is_finite():
+		get_tree().call_group("echo", "ping", at)
+
 
 @rpc("any_peer", "reliable")
 func boast(fish: int) -> void:

@@ -1,7 +1,9 @@
+@tool
 class_name Toon
 extends RefCounted
 ## Convertit les matériaux importés (.glb) vers le matériau "toon" du jeu
 ## (ombrage doux et monde en rouleau). Un même matériau d'origine n'est converti qu'une fois.
+## « @tool » : les vues de tools/apercu.gd s'en servent dans l'éditeur.
 
 ## Contour général : noir, à peine réchauffé.
 const INK := Color("0d0a0c")
@@ -10,7 +12,10 @@ const INK := Color("0d0a0c")
 const CHARACTERS := 1 << 1
 
 static var _cache := {}
+static var _melted := {}
 static var _shader: Shader = preload("res://shaders/toon_object.gdshader")
+## Les matières vivantes, reconnues à leur nom dans le modèle : tools/byzzance.py et tools/scarabourg.py les posent.
+const ALIVE := {"miel": preload("res://shaders/miel_vif.gdshader"), "lave": preload("res://shaders/lave_vive.gdshader")}
 
 
 static func apply(root: Node) -> void:
@@ -32,11 +37,15 @@ static func apply(root: Node) -> void:
 
 
 static func to_toon(src: Material) -> Material:
-	if src is ShaderMaterial and (src as ShaderMaterial).shader in [_shader, preload("res://shaders/glass.gdshader")]:
+	if src is ShaderMaterial and (src as ShaderMaterial).shader in [_shader, preload("res://shaders/glass.gdshader")] + ALIVE.values():
 		return src
 	if _cache.has(src):
 		return _cache[src]
 	var m := ShaderMaterial.new()
+	if ALIVE.has(src.resource_name):
+		m.shader = ALIVE[src.resource_name]
+		_cache[src] = m
+		return m
 	# Couleur transparente : du vrai verre (la découpe nette du toon l'effacerait).
 	if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_color.a < 0.99:
 		m.shader = preload("res://shaders/glass.gdshader")
@@ -57,6 +66,50 @@ static func to_toon(src: Material) -> Material:
 			m.set_shader_parameter("alpha_cut", maxf(b.alpha_scissor_threshold, 0.5))
 	_cache[src] = m
 	return m
+
+
+## Un modèle de dix couleurs unies est affiché en dix morceaux, vingt avec le contour, trente avec les ombres. On fond ces
+## morceaux en un seul, où chaque sommet garde sa couleur. À appeler entre apply et outline.
+static func melt(root: Node) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var count := mi.mesh.get_surface_count() if mi.mesh and not mi.skin else 0
+		if count < 2 or not range(count).all(func(s: int) -> bool: return _plain(mi.get_active_material(s))):
+			continue
+		if not _melted.has(mi.mesh):
+			var pieces := range(count).map(func(s: int) -> Array:
+				return [mi.mesh, Transform3D.IDENTITY, mi.get_active_material(s).get_shader_parameter("albedo_col"), s])
+			var coat := ShaderMaterial.new()
+			coat.shader = _shader
+			coat.set_shader_parameter("use_vertex_color", true)
+			_melted[mi.mesh] = [Props.light([Props.melted(pieces)]), coat]
+		var made: Array = _melted[mi.mesh]
+		mi.mesh = made[0]
+		mi.set_surface_override_material(0, made[1])
+
+
+## Ce qui éclaire dans un modèle (« Lueur » : fenêtres, lave, feu) garde sa couleur la nuit. Entre apply et outline.
+## « cold » : la lave l'alimente, il faiblit quand le volcan est malade (cendres.gd).
+static func glow(root: Node, cold := false) -> void:
+	for mi: MeshInstance3D in root.find_children("Lueur*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(s, lit(mi.get_active_material(s), cold))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func lit(paint: ShaderMaterial, cold := false) -> ShaderMaterial:
+	if not _cache.has(paint):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/prop_neon_opaque.gdshader")
+		m.set_shader_parameter("albedo_tex", paint.get_shader_parameter("albedo_tex"))
+		m.set_shader_parameter("cold", 1.0 if cold else 0.0)
+		_cache[paint] = m
+	return _cache[paint]
+
+
+## Une couleur unie, sans rien d'autre.
+static func _plain(paint: Material) -> bool:
+	return paint is ShaderMaterial and paint.shader == _shader and not paint.get_shader_parameter("use_tex") \
+		and not paint.get_shader_parameter("use_vertex_color") and not paint.get_shader_parameter("alpha_cut")
 
 
 ## Contour de dessin animé, comme celui du Fishobus : pour les personnages et ce qu'on peut toucher.

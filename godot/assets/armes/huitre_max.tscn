@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/armes/huitre_max.glb" id="1_wnva5"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_hnk3y"]
+
+[sub_resource type="Animation" id="Animation_x8bbm"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/Canons:rotation")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.48, 1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 9.424778, 0), Vector3(0, 12.566371, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_vo2f6"]
+_data = {
+&"tir": SubResource("Animation_x8bbm")
+}
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qumrb"]
+render_priority = 0
+shader = ExtResource("2_hnk3y")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_pnfg0"]
+material = SubResource("ShaderMaterial_qumrb")
+size = Vector2(0.3, 0.3)
+
+[sub_resource type="Curve" id="Curve_t2g4o"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_icjr7"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.84705883, 0.9411765, 1, 0.65882355, 0.9411765, 0.8784314, 1)
+
+[node name="HuitreMax" type="Node3D" unique_id=1691234269]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1010286443 instance=ExtResource("1_wnva5")]
+
+[node name="Bouche" type="Marker3D" parent="." unique_id=546613965]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.2, -0.12)
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=512580933]
+libraries/ = SubResource("AnimationLibrary_vo2f6")
+
+[node name="Eclats" type="CPUParticles3D" parent="." unique_id=2404790 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -0.75)
+cast_shadow = 0
+amount = 4
+lifetime = 2.0
+preprocess = 2.0
+local_coords = true
+mesh = SubResource("QuadMesh_pnfg0")
+emission_shape = 3
+emission_box_extents = Vector3(0.8, 1, 0.25)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_t2g4o")
+color_ramp = SubResource("Gradient_icjr7")

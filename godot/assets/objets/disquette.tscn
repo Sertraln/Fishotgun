@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/disquette.glb" id="1_8f7xc"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_7q561"]
+[ext_resource type="FontFile" path="res://assets/font/FishoFont.ttf" id="3_vha85"]
+
+[sub_resource type="Animation" id="Animation_31r7l"]
+length = 3.2
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Modele/Volet:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.5, 1.62, 2.75, 2.84, 2.9, 3.2),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(-0.112, 0, 0), Vector3(-0.112, 0, 0), Vector3(0.006, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Modele:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1.58, 1.68, 1.82, 2.8, 2.88, 3.05, 3.2),
+"transitions": PackedFloat32Array(-1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7, -1.7),
+"update": 0,
+"values": [Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0.035), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, -0.045), Vector3(0, 0, 0), Vector3(0, 0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_o1ojt"]
+_data = {
+&"volet": SubResource("Animation_31r7l")
+}
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_anj0d"]
+render_priority = 0
+shader = ExtResource("2_7q561")
+shader_parameter/shape = 0
+
+[sub_resource type="QuadMesh" id="QuadMesh_gp0dp"]
+material = SubResource("ShaderMaterial_anj0d")
+size = Vector2(0.05, 0.05)
+
+[sub_resource type="Curve" id="Curve_fxsdx"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.15, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_q64th"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(1, 0.9647059, 0.8156863, 1, 0.56078434, 0.8156863, 1, 1, 0.41960785, 0.5764706, 0.8392157, 0)
+
+[node name="Disquette" type="Node3D" unique_id=1224928643]
+
+[node name="Modele" type="Node3D" parent="." unique_id=911628413 instance=ExtResource("1_8f7xc")]
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1647493987]
+libraries/ = SubResource("AnimationLibrary_o1ojt")
+autoplay = &"volet"
+
+[node name="Souvenirs" type="CPUParticles3D" parent="." unique_id=2068061092 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+cast_shadow = 0
+amount = 9
+lifetime = 1.8
+preprocess = 1.8
+local_coords = true
+mesh = SubResource("QuadMesh_gp0dp")
+emission_shape = 3
+emission_box_extents = Vector3(0.18, 0.03, 0.05)
+direction = Vector3(0, 1, 0)
+spread = 18.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.12
+initial_velocity_max = 0.3
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_fxsdx")
+color_ramp = SubResource("Gradient_q64th")
+
+[node name="Mots" type="Label3D" parent="." unique_id=1180739184]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.018, 0.021, -0.0462)
+pixel_size = 0.0010625
+double_sided = false
+alpha_cut = 1
+modulate = Color(1, 0.9647059, 0.8862745, 1)
+text = "Pour mes petits"
+font = ExtResource("3_vha85")
+font_size = 64
+outline_size = 0
+
+[node name="Numero" type="Label3D" parent="." unique_id=2013184075]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.24, -0.105, -0.0462)
+pixel_size = 0.00128125
+double_sided = false
+alpha_cut = 1
+modulate = Color(0.18431373, 0.24705882, 0.47843137, 1)
+text = "N° 1"
+font = ExtResource("3_vha85")
+font_size = 64
+outline_size = 0

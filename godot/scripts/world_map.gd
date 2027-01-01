@@ -30,7 +30,7 @@ func open(explorer: CharacterBody3D, marker: Node3D, outside: Variant) -> void:
 	chart.mouse_filter = MOUSE_FILTER_STOP
 	chart.zoom = 1.35
 	chart.follow(explorer, marker, outside)
-	chart.scale_m = chart.size.x / Trails.SPAN * chart.zoom
+	chart.scale_m = chart.size.x / Chart.VIEW * chart.zoom
 	chart.focus = chart.player_pos
 	chart.pan(Vector2.ZERO)
 	chart.picked.connect(_show)

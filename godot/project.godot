@@ -41,6 +41,7 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/vsync/vsync_mode=2
 mouse_cursor/custom_image="res://assets/ui/souris.png"
 mouse_cursor/custom_image_hotspot=Vector2(2, 2)
 
@@ -67,11 +68,19 @@ day_tint={
 "type": "color",
 "value": Color(1, 1, 1, 1)
 }
+mirror_eyes={
+"type": "mat4",
+"value": Projection(0, -9999, 0, 0, 0, -9999, 0, -9999, 0, -9999, 0, 0, 0, -9999, 0, 0)
+}
 world_curve={
 "type": "float",
 "value": 0.0012
 }
 night_amount={
+"type": "float",
+"value": 0.0
+}
+soot={
 "type": "float",
 "value": 0.0
 }

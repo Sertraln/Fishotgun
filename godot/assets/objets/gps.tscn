@@ -1,0 +1,125 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/gps.glb" id="1_lqf36"]
+[ext_resource type="Shader" path="res://shaders/halo.gdshader" id="2_ad308"]
+[ext_resource type="Shader" path="res://shaders/toon_object.gdshader" id="3_drrub"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kgyi0"]
+render_priority = 0
+shader = ExtResource("2_ad308")
+shader_parameter/tint = Color(0.5529412, 0.9411765, 0.7529412, 1)
+shader_parameter/strength = 0.2
+shader_parameter/grain = null
+shader_parameter/pulse = 0.0
+shader_parameter/back = 0.595
+
+[sub_resource type="QuadMesh" id="QuadMesh_pbs66"]
+size = Vector2(1.7, 1.7)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ds8al"]
+render_priority = 0
+shader = ExtResource("2_ad308")
+shader_parameter/tint = Color(1, 0.6901961, 0.22745098, 1)
+shader_parameter/strength = 0.8
+shader_parameter/grain = null
+shader_parameter/pulse = 1.0
+shader_parameter/back = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_kv0jn"]
+size = Vector2(0.62, 0.62)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pxmr6"]
+render_priority = 0
+shader = ExtResource("3_drrub")
+shader_parameter/albedo_col = Color(1, 0.3529412, 0.2901961, 1)
+shader_parameter/use_tex = null
+shader_parameter/use_vertex_color = false
+shader_parameter/alpha_cut = null
+shader_parameter/uv_scale = Vector3(1, 1, 1)
+shader_parameter/uv_offset = Vector3(0, 0, 0)
+shader_parameter/shade = null
+shader_parameter/covered = null
+shader_parameter/skin = null
+shader_parameter/skin_grain = null
+shader_parameter/stone = null
+shader_parameter/stone_depth = null
+shader_parameter/wood = null
+shader_parameter/snow = null
+shader_parameter/snow_tip = null
+shader_parameter/see_through = null
+shader_parameter/shy = null
+shader_parameter/shy_near = null
+shader_parameter/breeze = null
+
+[sub_resource type="SphereMesh" id="SphereMesh_hubeb"]
+radius = 0.027
+height = 0.03
+radial_segments = 10
+rings = 5
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_isbe3"]
+render_priority = 0
+shader = ExtResource("2_ad308")
+shader_parameter/tint = Color(1, 0.41568628, 0.3529412, 1)
+shader_parameter/strength = 1.7
+shader_parameter/grain = 10.0
+shader_parameter/pulse = 1.0
+shader_parameter/back = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_j80ol"]
+size = Vector2(0.2, 0.2)
+
+[sub_resource type="Animation" id="Animation_8uqgo"]
+length = 5.832352941176471
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Bus:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.47058824, 0.9411765, 1.5882353, 2.2941177, 2.9411764, 3.4117646, 4, 4.882353, 5.782353),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0.13316667, -0.12583333, -0.114), Vector3(0.13316667, -0.035166666, -0.114), Vector3(0.0425, -0.035166666, -0.114), Vector3(0.0425, 0.0895, -0.114), Vector3(-0.0935, 0.0895, -0.114), Vector3(-0.0935, 0.21416667, -0.114), Vector3(-0.0028333333, 0.21416667, -0.114), Vector3(-0.0028333333, 0.3275, -0.114), Vector3(-0.17283334, 0.3275, -0.114), Vector3(-0.17283334, 0.3275, -0.114)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_pv557"]
+_data = {
+&"trajet": SubResource("Animation_8uqgo")
+}
+
+[node name="Gps" type="Node3D" unique_id=527744335]
+
+[node name="Modele" type="Node3D" parent="." unique_id=1328859910 instance=ExtResource("1_lqf36")]
+
+[node name="Halo" type="MeshInstance3D" parent="." unique_id=719217648 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.115, -0.05)
+material_override = SubResource("ShaderMaterial_kgyi0")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_pbs66")
+
+[node name="Voyant" type="MeshInstance3D" parent="." unique_id=948451789 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, 1, -0.03)
+material_override = SubResource("ShaderMaterial_ds8al")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_kv0jn")
+
+[node name="Bus" type="MeshInstance3D" parent="." unique_id=673981879]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_pxmr6")
+mesh = SubResource("SphereMesh_hubeb")
+
+[node name="Terminus" type="MeshInstance3D" parent="." unique_id=746232987 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.17283334, 0.3275, -0.124)
+material_override = SubResource("ShaderMaterial_isbe3")
+cast_shadow = 0
+extra_cull_margin = 2.0
+mesh = SubResource("QuadMesh_j80ol")
+
+[node name="Vie" type="AnimationPlayer" parent="." unique_id=1326623406]
+libraries/ = SubResource("AnimationLibrary_pv557")
+autoplay = &"trajet"

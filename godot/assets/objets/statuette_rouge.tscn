@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/objets/statuette_rouge.glb" id="1_6fpx5"]
+[ext_resource type="Shader" path="res://shaders/grain.gdshader" id="2_qpkqm"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_884no"]
+render_priority = 0
+shader = ExtResource("2_qpkqm")
+shader_parameter/shape = 3
+
+[sub_resource type="QuadMesh" id="QuadMesh_25vni"]
+material = SubResource("ShaderMaterial_884no")
+size = Vector2(0.17, 0.17)
+
+[sub_resource type="Curve" id="Curve_0iret"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.4, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_qkp85"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 0.6901961, 0.627451, 1)
+
+[node name="StatuetteRouge" type="Node3D" unique_id=408400473]
+
+[node name="Modele" type="Node3D" parent="." unique_id=466467739 instance=ExtResource("1_6fpx5")]
+
+[node name="Eclats" type="CPUParticles3D" parent="." unique_id=314544402 groups=["effet"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+cast_shadow = 0
+amount = 2
+lifetime = 1.2
+preprocess = 1.2
+local_coords = true
+mesh = SubResource("QuadMesh_25vni")
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0.36, 0.26)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+gravity = Vector3(0, 0, 0)
+scale_amount_min = 0.55
+scale_amount_curve = SubResource("Curve_0iret")
+color_ramp = SubResource("Gradient_qkp85")

@@ -8,11 +8,6 @@ const TITLE := "Mamie"
 const PITCH := 0.82
 const SIZE := 0.93
 const WOOL := Color("e08cab")
-const QUESTIONS: PackedStringArray = [
-	"Parle-moi de Papa et Maman.",
-	"D'où il vient, ce Fishodex ?",
-	"Raconte quand on était petits !",
-	"Rien. À tout à l'heure, Mamie."]
 
 var world: Node3D
 ## Son visage et sa tête (alive.gd).
@@ -179,39 +174,41 @@ func feel(eyes := "open", mouth := "own") -> void:
 
 ## Ce qu'elle dit en levant le nez de son tricot : cela suit l'aventure.
 static func hello() -> String:
+	if Retour.done():
+		return Textes.one("mamie.sept_assiettes")
 	if Game.ending_seen:
-		return "J'ai rêvé d'un bus dans un sapin… Reste un peu près du feu, tu veux ?"
+		return Textes.one("mamie.apres_la_fin")
 	if Game.gps:
-		return "Tu as trouvé la route ? Pour de bon ? … Attends, je pose mes aiguilles."
+		return Textes.one("mamie.route_trouvee")
+	if Game.computer == Game.WATCHED and Game.items.has("disquette_%d" % (maxi(int(Game.story.get("disquette", 0)), 1) + 1)):
+		return Textes.one("mamie.disquette")
 	if Game.dex_complete():
-		return "Complet, tu dis ? Il ne reste plus qu'à trouver la route."
+		return Textes.one("mamie.livre_complet")
 	if Game.unlocked.has(true):
-		return "%d poisson%s dans le Fishodex ! Ton père va vouloir tous les voir." % [Game.unlocked.count(true), "s" if Game.unlocked.count(true) > 1 else ""]
-	return "Déjà de retour ? Viens te réchauffer cinq minutes."
+		return Textes.one("mamie.livre_en_cours", {"combien": "%d poisson%s" % [Game.unlocked.count(true), "s" if Game.unlocked.count(true) > 1 else ""]})
+	return Textes.one("mamie.bonjour")
 
 
 ## Une longue conversation. Rend vrai si elle doit raconter l'enfance (intro.gd).
 func talk_to() -> bool:
 	_actor.converse()
 	feel("happy")
-	await Dialogue.say(TITLE, [hello()], PITCH)
+	await Dialogue.say(TITLE, PackedStringArray([hello()]) + Soir.word("mamie"), PITCH)
 	feel()
 	var asked := -1
 	while true:
-		asked = await Dialogue.ask(TITLE, "Qu'est-ce qui te trotte entre les oreilles ?", QUESTIONS, PITCH)
+		asked = await Dialogue.ask(TITLE, Textes.question("mamie.questions"), Textes.answers("mamie.questions"), PITCH)
 		if asked == 0:
 			await _parents()
 		elif asked == 1:
 			feel("sad", "own")
-			await Dialogue.say(TITLE, [
-				"Il est tombé d'une voiture noire, la nuit où ils ont disparu. Elle roulait déjà quand je suis sortie.",
-				"Je ne l'ai jamais ouvert, il n'est pas à moi. Mais le dos, dix-huit ans que je le relis. Le paradis, je n'y crois pas trop. Mais le Terminus, c'est notre seule piste."], PITCH)
+			await Dialogue.say(TITLE, Textes.lines("mamie.fishodex"), PITCH)
 			feel()
 		else:
 			break
 	feel("happy")
 	if asked != 2:
-		await Dialogue.say(TITLE, ["File, va. Et mange ta soupe avant qu'elle ne devienne un gâteau."], PITCH)
+		await Dialogue.say(TITLE, Textes.lines("mamie.au_revoir"), PITCH)
 	feel()
 	_actor.release()
 	return asked == 2
@@ -221,14 +218,10 @@ func talk_to() -> bool:
 func _parents() -> void:
 	if Game.gps:
 		feel("wide", "o")
-		await Dialogue.say(TITLE, [
-			"Cet appareil montre le Terminus ? Alors ne traîne pas. Va les chercher.",
-			"Et dis-leur que je garde la soupe au chaud. Depuis dix-huit ans."], PITCH)
-		await Dialogue.say("Le tricot", ["Onze mailles viennent de tomber."], 0.8)
+		await Dialogue.say(TITLE, Textes.lines("mamie.parents_route"), PITCH)
+		await Dialogue.say("Le tricot", Textes.lines("mamie.tricot"), 0.8)
 	else:
 		feel("sad", "own")
-		await Dialogue.say(TITLE, [
-			"Ton père chantait faux, et ta mère chantait plus fort pour le couvrir. On les entendait depuis l'étang.",
-			"Ils ne seraient jamais partis sans vous. Ça, j'en suis sûre. Le reste, je me le demande encore."], PITCH)
-		await Dialogue.say("Le coussin", ["Un coin de vieille photo en dépasse : Papa et Maman, devant le casino."], 0.8)
+		await Dialogue.say(TITLE, Textes.lines("mamie.parents"), PITCH)
+		await Dialogue.say("Le coussin", Textes.lines("mamie.coussin"), 0.8)
 	feel()

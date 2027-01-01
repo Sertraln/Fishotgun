@@ -3,12 +3,11 @@ extends Node3D
 ## Le nuage où dépose la Théière (geyser.gd) : un œuf de phénix dans son nid, la boîte aux lettres de la cousine de
 ## Scarabienvenue, et toute la carte à ses pieds. Pour redescendre, il suffit de sauter : on plane (player.gd).
 
+const CLOUD := preload("res://assets/models/nuage.glb")
 const ABOVE := 27.0
 ## Décalé vers le lac : la colonne passe à côté.
 const ASIDE := Vector3(0.0, 0.0, 12.5)
 const WIDE := 6.4
-const LETTER := ["« Chers tous, ici tout va bien. On voit la maison. Elle est toute petite. Vous aussi. »",
-	"« Quelqu'un a laissé tomber un œuf, je l'ai mis dans un nid. Il ronfle. Bises, votre cousine. P.-S. : je ne sais plus comment on descend. »"]
 
 var world: Node3D
 
@@ -18,39 +17,43 @@ func plant(w: Node3D, spring: Vector3) -> void:
 	world = w
 	w.add_child(self)
 	global_position = spring + Vector3.UP * ABOVE + ASIDE
-	var fluff := Node3D.new()
-	add_child(fluff)
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 4
-	for i in 30:
-		var a := i * 2.4
-		var out := WIDE * sqrt((i + 0.5) / 30.0)
-		var size := dice.randf_range(3.0, 4.4)
-		# Le dessus reste à plat : on y marche.
-		Props.part(fluff, "ball", Vector3(cos(a) * out, -size * 0.36, sin(a) * out), Vector3(size, size * 0.72, size), Color("ffffff") if i % 4 else Color("e6f1fb"))
-	Props.part(fluff, "drum", Vector3(0, -0.45, 0), Vector3(WIDE * 1.9, 0.9, WIDE * 1.9), Color("ffffff"))
-	# Des bourrelets au bord, pour savoir où il s'arrête.
-	for i in 13:
-		var a := TAU * i / 13.0
-		if absf(angle_difference(a, -PI / 2.0)) < 0.3:
-			continue
-		var size := dice.randf_range(1.1, 1.7)
-		Props.part(fluff, "ball", Vector3(cos(a) * (WIDE + 0.3), 0.05, sin(a) * (WIDE + 0.3)), Vector3.ONE * size, Color("ffffff"))
-	Props.batch(fluff)
-	for one: GeometryInstance3D in fluff.find_children("*", "GeometryInstance3D", true, false):
+	var puff: Node3D = CLOUD.instantiate()
+	add_child(puff)
+	for one: MeshInstance3D in puff.find_children("*", "MeshInstance3D", true, false):
+		var coat: ShaderMaterial
+		# Des flocons au bord, de plus en plus rares ; puis le nuage lui-même.
+		for fluff: float in [0.34, 0.16, 0.0]:
+			var paint := ShaderMaterial.new()
+			paint.shader = preload("res://shaders/nuage.gdshader")
+			paint.set_shader_parameter("fluff", fluff)
+			paint.next_pass = coat
+			coat = paint
+		one.material_override = coat
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		one.extra_cull_margin = 40.0
+	# De petits nuages qui passent autour, lentement.
+	w.volcano._puffs("CloudWisps", 22, {"period": 11.0, "rise": 0.8, "drift": 1.5, "wind": Vector2(-3.4, 1.2), "sizes": Vector2(1.0, 3.2), "young": Color(1, 1, 1, 0.62), "old": Color(0.86, 0.94, 1.0, 0.2)},
+		func(dice: RandomNumberGenerator) -> Vector3: return global_position + Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * dice.randf_range(7.0, 10.0) + Vector3.DOWN * dice.randf_range(0.8, 4.0))
 	var body := Props.obstacle(self)
 	var flat := CylinderShape3D.new()
 	flat.radius = WIDE + 0.6
 	flat.height = 1.0
 	Props._fit(body, flat, Vector3.DOWN * 0.5)
+	# Les deux grosses tours de nuage, au fond (tools/scarabourg.py).
+	Props.pillar(self, Vector3(4.9, 0, -3.6), 1.9, 5.0)
+	Props.pillar(self, Vector3(-5.8, 0, -3.0), 1.2, 3.0)
 	var bed: Node3D = Phoenix.NEST.instantiate()
 	add_child(bed)
-	bed.position = Vector3(2.4, 0.0, 2.9)
+	bed.position = Vector3(2.4, 0.08, 2.9)
 	bed.scale = Vector3.ONE * 1.05
 	Toon.apply(bed)
+	Toon.melt(bed)
 	Toon.outline(bed, 3.0)
 	(w.get_node("Phoenix") as Phoenix).hide_egg("nuage", bed.global_position + Vector3.UP * 0.46, 1.9)
+	for spot: Array in [[Vector3(2.4, 0.05, 2.9), 3.0], [Vector3(-2.9, 0.05, 2.2), 1.3]]:
+		var shade := Toon.blob_shadow(spot[1])
+		add_child(shade)
+		shade.position = spot[0]
 	_mailbox()
 
 
@@ -66,7 +69,7 @@ func _mailbox() -> void:
 	Props.part(post, "box", Vector3(0.31, 1.42, 0.1), Vector3(0.05, 0.34, 0.07), Color("ffd257"))
 	Props.part(post, "box", Vector3(0.31, 1.55, -0.01), Vector3(0.05, 0.14, 0.24), Color("ffd257"))
 	Props.part(post, "box", Vector3(0, 1.17, -0.40), Vector3(0.40, 0.24, 0.03), Color("fff4d8"))
-	Toon.outline(post)
+	Props.inked(post)
 	Props.pillar(self, post.position, 0.3, 1.4)
 	var read := Interactable.new()
 	read.prompt = "[E]   Lire la carte postale"
@@ -81,7 +84,7 @@ func _read(_by: Node) -> void:
 		return
 	world.player.set_controls_enabled(false)
 	world.player.stop_momentum()
-	await Dialogue.say("Carte postale", LETTER, 1.35)
+	await Dialogue.say("Carte postale", Textes.lines("nuage.carte_postale"), 1.35)
 	world.player.set_controls_enabled(true)
 
 

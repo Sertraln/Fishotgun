@@ -31,6 +31,10 @@ var _last_count := 0
 var _blip: AudioStreamWAV
 var _base_pitch := 1.0
 var _choices: VBoxContainer
+## Ce qu'il se dit à lui-même : un nuage au-dessus de sa tête, à la place de la bulle.
+var _musing := false
+var _cloud: Node2D
+var _bubble: StyleBox
 var _choice_buttons: Array[Button] = []
 var _choosing := false
 ## Le rappel des touches quand il n'y a pas de bulle (linger).
@@ -66,6 +70,8 @@ func _build() -> void:
 	_panel.offset_right = 380
 	_panel.offset_top = -200
 	_panel.offset_bottom = -30
+	# Quatre lignes : elle grandit vers le haut, pas hors de l'écran.
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var box := Ink.bubble()
 	box.set_content_margin_all(26)
 	box.content_margin_left = 44
@@ -75,12 +81,20 @@ func _build() -> void:
 
 	var v := VBoxContainer.new()
 	_panel.add_child(v)
+	_bubble = box
+	_cloud = Node2D.new()
+	_cloud.show_behind_parent = true
+	_cloud.draw.connect(_puff)
+	_cloud.hide()
+	_panel.add_child(_cloud)
 	# Un Node2D entre les deux : le conteneur ne déplace pas l'étiquette du nom.
 	var corner := Node2D.new()
 	_panel.add_child(corner)
 	_name = Ink.name_tag(corner)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Les retours à la ligne se calculent sur la phrase entière : un mot s'écrit d'emblée à sa place.
+	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_text.custom_minimum_size = Vector2(670, 70)
 	_text.add_theme_font_size_override("font_size", 22)
 	_text.add_theme_color_override("font_color", Ink.DARK)
@@ -160,6 +174,72 @@ func say(speaker: String, lines: PackedStringArray, pitch := 1.0) -> void:
 	_panel.pivot_offset = _panel.size / 2.0
 	create_tween().tween_property(_panel, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK)
 	await finished
+
+
+## Le lapin réfléchit : ses pensées, dans un nuage qui respire au-dessus de lui.
+func think(lines: PackedStringArray) -> void:
+	if active:
+		return
+	_muse(true)
+	await say("", lines, 1.2)
+	_muse(false)
+
+
+## Il hésite entre plusieurs idées ; renvoie celle qu'on choisit (-1 si Échap).
+func wonder(question: String, options: PackedStringArray) -> int:
+	if active:
+		return -1
+	_muse(true)
+	var idea: int = await ask("", question, options, 1.2)
+	_muse(false)
+	return idea
+
+
+func _muse(on: bool) -> void:
+	_musing = on
+	_cloud.visible = on
+	(_name.get_parent() as Control).visible = not on
+	var room := StyleBoxEmpty.new()
+	room.set_content_margin_all(30)
+	room.content_margin_left = 60
+	room.content_margin_right = 60
+	_panel.add_theme_stylebox_override("panel", room if on else _bubble)
+	_panel.anchor_top = 0.0 if on else 1.0
+	_panel.anchor_bottom = _panel.anchor_top
+	_panel.offset_left = -330 if on else -380
+	_panel.offset_right = 330 if on else 380
+	_panel.offset_top = 62 if on else -200
+	_panel.offset_bottom = 210 if on else -30
+	_panel.grow_vertical = Control.GROW_DIRECTION_END if on else Control.GROW_DIRECTION_BEGIN
+	_text.custom_minimum_size.x = 540 if on else 670
+	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
+	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER if on else VERTICAL_ALIGNMENT_TOP
+
+
+## Le nuage : des bouffées qui gonflent chacune à leur rythme, et trois petites qui montent de la tête du lapin.
+func _puff() -> void:
+	var t := Time.get_ticks_msec() * 0.001 if Game.motion else 0.0
+	var size := _panel.size
+	var puffs: Array[Vector3] = []
+	for i in 18:
+		var a := TAU * i / 18.0
+		var at := size / 2.0 + Vector2(cos(a) * size.x * 0.46, sin(a) * size.y * 0.40) + Vector2(sin(t * 0.9 + i), cos(t * 1.1 + i * 1.7)) * 2.5
+		puffs.append(Vector3(at.x, at.y, 40.0 + 9.0 * sin(i * 2.4) + 3.5 * sin(t * 1.7 + i * 1.9)))
+	var world := get_tree().get_first_node_in_group("world")
+	var eye := get_viewport().get_camera_3d()
+	# Pas de lapin à l'écran : pas de bouffées vers sa tête.
+	var head := Vector2.ZERO
+	if world and eye and world.player and world.player.is_visible_in_tree():
+		head = eye.unproject_position(world.player.global_position + Vector3.UP * 2.3) - _panel.position
+	var foot := Vector2(clampf(head.x, size.x * 0.25, size.x * 0.75), size.y + 34.0)
+	for i in 3:
+		var at := foot.lerp(head, [0.0, 0.42, 0.8][i]) + Vector2(4.0 * sin(t * 2.0 + i * 1.6), 3.0 * cos(t * 1.6 + i))
+		if head.y > size.y + 40.0:
+			puffs.append(Vector3(at.x, at.y, [17.0, 11.0, 6.5][i] + 1.2 * sin(t * 2.6 + i)))
+	for coat: Array in [[4.0, Ink.DARK], [0.0, Ink.PAPER]]:
+		for puff in puffs:
+			_cloud.draw_circle(Vector2(puff.x, puff.y), puff.z + coat[0], coat[1])
+	_cloud.draw_rect(Rect2(size * 0.08, size * 0.84), Ink.PAPER)
 
 
 ## Pas de bulle, mais quelque chose à lire à l'écran : on attend la même touche.
@@ -272,7 +352,8 @@ func _show_line() -> void:
 	_text.visible_characters = 0
 	_shown = 0.0
 	_last_count = 0
-	_arrow.visible = false
+	# Invisible, mais sa place est gardée : la bulle ne change pas de taille en route.
+	_arrow.modulate.a = 0.0
 	spoke.emit(_text.text)
 
 
@@ -280,6 +361,8 @@ func _process(delta: float) -> void:
 	if not active:
 		_again.hide()
 		return
+	if _musing:
+		_cloud.queue_redraw()
 	if _led():
 		_follow()
 		if not active:
@@ -315,7 +398,7 @@ func _process(delta: float) -> void:
 			_last_count = n
 		_text.visible_characters = n
 	else:
-		_arrow.visible = not _choosing or _led()
+		_arrow.modulate.a = 1.0 if not _choosing or _led() else 0.0
 		for one: Label in [_arrow, _hint]:
 			one.text = "%s %s" % [Net.leader(), "répond" if _choosing else "fait avancer"] if _led() else "B" if Pad.showing() else "Appuyer"
 			one.queue_redraw()

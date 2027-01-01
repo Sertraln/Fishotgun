@@ -17,17 +17,19 @@ const TIDE := preload("res://assets/textures/terrain/tide.png")
 const STONES := preload("res://assets/textures/terrain/stones.res")
 const STONE_CELLS := preload("res://assets/textures/terrain/stone_cells.res")
 ## Côté de la carte couvert par l'image, en mètres, centré sur l'origine.
-const SPAN := 341.0
+const SPAN := 681.0
 
 ## Sols pavés sous la boutique, le casino, les deux toilettes et la place du village : centre (x, z) et
 ## demi-côtés, en mètres. Un second demi-côté nul : un rond de ce rayon (lu aussi par terrain.gdshader).
 const PAVED: Array[Vector4] = [
-	Vector4(-28.0, -9.3, 6.2, 5.3), Vector4(-11.0, -33.4, 7.2, 6.4),
-	Vector4(-33.0, -17.7, 2.1, 2.3), Vector4(26.0, 104.3, 2.1, 2.3),
-	Vector4(-22.4, 3.6, 8.0, 0.0),
+	Vector4(-28.0, -14.8, 6.2, 5.3), Vector4(-11.0, -33.4, 7.2, 6.4),
+	Vector4(-34.0, -23.7, 2.1, 2.3), Vector4(5.5, 101.3, 2.1, 2.3),
+	Vector4(-23.0, 4.5, 10.0, 0.0),
+	# La place de Scarabourg (Volcano.TOWN_PLAZA).
+	Vector4(69.0, 87.0, 7.6, 0.0),
 ]
 
-## À quel lac appartient chaque coin de la carte (tools/bake_atlas.gd) : numéro du lac x 25, 225 = village.
+## À quel lac appartient chaque coin de la carte (tools/bake_atlas.gd) : numéro du lac x 12, 108 = village.
 const AREAS := preload("res://assets/ui/areas.png")
 const VILLAGE := 9
 
@@ -52,7 +54,7 @@ static func depth(x: float, z: float) -> float:
 static func lake_at(x: float, z: float) -> int:
 	if _areas == null:
 		_areas = AREAS.get_image()
-	return roundi(_pixel(_areas, x, z).r * 255.0 / 25.0)
+	return roundi(_pixel(_areas, x, z).r * 255.0 / 12.0)
 
 
 ## Usure du sol en (x, z) : 0 = herbe intacte, 1 = terre nue.

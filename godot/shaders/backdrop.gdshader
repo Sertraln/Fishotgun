@@ -1,4 +1,4 @@
-// Fond des vignettes d'armes : rayons et dégradé tramés, en gros pixels, à la couleur de l'arme.
+// Fond des vignettes de poissons et d'articles (les armes ont le leur, rack.gdshader) : rayons et dégradé tramés, en gros pixels.
 shader_type canvas_item;
 #include "res://shaders/dither.gdshaderinc"
 uniform vec4 tint : source_color = vec4(0.4, 0.6, 0.7, 1.0);

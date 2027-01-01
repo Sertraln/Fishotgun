@@ -9,7 +9,7 @@ const KEYBOARD := -1
 ## Aucune manette n'a ce numéro : une action réglée dessus n'écoute que le clavier.
 const NOBODY := 77
 ## Ce que chaque joueur fait avec sa propre manette. Le reste (carnets, pause) répond à toutes.
-const OWN := ["move_forward", "move_back", "move_left", "move_right", "look_left", "look_right", "look_up", "look_down", "jump", "interact", "sprint", "hold_prev", "hold_next"]
+const OWN := ["move_forward", "move_back", "move_left", "move_right", "look_left", "look_right", "look_up", "look_down", "jump", "interact", "sprint", "clac", "hold_prev", "hold_next"]
 
 ## La manette de chaque joueur, P1 d'abord.
 var pads: Array[int] = [KEYBOARD]

@@ -15,7 +15,7 @@ const LIST := [
 	{"id": "guitare", "name": "Guitare du chien musicien", "pos": Vector3(-26, 0, 20),
 		"note": "Une guitare acoustique posée contre un tabouret. Un mot : « Concert samedi, 20 h, devant la gare. »",
 		"hint": "Au sud de la boutique, une musique attend son public."},
-	{"id": "ballon", "name": "Ballon-cadeau", "pos": Vector3(46, 0, 46),
+	{"id": "ballon", "name": "Ballon-cadeau", "pos": Vector3(54.5, 0, 61.5),
 		"note": "Un cadeau accroché à un ballon, coincé dans les herbes. Pas besoin de lance-pierre cette fois.",
 		"hint": "Au sud-est, un ballon s'est pris dans les herbes."},
 	{"id": "epee", "name": "Épée dans le rocher", "pos": Vector3(-140, 0, 20),
@@ -36,7 +36,7 @@ const LIST := [
 	{"id": "soucis", "name": "Figurine de Manny", "pos": Vector3(20.0, 0, 0.6), "casino": true,
 		"note": "Un squelette en smoking blanc, une faux à la main et des soucis orange à ses pieds. Il vend des billets pour le train Numéro Neuf.",
 		"hint": "Là où l'on parie, dans le coin réservé, une silhouette en smoking attend son train."},
-	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -11.72), "wall": true,
+	{"id": "chat", "name": "Fusil à chat", "pos": Vector3(-26.6, 1.95, -17.22), "wall": true,
 		"note": "Un chat roux enfilé au bout d'un fusil à pompe : le silencieux le moins silencieux du monde. Il miaule à chaque tir.",
 		"hint": "Au mur du fond de la boutique, derrière le comptoir, quelque chose ronronne."},
 	{"id": "bacon", "name": "Tranche de bacon", "pos": Vector3(104, 0, -26),
@@ -120,14 +120,104 @@ func _found(entry: Dictionary, look: Node3D) -> void:
 		Game.cat_gun = true
 		Game.changed.emit()
 		Game.save()
-		Obtained.show_off(world, entry.name, "Clin d'œil %d/%d : il s'installe au bout de ton fusil !" % [Game.curios.size(), LIST.size()], _build_chat)
+		Obtained.show_off(world, [entry.name, "Clin d'œil %d/%d : il s'installe au bout de ton fusil !" % [Game.curios.size(), LIST.size()]], _build_chat)
 	elif first:
 		world.hud.toast("Clin d'œil : %s  (%d/%d)" % [entry.name, Game.curios.size(), LIST.size()])
 	else:
 		world.hud.toast(entry.name)
-	var tw := look.create_tween()
-	tw.tween_property(look, "scale", Vector3.ONE * 1.2, 0.1)
-	tw.tween_property(look, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK)
+	_act(entry.id, look)
+
+
+## Chaque trouvaille a son geste, qu'on peut refaire, et revient toujours à sa place.
+## shortcut: en ligne, seul celui qui appuie voit le geste ; l'envoyer aux autres si on le leur montre un jour.
+func _act(id: String, look: Node3D) -> void:
+	if look.has_meta("busy"):
+		return
+	look.set_meta("busy", true)
+	var home := look.transform
+	var t := look.create_tween()
+	match id:
+		"montgolfiere":
+			# Elle s'envole, fait un tour et se repose.
+			Music.foley("souffle", -4.0)
+			t.tween_method(func(p: float):
+				look.position = home.origin + Vector3(2.4 * sin(p * TAU), 5.0 * sin(p * PI), 2.4 * (1.0 - cos(p * TAU)))
+				look.rotation.y = home.basis.get_euler().y + p * TAU, 0.0, 1.0, 6.0).set_trans(Tween.TRANS_SINE)
+		"gyroide":
+			# Une note de plus à chaque appui : on peut faire un air.
+			var step: int = look.get_meta("note", 0)
+			look.set_meta("note", (step + 1) % 6)
+			Music.cue([392, 440, 494, 587, 659, 784][step], 0.9)
+			for k in 4:
+				t.tween_property(look, "scale", Vector3(1.15, 0.8, 1.15) if k % 2 == 0 else Vector3(0.9, 1.2, 0.9), 0.11)
+		"crampons":
+			# Trois prises, puis ça glisse.
+			for k in 3:
+				t.tween_property(look, "position:y", home.origin.y + 0.35 * (k + 1), 0.12)
+				t.tween_callback(Music.sfx.bind("knock"))
+				t.tween_interval(0.22)
+			t.tween_property(look, "position:y", home.origin.y, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		"guitare":
+			for note: int in [330, 392, 494, 392, 587, 494]:
+				t.tween_callback(Music.cue.bind(note, 1.0))
+				t.tween_property(look, "rotation:z", 0.09 if note % 4 else -0.09, 0.2)
+		"ballon":
+			# Il se dégage, dérive, et le vent le ramène.
+			t.tween_property(look, "position", home.origin + Vector3(1.6, 3.6, -0.8), 1.8).set_trans(Tween.TRANS_SINE)
+			t.tween_property(look, "position", home.origin + Vector3(-1.2, 2.4, 0.6), 1.6).set_trans(Tween.TRANS_SINE)
+			t.tween_property(look, "position", home.origin, 1.6).set_trans(Tween.TRANS_SINE)
+		"epee":
+			# Tout tremble, elle monte d'un doigt, et retombe avec son rocher.
+			for k in 12:
+				t.tween_property(look, "position", home.origin + Vector3(0.05 * (1 - k % 2 * 2), 0.012 * k, 0), 0.06)
+			t.tween_property(look, "position", home.origin, 0.1).set_ease(Tween.EASE_IN)
+			t.tween_callback(Music.sfx.bind("slam"))
+		"wilson":
+			# Son radeau tangue et s'éloigne, comme sur l'eau, puis il revient.
+			Music.sfx("water")
+			t.tween_method(func(p: float):
+				look.position = home.origin + home.basis.z * 1.5 * sin(p * PI) + Vector3.UP * (0.12 + 0.08 * sin(p * 25.0)) * sin(p * PI)
+				look.rotation.z = 0.28 * sin(p * 19.0) * sin(p * PI), 0.0, 1.0, 3.2)
+		"cube":
+			# Il tombe dans le sol, et retombe du ciel, de plus en plus vite.
+			for k in 4:
+				var quick := 0.42 - 0.08 * k
+				t.tween_property(look, "position:y", home.origin.y - 1.6, quick * 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+				t.tween_callback(Music.cue.bind(520 + 130 * k, 1.3))
+				t.tween_property(look, "position:y", home.origin.y + 3.4, 0.0)
+				t.tween_property(look, "position:y", home.origin.y, quick).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			t.tween_callback(Music.sfx.bind("knock"))
+		"anneau":
+			# On l'enfile : plus d'anneau. Puis quelqu'un le repose.
+			var ring := look.get_child(1) as Node3D
+			t.tween_property(ring, "scale", Vector3.ONE * 0.01, 0.25)
+			t.tween_callback(ring.hide)
+			t.tween_interval(1.4)
+			t.tween_callback(ring.show)
+			t.tween_callback(Music.cue.bind(1320, 1.2))
+			t.tween_property(ring, "scale", ring.scale, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		"tuyau":
+			for note: int in [523, 392, 330]:
+				t.tween_callback(Music.cue.bind(note, 0.8))
+				t.tween_property(look, "scale", Vector3(1.14, 0.78, 1.14), 0.1)
+				t.tween_property(look, "scale", Vector3.ONE, 0.1)
+		"soucis":
+			# Il salue, bien bas.
+			t.tween_property(look, "rotation:x", home.basis.get_euler().x + 0.45, 0.45).set_trans(Tween.TRANS_SINE)
+			t.tween_interval(0.5)
+			t.tween_property(look, "rotation:x", home.basis.get_euler().x, 0.5).set_trans(Tween.TRANS_SINE)
+		"bacon":
+			# Ça hurle, là-dedans.
+			for k in 16:
+				if k % 4 == 0:
+					t.tween_callback(Music.cue.bind(180 + 40 * (k % 3), 0.7))
+				t.tween_property(look, "rotation:z", 0.16 * (1 - k % 2 * 2), 0.05)
+		_:
+			# Le chat s'étire.
+			t.tween_property(look, "scale", Vector3(1.0, 0.85, 1.25), 0.35).set_trans(Tween.TRANS_SINE)
+			t.tween_interval(0.25)
+	t.tween_property(look, "transform", home, 0.12)
+	t.tween_callback(look.remove_meta.bind("busy"))
 
 
 func _process(delta: float) -> void:
@@ -186,7 +276,7 @@ func _build_chat(n: Node3D) -> void:
 	var gun := MeshInstance3D.new()
 	gun.name = "Shotgun"
 	n.add_child(gun)
-	Weapons.dress(gun, "fusil", 0)
+	Weapons.expose(gun, "fusil")
 	gun.scale = Vector3.ONE * 0.3
 	# Canon (-Y du mesh) vers l'avant, posé à plat.
 	gun.rotation = Vector3(PI / 2.0, 0, 0)

@@ -24,12 +24,13 @@ const WORTH := [[4.0, 6.0], [8.0, 12.0]]
 ## Trois tirs dans la gueule par lapin debout, et la part de sa vie que ça lui coûte.
 const MOUTHFULS := 3
 const GULP := [0.22, 0.16]
-## Où est sa gueule sur son dessin, en parts de sa longueur.
-const JAWS := Vector3(0.23, -0.07, 0)
+## Ce que vaut un tir pendant son attaque à lui.
+const OWN_WORTH := 2.5
 ## Les attaques de chaque temps : d'abord dans cet ordre, puis mélangées.
 const LESSON := [["bond", "morsure", "pluie", "morsure"], ["deluge", "morsure", "vague"]]
 const BAG := [["bond", "pluie", "morsure", "morsure"], ["deluge", "vague", "morsure", "bond"]]
-const KINDS := ["bond", "pluie", "morsure", "vague", "deluge", "mue"]
+## « propre » : l'attaque que lui seul connaît (duel.gd).
+const KINDS := ["bond", "pluie", "morsure", "vague", "deluge", "mue", "propre"]
 const REST := [0.7, 0.4]
 const LONG := 9.0
 ## Un météore tombe trois secondes après avoir visé, et laisse une flaque de lave.
@@ -53,6 +54,8 @@ const GRACE := 1.7
 const BACK_AFTER := 10.0
 
 var antre: Antre
+var lesson := LESSON
+var every := BAG
 var world: Node3D
 var lair: Lair
 ## 0 : en armure ; 1 : à vif.
@@ -83,14 +86,14 @@ var _bites := 0
 var _hurt := 0.0
 var _heat := 0.0
 var _over := false
+## Sa croûte s'efface : on doit voir sa tête (doree.gd).
+var bared := false
 var _ready_peers := {}
 var _told := false
 var _root: Control
 var _ink: Control
 var _pixels: SubViewport
 var _life: FishLife
-var _cross: Crosshair
-var _mouse := Vector2.ZERO
 var _cards: Array[Control] = []
 
 
@@ -98,7 +101,7 @@ func begin(home: Antre) -> void:
 	antre = home
 	world = home.world
 	lair = home.lair
-	antre.dress(Antre.ARMOR)
+	antre.dress(antre.armor)
 	_muster()
 	full = LIFE * (1.0 + MORE * (fighters.size() - 1))
 	hp = full
@@ -138,20 +141,27 @@ func _muster() -> void:
 		var gun := MeshInstance3D.new()
 		add_child(gun)
 		Weapons.dress(gun, f.weapon, Weapons.skin(f.weapon, f.level))
+		CatGun.attach(gun, Game.cat_gun)
+		Weapons.play(gun, "bande")
 		if f.hot:
 			Weapons.ignite(gun)
 		f.gun = gun
 		f.gun_size = worn.global_basis.get_scale().x if worn else 1.0
+		f.body.in_hand = true
 		if worn:
 			worn.hide()
 
 
 func _enlist(key: int, number: int, body: Node3D, mine: bool) -> void:
 	var kit: Game.Kit = Game.kits[body.seat if mine else 0]
-	var weapon: String = kit.weapon if mine and kit.weapon else "lance"
-	var level := maxi(1, int(kit.arms.get(weapon, 1))) if mine else 1
-	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "hearts": most, "down": false, "back": 0.0, "safe": 0.0,
-		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "ring": -1, "streak": 0, "gun": null,
+	# En ligne, l'arme d'un ami est celle qu'il porte dans le village, au dernier niveau s'il en a la peau.
+	var load: Dictionary = {} if mine else Net.loads.get(key, {})
+	var weapon: String = kit.weapon if mine else load.get("gun", "")
+	if weapon.is_empty():
+		weapon = "lance"
+	var level := maxi(1, Weapons.level(weapon)) if mine else Weapons.MAX_LEVEL if load.get("skin", 0) == Weapons.LIST[weapon].skin else 1
+	fighters.append({"key": key, "number": number, "body": body, "mine": mine, "aim": Vector2(640, 260), "hearts": most, "down": false, "back": 0.0, "safe": 0.0,
+		"weapon": weapon, "level": level, "arm": Weapons.stats(weapon, level), "ring": -1, "streak": 0, "gun": null, "shot": -9.0,
 		# L'arme trempée par Scarabraise frappe plus fort, ici aussi ; et la plume de phénix relève une fois.
 		"hot": mine and kit.flame > 0, "plume": mine and Game.brood == 2})
 
@@ -173,6 +183,7 @@ func _process(delta: float) -> void:
 		match _move.kind:
 			"morsure": _do_bite(_now - _move.t0)
 			"mue": _do_shed(_now - _move.t0)
+			"propre": _do_own(_now - _move.t0)
 			_: _do_dance(_now - _move.t0)
 		if _now - _move.t0 >= _move.time:
 			_finish_move()
@@ -187,6 +198,7 @@ func _process(delta: float) -> void:
 	_roll_waves()
 	for f in fighters:
 		if f.mine:
+			_steer(f, delta)
 			_tend(f)
 	antre.paint.set_shader_parameter("heat", maxf(_heat, 0.75 * _hurt + (0.06 + 0.05 * sin(_now * 6.0)) * phase))
 	_ink.queue_redraw()
@@ -206,6 +218,8 @@ func _prune() -> void:
 		if not is_instance_valid(f.body) or (f.body is Pal and not f.key in far):
 			if f.gun:
 				f.gun.queue_free()
+			if f.has("cross"):
+				f.cross.queue_free()
 			fighters.erase(f)
 			_deal_cards()
 
@@ -219,12 +233,12 @@ func _announce(made: Dictionary) -> void:
 func _choose(kind := "") -> Dictionary:
 	_count += 1
 	if not kind:
-		if _lesson < LESSON[phase].size():
-			kind = LESSON[phase][_lesson]
+		if _lesson < lesson[phase].size():
+			kind = lesson[phase][_lesson]
 			_lesson += 1
 		else:
 			if _bag.is_empty():
-				_bag = BAG[phase].duplicate()
+				_bag = every[phase].duplicate()
 				_bag.shuffle()
 				if _bag[0] == _last:
 					_bag.push_back(_bag.pop_front())
@@ -274,11 +288,35 @@ func _open(made: Dictionary) -> void:
 			_plan_hops(dice, 1.9, 5)
 		"morsure":
 			_plan_bites(dice)
+		"propre":
+			_plan_own(dice)
 		"mue":
 			_sweep()
 			_move.time = BOOM + 2.7
 			_move.from = antre.fish_at if antre.fish.visible else Vector3(0, -8, -12)
 			antre.shade_near = 0.0
+
+
+## L'attaque propre à chaque boss : ce qu'elle a de hasardeux, puis chaque image.
+func _plan_own(_dice: RandomNumberGenerator) -> void:
+	pass
+
+
+func _do_own(_t: float) -> void:
+	pass
+
+
+## Ce que celui qui mène en dit aux autres.
+func _own_news(_what: int) -> void:
+	pass
+
+
+## De quoi est fait ce qu'il crache.
+func _boulder(parent: Node3D, at: Vector3, big: float) -> Node3D:
+	var rock := lair._rock(parent, randi() % 7, at, Vector3.ONE * big, Color("4d2b32"))
+	var glow := Props.part(rock, "ball", Vector3.ZERO, Vector3.ONE * 0.95, Color.WHITE, true)
+	glow.material_override = Surge.drop_paint()
+	return rock
 
 
 func _finish_move() -> void:
@@ -466,9 +504,7 @@ func _intro_crache(t: float) -> void:
 
 ## Une pierre rouge file vers la voûte et disparaît.
 func _lob(from: Vector3) -> void:
-	var lump := lair._rock(lair, randi() % 7, from, Vector3.ONE * 0.9, Color("4d2b32"))
-	var glow := Props.part(lump, "ball", Vector3.ZERO, Vector3.ONE * 0.95, Color.WHITE, true)
-	glow.material_override = Surge.drop_paint()
+	var lump := _boulder(lair, from, 0.9)
 	Torch.burst(lair, from, 16, 6.0, 0.22)
 	var fly := lump.create_tween().set_parallel()
 	fly.tween_property(lump, "position", from + Vector3(randf_range(-7, 7), 22, randf_range(-2, 8)), 0.7).set_ease(Tween.EASE_OUT)
@@ -559,7 +595,7 @@ func _bite_spot() -> Vector3:
 func _place_jaws(at: Vector3, way: Vector2, twist := 0.0) -> void:
 	_show_fish(at, way, twist)
 	BaitHunt.face(antre.cam, antre.fish, lair.to_global(at), antre.fish_way, antre.fish_long, antre.fish_twist)
-	antre.fish_at = at * 2.0 - lair.to_local(antre.fish.to_global(JAWS))
+	antre.fish_at = at * 2.0 - lair.to_local(antre.fish.to_global(antre.jaws))
 
 
 func _chew(u: float) -> void:
@@ -613,7 +649,7 @@ func _gag() -> void:
 
 
 func _jaws() -> Vector3:
-	return lair.to_local(antre.fish.to_global(JAWS))
+	return lair.to_local(antre.fish.to_global(antre.jaws))
 
 
 ## Plus de vie : il monte, il s'illumine, tout tremble, et son armure éclate.
@@ -640,13 +676,13 @@ func _do_shed(t: float) -> void:
 		antre.halo_power = 0.0
 		antre.tremor = 0.0
 		antre.rubble = 0.0
-		antre.dress(Antre.BOSS)
+		antre.dress(antre.boss)
 		antre.shake = 0.7
 		antre.flash(1.0, 0.6)
 		antre.lines(1.0, true, 1.6)
 		Music.play_file(Antre.SFX + "armure_eclate.ogg", 3.0)
 		Music.play_file(Antre.SFX + "boss_cri.ogg", 0.0, 1.05)
-		Music.play_cutscene(Antre.THEME, true)
+		Music.play_cutscene(antre.theme, true)
 		_shards()
 		antre._glide(antre._shot(lair, Antre.EYE, Antre.EYE_ON), 1.6)
 		for f in fighters:
@@ -670,7 +706,7 @@ func _shards() -> void:
 	lair.splash(Vector3(from.x, 0, from.z), 1.8, true)
 	for i in 18:
 		var a := TAU * i / 18.0
-		var plate := lair._rock(lair, i, from + Vector3(cos(a) * 2.6, sin(a) * 1.8, 0.4), Vector3(1.3, 0.35, 1.0) * randf_range(0.7, 1.5), [Color("56706f"), Color("84998f"), Color("3a4a50")][i % 3])
+		var plate := lair._rock(lair, i, from + Vector3(cos(a) * 2.6, sin(a) * 1.8, 0.4), Vector3(1.3, 0.35, 1.0) * randf_range(0.7, 1.5), (Surge.tones if Surge.tones else [Color("56706f"), Color("84998f"), Color("3a4a50")])[i % 3])
 		var to := plate.position + Vector3(cos(a) * randf_range(8, 17), 0, randf_range(-5, 11))
 		to.y = -4.0
 		var fly := plate.create_tween().set_parallel()
@@ -702,6 +738,27 @@ func _mark(at: Vector3, reach: float, when: float, kind: String) -> Dictionary:
 
 
 ## Un météore choisit un lapin, là où il est à cet instant ; chacun son tour.
+## Un rectangle qui clignote : là, ça va faire mal.
+func _red(at: Vector3, size: Vector2, blinks: int) -> MeshInstance3D:
+	var zone := MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = size
+	zone.mesh = flat
+	var red := StandardMaterial3D.new()
+	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	red.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	red.albedo_color = Color(1.0, 0.22, 0.12, 0.5)
+	zone.material_override = red
+	zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lair.add_child(zone)
+	zone.position = at
+	var blink := zone.create_tween().set_loops(blinks)
+	blink.tween_property(red, "albedo_color:a", 0.18, 0.15)
+	blink.tween_property(red, "albedo_color:a", 0.5, 0.15)
+	blink.finished.connect(zone.queue_free)
+	return zone
+
+
 func _aim_rock(i: int) -> void:
 	var rock: Dictionary = _move.rocks[i]
 	var up := _standing()
@@ -719,8 +776,7 @@ func _aim_rock(i: int) -> void:
 ## Un caillou en fusion quitte sa gueule, en cloche.
 func _spit(from: Vector3, to: Vector3, time: float) -> void:
 	var made := _mark(to, 1.15, _now + time, "crachat")
-	made.rock = lair._rock(lair, randi() % 7, from, Vector3.ONE * 0.95, Color("4d2b32"))
-	Props.part(made.rock, "ball", Vector3.ZERO, Vector3.ONE * 0.92, Color("ff7a2a"), true)
+	made.rock = _boulder(lair, from, 0.95)
 	made.start = from
 	Torch.burst(lair, from, 14, 4.0, 0.2)
 
@@ -729,9 +785,7 @@ func _spit(from: Vector3, to: Vector3, time: float) -> void:
 func _comet() -> Node3D:
 	var rock := Node3D.new()
 	lair.add_child(rock)
-	lair._rock(rock, randi() % 7, Vector3.ZERO, Vector3.ONE * 1.35, Color("4d2b32"))
-	var glow := Props.part(rock, "ball", Vector3(0, 0.12, -0.05), Vector3.ONE * 1.25, Color.WHITE, true)
-	glow.material_override = Surge.drop_paint()
+	_boulder(rock, Vector3.ZERO, 1.35)
 	Don.puffs(rock, 12, Color("ff9a3c"), {"period": 0.42, "rise": 6.0, "drift": 0.25, "sizes": Vector2(1.7, 0.4), "ember": 1.0})
 	Music.play_file(Antre.SFX + "meteore.ogg", -13.0, randf_range(0.9, 1.15))
 	return rock
@@ -765,7 +819,7 @@ func _tumble() -> void:
 			antre._dust(lair, one.at, 5, 1.0, 0.8)
 			antre.shake = maxf(antre.shake, 0.13 if big else 0.07)
 			if big:
-				_puddle(one.at)
+				_landed(one.at)
 		for f in fighters:
 			_scald(f, one.at, one.reach, 1.3)
 	for one in _puddles.duplicate():
@@ -776,6 +830,11 @@ func _tumble() -> void:
 		if left <= 0.0:
 			_puddles.erase(one)
 			one.view.queue_free()
+
+
+## Ce qu'une pierre laisse en tombant.
+func _landed(at: Vector3) -> void:
+	_puddle(at)
 
 
 ## Blesse ce lapin s'il est là.
@@ -793,7 +852,7 @@ func _puddle(at: Vector3) -> void:
 	disc.height = 0.08
 	disc.radial_segments = 11
 	view.mesh = disc
-	view.material_override = Cavern.liquid({"molten": true}, Vector2.ONE * PUDDLE_REACH * 1.6)
+	view.material_override = Surge.dye(Cavern.liquid({"molten": true}, Vector2.ONE * PUDDLE_REACH * 1.6))
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lair.add_child(view)
 	view.position = at + Vector3.UP * 0.05
@@ -912,7 +971,7 @@ func _rise(f: Dictionary) -> void:
 	_tell(f)
 
 
-## Chaque image, pour un lapin joué ici : il vise la souris (ou le poisson, à la manette), et son arme avec lui.
+## Chaque image, pour un lapin joué ici : il se tourne vers son viseur, et son arme avec lui.
 func _tend(f: Dictionary) -> void:
 	var body: CharacterBody3D = f.body
 	body.model.visible = f.down or _now >= f.safe or int(_now * 12.0) % 2 == 0
@@ -920,21 +979,24 @@ func _tend(f: Dictionary) -> void:
 		if _now >= f.back:
 			_rise(f)
 		return
-	var aim := _under(_mouse) if _by_mouse(f) else lair.to_global(antre.fish_at if antre.fish.visible else Vector3(antre._shade_at.x * minf(1.0, antre.shade_near * 3.0), 1.0, -12.0))
+	var aim := _under(f.aim)
 	body.foe = Vector3(aim.x, body.global_position.y, aim.z)
 	var front: Vector3 = -body.model.global_basis.z.normalized() * Vector3(1, 0, 1)
 	var at: Vector3 = body.global_position + Vector3.UP * BaitHunt.GRIP.y + front * BaitHunt.GRIP.z + front.cross(Vector3.UP) * BaitHunt.GRIP.x
 	var tilt := clampf(asin(clampf((aim - at).normalized().y, -1.0, 1.0)), -0.3, 0.5)
 	var way: Vector3 = front * cos(tilt) + Vector3.UP * sin(tilt)
-	var side: Vector3 = way.cross(Vector3.UP).normalized()
-	f.gun.global_transform = Transform3D(Basis(side, -way, -side.cross(way)).orthonormalized().scaled(Vector3.ONE * f.gun_size), at)
+	Weapons.point(f.gun, f.weapon, at, way, f.gun_size, _now - f.shot)
 
 
-func _by_mouse(f: Dictionary) -> bool:
-	return f.body.seat == Party.piloted and not Party.padded(Party.piloted) and not Pad.showing()
+## Le stick droit promène le viseur, aussi vite qu'à la pêche pour un poisson de cette taille : le gauche reste pour esquiver.
+func _steer(f: Dictionary, delta: float) -> void:
+	var way := func(side: String) -> StringName: return Party.act(f.body.seat, "look_" + side)
+	var push := Input.get_vector(way.call("left"), way.call("right"), way.call("up"), way.call("down"))
+	var fast: float = BaitHunt.RANKS[mini(3 + phase, 4)].stick
+	f.aim = (f.aim + push * push.length() * fast * _root.size.x * delta).clamp(Vector2.ZERO, _root.size)
 
 
-## Ce que la souris montre : la corniche ou la lave si elle est devant le poisson, sinon l'air, à sa profondeur.
+## Ce que le viseur montre : la corniche ou la lave si elle est devant le poisson, sinon l'air, à sa profondeur.
 func _under(spot: Vector2) -> Vector3:
 	var from := antre.cam.project_ray_origin(spot)
 	var way := antre.cam.project_ray_normal(spot)
@@ -949,8 +1011,11 @@ func _under(spot: Vector2) -> Vector3:
 # --- Tirer -------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and _root:
-		_mouse = (_mouse + event.relative * (Game.mouse_sensitivity / 0.15)).clamp(Vector2.ZERO, _root.size)
+	# La patte des menus bouge aussi une souris : ici, le stick a déjà son viseur.
+	if event is InputEventMouseMotion and event.device != PadHands.HAND and _root:
+		for f in fighters:
+			if f.mine and f.body.seat == Party.piloted:
+				f.aim = (f.aim + event.relative * (Game.mouse_sensitivity / 0.15)).clamp(Vector2.ZERO, _root.size)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -962,7 +1027,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var seat: int = f.body.seat
 		var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and seat == Party.piloted
 		if click or event.is_action_pressed(Party.act(seat, "interact")):
-			_fire(f, _mouse if _by_mouse(f) else target())
+			_fire(f, f.aim)
 			get_viewport().set_input_as_handled()
 
 
@@ -986,8 +1051,8 @@ func _fire(f: Dictionary, mouse: Vector2) -> void:
 		return
 	f.ring = _ring.id
 	Music.shot(f.weapon)
-	if f.body.seat == Party.piloted:
-		_cross.fire()
+	if f.has("cross"):
+		f.cross.fire()
 	var rank: Dictionary = PACE[phase]
 	var here := target()
 	var on: bool = mouse.distance_to(here) <= _radius() * 0.95 + 14.0
@@ -1024,7 +1089,8 @@ func _count_hit(kind: int, hot := false) -> void:
 	if _over or _move.get("kind") == "mue":
 		return
 	if kind < 2:
-		_lose(WORTH[phase][kind] * (Game.FLAME_BOOST if hot else 1.0))
+		# Coincé par sa propre attaque, il encaisse bien plus : c'est elle qu'il faut savoir retourner contre lui.
+		_lose(WORTH[phase][kind] * (Game.FLAME_BOOST if hot else 1.0) * (OWN_WORTH if _move.get("kind") == "propre" else 1.0))
 	elif _move.get("kind") == "morsure" and _bites < _move.need:
 		_set_bites(_bites + 1)
 		if Net.on():
@@ -1053,11 +1119,17 @@ func _dent(kind: int) -> void:
 func _shoot(f: Dictionary, to: Vector2, tint := Color.WHITE) -> void:
 	var fx := preload("res://scripts/fishing/shot_fx.gd").new()
 	fx.kind = f.weapon
-	fx.from = antre.on_screen(lair.to_local(f.gun.global_position if f.gun else f.body.global_position + Vector3.UP))
+	fx.from = antre.on_screen(lair.to_local(Weapons.mouth(f.gun) if f.gun else f.body.global_position + Vector3.UP))
 	fx.to = to
 	fx.glow = Weapons.HOT if f.hot else f.arm.tint
+	fx.hot = f.hot
+	fx.top = f.level >= Weapons.MAX_LEVEL
+	fx.pearls = f.arm.burst
 	fx.modulate = tint
 	_pixels.add_child(fx)
+	if f.gun:
+		f.shot = _now
+		Weapons.play(f.gun, "tir")
 
 
 func _lose(hit: float) -> void:
@@ -1131,6 +1203,9 @@ func _hear(peer: int, what: String, data: Array) -> void:
 					_open(made)
 				else:
 					_next = made
+		"propre":
+			if data.size() == 1 and data[0] is int:
+				_own_news(clampi(data[0], 0, 9))
 		"fin":
 			if head and data.size() == 1 and data[0] is bool:
 				_over = true
@@ -1160,9 +1235,13 @@ func _build_ui() -> void:
 	_life.position.y += 8
 	# Les cœurs sont sous les portraits.
 	_life._heart.hide()
-	_cross = Crosshair.new()
-	_root.add_child(_cross)
-	_mouse = Vector2(640, 260)
+	_life.enlarge()
+	for f in fighters:
+		if f.mine:
+			f.cross = Crosshair.new()
+			_root.add_child(f.cross)
+			if fighters.size() > 1:
+				f.cross.modulate = Kin.SEATS[f.number]
 	_deal_cards()
 	var how := Ink.label(_root, "", 17)
 	Ink.tag(how)
@@ -1209,9 +1288,11 @@ func _deal_cards() -> void:
 
 
 func _refresh() -> void:
-	_life.show_state(FishDB.get_fish(FishDB.index_of(Antre.BOSS)).name, hp / full, Color("8fb0b4") if phase == 0 else Color("e97d45").lerp(Color("a83131"), 1.0 - hp / full), true)
-	_cross.position = _mouse
-	_cross.visible = fighters.any(func(f): return f.mine and not f.down and f.body.seat == Party.piloted and not Party.padded(Party.piloted)) and not Pad.showing()
+	_life.show_state(FishDB.get_fish(FishDB.index_of(antre.boss)).name, hp / full, Color("8fb0b4") if phase == 0 else Color("e97d45").lerp(Color("a83131"), 1.0 - hp / full), true)
+	for f in fighters:
+		if f.has("cross"):
+			f.cross.position = f.aim
+			f.cross.visible = not f.down
 	for i in _cards.size():
 		_cards[i].modulate = Color(0.6, 0.55, 0.65) if fighters[i].down else Color.WHITE
 		for k in most:
@@ -1288,6 +1369,7 @@ func _exit_tree() -> void:
 		if body._arms:
 			body._arms.wanted = 1.0 if is_instance_valid(body._load) else 0.0
 		var worn := body.model.find_child("Shotgun", true, false) as Node3D
+		body.in_hand = false
 		if worn:
 			worn.visible = not Game.kits[body.seat].weapon.is_empty()
 	_sweep()

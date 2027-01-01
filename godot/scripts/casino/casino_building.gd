@@ -73,25 +73,6 @@ func _walls() -> void:
 	Props.part(self, "box", Vector3(0, 0.25, -2.7), Vector3(9.9, 0.5, 5.6), Color("3c2130"))
 	for one: Array in [[0.54, 9.9, 5.6, -2.7], [4.02, 9.95, 5.7, -2.7], [6.45, 8.0, 4.8, -2.6]]:
 		Props.part(self, "box", Vector3(0, one[0], one[3]), Vector3(one[1], 0.16, one[2]), GOLD)
-	# Deux affiches encadrées : ce qui se joue dedans.
-	for one: Array in [[-3.45, "ROULETTE", 4], [3.45, "COURSES", 0]]:
-		var at := Vector3(one[0], 2.05, 0.02)
-		Props.part(self, "box", at, Vector3(1.5, 2.1, 0.12), GOLD)
-		Props.part(self, "box", at + Vector3(0, 0, 0.05), Vector3(1.3, 1.9, 0.08), IVORY)
-		Props.part(self, "box", at + Vector3(0, 0.12, 0.06), Vector3(1.14, 1.2, 0.08), ORANGE if one[2] else Color("3f7fa8"))
-		Props.part(self, "drum", at + Vector3(0, 0.12, 0.08), Vector3(0.98, 0.1, 0.98), Color("ffd98a")).rotation.x = PI / 2
-		var star := Sprite3D.new()
-		star.texture = load(FishDB.image_path(one[2]))
-		star.pixel_size = 1.02 / star.texture.get_width()
-		star.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		star.position = at + Vector3(0, 0.12, 0.16)
-		star.rotation.z = 0.2 * signf(one[0])
-		add_child(star)
-		CurveFollow.attach(star)
-		var title := Props.label(self, one[1], at + Vector3(0, -0.72, 0.13), 0.19, PLUM)
-		title.outline_size = 0
-		# Sa petite lampe.
-		Props.part(self, "drum", at + Vector3(0, 1.24, 0.24), Vector3(0.14, 0.9, 0.14), GOLD, true).rotation.z = PI / 2
 
 
 func _doors() -> void:

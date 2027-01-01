@@ -21,6 +21,11 @@ static func bulk(fish: Dictionary) -> Vector3:
 	return FishSprite.mesh(fish.id).get_aabb().size * float(fish.cm) * UNITS_PER_CM
 
 
+## Où le porter, devant un lapin de cette taille : posé contre ses pattes, juste devant le museau, et jamais dans le sol.
+static func hold(fish: Dictionary, tall := 1.0) -> Vector3:
+	return Vector3(0.0, maxf(0.8 * tall, bulk(fish).y * 0.5 + 0.12), -0.6 * tall)
+
+
 ## Éclats qui s'allument et s'éteignent autour d'une prise mutante.
 static func _glints(mut: int, size: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()

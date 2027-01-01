@@ -1,7 +1,7 @@
 extends Control
-## Carte orientée au nord. L'atlas couvre 341 m, centrés sur l'origine du monde.
+## Carte orientée au nord. L'atlas couvre 681 m, centrés sur l'origine du monde.
 const ATLAS := preload("res://assets/ui/atlas.png")
-## Les alentours, plus grossiers : le terrain continue bien après les lacs.
+## Les alentours, plus grossiers : la mer.
 const BEYOND := preload("res://assets/ui/atlas_far.png")
 const BEYOND_SPAN := 1200.0
 ## Ce que la carte sait dessiner, en gros pixels. Chaque lettre est une couleur de TONES.
@@ -71,6 +71,8 @@ const ICONS := {
 static var _icons := {}
 ## Taille d'un gros pixel de la minimap, en pixels d'interface.
 const TEXEL := 2.0
+## Mètres que montre la grande carte dans sa largeur, au zoom 1.
+const VIEW := 341.0
 ## Un gros pixel couvre 1 m, soit exactement 2 pixels de l'atlas : le terrain ne scintille pas en marchant.
 const MINI_SCALE := 1.0
 ## Le joueur que la carte suit, et les autres : [place, où, vers où].
@@ -88,6 +90,10 @@ var spin := 0.0
 var veil := 1.0
 ## Ceux de la Banquise.
 var rime := 1.0
+## Ceux de la Ruche, du Désert et de la Mine.
+var honey := 1.0
+var dune := 1.0
+var mole := 1.0
 ## Ceux de tout le reste : ils partent quand le FishoBus a présenté le pays (map_reveal.gd).
 var mist := 1.0
 ## Les noms encore inconnus, en « ? », et où en est leur éclosion, de 0 à 1 (bloom_names).
@@ -245,7 +251,7 @@ func bloom_names() -> void:
 
 ## Zoom et déplacement de la grande carte : la molette, ou maintenir et glisser. Un clic sans bouger désigne un lieu.
 const NEAR := 4.5
-const FAR := 0.75
+const FAR := 0.5
 var zoom := 1.0
 var focus := Vector2.ZERO
 var _drag := 0.0
@@ -270,14 +276,13 @@ func _gui_input(event: InputEvent) -> void:
 func zoom_by(by: float, at := size / 2.0) -> void:
 	var under := focus + (at - size / 2.0) / scale_m
 	zoom = clampf(zoom * by, FAR, NEAR)
-	scale_m = size.x / Trails.SPAN * zoom
+	scale_m = size.x / VIEW * zoom
 	focus = under - (at - size / 2.0) / scale_m
 	pan(Vector2.ZERO)
 
 func pan(by: Vector2) -> void:
 	focus -= by / scale_m
-	var room := Vector2.ONE * 150.0
-	focus = focus.clamp(-room, room)
+	focus = focus.clamp(Vector2(-240, -210), Vector2(190, 300))
 	queue_redraw()
 
 func pick(at: Vector2) -> void:
@@ -326,7 +331,7 @@ func caption(copy: String, p: Vector2, px: int, color: Color) -> void:
 	draw_string(font, pos, copy, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
 
 func frame() -> void:
-	scale_m = MINI_SCALE if mini else size.x / Trails.SPAN * zoom
+	scale_m = MINI_SCALE if mini else size.x / VIEW * zoom
 	# La minimap avance d'un pixel entier à la fois.
 	var step := scale_m / texel
 	center = ((player_pos if mini else focus) * step).round() / step
@@ -363,9 +368,9 @@ func _draw() -> void:
 				if Rect2(Vector2.ZERO, size).has_point(loc):
 					draw_texture(one.icon, (loc - one.icon.get_size() / 2.0).round())
 	else:
-		# Les noms des lacs d'abord : les repères passent devant.
+		# Les noms des lacs d'abord : les repères passent devant. Trop petite, la carte s'en passe.
 		for one in places:
-			if one.icon == null:
+			if one.icon == null and scale_m > 1.0:
 				var px := big if big else 13 if scale_m < 2.0 else 15 if scale_m < 3.5 else 19
 				if one.name in secret:
 					_bloom(one.name, plot(one.at), px)
@@ -501,7 +506,7 @@ func _badge(one: Dictionary) -> void:
 
 ## Ce point n'est pas sous les nuages.
 func _clear(p: Vector2) -> bool:
-	var part: StringName = &"mist" if absf(p.y) < 6.0 else FishDB.SHROUDS.get(Trails.lake_at(p.x, p.y), &"mist")
+	var part: StringName = FishDB.SHROUDS.get(Trails.lake_at(p.x, p.y), &"mist")
 	return part == parting or get(part) < 0.5
 
 func _places() -> Array[Dictionary]:
@@ -540,9 +545,9 @@ func _places() -> Array[Dictionary]:
 	for i in book.size():
 		var q: Dictionary = book[i]
 		# Le marchand et Lionel ont déjà leur pastille.
-		if q.state != Quests.State.DONE and q.node in Quests.FOLK:
+		if q.state != Quests.State.DONE and (q.node in Quests.FOLK or q.has("tale") and not q.node in ["ShopkeeperTalk", "Casino"]):
 			add.call(flat(q.at), "!" if q.state == Quests.State.OPEN else "?", Color("e0912f"), q.who, q.title, hud.route.bind(-5 - i))
-	for one: Array in [[&"veil", Vector2(118, 112)], [&"rime", Vector2(-10, -98)]]:
+	for one: Array in [[&"veil", Vector2(118, 112)], [&"rime", Vector2(-10, -98)], [&"honey", Vector2(-185, -10)], [&"dune", Vector2(-140, 185)], [&"mole", Vector2(60, 238)]]:
 		if parting == one[0] or get(one[0]) < 0.5 or mist > 0.5 and parting != &"mist":
 			continue
 		all.append({"at": one[1], "icon": "?", "tint": Color("7f97b0"), "name": "Sous les nuages", "note": "Ils se lèveront quand tu y trouveras un arrêt de FishoBus", "go": Callable()})

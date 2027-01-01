@@ -57,6 +57,11 @@ class Ears extends SkeletonModifier3D:
 				skel.set_bone_pose_rotation(b, skel.get_bone_pose_rotation(b) * Quaternion(Vector3.BACK, 0.3 * (1.0 if i else -1.0) * sin(bend[i] * PI) * sin(bend[i] * 9.0)))
 
 
+## Ouvre la bouche, le temps d'une syllabe.
+func gape(time := 0.1) -> void:
+	_word = time
+
+
 func flick(ear: int) -> void:
 	_ears.bend[ear] = 1.0
 
@@ -78,7 +83,7 @@ static func give(one: Node3D, who: String, says: PackedStringArray = []) -> Aliv
 func _ready() -> void:
 	Dialogue.syllable.connect(func():
 		if Dialogue.speaker() in speakers:
-			_word = 0.1)
+			gape())
 
 
 func _process(delta: float) -> void:

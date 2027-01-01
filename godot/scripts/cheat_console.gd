@@ -5,6 +5,8 @@ extends CanvasLayer
 const CODE := [KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A]
 const HELP := """ALLER          tp <lieu> ou tp <x> <z>      enter <terrier / casino / bureau>      fly : vole à travers tout (Espace, Ctrl, Maj)
 DÉBLOQUER      all : tout d'un coup      fishodex <n> : n espèces (rien : complet ; 0 : vide ; 200 : avec les variantes)      finds : trouvailles
+HISTOIRES      tale <glace / ruche / desert / mine> <0 à 5> : l'histoire à cette étape (5 : le boss)      disk <2 à 6> : les disquettes jusque-là
+ZONES          open <volcan / glace / ruche / desert / mine / all> : ouvre une zone      close <zone / all> : la referme
                map : arrêts et lacs      cave : Cœlacave      office : Bureau et GPS      quest <0 à 6> : Scarabert      eggs : œufs de phénix
 SAC            scales <n> : écailles      bag <n> : places du sac, bag empty le vide      baits <n> : n de chaque appât
                weapons <1 à 7>      flame : arme trempée      fish <normal / shiny / golden / celestial> <taille>      bait <1 à 5> : rareté imposée
@@ -13,20 +15,23 @@ LAPIN          speed : sans limite, speed reset      model <rabbit / old_rabbit 
 SCÈNES         intro : le début      intro choix : le lapin      intro album : l'enfance      intro birthday : ce matin
                ending : la fin entière      ending tree : derrière l'arbre      ending road : la route      ending town : l'autre ville      ending credits
 BOSS           boss : le Croque-Magma      boss combat      boss fin      boss reset : rouvre le volcan
+               boss <glace / ruche / desert / mine / centre / terminus>, seul ou suivi de combat, mue, fin
 COOP           coop <1 à 4> : joue à plusieurs sans manettes. Clic droit : libère la souris, puis clique sur le lapin ou la vue à conduire
+ESSAIS         test echolocation : dans la Mine, claque des dents pour voir      test echolocation <m/s> : vitesse de l'onde (60) ; dedans : en sort
 OUTILS         info : images/s, position, état      hud : cache l'écran de jeu      reset yes : efface la partie
 Tab complète la commande. Échap ferme."""
+const ZONES := ["volcan", "glace", "ruche", "desert", "mine", "all"]
 ## Commandes, et les mots que Tab propose après chacune.
 const COMMANDS := {
 	"help": [], "tp": ["terrier", "place", "casino", "shop", "boutique", "volcan", "pied", "glacier"], "enter": ["terrier", "casino", "bureau"], "fly": [],
-	"all": [], "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [], "coop": ["2", "3", "4", "1"],
+	"all": [], "open": ZONES, "close": ZONES, "map": [], "cave": [], "office": [], "bag": ["empty"], "baits": [], "slow": [], "info": [], "hud": [], "reset": [], "tale": ["glace", "ruche", "desert", "mine"], "disk": ["2", "3", "4", "5", "6"], "coop": ["2", "3", "4", "1"],
 	"fishodex": [], "scales": [], "day": [], "night": [], "time": ["stop", "go"],
 	"model": ["rabbit", "old_rabbit", "shopkeeper", "old_shopkeeper"],
 	"finds": [], "weather": ["rain", "sun"], "speed": ["reset"], "quest": [], "flame": [], "eggs": [], "weapons": [],
-	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "terminus", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "mue", "fin", "reset"],
+	"fish": ["normal", "shiny", "golden", "celestial"], "bait": ["1", "2", "3", "4", "5"], "ending": ["tree", "terminus", "road", "town", "credits"], "intro": ["choix", "album", "birthday"], "boss": ["combat", "mue", "fin", "reset", "glace", "ruche", "desert", "mine", "centre", "terminus"], "test": ["echolocation"],
 }
 ## Lignes gardées à l'écran : la liste de « help » entière, plus la commande tapée.
-const LINES := 16
+const LINES := 20
 
 var world: Node3D
 var panel: PanelContainer
@@ -189,7 +194,7 @@ func _run(text: String) -> void:
 					Game.forms[id] = 0b1110
 			_print("Fishodex : %d/%d, %d %%." % [n, FishDB.count(), Game.dex_percent()])
 		"all":
-			for one in ["fishodex", "finds", "map", "cave", "office", "weapons", "bag 9", "baits 50", "scales 50000"]:
+			for one in ["open all", "fishodex", "finds", "map", "cave", "office", "weapons", "bag 9", "baits 50", "scales 50000"]:
 				_run(one)
 		"map":
 			for one in world.BUS_STOPS:
@@ -197,13 +202,46 @@ func _run(text: String) -> void:
 			for i in FishDB.LAKES:
 				Game.discovered[i] = true
 			_print("Tous les arrêts et tous les lacs sont sur la carte.")
+		"open", "close":
+			if not arg in ZONES:
+				_print("Usage : %s %s" % [words[0], " | ".join(ZONES)])
+				return
+			for one in ZONES.slice(0, -1) if arg == "all" else [arg]:
+				if words[0] == "open":
+					Game.zones[one] = true
+				else:
+					Game.zones.erase(one)
+			Game.shut.clear()
+			_print("Zones ouvertes : centre" + "".join(ZONES.filter(func(one): return Game.zones.has(one)).map(func(one): return ", " + one)))
 		"cave":
 			Game.cave_open = true
 			_print("La Cœlacave est ouverte.")
+		"tale":
+			if not Conte.TALES.has(arg):
+				_print("Usage : tale <glace / ruche / desert / mine> <0 à 5>")
+				return
+			for one in Game.story.keys():
+				if one == arg or str(one).begins_with(arg + "."):
+					Game.story.erase(one)
+			Game.zones[arg] = true
+			Game.bosses.erase(Conte.TALES[arg].boss)
+			Game.story[arg] = clampi(int(words[2]) if words.size() > 2 else 0, 0, 5)
+			_print("%s : étape %d, « %s »." % [arg, Conte.at(arg), Conte.entry(arg).title])
+		"disk":
+			for n in range(1, clampi(int(arg), 1, 6) + 1):
+				Game.items["disquette_%d" % n] = true
+			Game.bosses["croque_magma"] = 2
+			_print("Les disquettes sont au terrier, à côté de l'ordinateur.")
 		"office":
+			Game.bosses["croque_magma"] = 2
+			Game.story["disquette"] = 5
+			for one in Conte.PAST:
+				Game.bosses[one] = 2
+			Game.items["piece"] = true
+			Game.computer = Game.WATCHED
 			Game.office_open = true
 			Game.gps = true
-			_print("Le Bureau est ouvert, le GPS est en poche.")
+			_print("Les cinq boss sont battus, le GPS et la pièce sont en poche : c'est le dernier soir.")
 		"bag":
 			if arg == "empty":
 				Game.bag.clear()
@@ -334,12 +372,47 @@ func _run(text: String) -> void:
 				Game.bosses.erase(Antre.BOSS)
 				crater.settle()
 				_print("Le volcan est rouvert.")
+			elif Duel.SETS.has(arg):
+				if world.travelling or world.interior or Transition.busy:
+					_print(LATER)
+					return
+				_toggle(false)
+				_was_paused = false
+				get_tree().paused = false
+				if Conte.TALES.has(arg):
+					Game.zones[arg] = true
+				world.player.set_controls_enabled(false)
+				await Duel.new().run(world, arg, words[2] if words.size() > 2 else "")
+				world.travelling = false
+				world.player.set_controls_enabled(true)
+				return
 			elif not world.travelling and not world.interior and not Transition.busy:
+				Game.zones[Pays.NAMES[Pays.VOLCAN]] = true
 				_toggle(false)
 				_was_paused = false
 				get_tree().paused = false
 				Antre.new().play(crater, false, arg if arg in ["combat", "mue", "fin"] else "")
 				return
+		"test":
+			if not arg in ["echolocation", "écholocation"]:
+				_print("Usage : test echolocation")
+			elif Galeries.home != Vector3.INF and world.cave and not world.travelling and not Transition.busy:
+				_was_paused = false
+				_toggle(false)
+				Galeries.gates[0]._leave()
+			elif _busy():
+				_print(LATER)
+			else:
+				Echo.speed = clampf(float(words[2]), 5.0, 400.0) if words.size() > 2 and words[2].is_valid_float() else Echo.SPEED
+				_was_paused = false
+				_toggle(false)
+				if world.interior:
+					await world.leave_room()
+				Galeries.home = world.player.global_position
+				await Galeries.gates[0]._enter()
+				if not world.cave:
+					Galeries.home = Vector3.INF
+			return
 		"ending":
 			_toggle(false)
 			_was_paused = false
@@ -358,6 +431,12 @@ func _run(text: String) -> void:
 	Game.save()
 
 
+const LATER := "Pas maintenant : finis d'abord ce que tu fais (pêche, trajet, grotte, scène)."
+
+func _busy() -> bool:
+	return world.preview or world.fishing or world.travelling or world.cave or Transition.busy or Dialogue.active or world.interior and not world.interior.idle()
+
+
 ## « tp » et « enter » : la console se ferme, et on sort d'abord de la pièce où l'on est.
 func _travel(words: PackedStringArray) -> void:
 	var places := {"terrier": world.burrow.doorstep(), "place": Plaza.SPOT + Vector3(0, 0, 3.6), "casino": world.CASINO_POS + Vector3(0, 0, 5.5), "shop": world.SHOP_POS + Vector3(0, 0, 4.5)}
@@ -371,14 +450,19 @@ func _travel(words: PackedStringArray) -> void:
 	if inside and not where in COMMANDS.enter or not inside and goal == null:
 		_print("Usage : enter " + " | ".join(COMMANDS.enter) if inside else "Usage : tp <x> <z>  ou  tp " + " | ".join(places.keys()))
 		return
-	if world.fishing or world.travelling or world.cave or Transition.busy or Dialogue.active or world.interior and not world.interior.idle():
-		_print("Pas maintenant : finis d'abord ce que tu fais (pêche, trajet, grotte, scène).")
+	if _busy():
+		_print(LATER)
 		return
 	_was_paused = false
 	_toggle(false)
 	if world.interior:
 		await world.leave_room()
 	if not inside:
+		# On s'y rend exprès : la zone s'ouvre.
+		var ward := Pays.ward(goal.x, goal.z)
+		if not Game.zone_open(ward):
+			Game.zones[Pays.NAMES[ward]] = true
+			Game.save()
 		var high: Variant = world.ground_height(goal.x, goal.z)
 		world.player.arrive(Vector3(goal.x, (high if high != null else world.WATER_LEVEL) + 0.3, goal.z), goal + Vector3(0, 0, -5))
 	elif where == "terrier":

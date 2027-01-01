@@ -38,6 +38,8 @@ static func drop(cam: Camera3D, at: Vector3) -> float:
 
 
 func _process(_delta: float) -> void:
+	if not _target.is_visible_in_tree():
+		return
 	var cam := get_viewport().get_camera_3d()
 	var holder := _target.get_parent() as Node3D
 	if cam == null or holder == null:

@@ -6,9 +6,13 @@ uniform sampler2D areas : filter_nearest;
 uniform float veil = 1.0;
 // La même chose pour la Banquise, puis pour tout le reste.
 uniform float rime = 1.0;
+// La Ruche, le Désert, la Mine.
+uniform float honey = 1.0;
+uniform float dune = 1.0;
+uniform float mole = 1.0;
 uniform float mist = 0.0;
 uniform vec2 gust = vec2(0.0);
-uniform float side = 341.0;
+uniform float side = 681.0;
 // Grande carte : une couronne de nuages, qui ne part jamais, cache le bout du monde.
 uniform bool ring = false;
 // Les nuages seuls, sur du vide : un voile à poser par-dessus les repères.
@@ -38,15 +42,13 @@ float cloud(vec2 m) {
 		vec2 r = dice(n);
 		vec2 at = n + 0.5 + (r - 0.5) * 0.7;
 		vec2 spot = at * PUFF;
-		if (ring && max(abs(spot.x), abs(spot.y)) > 176.0) {
+		if (ring && max(abs(spot.x + 25.0), abs(spot.y - 45.0)) > 330.0) {
 			high = max(high, 0.86 + 0.26 * r.y - length(g - at - 0.08 * sin(TIME * vec2(0.5, 0.7) + r * 6.28)));
 			continue;
 		}
-		float lake = texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 / 25.0;
-		// Le pays du volcan a trois lacs : 1, 7 et 8.
-		bool lava = spot.x > 6.0 && spot.y > -110.0 && max(spot.x, spot.y) < 238.0 && (abs(lake - 1.0) < 0.3 || abs(lake - 7.5) < 0.8);
-		bool snow = spot.y < -6.0 && spot.y > -210.0 && abs(lake - 6.0) < 0.3;
-		float over = lava ? veil : snow ? rime : mist;
+		int lake = int(texture(areas, clamp(spot / side + 0.5, 0.001, 0.999)).r * 255.0 / 12.0 + 0.5);
+		// Les numéros des lacs : volcan 1, 7 et 8, Banquise 6 et 11, Ruche 12 et 13, Désert 14 et 15, Mine 16.
+		float over = lake == 1 || lake == 7 || lake == 8 ? veil : lake == 6 || lake == 11 ? rime : lake == 12 || lake == 13 ? honey : lake == 14 || lake == 15 ? dune : lake == 16 ? mole : mist;
 		if (over <= 0.0) {
 			continue;
 		}
@@ -78,7 +80,7 @@ void fragment() {
 		COLOR.rgb = best;
 	}
 	vec2 m = (UV - 0.5) * span * side;
-	if (mist > 0.0 || (veil > 0.0 && m.x > -20.0 && m.y > -130.0) || (rime > 0.0 && m.y < -20.0) || (ring && max(abs(m.x), abs(m.y)) > 140.0)) {
+	if (mist + veil + rime + honey + dune + mole > 0.0 || ring) {
 		float high = cloud(m);
 		if (high > 0.0) {
 			COLOR.a = 1.0;

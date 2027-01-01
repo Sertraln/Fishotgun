@@ -1,0 +1,526 @@
+# LES QUÊTES ET LES OBJETS DE FISHOTGUN
+#
+# Comment les changer :
+#   1. Change ce qui est à droite du signe =
+#   2. Enregistre. Si le jeu tourne depuis Godot, c'est déjà changé dedans.
+#
+# Ne touche pas aux [titres], ni aux mots à gauche du signe = : le jeu s'en sert.
+#
+# Les poissons demandés s'écrivent comme dans le Fishodex, avec leur nombre devant, séparés par des virgules :
+#   poissons = 2 Poisson-pierre, 1 Koï Magma
+# Si un nom est mal écrit, le jeu te le dit au lancement.
+#
+# Ce que disent les personnages est dans dialogues.txt, juste à côté.
+
+
+
+# ==== L'HISTOIRE : une étape après l'autre ====
+
+[histoire.lance]
+titre = Un ami de la famille
+indice = Va le voir à sa boutique.
+# Quand on s'éloigne trop du chemin.
+refus = Pas par là ! Le marchand d'abord : suis la flèche.
+
+[histoire.bus]
+titre = Le bus-poisson
+indice = Approche-toi de l'arrêt Boutique.
+refus = Pas par là ! L'arrêt Boutique d'abord : suis la flèche.
+
+[histoire.peche]
+titre = Première pêche
+indice = {lac} : va au bord de l'eau.
+refus = Pas par là ! Ta première pêche d'abord : suis la flèche.
+
+[histoire.retour]
+titre = Ta première prise
+indice = Va la montrer au marchand !
+refus = Pas par là ! Montre d'abord ta prise au marchand : suis la flèche.
+
+[histoire.disquette]
+# Le début, au village : [conte.village.…], plus bas. Puis la disquette.
+titre = Le voyage de Gibelotte
+titre_disquette = La disquette de Papa
+indice_ordinateur = Mets-la dans l'ordinateur, au terrier.
+indice_coffre = Ouvre le coffre, à côté de l'ordinateur.
+indice_cle = Montre la clé au marchand. Il saura ce qu'elle ouvre.
+indice_porte = Ouvre la porte du volcan, au sud.
+# Celles d'après, trouvées sur les boss. {numero} : de 2 à 5.
+indice_suivante = Mets la disquette n° {numero} dans l'ordinateur, au terrier.
+
+[histoire.volcan]
+titre = Le volcan
+indice = Quelque chose ronfle dans le volcan. Scarabert, au pied, sait comment y monter.
+
+[histoire.glace]
+titre = La Banquise
+indice = Le camion violet part vers le nord. La braise de Papa fera fondre le mur de glace.
+
+[histoire.ruche]
+titre = La Ruche
+indice = Papa suivait une goutte de miel. Un bâillement endormira les gardes de la Ruche, à l'ouest.
+
+[histoire.desert]
+titre = Le Désert
+indice = L'enveloppe de Papa était pleine de sable. Avec ses bottes cirées, on peut marcher au sud.
+
+[histoire.mine]
+titre = La Mine
+indice = Le wagonnet de Papa venait de la Mine, au sud. Mets ton casque : on vérifie, à l'entrée.
+
+[histoire.bureau]
+titre = Le Bureau
+indice = Va voir Lionel, au casino.
+indice_ouvert = Fouille derrière le cordon.
+
+[histoire.terminus]
+titre = Le Terminus
+indice = Appelle le FishoBus à un arrêt.
+indice_fini = Le paradis vous attendait.
+
+# La sixième case : elle est vide, et la quête ne dit pas quoi faire. C'est voulu.
+[histoire.centre]
+titre = !
+indice = Il en restait un, au centre.
+indice_disquette = Mets le disque violet dans l'ordinateur, au terrier.
+indice_fin = Ils sont vivants. Il y a une porte, du côté de l'eau. La carpe de la fontaine la connaît.
+indice_rentres = Tout le monde est rentré. Il ne reste qu'à pêcher.
+
+
+
+# ==== LA FICHE DE MAMAN : un titre par disquette ====
+#
+# La première lettre de chaque titre est écrite en rouge. Lues de haut en bas, elles disent quelque chose : ne les change pas.
+
+[disquettes.titres]
+titre_1 = Fête surprise
+titre_2 = Une drôle de caisse
+titre_3 = Y aller, ou pas ?
+titre_4 = Empreintes
+titre_5 = Zou, on y va !
+titre_6 = !
+
+
+# ==== LES HISTOIRES DES ZONES : une étape après l'autre ====
+#
+# qui : à qui l'on parle ; objectif : ce qu'on compte ; « .pret » : l'indice quand le compte y est ; « fini » : après le boss.
+
+# Le village, au début. « indice_avant » : tant qu'il manque quelque chose ; « indice » : une fois qu'on l'a.
+[conte.village.0]
+titre = Le marchand t'appelle
+indice = Il a oublié de te dire quelque chose.
+
+[conte.village.1]
+titre = L'arrosoir percé
+indice_avant = Pêche une Moule au {lac}.
+indice = Porte la moule à Papy Râble, sous le gros chêne.
+
+[conte.village.2]
+titre = L'amie de Papa
+indice = Va voir si Gibelotte est rentrée. C'est le terrier bleu.
+
+[conte.village.3]
+titre = Une porte fermée
+indice_avant = Pêche un Crabe au {lac}, pour la serrure.
+indice = Retourne chez Gibelotte, une fois la nuit tombée.
+
+[conte.village.4]
+titre = Chez Gibelotte
+objectif = Trouvailles
+indice = Fouille son terrier. Il s'est passé quelque chose ici.
+
+[conte.village.5]
+titre = Un billet du casino
+indice_avant = Le billet vient du casino. Lionel demande {prix} {ecailles} pour laisser entrer.
+indice = Entre au casino, et montre le billet à Lionel.
+
+[conte.village.6]
+titre = Celui qui sait tout
+indice = Parle du billet au marchand.
+
+[conte.village.7]
+titre = Trois Discrets
+objectif = Discrets, ou plus rares
+indice_avant = Le Crabe en est un. Il y en a au {lac}, et ailleurs.
+indice = Retourne voir le marchand.
+
+[conte.glace.0]
+qui = Pingouverneur
+titre = La caisse en trop
+indice = Un trait violet coupe Pingouville en deux. Va voir pourquoi.
+
+[conte.glace.1]
+qui = Pingouverneur
+titre = Trois témoins
+indice = Écoute les trois témoins, à l'entrepôt.
+objectif = Témoins
+
+[conte.glace.1.pret]
+indice = Va voir Pingrincheux, il a tout noté.
+
+[conte.glace.2]
+qui = Pingrincheux
+titre = La phrase de trop
+indice = Trouve la phrase qui cloche dans le carnet de Pingrincheux.
+
+[conte.glace.3]
+qui = Pingouverneur
+titre = L'étiquette mangée
+indice = Pêche dans Le Bac à Glaçons, près de l'entrepôt.
+objectif = Bouts d'étiquette
+
+[conte.glace.3.pret]
+indice = TER, MI, NUS… Montre ça à Pingouverneur.
+
+[conte.glace.4]
+qui = Pingouverneur
+titre = La lumière du phare
+indice = Allume le phare, puis tourne les deux miroirs jusqu'au drapeau.
+
+[conte.glace.5]
+qui = Pingouverneur
+titre = Ce qui ronfle
+indice = Quelque chose bâille sous Le Congélo.
+
+[conte.glace.fini]
+indice = Le portemanteau a quelque chose à dire.
+
+[conte.ruche.0]
+qui = La Déléguée
+titre = La grève
+indice = Le miel déborde dans Byzzance. Va voir devant le palais.
+
+[conte.ruche.1]
+qui = La Reine
+titre = Messages très polis
+indice = Porte les messages entre la Reine et la Déléguée. Choisis bien les mots.
+
+[conte.ruche.2]
+qui = La Déléguée
+titre = Cinq pancartes
+indice = Réveille les cinq porteuses, dans les fleurs autour de la ville.
+objectif = Pancartes
+
+[conte.ruche.2.pret]
+indice = Les cinq sont là : va lire leurs pancartes avec la Déléguée.
+
+[conte.ruche.3]
+qui = La Reine
+titre = Une loupe en poisson
+indice = Pêche le Poisson-Loupe, au Caramel.
+objectif = Poisson-Loupe
+
+[conte.ruche.3.pret]
+indice = Porte la loupe à la Reine.
+
+[conte.ruche.4]
+qui = La Déléguée
+titre = Ho… hisse !
+indice = Tire sur la vanne avec tout le monde, au bord du Grand Sirop.
+
+[conte.ruche.5]
+qui = La Déléguée
+titre = Ce qui brille au fond
+indice = Regarde ce qui brille, à la vanne.
+
+[conte.ruche.fini]
+indice = Chut. Tout le monde dort.
+
+[conte.desert.0]
+qui = La Scorpionnière
+titre = La soirée des cartes
+indice = On lit des cartes postales autour du puits, à Sablé-les-Dunes.
+
+[conte.desert.1]
+qui = Romarin
+titre = L'arrêt perdu
+indice = Suis les traces vers l'ouest, jusqu'à l'arrêt perdu.
+
+[conte.desert.2]
+qui = Scorpoète
+titre = La même patte
+indice = Compare les cartes postales avec Scorpoète.
+
+[conte.desert.3]
+qui = Scorpiment
+titre = Un foulard contre l'épice
+indice = Deux poissons du Lac Curcuma, un du Lac Paprika.
+objectif = Poissons à teindre
+
+[conte.desert.3.pret]
+indice = Porte tout ça à Scorpiment.
+
+[conte.desert.4]
+qui = Scorpiment
+titre = Le plus gros piment
+indice = Pousse le piment jusqu'au bout du ponton du Lac Paprika.
+
+[conte.desert.5]
+qui = Scorpiment
+titre = Ce qui tourne dans l'eau
+indice = L'Anguille a senti le piment. Va au bout du ponton.
+
+[conte.desert.fini]
+indice = Au retour, la corde a enfin des nœuds.
+
+[conte.mine.0]
+qui = Le chef des taupes
+titre = Les cloches qui ne sonnent pas
+indice = Tout va très bien à Taupinambour. Trop bien. Va voir.
+
+[conte.mine.1]
+qui = Le chef des taupes
+titre = Toc, toc, toc
+indice = Descends dans la Mine et trouve les trois taupes à l'oreille.
+objectif = Taupes sauvées
+
+[conte.mine.1.pret]
+indice = Elles sont toutes remontées : va les voir au village.
+
+[conte.mine.2]
+qui = Une taupe
+titre = Écrit au bord du lac
+indice = Pose les trois statues au bord du Papier Alu, puis regarde bien l'eau. Le mur est tout au bout des rails.
+
+[conte.mine.3]
+qui = Le chef des taupes
+titre = Cinq cloches pour quatre
+indice = Va voir le chef, puis repêche la grande cloche au Lac d'Étain, et pose les quatre devant la porte violette.
+objectif = Commande
+
+[conte.mine.4]
+qui = La forgeronne
+titre = La clé à sardine
+indice = Va voir la forgeronne : elle fond la cloche en trop.
+
+[conte.mine.5]
+qui = La forgeronne
+titre = La Grande Boîte
+indice = Monte la clé sur la Grande Boîte, au bout des rails.
+
+[conte.mine.fini]
+indice = En bas, les lampes sont rallumées.
+
+
+# ==== LES QUÊTES DU MARCHAND ====
+#
+# Vide pour le moment : on les décide ensemble.
+
+
+
+# ==== SCARABERT, au pied du volcan ====
+
+[scarabert.debut]
+titre = L'explorateur du volcan
+indice = Va lui parler, au pied du volcan.
+
+[scarabert.fer]
+titre = Une pioche : le fer
+poissons = 2 Poisson-pierre
+indice = Les lacs du volcan en sont pleins.
+
+[scarabert.feu]
+titre = Une pioche : le feu
+poissons = 1 Koï Magma
+indice = Vise la lueur orange, au volcan.
+
+[scarabert.manche]
+titre = Une pioche : le manche
+poissons = 1 Murène Merguez
+indice = Vise la fumée, au volcan.
+
+[scarabert.forge]
+titre = À la forge !
+indice = Porte tout ça à Scarabraise.
+
+[scarabert.dormeur]
+titre = Le dormeur d'obsidienne
+poissons = 1 Cœlacanthe d'Obsidienne
+indice = Casse les éboulis du chemin noir.
+indice_ouvert = Il dort dans la Cœlacave.
+
+[scarabert.fini]
+titre = Le gué du volcan
+indice = Les pierres mènent au volcan.
+# Quand le sac contient tout ce qu'il demande.
+indice_pret = Tout y est : apporte-lui !
+
+
+
+# ==== SCARABOSSE, au village des scarabées ====
+
+[scarabosse.quete]
+titre_debut = Le vieux fou du village
+indice_debut = Va le voir, dans sa coquille.
+titre = Cinq œufs de phénix
+indice = Au chaud, en haut, ou bien cachés.
+indice_trouve = Rapporte-lui ta trouvaille.
+indice_fini = Ils sont cinq, et tous ont faim.
+objectif = Œufs de phénix
+
+
+
+# ==== LES GRANDES PORTES : ce qui ouvre chaque zone ====
+#
+# objet : le nom d'un [objet.…], plus bas, sans « objet. » devant.
+# fermee : ce qu'on lit quand on ne l'a pas.
+# ouverte : ce qu'on lit quand elle s'ouvre.
+# Chaque objet est un cadeau de Papa pour les dix-huit ans, caché avec sa disquette dans le plus gros poisson de la région d'avant.
+# La Mine est gardée par une taupe : ce qu'elle dit est dans dialogues.txt, [mine.sans_casque], [mine.casque] et [mine.portiere].
+
+[porte.volcan]
+nom = La porte du volcan
+objet = cle_scarabees
+fermee = Une porte de pierre, tiède. Au milieu, une serrure en forme de scarabée.
+ouverte = Clac ! La clé rentre pile dans son empreinte. Le volcan est ouvert !
+
+[porte.glace]
+nom = Le mur de glace
+objet = braise
+fermee = Un mur de glace, épais comme trois ours. Des traces de pneus passent dessous. Il faudrait un feu qui ne s'éteint jamais.
+ouverte = La glace fond d'un coup. La Banquise est ouverte !
+
+[porte.ruche]
+nom = Les gardes de la Ruche
+objet = souffle
+fermee = « Nous ne dormons jamais. C'est dans le contrat. » Elles ont des cernes jusqu'aux antennes.
+ouverte = Le bocal s'ouvre : « Aaaah… » « Nous ne dormons jamais en serv… aaah… zzz. » La Ruche est ouverte !
+
+[porte.desert]
+# Pas de porte ici : sans l'objet, le lapin cuit, tombe, et se réveille dehors avec « fermee ».
+nom = Le Désert
+objet = bottes_cire
+fermee = Aïe, aïe, aïe ! Ce sable brûle les pattes. Il {te|vous} faut de bonnes bottes.
+ouverte = Les bottes fument, mais dedans, les pattes sont au frais. Le Désert est ouvert !
+
+[porte.mine]
+nom = La taupe de l'entrée
+objet = casque
+fermee = Ah ! Pas de casque, pas de mines !
+ouverte = La barrière se lève. La Mine est ouverte !
+
+
+
+# ==== LES OBJETS : le nom, et la phrase quand on l'obtient ====
+
+[objet.fishodex]
+nom = Le Fishodex
+texte = Un carnet pour tous les poissons du coin.   [{touche}]
+
+[objet.lance]
+nom = Pique-Carotte
+texte = La vieille lance de Papa.
+
+[objet.carotte]
+nom = Carotte d'or
+texte = Le plus fin des appâts. Elle ne sert qu'une fois.
+
+[objet.disquette_1]
+nom = Disquette de Papa
+texte = L'étiquette dit : « Pour mes petits. N° 1 ».
+
+[objet.cle_scarabees]
+nom = Clé des scarabées
+texte = Elle ouvre les grandes portes du volcan.
+
+[objet.ecailles_roc]
+nom = Écailles de poisson roc
+texte = Plus dures que la tête de celui qui les portait. Pour le fer.
+
+[objet.coeur_lave]
+nom = Cœur de lave
+texte = Il bat encore. Doucement, mais il bat. Pour la chauffe.
+
+[objet.cuir_murene]
+nom = Cuir de murène
+texte = Il sent le barbecue. Pour le manche.
+
+[objet.pioche]
+nom = Pioche volcanique
+texte = Elle fend la roche de lave comme du beurre.
+
+[objet.trempe]
+nom = Trempe de feu
+texte = {arme} frappe une fois et demie plus fort, pendant {prises} prises. Un boss compte pour une.
+
+[objet.oeuf]
+nom = Œuf de phénix
+texte = Il est tiède, et il gigote. Quelqu'un doit bien le chercher…
+texte_quete = {trouves} sur {total}. Scarabosse va pleurer de joie.
+texte_dernier = Le compte y est ! Rapporte-les à Scarabosse.
+
+[objet.plume]
+nom = Plume de phénix
+texte = À ton dernier cœur, face à un boss, elle te relève. Une fois par combat.
+
+[objet.braise]
+nom = Braise éternelle
+texte = Chaude depuis dix-huit ans. Son étiquette dit : « Pour mes petits. Au nord, ça caille. »
+
+[objet.souffle]
+nom = Bâillement en bocal
+texte = « Pour mes petits. À ouvrir devant quelqu'un de fatigué. » Très, très contagieux.
+
+[objet.bottes_cire]
+nom = Bottes cirées
+texte = « Pour mes petits. Le sable, ça brûle. » Le Saumon les a laquées : elles ne fondent plus.
+
+[objet.casque]
+nom = Casque de mineur
+texte = « Pour mes petits. » Deux trous pour les oreilles. Au dos, Maman a écrit : « Si on n'est pas rentrés. »
+
+[objet.demi_echarpe]
+nom = Une moitié d'écharpe
+texte = « Gibelotte » est brodé au bout. La coupe est la même que chez elle.
+
+[objet.demi_echarpe_2]
+nom = Une moitié d'écharpe
+texte = Celle de Gibelotte. Coupée net. L'autre bout est quelque part.
+
+[objet.cle_phare]
+nom = Clé du phare
+texte = Pour remettre un peu de lumière sur tout ça.
+
+[objet.foulard]
+nom = Foulard des scorpions
+texte = Jaune curcuma, rouge paprika. On n'éternue plus du tout.
+
+[objet.statuettes]
+nom = Trois statues de taupes
+texte = Une rouge, une bleue, une jaune. Elles sourient.
+
+[objet.cloche]
+nom = Cloche trop haute
+texte = Du bel argent. Elle ne sonne pas.
+
+[objet.cle_sardine]
+nom = Clé à sardine
+texte = Grande comme un lapin. On la monte, et on tourne.
+
+[objet.piece]
+nom = Pièce ancienne
+texte = Une carpe est gravée dessus. Pas d'étiquette, cette fois.
+
+[objet.disquette_2]
+nom = Disquette de Papa
+texte = L'étiquette dit : « Pour mes petits. N° 2 ».
+
+[objet.disquette_3]
+nom = Disquette de Papa
+texte = L'étiquette dit : « Pour mes petits. N° 3 ». Elle colle un peu.
+
+[objet.disquette_4]
+nom = Disquette de Papa
+texte = L'étiquette dit : « Pour mes petits. N° 4 ». Elle sent le piment.
+
+[objet.disquette_6]
+nom = Disque violet
+texte = L'étiquette est imprimée. Un seul mot : « Privé ».
+
+[objet.disquette_5]
+nom = Disquette de Papa
+texte = L'étiquette dit : « Pour mes petits. N° 5 ». Il l'a écrite très vite.
+
+[objet.gps]
+nom = GPS du Terminus
+texte = Le FishoBus peut maintenant t'y conduire.
